@@ -201,8 +201,20 @@ public partial class SPlayerController
     /// Whether a remote spy may end the grab this way. Hurting the merc needs a merc who is really held. Only the
     /// server decides that the merc got away.
     /// </summary>
-    private bool CanReleaseGrab(GrabReleaseMethode_ way) =>
-        IsReleasePossible(way) || OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
+    private bool CanReleaseGrab(GrabReleaseMethode_ way)
+    {
+        if (IsReleasePossible(way))
+        {
+            return true;
+        }
+
+        if (SBPawn is SPawnAttaque)
+        {
+            CombatNet.ClientCall(this, new CombatCall(GNAME_GrabReleaseRefused));
+        }
+
+        return OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
+    }
 
     private bool IsReleasePossible(GrabReleaseMethode_ way)
     {
@@ -224,6 +236,10 @@ public partial class SPlayerController
         };
     }
 
+    /// <summary>A remote owner's grab: he has not been on the ground for longer than the call can be under way.</summary>
+    private bool CanGrab() =>
+        SBPawn?.HasBeenDownFor(K.OwnerDownGrace) != true || OwnerCallGuard.Refuse(this, OwnerCheck.Grab);
+
     /// <summary>
     /// A remote owner's elbow: not already striking, not long on the ground, and with a clear line to a place the
     /// victim was at in the last second.
@@ -235,17 +251,26 @@ public partial class SPlayerController
             return false;
         }
 
-        if (!me.HasBeenDownFor(K.OwnerDownGrace) && StateNode is not s_ElbowShooting)
+        if (!me.HasBeenDownFor(K.OwnerDownGrace) && StateNode is not s_ElbowShooting && HasSeen(me, victim))
         {
-            for (int i = 0; i < victim.RecentPlaceCount; i++)
+            return true;
+        }
+
+        AnswerElbowRefused();
+        return OwnerCallGuard.Refuse(this, OwnerCheck.Elbow);
+    }
+
+    /// <summary>True when nothing stood between the attacker and some place his victim was at in the last second.</summary>
+    private static bool HasSeen(SBasePawn me, SBasePawn victim)
+    {
+        for (int i = 0; i < victim.RecentPlaceCount; i++)
+        {
+            if (OwnerCallGuard.Sees(me, victim.RecentPlace(i)))
             {
-                if (OwnerCallGuard.Sees(me, victim.RecentPlace(i)))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
-        return OwnerCallGuard.Refuse(this, OwnerCheck.Elbow);
+        return false;
     }
 }

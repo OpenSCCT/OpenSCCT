@@ -94,13 +94,13 @@ public sealed class LagCompensationEpochTests
     }
 
     [Fact]
-    public void DefaultCeilingAcceptsARoundTripOfTwoHundredMillisecondsAndThePresentationDelay()
+    public void DefaultCeilingAcceptsAMeasuredRoundTripOfThreeHundredMillisecondsAndThePresentationDelay()
     {
         var world = new World(10);
         var pawn = world.Level.Spawn<SPawnAttaque>()!;
         var lag = LagCompensation.Install(world.Level);
         lag.Enabled = true;
-        Assert.Equal(200, lag.CeilingMs);
+        Assert.Equal(300, lag.CeilingMs);
         for (int i = 0; i < 60; i++) { world.Step(); lag.Record(); }
         lag.BeginShot(54 * NetTimeline.Fraction);
         Assert.Equal(100f, lag.LastRewindMs);
@@ -114,7 +114,10 @@ public sealed class LagCompensationEpochTests
         Assert.True(lag.TryGetPills(pawn, new List<PillShape>(), out _));
         Assert.Equal(1, lag.CeilingShots);
         lag.EndShot();
+        lag.BeginShot(30 * NetTimeline.Fraction, RoundTrip: 20 * NetTimeline.Fraction);
+        Assert.Equal(400f, lag.LastRewindMs);
+        lag.EndShot();
         lag.Command("450");
-        Assert.Equal("lagcomp: on - ceiling 200ms", lag.Command("reset"));
+        Assert.Equal("lagcomp: on - ceiling 300ms", lag.Command("reset"));
     }
 }

@@ -18,6 +18,7 @@ public partial class SPlayerController
     private static readonly Name GNAME_AskServerToUnGrabPawnAndFreeGuy = new("AskServerToUnGrabPawnAndFreeGuy");
     private static readonly Name GNAME_GrabServerReleaseRequest = new("GrabServerReleaseRequest");
     private static readonly Name GNAME_GrabAborted = new("GrabAborted");
+    private static readonly Name GNAME_GrabReleaseRefused = new("GrabReleaseRefused");
     private static readonly Name GNAME_s_GrabbedByPlayer_Begin = new("s_GrabbedByPlayer_Begin");
     private static readonly Name GNAME_s_GrabbedByPlayer = new("s_GrabbedByPlayer");
     private static readonly Name GNAME_s_GrabbedByPlayer_AvoidGrab = new("s_GrabbedByPlayer_AvoidGrab");
@@ -81,8 +82,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The owner's grab test (rules 2 and 3). It asks the server for the first merc that passes, and gives up at the
-    /// first whose probe fails.
+    /// The owner's grab test (rules 2 and 3). It asks the server for the first merc that passes. The original gives up at
+    /// the first whose ground or height fails. Here a merc on a step does not shield another.
     /// </summary>
     [Uc("SBase.SPlayerController.AskToGrabPawn", Sha1 = "02dc9820b0710ea5f3dc3f3e60fbc024be5b1cb5")]
     [PortOf("uc:SBase.SPlayerController:AskToGrabPawn", Spec = "spec/combat/spy-grab.md#starting-a-grab-spy-owner")]
@@ -106,13 +107,7 @@ public partial class SPlayerController
                 continue;
             }
 
-            GrabProbe probe = GrabGeometry(spy, target, myLoc, h);
-            if (probe == GrabProbe.Stop)
-            {
-                return false;
-            }
-
-            if (probe == GrabProbe.Clear)
+            if (GrabGeometry(spy, target, myLoc, h) == GrabProbe.Clear)
             {
                 AskServerToGrabPawn(target);
                 return true;
@@ -125,10 +120,10 @@ public partial class SPlayerController
     /// <summary>The outcome of the grab geometry for one merc.</summary>
     private enum GrabProbe
     {
-        /// <summary>The ground or height probe failed: the search ends.</summary>
-        Stop,
+        /// <summary>The ground or height probe failed.</summary>
+        NoGround,
 
-        /// <summary>The path to the grab spot is blocked: try the next merc.</summary>
+        /// <summary>The path to the grab spot is blocked.</summary>
         Blocked,
 
         /// <summary>The grab spot is reachable.</summary>
@@ -186,13 +181,13 @@ public partial class SPlayerController
         FVector down = g - new FVector(0f, 0f, ch + h);
         if (!world.LineCheck(out FCheckResult floor, spy, down, g, FVector.Zero, ETraceFlags.TRACE_World))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         float diff = floor.Location.Z + ch - tl.Z;
         if (!(SvmMath.Abs(diff) < h) || !(SvmMath.Abs(myLoc.Z - tl.Z) < h))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         var extent = new FVector(spy.CollisionRadius, spy.CollisionRadius, ch - (SvmMath.Abs(diff) / 2f + K.GrabExtentShrink));
@@ -220,7 +215,7 @@ public partial class SPlayerController
         return GrabGeometry(spy, target, at, height) switch
         {
             GrabProbe.Clear => "Grab available.",
-            GrabProbe.Stop => "Find level ground behind the mercenary.",
+            GrabProbe.NoGround => "Find level ground behind the mercenary.",
             _ => "The path to the grab position is blocked.",
         };
     }
@@ -253,6 +248,8 @@ public partial class SPlayerController
     [PortOf("rep:SBase.SPlayerController.AskServerToGrabPawn", Spec = "spec/combat/spy-grab.md#network")]
     public void AskServerToGrabPawn(SBasePawn Target)
     {
+        // The last grab can have ended without a release state: a blast, a drop attack, a death.
+        bGrabIsReleasing = false;
         if (Role < ENetRole.ROLE_Authority)
         {
             CombatNet.ServerCall(this, new CombatCall(GNAME_AskServerToGrabPawn) { Actor1 = Target });
@@ -318,11 +315,7 @@ public partial class SPlayerController
             return false;
         }
 
-        bool saved = target.bBlockNonZeroExtentTraces;
-        target.bBlockNonZeroExtentTraces = false;
-        bool found = GetFreeLocationToRelease(out FVector l, out FRotator r, spy, spy.vGrabOffset);
-        target.bBlockNonZeroExtentTraces = saved;
-        if (found)
+        if (FindReleaseSpot(spy, target, out FVector l, out FRotator r))
         {
             if (bTest)
             {
@@ -356,6 +349,16 @@ public partial class SPlayerController
         }
 
         return false;
+    }
+
+    /// <summary>The release spot, with the box of the held merc out of the way.</summary>
+    private bool FindReleaseSpot(SBasePawn spy, SBasePawn held, out FVector l, out FRotator r)
+    {
+        bool saved = held.bBlockNonZeroExtentTraces;
+        held.bBlockNonZeroExtentTraces = false;
+        bool found = GetFreeLocationToRelease(out l, out r, spy, spy.vGrabOffset);
+        held.bBlockNonZeroExtentTraces = saved;
+        return found;
     }
 
     /// <summary>The release spot (rule 17): the spy's own, one of eight rotations or a push back.</summary>
@@ -472,13 +475,49 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:GrabServerReleaseRequest", Spec = "spec/combat/spy-grab.md#network")]
     public void GrabServerReleaseRequest(GrabReleaseMethode_ Type)
     {
-        if (IsRemotePlayer)
+        if (!IsRemotePlayer)
+        {
+            CheckForRoomToFreeGrabbedGuy(Type);
+        }
+        else if (Type != GrabReleaseMethode_.GrabbingDamaged || !LetGoOfMercAtDeath())
         {
             CombatNet.ClientCall(this, new CombatCall(GNAME_GrabServerReleaseRequest) { Int1 = (int)Type });
-            return;
+        }
+    }
+
+    /// <summary>
+    /// The server frees the merc of a remote spy who died, without waiting for that spy's machine. False when the merc
+    /// does not fit where he is held: the pair has to step aside first, which the spy's machine does.
+    /// </summary>
+    private bool LetGoOfMercAtDeath()
+    {
+        if (SBPawn is not { Health: <= 0, m_AttackTarget: { } held } spy)
+        {
+            return false;
         }
 
-        CheckForRoomToFreeGrabbedGuy(Type);
+        bool found = FindReleaseSpot(spy, held, out FVector l, out FRotator r);
+        if (found && (l != spy.Location || r != spy.Rotation))
+        {
+            return false;
+        }
+
+        AskServerToUnGrabPawn(found ? GrabReleaseMethode_.GrabbingDamaged : GrabReleaseMethode_.BothDie);
+        return true;
+    }
+
+    /// <summary>
+    /// The server did not take the owner's release. A holding spy asks again on his next tick; one who has already
+    /// stepped to the release spot asks again from there.
+    /// </summary>
+    private void GrabReleaseRefused()
+    {
+        bGrabIsReleasing = false;
+        if (StateNode is s_Grabbing_GoToPosToFreeGuy && SBPawn is { m_AttackTarget: not null })
+        {
+            bGrabIsReleasing = true;
+            AskServerToUnGrabPawnAndFreeGuy(GrabReleaseMethode);
+        }
     }
 
     /// <summary>The server aborts a grab on this player's owner (reliable). The state decides.</summary>

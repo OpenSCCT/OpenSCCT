@@ -89,6 +89,9 @@ For action 113 (0x71) with the mesh check passing, the server re-runs TestTopLed
 when it does not return 1: it sends ClientStopRM(113) and returns false. Otherwise vMoveAfterRM = vMove,
 rRotAfterRM = the rounded yaw, setPhysics(PHYS_RootMotion), return true.
 
+OpenSCCT: the original client ignores ClientStopRM and climbs on alone. Here its owner returns to the hang
+(SA_ONLEDGE, state OnLedge) at the place the climb began. The room test is unchanged.
+
 ### physRepositionning(dt)
 
 1. Now = Level.TimeSeconds; if `Now < fLastRootMotionTimeCalled` return; fLastRootMotionTimeCalled = Now + dt.

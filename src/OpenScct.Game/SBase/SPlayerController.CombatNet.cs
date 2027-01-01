@@ -81,7 +81,7 @@ public partial class SPlayerController
             case "ReplicateMate" when target is SMateInteraction mateEntry:
                 mateEntry.ReplicateMate(c.Actor1 as SBasePawn);
                 break;
-            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed:
+            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed && CanGrab():
                 AskServerToGrabPawn(grabbed);
                 break;
             case "AskServerToGrabPawnFromLedge" when c.Actor1 is SBasePawn pulled:
@@ -123,7 +123,7 @@ public partial class SPlayerController
                 DestroyGPO(c.Actor1 as SBasicGamePlayObject, c.Int1, c.DamageType);
                 break;
             case "ReloadCarriedPrimary" when target is SWeaponDefense primary:
-                primary.ReceiveOwnerReload(c.Int1);
+                primary.ReceiveOwnerReload(c.Int1, c.Bool1);
                 break;
             case "ServerSetAccurateRotation" when target is SWeaponDefense rifle:
                 rifle.ServerSetAccurateRotation(c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll);
@@ -276,14 +276,29 @@ public partial class SPlayerController
             case "GrabServerReleaseRequest":
                 GrabServerReleaseRequest((GrabReleaseMethode_)c.Int1);
                 break;
+            case "GrabReleaseRefused":
+                GrabReleaseRefused();
+                break;
+            case "ClientStopRM":
+                eventClientStopRM(c.Int1);
+                break;
+            case "ElbowRefused":
+                ElbowRefused();
+                break;
             case "GrabAborted":
                 GrabAborted();
                 break;
             case "PCChangeClientStateForMercGrabbedFromLedge" when c.Actor1 is SBasePawn ledgeSpy:
                 PCChangeClientStateForMercGrabbedFromLedge(c.Vector2.X, c.Vector2.Y, ledgeSpy, c.Vector1, c.Int1);
                 break;
+            case "ThrowRefused" when c.Target is SGadGrenLauncher launcher:
+                launcher.ThrowRefused();
+                break;
             case "TellClientToStickyBlast":
                 TellClientToStickyBlast(c.Actor1);
+                break;
+            case "ForceRotateTo" when IsElbowPredicted:
+                // The attacker has turned already.
                 break;
             case "ForceRotateTo":
                 ForceRotateTo(c.Rotation, c.Int1, c.Int2);

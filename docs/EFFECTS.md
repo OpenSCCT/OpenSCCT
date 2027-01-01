@@ -205,7 +205,8 @@ wall. `CombatFxView` owns these cues; it no longer repeats the Shocker impact em
   decals and the Stickess skins it must find.
 - `--svm-smoke=play-fx` ([game/Scripts/Smoke/PlayFxSmoke.cs](../game/Scripts/Smoke/PlayFxSmoke.cs)): the effects from the real keys on SteeE, checking
   meshes in the camera's view and particle counts per class; with a window and `SVM_PLAY_SHOTS=<folder under local/>`
-  it saves each step and timed moments of each effect.
+  it saves each step and timed moments of each effect. Where PanaD is installed, a third leg bursts its firework and
+  checks that the line trails change the picture (`SVM_FX_LEGS=firework` runs it alone, with `SVM_RD_FRAME=1` for Fast).
 - `--svm-smoke=camnet-disabled`: disabled-state lifecycle, lens restoration and depth-tested status cue, with
   an optional rendered comparison at `SVM_CAMNET_DISABLED_PREVIEW`.
 

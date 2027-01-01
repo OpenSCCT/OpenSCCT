@@ -37,12 +37,17 @@ public sealed class MapLightBeams
     private readonly List<Beam> _beams = [];
     private bool _bound;
 
-    private MapLightBeams(RenderMap map)
+    private MapLightBeams(RenderMap map, Node3D root)
     {
         _map = map;
+        Root = root;
     }
 
     public int Count => _beams.Count;
+
+    internal Node3D Root { get; }
+
+    internal List<Beam> Beams => _beams;
 
     /// <summary>The beams of render/lightbeams.json, or null when the map has none.</summary>
     public static MapLightBeams? Build(RenderMap map, Node3D parent)
@@ -54,11 +59,11 @@ public sealed class MapLightBeams
             return null;
         }
 
-        var beams = new MapLightBeams(map);
         var root = new Node3D { Name = "LightBeams" };
+        var beams = new MapLightBeams(map, root);
         parent.AddChild(root);
         var shader = Materials.ResponsiveSmokeShaders.Load(ShaderPath);
-        var meshes = new Dictionary<string, ArrayMesh>(StringComparer.OrdinalIgnoreCase);
+        var meshes = new Dictionary<string, (ArrayMesh Mesh, Vector3[] Triangles)>(StringComparer.OrdinalIgnoreCase);
         var spots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var projected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var unshadowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -89,27 +94,27 @@ public sealed class MapLightBeams
                 continue;
             }
 
-            if (!meshes.TryGetValue(e.Mesh, out ArrayMesh? mesh))
+            if (!meshes.TryGetValue(e.Mesh, out (ArrayMesh Mesh, Vector3[] Triangles) slices))
             {
                 var arrays = new Godot.Collections.Array();
                 arrays.Resize((int)Mesh.ArrayType.Max);
                 arrays[(int)Mesh.ArrayType.Vertex] = raw.Positions;
                 arrays[(int)Mesh.ArrayType.Index] = raw.Indices;
-                mesh = new ArrayMesh { ResourceName = e.Mesh };
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                meshes[e.Mesh] = mesh;
+                slices = (new ArrayMesh { ResourceName = e.Mesh }, Array.ConvertAll(raw.Indices, i => raw.Positions[i]));
+                slices.Mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                meshes[e.Mesh] = slices;
             }
 
             var node = new MeshInstance3D
             {
                 Name = "LightBeam_" + e.Name,
-                Mesh = mesh,
+                Mesh = slices.Mesh,
                 MaterialOverride = new ShaderMaterial { Shader = shader },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Layers = RenderLayers.Effects,
             };
             root.AddChild(node);
-            var beam = new Beam(e, node) { Spot = spots.Contains(e.Name), Projected = projected.Contains(e.Name) };
+            var beam = new Beam(e, node, slices.Triangles) { Spot = spots.Contains(e.Name), Projected = projected.Contains(e.Name) };
             beam.Apply(e.LightOn && e.InitiallyOn, e.Location, e.Rotation, e.EchelonRange, e.SpotWidth, e.SpotHeight,
                 e.NearPlaneRatio, e.FalloffScale, e.Alpha, e.Brightness);
             beams._beams.Add(beam);
@@ -165,7 +170,20 @@ public sealed class MapLightBeams
         }
     }
 
-    private sealed class Beam(LightBeamEntry entry, MeshInstance3D node)
+    /// <summary>How a beam stretches its slice mesh along the light, and what each slice adds: the beam shader's values.</summary>
+    /// <param name="Shape">Length, SpotWidth and SpotHeight in metres, then the near ratio.</param>
+    /// <param name="Boost">What a slice adds (rgb), then LightBeamFalloffScale.</param>
+    internal readonly record struct Stretch(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Z, Vector4 Shape, Vector4 Boost)
+    {
+        /// <summary>Where a point of the slice mesh is drawn, as the vertex stage of svm_light_beam.gdshader places it.</summary>
+        public Vector3 Place(Vector3 m)
+        {
+            float grow = Shape.W + ((1f - Shape.W) * Boost.W * m.X);
+            return Origin + (X * (m.X * Shape.X)) + (Y * (m.Y * Shape.Y * grow)) + (Z * (m.Z * Shape.Z * grow));
+        }
+    }
+
+    internal sealed class Beam(LightBeamEntry entry, MeshInstance3D node, Vector3[] triangles)
     {
         private (bool, FVector, FRotator, float, float, float, float, float, int, float)? _last;
         private bool _on;
@@ -197,6 +215,18 @@ public sealed class MapLightBeams
         }
 
         public LightBeamEntry Entry { get; } = entry;
+
+        /// <summary>The slice mesh's corners, three a triangle.</summary>
+        public Vector3[] Triangles { get; } = triangles;
+
+        public Stretch Stretch { get; private set; }
+
+        /// <summary>The light's spot shadow slot, or -1 when nothing cuts the beam.</summary>
+        public int Slot => _slot;
+
+        public float Visibility => _visibility;
+
+        public bool Shown => node.Visible;
 
         public Actor? Actor { get; set; }
 
@@ -233,19 +263,20 @@ public sealed class MapLightBeams
             float strength = BeamGain * brightness / 255f * MathF.Sqrt(alpha) * (Projected ? ProjectedBeamGain : 1f);
             Color c = Entry.Colour * strength;
             var material = (ShaderMaterial)node.MaterialOverride;
-            material.SetShaderParameter("beam_origin", UeSpace.ToGodot(location));
-            material.SetShaderParameter("beam_x", UeSpace.DirectionToGodot(x));
-            material.SetShaderParameter("beam_y", UeSpace.DirectionToGodot(y));
-            material.SetShaderParameter("beam_z", UeSpace.DirectionToGodot(z));
-            material.SetShaderParameter("beam_shape", new Vector4(UeSpace.LengthToGodot(length), UeSpace.LengthToGodot(width),
-                UeSpace.LengthToGodot(height), nr));
-            material.SetShaderParameter("beam_boost", new Vector4(c.R, c.G, c.B, falloff));
+            Stretch = new Stretch(UeSpace.ToGodot(location), UeSpace.DirectionToGodot(x), UeSpace.DirectionToGodot(y), UeSpace.DirectionToGodot(z),
+                new Vector4(UeSpace.LengthToGodot(length), UeSpace.LengthToGodot(width), UeSpace.LengthToGodot(height), nr),
+                new Vector4(c.R, c.G, c.B, falloff));
+            material.SetShaderParameter("beam_origin", Stretch.Origin);
+            material.SetShaderParameter("beam_x", Stretch.X);
+            material.SetShaderParameter("beam_y", Stretch.Y);
+            material.SetShaderParameter("beam_z", Stretch.Z);
+            material.SetShaderParameter("beam_shape", Stretch.Shape);
+            material.SetShaderParameter("beam_boost", Stretch.Boost);
 
             // The mesh is drawn in world space from the shader: its box is the beam's, around the light.
             float grow = MathF.Max(1f, nr + ((1f - nr) * falloff));
             float reach = UeSpace.LengthToGodot(MathF.Max(length, MathF.Max(width, height) * grow));
-            Vector3 at = UeSpace.ToGodot(location);
-            node.CustomAabb = new Aabb(at - new Vector3(reach, reach, reach), new Vector3(reach, reach, reach) * 2f);
+            node.CustomAabb = new Aabb(Stretch.Origin - new Vector3(reach, reach, reach), new Vector3(reach, reach, reach) * 2f);
         }
     }
 }

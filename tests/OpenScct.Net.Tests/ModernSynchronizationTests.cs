@@ -1,3 +1,4 @@
+using System;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using Xunit;
@@ -181,9 +182,88 @@ public sealed class ModernSynchronizationTests
             timeline.Advance();
             long now = clock.Advance(tick, timeline, 2);
             Assert.True(now >= previous);
-            Assert.InRange(clock.DelayTicks, 2, 6);
+            Assert.InRange(clock.DelayTicks, 2, PresentationClock.MaxDelayTicks);
             previous = now;
         }
+    }
+
+    /// <summary>Runs a clock on a link whose packets are <paramref name="late"/>(tick) ticks late, and checks that displayed time runs smoothly.</summary>
+    private static PresentationClock Play(int ticks, Func<int, int> late, Action<int, PresentationClock>? each = null)
+    {
+        var timeline = new NetTimeline();
+        var clock = new PresentationClock();
+        long newest = -1, previous = -1;
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            for (int sent = Math.Max(0, tick - 20); sent <= tick; sent++)
+            {
+                if (sent + late(sent) == tick) newest = Math.Max(newest, sent);
+            }
+
+            if (newest >= 0)
+            {
+                timeline.AddSample(newest, tick);
+                timeline.Advance();
+                clock.Observe(newest, tick);
+                long now = clock.Advance(tick, timeline, 4);
+                // A quarter more or less than a tick: the clock's own eighth and the timeline's sixteenth.
+                if (tick > 200) Assert.InRange(now - previous, NetTimeline.Fraction * 3 / 4, NetTimeline.Fraction * 5 / 4);
+                previous = now;
+            }
+
+            each?.Invoke(tick, clock);
+        }
+
+        return clock;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(97)]
+    public void ASteadyLinkKeepsTheShortDelay(int exceptionEvery)
+    {
+        Play(1200, tick => exceptionEvery > 0 && tick % exceptionEvery == 0 ? 7 : 2,
+            (tick, clock) => Assert.True(tick < 130 || clock.DelayTicks == 4, $"{clock.DelayTicks} ticks at {tick}"));
+    }
+
+    [Fact]
+    public void LatenessThatBuildsUpOverSeveralPacketsIsBuffered()
+    {
+        // Each packet is at most one tick later than the one before it, six ticks in all.
+        static int Wave(int tick) => tick % 24 < 12 ? (tick % 24 + 1) / 2 : (24 - tick % 24) / 2;
+        long early = 0;
+        PresentationClock clock = Play(1200, Wave, (tick, c) => { if (tick == 300) early = c.Underflows; });
+        Assert.Equal(PresentationClock.MaxDelayTicks, clock.DelayTicks);
+        Assert.Equal(early, clock.Underflows);
+    }
+
+    [Fact]
+    public void AWrongGuessFadesOutAndStaysNearTheTruePlace()
+    {
+        var motion = new ProxyMotion();
+        var fade = new CorrectionFade();
+        // A player runs at five uu a tick, and stops at tick 20. Ticks 21 to 23 arrive late.
+        static FVector True(long tick) => new(5 * Math.Min(tick, 20), 0, 0);
+        FVector previous = default;
+        for (long tick = 1; tick <= 40; tick++)
+        {
+            for (long sent = motion.NewestTick + 1; sent <= tick && tick is < 21 or > 22; sent++)
+            {
+                motion.Push(sent, new ProxyState { Location = True(sent), Velocity = new FVector(sent <= 20 ? 300 : 0, 0, 0) });
+            }
+
+            long time = tick * NetTimeline.Fraction;
+            motion.Sample(time, 6, out ProxyState state);
+            FVector offset = fade.Next(motion, time, 6, state.Location);
+            Assert.InRange(offset.Size(), 0, CorrectionFade.MaxOffset);
+            if (tick is <= 22 or >= 23 + CorrectionFade.Ticks) Assert.Equal(default, offset);
+            // Ten uu back at once without the fade.
+            FVector shown = state.Location + offset;
+            if (tick >= 23) Assert.InRange(previous.X - shown.X, 0, 5.01f);
+            previous = shown;
+        }
+
+        Assert.Equal(True(40), previous);
     }
 
     [Fact]

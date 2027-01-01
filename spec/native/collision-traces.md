@@ -149,7 +149,12 @@ None: the same on every machine.
 - Game: SingleLineCheck 0x10a1d200 (called with 0x2df by the ledge test 0x10aa4420; the backdrop skip reads the hit
   node's surface: Nodes[Item].iSurf, Surfs[iSurf].PolyFlags, and the mask is built as in rule 3), MultiLineCheck 0x10a1d400;
   AVolume::ShouldTrace 0x10991de0;
-  ActorLineCheck is 0x109b5f60 or 0x109b5e50 (fingerprint tie).
+  the actor phase is 0x10a19aa0, which walks an octree instead of the editor's hash (0x10a18ed0 per node for a box:
+  bBlockNonZeroExtentTraces, not Source or its owners, ShouldTrace at vtable +0xac, then GetPrimitive 0x10990870);
+  APawn::ShouldTrace 0x109afe30 (also in ASPawnAttaque's vtable 0x10bf9ec8).
+- Script Trace (execTrace 0x10a27450): flags 0xBF with bTraceActors, 0x86 without, both with 0x80000, and 0x1000
+  when the script asks for the material. Called on a controller it traces as his pawn. 0x40 (Blocking) is never set:
+  a pawn that collides is hit even when it blocks nobody. Checked 2027-01-01 with Zword.
 
 ## Open questions
 

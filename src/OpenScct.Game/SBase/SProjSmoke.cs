@@ -16,7 +16,7 @@ public partial class SProjSmoke
         base.PostBeginPlay();
         if (!QuickLaunch)
         {
-            PlaySound(SoundLaunch, ESoundSlot.SLOT_None, null, false, K.GrenadeSoundRadius);
+            PlayLaunchSound(null, K.GrenadeSoundRadius);
         }
     }
 

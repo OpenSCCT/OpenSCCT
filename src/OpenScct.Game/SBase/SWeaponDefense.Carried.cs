@@ -10,6 +10,8 @@ public partial class SWeaponDefense
 {
     private float _nextCarriedShot;
     private float _carriedReloadUntil;
+    private float _nextCarriedReload;
+    private bool _ownReloadRuns;
     private int _seenAmmoRevision;
     private bool _hasClientShotClock;
     private float _clientShotOrigin, _serverShotOrigin, _lastClientShotTime, _nextClientShotTime;
@@ -46,11 +48,9 @@ public partial class SWeaponDefense
                 // The owner may believe that it went through.
                 PublishCarriedAmmo();
             }
-            if (_carriedReloadUntil > 0 && XLevel.WorldTimeSeconds >= _carriedReloadUntil)
+            if (_carriedReloadUntil > 0 && OwnerCallGuard.Now(this) >= _carriedReloadUntil)
             {
-                ClipAmmo = System.Math.Min(ClipMaxAmmo, Ammo);
-                _carriedReloadUntil = 0;
-                PublishCarriedAmmo();
+                FinishCarriedReload();
             }
             if (CarriedAmmoRevision == 0 || CarriedClip != ClipAmmo || CarriedAmmo != Ammo || CarriedShot != ShotCounter)
                 PublishCarriedAmmo();
@@ -77,28 +77,74 @@ public partial class SWeaponDefense
     /// A remote owner's reload with their shot count. Shots can get lost (a movement reset drops the calls behind it).
     /// An old count would take them off the new magazine.
     /// </summary>
-    public void ReceiveOwnerReload(int shots)
+    public void ReceiveOwnerReload(int shots, bool cutOff)
     {
         CatchUpShots(shots);
+        if (cutOff)
+        {
+            CancelCarriedReload();
+            return;
+        }
+
         RequestCarriedReload();
+    }
+
+    /// <summary>
+    /// The owner's reload state ended before its clip: he used something, took out a mine or put the gun away. The
+    /// server's reload ends too and loads nothing. Otherwise it would refuse his shots until its end.
+    /// </summary>
+    private void CutOffCarriedReload()
+    {
+        if (!_ownReloadRuns) return;
+        _ownReloadRuns = false;
+        if (Role == ENetRole.ROLE_Authority) CancelCarriedReload();
+        else SendOwnerReload(cutOff: true);
+    }
+
+    private void SendOwnerReload(bool cutOff)
+    {
+        if (OwnerPC is not { } pc) return;
+        CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary"))
+            { Target = this, Int1 = ShotCounter, Bool1 = cutOff });
     }
 
     public void RequestCarriedReload()
     {
         if (Instigator is not SBasePawn pawn) return;
-        if (Role < ENetRole.ROLE_Authority && OwnerPC is { } pc)
-            CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this, Int1 = ShotCounter });
+        if (Role < ENetRole.ROLE_Authority && OwnerPC is not null)
+            SendOwnerReload(cutOff: false);
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
         {
-            // The world's clock, as in TickCarriedAmmo. In a movement command Level.TimeSeconds is the owner's clock.
-            _carriedReloadUntil = XLevel.WorldTimeSeconds + AuthoritativeReloadSeconds();
+            // A clock that keeps real time: the owner goes on reloading while a stalled server drops ticks.
+            _carriedReloadUntil = System.Math.Max(OwnerCallGuard.Now(this), _nextCarriedReload) + AuthoritativeReloadSeconds();
         }
     }
+
+    private void FinishCarriedReload()
+    {
+        // A reload that a shot ended early still takes its full time, or every reload could be shorter.
+        _nextCarriedReload = _carriedReloadUntil;
+        _carriedReloadUntil = 0;
+        ClipAmmo = System.Math.Min(ClipMaxAmmo, Ammo);
+        PublishCarriedAmmo();
+    }
+
+    /// <summary>
+    /// The owner's reload can end a few ticks before the server's: commands run before the world step, and jitter moves
+    /// them. Their first shot then finishes the server's reload.
+    /// </summary>
+    private bool ReloadAllowsShot()
+    {
+        if (_carriedReloadUntil <= 0) return true;
+        if (_carriedReloadUntil - OwnerCallGuard.Now(this) > K.OwnerReloadLead) return OwnerCallGuard.Refuse(this, OwnerCheck.ShotReload);
+        FinishCarriedReload();
+        return true;
+    }
+
     private bool AcceptCarriedShot()
     {
         if (Instigator is not SBasePawn pawn) return false;
-        bool accept = CanUseOwnedWeapon(pawn) && ClipAmmo > 0 && Ammo > 0 &&
-            _carriedReloadUntil <= 0 && AcceptShotClock();
+        bool accept = CanUseOwnedWeapon(pawn) && ReloadAllowsShot() && ClipAmmo > 0 && Ammo > 0 && AcceptShotClock();
         if (accept)
         {
             if (OwnerPC is { IsRemotePlayer: true } && !Modes.PracticeRules.ResourcesInfinite(this)) { ClipAmmo--; Ammo--; }

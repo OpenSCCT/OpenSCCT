@@ -39,6 +39,28 @@ public sealed class FxParticleTests
         Assert.True(e.AllParticlesDead);
     }
 
+    [Theory]
+    [InlineData(true, 5)]
+    [InlineData(false, 0)]
+    public void A_particle_that_respawns_at_its_last_hit_starts_the_other_emitters_particles(bool respawns, int sparks)
+    {
+        // The firework of PanaD: the rocket's only hit bursts into sparks. One that does not respawn just dies.
+        ParticleParams rocket = Sprite("""{"MaxParticles": 1, "AutomaticInitialSpawning": false, "InitialParticlesPerSecond": 100, "RespawnDeadParticles": RESPAWN, "UseCollision": true, "UseMaxCollisions": true, "MaxCollisions": {"Min": 1, "Max": 1}, "SpawnFromOtherEmitter": 1, "SpawnAmount": 5, "StartSizeRange": {"X": {"Min": 1, "Max": 1}, "Y": {"Min": 1, "Max": 1}, "Z": {"Min": 1, "Max": 1}}, "StartVelocityRange": {"Z": {"Min": 100, "Max": 100}}, "LifetimeRange": {"Min": 10, "Max": 10}}""".Replace("RESPAWN", respawns ? "true" : "false", System.StringComparison.Ordinal));
+        ParticleParams spark = Sprite("""{"MaxParticles": 20, "AutomaticInitialSpawning": false, "RespawnDeadParticles": false, "LifetimeRange": {"Min": 10, "Max": 10}}""");
+        var sim = new ParticleSystemSim([rocket, spark], new ParticleSystemParams(false, false, default, default), 1)
+        {
+            Trace = (FVector start, FVector end, out FVector hit, out FVector normal) =>
+            {
+                (hit, normal) = (new FVector(0f, 0f, 50f), new FVector(0f, 0f, -1f));
+                return start.Z >= 50f;
+            },
+        };
+        for (int i = 0; i < 45; i++) sim.Step(1f / 60f, default, default, default);
+
+        Assert.Equal(sparks, sim.Emitters[1].Alive);
+        if (respawns) Assert.InRange(sim.Emitters[1].Particles[0].Location.Z, 48.9f, 49.1f);
+    }
+
     [Fact]
     public void A_checkpoint_rebuilds_an_active_cloud_at_its_existing_age()
     {

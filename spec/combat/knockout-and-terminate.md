@@ -241,7 +241,10 @@ Fields:
     (`|(myZ - myCH) - (targetZ - targetCH)| < 10`):
     - P = target feet; standing spot S = P - 110 * vector(target Rotation);
     - box trace (extent 35, 35, 80) from my location raised so its centre is 95 uu above my feet, to S + (0,0,95),
-      must hit nothing;
+      must hit nothing. It is the script's `Trace` with bTraceActors true, so pawns count, and the lying spy is one of
+      them: action 320 leaves him colliding and only takes his blocking away, which this trace does not ask about. A
+      merc at the spy's front therefore cannot finish him: the box meets the body on its way to S. From behind and from
+      the side it passes (the line to S has to clear the body's axis by the spy's radius plus 35);
     - then S.Z += my CollisionHeight; `vVandammePos = S`; `vWallJumpDir = vector(target Rotation)`; action
       SA_FAST_REPOS_SANS_RECAL (328); `m_PawnToTerminate = target`; local `GotoState('s_TerminatePawn_ReposBegin')`;
       `AskServerToTerminatePawn(target)`.
@@ -252,7 +255,8 @@ Fields:
     SA_WALK_ST_2H and `ChangeState('s_PlayerWalkingSt2H')`), or do that directly for a local merc.
 38. `s_TerminatePawn_ReposBegin`: owner 2.0 s timeout back to `s_PlayerWalkingSt2H` (SA_WALK_ST_2H; the spy is not
     touched: he is still in `s_LyingOnGround` and keeps his lying timer); `bCanBeGrabbed = true`. The pawn
-    walks to S with PHYS_Repositionnal (native); when it arrives the native `TopSynchro` event on the server calls
+    walks to S with PHYS_Repositionnal (native), in a straight line that the non-blocking body cannot stop; when it
+    arrives the native `TopSynchro` event on the server calls
     `MirrorStateForRepos('s_TerminatePawn', Location, Rotation.Yaw)` (the owner is moved to the server position).
 39. `s_TerminatePawn.BeginState`: action SA_TERMINATEPAWN_BEGIN (317; the native case plays the merc clip 'AtakDnMmBg2'
     and the victim clip 'AtkdDnMmBg0'); `bCanBeGrabbed = true`; server: if the victim is alive, victim

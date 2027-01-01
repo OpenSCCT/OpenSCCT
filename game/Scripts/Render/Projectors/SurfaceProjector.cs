@@ -50,7 +50,21 @@ internal static class SurfaceProjector
     }
     private static Action? s_refresh;
     private static Action? s_unbind;
+    private static ulong s_refreshedFrame = ulong.MaxValue;
     internal static void RefreshFallback() => s_refresh?.Invoke();
+
+    /// <summary>
+    /// The refresh before a frame is drawn. Both FramePreDraw and the Fast renderer, which reads the result in its own
+    /// handler, ask for it. The first one does the work.
+    /// </summary>
+    internal static void RefreshForFrame()
+    {
+        ulong frame = Engine.GetProcessFrames();
+        if (frame == s_refreshedFrame) return;
+        s_refreshedFrame = frame;
+        RefreshFallback();
+    }
+
     private static Vector3 s_origin, s_x, s_y, s_z;
     private static float s_width, s_height, s_apex, s_range, s_texel;
     private static readonly List<Rect2> s_ink = [];
@@ -313,14 +327,14 @@ internal static class SurfaceProjector
         }
         tree.NodeAdded += Added; tree.NodeRemoved += Removed;
         s_refresh = Refresh;
-        RenderingServer.FramePreDraw += Refresh;
+        RenderingServer.FramePreDraw += RefreshForFrame;
         bool disposed = false;
         void Unbind()
         {
             if (disposed) return;
             disposed = true;
             moving.Dispose(); tree.NodeAdded -= Added; tree.NodeRemoved -= Removed;
-            RenderingServer.FramePreDraw -= Refresh; root.TreeExiting -= Unbind;
+            RenderingServer.FramePreDraw -= RefreshForFrame; root.TreeExiting -= Unbind;
             if (s_refresh == Refresh) s_refresh = null;
             if (s_unbind == Unbind) s_unbind = null;
         }

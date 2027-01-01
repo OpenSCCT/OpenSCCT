@@ -156,7 +156,14 @@ The modern gameplay registry opts all `SProjGrenade` subclasses into
 network layer uses a normal channel: reliable opening, property updates, and reliable destruction.
 The original disposable opening could disappear entirely under packet loss/reordering, making a
 damaging grenade invisible to a player. Cosmetic temporaries retain the one-shot behavior described
-above. This delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
+above. The thrower's own client shows a stand-in from the moment of the throw (`SProjGrenade.StandIn.cs`). It bounces
+off the world, touches no actor and never explodes. The server's grenade flies unseen behind it, and the stand-in goes
+when that grenade goes, when the server answers `ThrowRefused` or after 1.5 s without a grenade. A bounce off a player
+or a mover makes the server send `Location` and `Velocity` for 0.25 s (`bUpdateSimulatedPosition`). When the unseen
+grenade is more than 10 uu off the path the stand-in took, the stand-in moves over to it: in 0.1 s when it is within
+150 uu, at once otherwise (`SProjGrenade.Path.cs`). The launch sound is a `PlayOwnedSound`: the thrower's
+machine plays it and everyone else gets it from the server. A client's copy of the grenade is silent, because the
+server's call comes before the grenade and the sound router cannot pair the two. The delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
 Loss tests cover an opening dropped during an outage, a dropped destruction, and a projectile that
 expires before its opening arrives; recovery creates at most one copy and leaves no surviving ghost.
 
@@ -318,8 +325,12 @@ that runs a little fast never runs dry) and holds at most 12 ticks above the lat
 
 **Control calls ride along twice** (`NetConnection.RepeatReliable`). A command waits for the reliable calls before it, so a
 lost call used to hold all input for a round trip. Unacknowledged reliable bunches of the controller's channel of
-up to 64 bytes go out again in each of the next two packets (96 bytes a packet at most) under the same channel
-sequence. The receiver already drops duplicates by it, so the wire format is unchanged.
+up to 128 bytes go out again in each of the next two packets (256 bytes a packet at most) under the same channel
+sequence. The receiver already drops duplicates by it, so the wire format is unchanged. An idle player otherwise sends
+every third tick. While copies go out, their commands go out every tick too, since a call waits for the command it came with.
+The server does the same for its calls to a player (`RepeatReliableForPlayer`): first the calls of their own controller,
+then those of pawns within 1,500 uu. It does so only with budget left. Under steady rifle fire the copies cost the
+victim 0.9 KB/s and the shooter 0.3 KB/s (`ServerCallRepeatTests`).
 
 **What the server takes on the owner's word** (`MoveTrust`, OpenSCCT deviation). A big move may put the server's pawn at the
 reported place because its actions explain a small difference. The original takes any place within 100 uu each time.
@@ -486,13 +497,16 @@ another string. The server relays late sounds/effects again after input callback
 so actions emitted in those callbacks are not cleared before their relay sees them.
 
 `PresentationClock` varies delay with observed lateness and changes playback speed rather than rewinding displayed
-time. The supported range is two to six simulation ticks (33–100 ms); current 30 Hz pawn snapshots use a four-tick
-minimum, and Stock's 20 Hz preset uses six. Movement and channel phase sample the same displayed server time.
+time. The supported range is two to ten simulation ticks (33–167 ms); current 30 Hz pawn snapshots use a four-tick
+minimum, and Stock's 20 Hz preset uses six. Lateness is the spread between the earliest and the latest packets of the
+last 120, without the outer twentieth at either end. A steady link therefore stays at the minimum. The delay changes by
+one tick in eight. When late data corrects a guessed place, the difference fades out over six ticks (`CorrectionFade`).
+It is 6 uu at most, half the radius of a chest, because the server tests shots against the true place. Movement and channel phase sample the same displayed server time.
 Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. Displayed time stops there
 as well. It does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
 gameplay notifies, damage or interactions run during presentation. Rewind uses the actual displayed time and is
-cleared by pawn lifetime resets and teleports; the default ceiling is now 200 ms. The rendered client reports its
+cleared by pawn lifetime resets and teleports; the default ceiling is 300 ms. The rendered client reports its
 frame interpolation fraction, so a shot uses the last displayed frame's time even if simulation catches up through
 several ticks before the next draw. Headless clients use the current presentation simulation time.
 
@@ -571,7 +585,7 @@ learned presentation delay, about 3 ticks either side, more under jitter, loss a
 Rewind validation and its ceiling use the host's world tick even when a shot is dispatched inside a movement
 command. That command's input tick belongs to the joining client and cannot be compared with server snapshot times.
 Shots of the host's own authority-side code and bots on the server have no view time and see the live pose.
-The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; up to 100 ms of presentation delay come on top), changed at run
+The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 300 for the network's part, range 0 to 500; the presentation delay comes on top, 100 ms or up to 167 ms on a link with jitter; what lies above 200 also needs a measured round trip that long), changed at run
 time through `ServerHost.LagCompensation` (`Enabled`, `CeilingMs`, `Command`); online sessions keep it across rounds
 (`OnlineServerSettings`, console and chat commands: docs/ONLINE.md "Lag compensation").
 Offline listen matches accept the same `!lagcomp` commands in match chat. `!lagcomp` reports the current setting,
@@ -615,9 +629,21 @@ pawn's identity captured when queued. The server discards requests from an earli
 targetless self-damage and dying-velocity calls, before dispatch or lag compensation. A missing/deleted
 reference cannot stand in for an unpossessed sender. Pending outgoing calls also expire on possession change.
 
-The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
+The owner's reload can end a few ticks before the server's. A shot that comes up to 6 ticks early finishes the
+server's reload and counts. The next reload then starts from the full time, so nothing is saved up. An earlier shot is
+refused and counted (`CombatShotReload`). When something cuts the owner's reload off, his machine says so with the
+same call (`ReloadCarriedPrimary`, `Bool1`) and the server drops its reload without loading anything. The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
 uses the authored shell notify and frame-39 skip, matching the owner's shortened animation; it does not
 replay the owner's reload sound or action merely to update server ammunition.
+
+A panel hack counts when the server's own timer ends (`SwitchHackRules.UseTimer`). The owner then hears of it, and the
+answer finds no session and does nothing. In the original it counts with that answer, a round trip later.
+
+The walk to a panel, hold switch or terminal starts on the owner's machine when Use is released
+(`SPlayerController.UseWalk.cs`). The server's order for the same walk only confirms it. It keeps the old acknowledgement
+time, so the states the owner has asked for since then stay valid. A walking state as the answer is a refusal: the owner
+stands where they are and a drawn gun comes back out. Without any answer the walk ends after 2 s. Progress, alarms and
+success still come from the server.
 
 `NetDriver.ProcessRemoteFunction(actor, name, args)` is `AActor::ProcessRemoteFunction`: static, standalone
 and dying actors run locally; a non-simulated, non-native call on a proxy is swallowed; a net function whose
@@ -794,6 +820,35 @@ moves stopped for 0.1 s falls on for the elapsed time and that time counts as pr
 Sequenced movement disables new commands for corpses. Their authority and autonomous owner therefore run physics
 once per world tick, including a fatal blast's airborne phase. Applying the legacy 0.1 s falling catch-up here would
 make the remote body freeze between large position updates even though its animation phase advances normally.
+
+## Moves two players share
+
+Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a range, an angle or an amount of damage.
+
+- When a pawn is destroyed, every pawn linked to it loses the link (`SBasePawn.CleanupDestroyedReferences`). The grab
+  states end on a missing partner. A spy whose merc leaves during the catch gives up after `K.GrabPartnerGoneTime`.
+- The server answers a release it cannot take yet (`GrabReleaseRefused`). The spy's machine asks again until the grab is
+  over. A new grab and a respawn start without a release under way.
+- A pull-up from a ledge that the server refuses for want of room (`ClientStopRM`) puts the owner back on the hang.
+- When the holding spy is shot dead, the server frees the merc in the same tick. Only a pair that has to step aside first
+  still waits for the spy's machine.
+- Every refused pull from a ledge is answered with `SE_GrabFromLedgePb`. The spy is back on the hang after one round trip.
+- The owner of an elbow strikes at once (`PredictElbow`). Damage and knock-back stay with the server. Its order into
+  `s_ElbowShooting` is then only a confirmation. A refused strike (`ElbowRefused`) turns into a miss, which uses the
+  same clip, and costs no cooldown.
+- The server looks every half second whether the climber a co-op helper waits for is still there. Without one, or after
+  `MovementK.CoopHelperWaitLimit`, a hanging helper goes back to the hang and a boosting one walks again.
+
+Presses made slightly early are kept by the machine that holds the keys (`SPlayerController.EarlyPresses.cs`). This is a
+departure from the original, which drops them:
+
+- A grab press that did nothing tries the grab again for 0.15 s while the spy closes in, walking or on a ledge. It never
+  turns into an elbow, a switch or a menu entry. A jump cancels it.
+- One press made while a catch clip plays acts when the clip ends: jump or drop on a ledge, drop on a pipe, neck break
+  or knock-out on a merc. The last press counts. Use breaks the neck only when pressed within 0.25 s of the hold, so a
+  double tap of the grab key does not kill.
+- `PlayerMove` reads these presses and is never replayed, so a correction cannot repeat one. The server gets the same
+  calls as for a press in time and checks them the same way. Ranges, angles and damage are unchanged.
 
 ## Traversal over the network
 

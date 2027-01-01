@@ -690,6 +690,7 @@ public partial class SWeaponDefense
         if (ClipAmmo < ClipMaxAmmo && Ammo - ClipAmmo > 0)
         {
             RequestCarriedReload();
+            _ownReloadRuns = true;
             GotoState(CNAME_s_Reloading);
             return true;
         }

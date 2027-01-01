@@ -20,7 +20,7 @@ public static class TerminalHackRules
     {
         if (pc.Pawn is SPawnAttaque { Health: > 0 })
         {
-            ObjectiveNatives.MirrorState(pc, K.s_Computer_GoTo);
+            pc.MirrorPredictedState(K.s_Computer_GoTo);
         }
     }
 

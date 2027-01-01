@@ -72,6 +72,41 @@ public sealed class ViewTimeTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OnlyALinkWithJitterMayShowPlayersLater()
+    {
+        var (judge, link, guards, call) = Rig(150);
+        Assert.Equal(Ceiling, LagCompensation.Install(new World(5).Level).CeilingFor(judge.Delay, 9 * F));
+        // Round trips that change by 25 ms: the client's buffer grows to its longest, a tick in eight.
+        for (int i = 0; i < 100; i++) link.AddRttSample((i & 1) == 0 ? 137_000 : 162_000, Micros(100 + i));
+        long longest = 9 * F + PresentationClock.MaxDelayTicks * F;
+        for (int i = 0; i < 200; i++)
+        {
+            long age = Math.Min(longest, (13 + i / 8) * F);
+            Assert.Equal(age, call(1101 + i, age));
+        }
+
+        Assert.Equal("", guards.Describe());
+        Assert.InRange(judge.Delay, 9 * F, (ViewTimeJudge.MaxDelayTicks + ViewTimeJudge.JitterDelayTicks) * F);
+        Assert.Equal(Ceiling + 4 * F, LagCompensation.Install(new World(6).Level).CeilingFor(10 * F, 9 * F));
+    }
+
+    [Theory]
+    [InlineData(50, 12)]
+    [InlineData(150, 12)]
+    [InlineData(300, 18)]
+    public void OnlyALongRoundTripGetsTheHigherCeiling(int rttMs, int networkTicks)
+    {
+        var (judge, link, _, _) = Rig(rttMs);
+        LagCompensation lag = LagCompensation.Install(new World(7).Level);
+        long ceiling = lag.CeilingFor(judge.Delay, ViewTimeJudge.RoundTrip(link));
+        Assert.Equal((networkTicks + LagCompensation.PresentationTicks) * F, ceiling);
+
+        // The longest delay on top stays under half a second and inside the recorded history.
+        long longest = lag.CeilingFor(long.MaxValue, long.MaxValue);
+        Assert.InRange(longest, ceiling, 30 * F);
+    }
+
+    [Fact]
     public void AResentCallAndACallAfterAStallKeepTheirViewTime()
     {
         var (_, link, guards, call) = Rig(150);
@@ -173,10 +208,12 @@ public sealed class ViewTimeTests(ITestOutputHelper output)
     [InlineData("A")]
     [InlineData("C")]
     [InlineData("300")]
+    [InlineData("300 steady")]
     public void AMovingMapDoorStandsAtTheShotWhereTheClientShowedIt(string profile)
     {
         Assert.SkipWhen(WalkerRig.Maps.FindFolder("AquaE") is null, "Map is not converted.");
-        using var run = new PlacedPlayer("AquaE", PlaySide.Merc, SimLinkProfile.Get(profile));
+        using var run = new PlacedPlayer("AquaE", PlaySide.Merc,
+            profile == "300 steady" ? new SimLinkProfile(profile, 300, 0, 0f) : SimLinkProfile.Get(profile));
         Mover door = run.Session.Host.Map.MapActors.OfType<Mover>().Single(m => m.Tag == "Porte04");
         Mover copy = run.Session.Client.Map!.MapActors.OfType<Mover>().Single(m => m.Tag == "Porte04");
         SPresenceTrigger detector = run.Session.Host.Map.MapActors.OfType<SPresenceTrigger>().First(t => t.Event == "SMPorte04");
@@ -196,7 +233,7 @@ public sealed class ViewTimeTests(ITestOutputHelper output)
         output.WriteLine($"last rewind {lag.LastRewindMs}, over the ceiling {lag.CeilingShots}, {run.Session.Host.World.Level.GetService<NetCombatBridge>()!.Guards.Describe()}");
         output.WriteLine($"shown {(shown - closed).Size()}, traced {(zones.Seen.Value - closed).Size()}, live {(zones.Live - closed).Size()}");
         Assert.True((zones.Seen.Value - shown).Size() < (zones.Live - shown).Size());
-        // Behind a bad link the call can come later than the ceiling allows. Nearer than live is all it gets then.
-        if (lag.CeilingShots == 0) Assert.InRange((zones.Seen.Value - shown).Size(), 0, 12);
+        // When the door's own packets are lost, the client shows it later than the server can know. Nearer than live is all it gets then.
+        if (profile != "300") Assert.InRange((zones.Seen.Value - shown).Size(), 0, 12);
     }
 }

@@ -43,6 +43,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:GrabLedge.PlayerMove", Spec = "spec/movement/ledge.md#grabledge-simulated")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
         {
+            self.ListenForClimbPress();
             self.LimitedViewByCamera(DeltaTime, 0, 0);
             if (self.Pawn is { } pawn)
             {

@@ -28,6 +28,10 @@ public partial class SProjGrenade
         float pitch = K.SpinPitchBase + K.SpinPitchRandom * FRand();
         fVitesseRotationYaw = yaw;
         fVitesseRotationPitch = pitch;
+        if (Role < ENetRole.ROLE_Authority)
+        {
+            ArriveOnClient();
+        }
     }
 
     [UcNative("ASProjGrenade::Tick", Exe = 0x10ab8990)]
@@ -40,6 +44,7 @@ public partial class SProjGrenade
             return;
         }
 
+        TickPath(DeltaSeconds);
         FRotator rotation = Rotation;
         if (ProjectileSpeed > K.GrenadeRestSpeed)
         {
@@ -123,7 +128,7 @@ public partial class SProjGrenade
         }
         else
         {
-            Destroy();
+            EndCopy();
         }
 
         return true;
@@ -182,12 +187,13 @@ public partial class SProjGrenade
             }
         }
 
+        SendDeflection(Wall);
         bAlreadyRebounded = true;
         float vn = (Velocity | HitNormal);
         Velocity = (Velocity - (HitNormal * (2f * vn))) * WallReboundFactor;
         float speed = Velocity.Size();
         ProjectileSpeed = speed;
-        if (speed > K.GrenadeRestSpeed && Level.NetMode != ENetMode.NM_DedicatedServer)
+        if (speed > K.GrenadeRestSpeed && Level.NetMode != ENetMode.NM_DedicatedServer && BounceIsHeard)
         {
             PlaySound(SoundImpact, ESoundSlot.SLOT_None, null, false, K.GrenadeSoundRadius);
         }
@@ -227,7 +233,7 @@ public partial class SProjGrenade
         }
         else
         {
-            Destroy();
+            EndCopy();
         }
     }
 

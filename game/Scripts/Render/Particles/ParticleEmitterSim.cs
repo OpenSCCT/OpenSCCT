@@ -665,6 +665,7 @@ public sealed class ParticleEmitterSim
         }
 
         FVector at = hit - extent;
+        FVector rest = at + (normal * ParticleK.BouncePushOut);
         if (p.UseMaxCollisions && q.HitCount + 1 >= (int)MathF.Round(p.MaxCollisions.Pick(ref _rng)))
         {
             if (!Respawns || _killPending)
@@ -675,6 +676,7 @@ public sealed class ParticleEmitterSim
             }
 
             SpawnParticle(slot, dt * 0.5f, 0, 0, default);
+            SpawnIntoSibling(q.Velocity, rest, dt);
             return false;
         }
 
@@ -686,28 +688,35 @@ public sealed class ParticleEmitterSim
             q.SpinsPerSecond *= p.RotationDampingFactorRange.Pick(ref _rng);
         }
 
-        FVector rest = at + (normal * ParticleK.BouncePushOut);
         q.Location = rest;
         q.OldLocation = rest;
         q.HitCount++;
         bounced = true;
-        if (Sibling(p.SpawnFromOtherEmitter) is { } other && dt != 0f && p.SpawnAmount > 0 && other.MaxActiveParticles > 0)
-        {
-            for (int k = 0; k < p.SpawnAmount; k++)
-            {
-                other._owner = _owner;
-                other.SpawnParticle(other._particleIndex, dt, 0, SpawnNoGlobalOffset | SpawnNoOwnerLocation, rest);
-                if (p.UseSpawnedVelocityScale)
-                {
-                    other._particles[other._particleIndex].Velocity += q.Velocity * p.SpawnedVelocityScaleRange.Pick(ref _rng);
-                }
+        SpawnIntoSibling(q.Velocity, rest, dt);
+        return true;
+    }
 
-                other.ActiveParticles = Math.Max(other.ActiveParticles, other._particleIndex + 1);
-                other._particleIndex = (other._particleIndex + 1) % other.MaxActiveParticles;
-            }
+    /// <summary>SpawnFromOtherEmitter: a hit starts particles of another sub-emitter where it happened (rule 10).</summary>
+    private void SpawnIntoSibling(FVector velocity, FVector at, float dt)
+    {
+        ParticleParams p = Params;
+        if (Sibling(p.SpawnFromOtherEmitter) is not { } other || dt == 0f || other.MaxActiveParticles <= 0)
+        {
+            return;
         }
 
-        return true;
+        other._owner = _owner;
+        for (int k = 0; k < p.SpawnAmount; k++)
+        {
+            other.SpawnParticle(other._particleIndex, dt, 0, SpawnNoGlobalOffset | SpawnNoOwnerLocation, at);
+            if (p.UseSpawnedVelocityScale)
+            {
+                other._particles[other._particleIndex].Velocity += velocity * p.SpawnedVelocityScaleRange.Pick(ref _rng);
+            }
+
+            other.ActiveParticles = Math.Max(other.ActiveParticles, other._particleIndex + 1);
+            other._particleIndex = (other._particleIndex + 1) % other.MaxActiveParticles;
+        }
     }
 
     /// <summary>Rules 11 to 14: the size, velocity and revolution multipliers and the colour for the particle's age.</summary>

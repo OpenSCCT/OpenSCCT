@@ -27,7 +27,12 @@ public partial class SPlayerController
         float now = XLevel.WorldTimeSeconds;
         if (now - MirrorStateAcknowledgementTime > K.MirrorStateAckRefresh)
             MirrorStateAcknowledgementTime = now;
-        _lastSentMirrorStateTime = System.MathF.Max(now, System.MathF.BitIncrement(_lastSentMirrorStateTime));
+        return NextStateOrderTime();
+    }
+
+    private float NextStateOrderTime()
+    {
+        _lastSentMirrorStateTime = System.MathF.Max(XLevel.WorldTimeSeconds, System.MathF.BitIncrement(_lastSentMirrorStateTime));
         return _lastSentMirrorStateTime;
     }
 
@@ -257,7 +262,10 @@ public partial class SPlayerController
             return;
         }
 
-        GotoState(nomdustate, nomduLabel, bDontSaveCurrentState);
+        if (!TakeUseWalkAnswer(nomdustate) && !TakeElbowConfirmation(nomdustate))
+        {
+            GotoState(nomdustate, nomduLabel, bDontSaveCurrentState);
+        }
     }
 
     public void eventChangeState(Name nomdustate, Name nomduLabel = default, bool bDontSaveCurrentState = false)
@@ -283,6 +291,11 @@ public partial class SPlayerController
             return;
         }
 
+        AskServerToFollow(nomdustate, nomduLabel, bDontSaveCurrentState);
+    }
+
+    private void AskServerToFollow(Name nomdustate, Name nomduLabel, bool bDontSaveCurrentState)
+    {
         GameFlowServices.Host(this).ServerCall(this, new GameCall("PCChangeServerState")
         {
             Float1 = MirrorStateAcknowledgementTime,

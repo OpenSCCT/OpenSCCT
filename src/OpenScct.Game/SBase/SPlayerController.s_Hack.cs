@@ -138,6 +138,7 @@ public partial class SPlayerController
 
             self.WorkFromHereWhenBlocked();
             self.SendMove(DeltaTime, FVector.Zero);
+            self.CheckUseWalkTimeout();
         }
 
         [Uc("SBase.SPlayerController.s_Hack_GoTo.CanActivateLaser", Sha1 = "8567be1d106d88e612e9866eb7503ad103460bfb")]

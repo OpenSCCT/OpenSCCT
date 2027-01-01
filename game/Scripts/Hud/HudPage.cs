@@ -333,6 +333,8 @@ public abstract class HudPage
 
         string text = s.CounterText.Length > 0 ? s.CounterText : s.ObjectivesLeft.ToString(CultureInfo.InvariantCulture);
         SetText(shown, "Objectif", text);
+        // Kills have no objective, and "12/100" needs the icon's room.
+        if (story is not null) story.Widget("Ico").Hidden = s.CounterMode == HudCounterMode.Kills ? true : null;
         if (shown is not null && Changed(deathMatch ? "objectives-dm" : "objectives", text))
         {
             shown.Restart();

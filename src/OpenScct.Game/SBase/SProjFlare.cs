@@ -17,7 +17,7 @@ public partial class SProjFlare
     protected override void PostBeginPlay()
     {
         base.PostBeginPlay();
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, 1f, false, K.FlareLaunchSoundRadius);
+        PlayLaunchSound(1f, K.FlareLaunchSoundRadius);
         if (Level.NetMode != ENetMode.NM_DedicatedServer)
         {
             CourseEmitter = Spawn<SFlareCourseEmitter>(this);
@@ -76,6 +76,7 @@ public partial class SProjFlare
         FVector v = Velocity.MirrorByVector(normal) * ActorReboundFactor;
         Velocity = new FVector(0f, 0f, v.Z);
         ProjectileSpeed = Velocity.Size();
+        SendDeflection(Other);
     }
 
     /// <summary>
@@ -94,8 +95,34 @@ public partial class SProjFlare
             PlaySound(SoundExplode, ESoundSlot.SLOT_Misc, 1f, false, K.FlareExplodeSoundRadius, null, true);
         }
 
-        Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
+        if (!IsStandIn)
+        {
+            Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
+        }
+
         CourseEmitter?.Destroy();
-        Destroy();
+        EndCopy();
+    }
+
+    private protected override void Hide()
+    {
+        CourseEmitter?.Destroy();
+        base.Hide();
+    }
+
+    private protected override void Show()
+    {
+        if (CourseEmitter is null or { bDeleteMe: true })
+        {
+            CourseEmitter = Spawn<SFlareCourseEmitter>(this);
+        }
+
+        base.Show();
+    }
+
+    protected override void Destroyed()
+    {
+        CourseEmitter?.Destroy();
+        base.Destroyed();
     }
 }
