@@ -166,6 +166,24 @@ public sealed class DownloaderTests
         Assert.Equal(Data, await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task APageWithoutALengthLeavesThePartialAlone()
+    {
+        using var dir = new TempDir();
+        string target = dir.Combine("game.zip");
+        await File.WriteAllBytesAsync(ResumableDownloader.PartialPath(target), Data[..100_000], TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(ResumableDownloader.IdentityPath(target), JsonSerializer.Serialize(Id), TestContext.Current.CancellationToken);
+        using var portal = new HttpClient(new FakeHandler(_ => new HttpResponseMessage { Content = new StreamContent(new UnknownLength("<html>Sign in</html>"u8.ToArray())) }));
+        await Assert.ThrowsAsync<IOException>(() => Fast(portal).DownloadAsync(Get, target, Id, null, TestContext.Current.CancellationToken));
+        Assert.Equal(Data[..100_000], await File.ReadAllBytesAsync(ResumableDownloader.PartialPath(target), TestContext.Current.CancellationToken));
+
+        // A server that cannot resume and names no length still delivers.
+        using var whole = new HttpClient(new FakeHandler(_ => new HttpResponseMessage { Content = new StreamContent(new UnknownLength(Data)) }));
+        await Fast(whole).DownloadAsync(Get, target, Id, null, TestContext.Current.CancellationToken);
+        Assert.Equal(Data, await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
+        Assert.Single(Directory.GetFiles(dir.Path));
+    }
+
     private sealed class UnknownLength(byte[] data) : MemoryStream(data)
     {
         public override bool CanSeek => false;

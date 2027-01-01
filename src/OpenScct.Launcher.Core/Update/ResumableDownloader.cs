@@ -248,14 +248,16 @@ public sealed class ResumableDownloader
             return false;
         }
 
+        // The whole file, or something else that does not say how long it is. That goes into a file of its own until it is known.
+        bool aside = !rest && have > 0 && size > 0 && offered is null;
+        string target = aside ? partial + ".whole" : partial;
         if (!rest)
         {
-            // The server sent the whole file: start over.
             have = 0;
         }
 
         long total = size > 0 ? size : have + (response.Content.Headers.ContentLength ?? 0);
-        await using (FileStream file = new(partial, rest ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
+        await using (FileStream file = new(target, rest ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
         await using (Stream body = await response.Content.ReadAsStreamAsync(idle.Token).ConfigureAwait(false))
         {
             byte[] buffer = new byte[1 << 16];
@@ -290,10 +292,15 @@ public sealed class ResumableDownloader
             if (!rest && offered is null)
             {
                 // It ended properly at another size and never said which: not this asset.
-                DeleteIfExists(partial);
+                DeleteIfExists(target);
             }
 
             throw new IOException($"Download stopped at {have} of {size} bytes.");
+        }
+
+        if (aside)
+        {
+            File.Move(target, partial, overwrite: true);
         }
 
         progress?.Report(new DownloadProgress(have, total, _rate.BytesPerSecond));

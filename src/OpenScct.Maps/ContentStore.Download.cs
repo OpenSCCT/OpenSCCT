@@ -166,14 +166,17 @@ public sealed partial class ContentStore
         }
 
         response.EnsureSuccessStatusCode();
-        if (length > 0 && !(response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == length))
-        {
-            // The server sent the whole archive.
-            output.SetLength(0);
-            length = 0;
-        }
-
-        output.Position = length;
+        bool rest = length > 0 && response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == length;
+        long? offered = rest ? response.Content.Headers.ContentRange?.Length : response.Content.Headers.ContentLength;
+        // Not this archive: what is on the disk stays, and none of this is written.
+        if (offered is { } other && other != download.Size) throw new IOException("The server sent another file. A network sign-in page may have answered.");
+        // The whole archive, or something else that does not say how long it is. That goes into a file of its own until it is known.
+        bool aside = !rest && length > 0 && offered is null;
+        if (!rest && !aside) output.SetLength(0);
+        if (!rest) length = 0;
+        await using FileStream? side = aside ? new FileStream(output.Name + ".whole", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 256 * 1024, FileOptions.Asynchronous | FileOptions.DeleteOnClose) : null;
+        FileStream target = side ?? output;
+        target.Position = length;
         await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         byte[] buffer = new byte[256 * 1024];
         var clock = Stopwatch.StartNew();
@@ -186,8 +189,8 @@ public sealed partial class ContentStore
                 int read = await input.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
                 if (read == 0) break;
                 length += read;
-                if (length > download.Size) throw new InvalidDataException("The download is larger than the map list says.");
-                await output.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
+                if (length > download.Size) throw side is null ? new InvalidDataException("The download is larger than the map list says.") : new IOException("The server sent another file.");
+                await target.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
                 // A report repaints the window: ten a second are enough, where a fast line gave hundreds.
                 if (progress is not null && (clock.ElapsedMilliseconds - reported >= 100 || length == download.Size))
                 {
@@ -198,10 +201,21 @@ public sealed partial class ContentStore
         }
         finally
         {
-            await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            await target.FlushAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        if (length != download.Size) throw new IOException("The download did not complete.");
+        if (length != download.Size)
+        {
+            // It ended properly at another size and never said which, so these bytes are not the archive's.
+            if (!rest && offered is null && side is null) output.SetLength(0);
+            throw new IOException("The download did not complete.");
+        }
+
+        if (side is null) return;
+        output.SetLength(0);
+        side.Position = 0;
+        await side.CopyToAsync(output, cancel).ConfigureAwait(false);
+        await output.FlushAsync(cancel).ConfigureAwait(false);
     }
 
     /// <summary>A failure that may be gone at the next try: not a missing file or a full disk.</summary>
