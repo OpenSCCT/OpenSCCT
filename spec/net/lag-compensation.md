@@ -37,11 +37,11 @@ it is described here in the project's own terms.
    none.
 3. **Rewind window.** When a call arrives, the server compares its age (`now − view time`) with the age this link
    explains: the measured round trip plus the client's presentation delay. It learns that delay from the calls (a
-   running average with weight 1/16, 0 to 9 ticks). The age may differ by 3 ticks plus twice the measured jitter.
+   running average with weight 1/16, 0 to 9 ticks, and up to 4 more by twice the measured jitter). The age may differ by 3 ticks plus twice the measured jitter.
    For 1.5 s after a lost packet it may be one round trip more. After a stall of either machine it may also be more by
    the length of the stall (at most 1 s) and has no lower limit. A view time may not lie more than 3 ticks before the
    last one. A view time outside this window moves to its edge. The call is never refused. No view time means no rewind.
-   When the call runs, the rewind is at most the ceiling plus 6 ticks of presentation delay plus the ticks the call has
+   When the call runs, the rewind is at most the ceiling plus the learned presentation delay (at least 6 ticks, at most 10) plus the ticks the call has
    waited for its movement command (126 ticks in all). `now` is the newest recorded tick. Ceiling 0 rewinds nothing.
 4. **Rewound pills.** During that call every bone trace tests each pawn (other than the shooter) with the pills it had
    at the target time: the recorded tick at or below it, blended with the next tick by the fixed fraction of the target
@@ -71,7 +71,7 @@ it is described here in the project's own terms.
 
 9. **Movers.** The server also records the place and rotation of every mover while it moves. During a rewound bone
    trace each mover stands where the client showed it. A client shows movers without the presentation delay of pawns, so
-   their time is the target time plus the learned delay (at most 6 ticks). A mover that carries the shooter stays live,
+   their time is the target time plus the learned delay (at most 10 ticks). A mover that carries the shooter stays live,
    because his own place is live. All movers are back in place before anything but the trace runs.
 
 ## Constants
@@ -79,9 +79,9 @@ it is described here in the project's own terms.
 | Name | Value | Unit | Provenance | Source |
 |---|---|---|---|---|
 | History length | 128 | ticks | estimated | two seconds at 60 Hz: the ceiling plus a long wait for a movement command |
-| Presentation delay on top of the ceiling | 6 | ticks | estimated | the longest delay of the client's presentation clock |
+| Presentation delay on top of the ceiling | 6 to 10 | ticks | estimated | 10 is the longest delay of the client's presentation clock |
 | View time slack | 3 | ticks | estimated | plus twice the measured jitter |
-| OpenSCCT default ceiling | 200 | ms | estimated | Cap on the network's part. With the presentation delay the total is 300 ms |
+| OpenSCCT default ceiling | 200 | ms | estimated | Cap on the network's part. With the presentation delay the total is 300 ms, and up to 367 ms on a link with jitter |
 | Retained Reloaded reference default ceiling | 120 | ms | decoded | Reloaded.Core 0x103603a4 (initial value) and `!lagcomp reset` 0x10076455 |
 | Largest ceiling | 500 | ms | decoded | Reloaded.Core `!lagcomp <n>` 0x10076435 (below 0 gives 0, above 500 gives 500) |
 | Reloaded's own default switch | on | | decoded | Reloaded.Core 0x103603a8 starts at 1; the rewrite starts with it on too |

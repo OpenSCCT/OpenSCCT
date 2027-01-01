@@ -72,6 +72,25 @@ public sealed class ViewTimeTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OnlyALinkWithJitterMayShowPlayersLater()
+    {
+        var (judge, link, guards, call) = Rig(150);
+        Assert.Equal(Ceiling, LagCompensation.Install(new World(5).Level).CeilingFor(judge.Delay));
+        // Round trips that change by 25 ms: the client's buffer grows to its longest, a tick in eight.
+        for (int i = 0; i < 100; i++) link.AddRttSample((i & 1) == 0 ? 137_000 : 162_000, Micros(100 + i));
+        long longest = 9 * F + PresentationClock.MaxDelayTicks * F;
+        for (int i = 0; i < 200; i++)
+        {
+            long age = Math.Min(longest, (13 + i / 8) * F);
+            Assert.Equal(age, call(1101 + i, age));
+        }
+
+        Assert.Equal("", guards.Describe());
+        Assert.InRange(judge.Delay, 9 * F, (ViewTimeJudge.MaxDelayTicks + ViewTimeJudge.JitterDelayTicks) * F);
+        Assert.Equal(Ceiling + 4 * F, LagCompensation.Install(new World(6).Level).CeilingFor(10 * F));
+    }
+
+    [Fact]
     public void AResentCallAndACallAfterAStallKeepTheirViewTime()
     {
         var (_, link, guards, call) = Rig(150);

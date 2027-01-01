@@ -489,8 +489,11 @@ another string. The server relays late sounds/effects again after input callback
 so actions emitted in those callbacks are not cleared before their relay sees them.
 
 `PresentationClock` varies delay with observed lateness and changes playback speed rather than rewinding displayed
-time. The supported range is two to six simulation ticks (33–100 ms); current 30 Hz pawn snapshots use a four-tick
-minimum, and Stock's 20 Hz preset uses six. Movement and channel phase sample the same displayed server time.
+time. The supported range is two to ten simulation ticks (33–167 ms); current 30 Hz pawn snapshots use a four-tick
+minimum, and Stock's 20 Hz preset uses six. Lateness is the spread between the earliest and the latest packets of the
+last 120, without the outer twentieth at either end. A steady link therefore stays at the minimum. The delay changes by
+one tick in eight. When late data corrects a guessed place, the difference fades out over six ticks (`CorrectionFade`).
+It is 6 uu at most, half the radius of a chest, because the server tests shots against the true place. Movement and channel phase sample the same displayed server time.
 Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. Displayed time stops there
 as well. It does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
@@ -574,7 +577,7 @@ learned presentation delay, about 3 ticks either side, more under jitter, loss a
 Rewind validation and its ceiling use the host's world tick even when a shot is dispatched inside a movement
 command. That command's input tick belongs to the joining client and cannot be compared with server snapshot times.
 Shots of the host's own authority-side code and bots on the server have no view time and see the live pose.
-The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; up to 100 ms of presentation delay come on top), changed at run
+The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; the presentation delay comes on top, 100 ms or up to 167 ms on a link with jitter), changed at run
 time through `ServerHost.LagCompensation` (`Enabled`, `CeilingMs`, `Command`); online sessions keep it across rounds
 (`OnlineServerSettings`, console and chat commands: docs/ONLINE.md "Lag compensation").
 Offline listen matches accept the same `!lagcomp` commands in match chat. `!lagcomp` reports the current setting,

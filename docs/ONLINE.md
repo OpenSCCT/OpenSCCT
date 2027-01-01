@@ -1265,7 +1265,7 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
   AddPinhole), so it would need a custom UPnP SOAP client; a host behind an IPv6 firewall is reached through the
   punch or the relay as before. The host's own addresses sent to the master (players on the same network try them
   first) are its IPv4 ones, then up to two IPv6 ones (global or unique local, stable before temporary; no link-local).
-- Lag compensation is on by default, as in Reloaded (ceiling 200 ms for the network, plus up to 100 ms of presentation delay); real-link behavior needs gameplay validation in addition to automated checks. The map list's playlists (rl:qol.lobbymaps) show variant words as part of the
+- Lag compensation is on by default, as in Reloaded (ceiling 200 ms for the network, plus 100 to 167 ms of presentation delay); real-link behavior needs gameplay validation in addition to automated checks. The map list's playlists (rl:qol.lobbymaps) show variant words as part of the
   name (Reloaded dims them, and has an option to put the word after the name); Reloaded's separate Merc Deathmatch
   playlist choice (`active_map_playlist_mdm`) is one choice here.
 - Bots: the dedicated server's config file has no bot fields yet (the console's `set bots` works); its rotation

@@ -456,7 +456,7 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
     {
         ViewTimeJudge judge = _views.GetValue(connection, static _ => new ViewTimeJudge());
         judge.Hear(connection.LastReceiveTime);
-        long ceiling = _driver.World?.Level.GetService<LagCompensation>()?.CeilingFixed ?? 0;
+        long ceiling = _driver.World?.Level.GetService<LagCompensation>()?.CeilingFor(judge.Delay) ?? 0;
         long judged = judge.Judge(viewTime, now, _driver.Time, (long)(((IOwnerCallWatch)this).Stall * 1_000_000f), ceiling,
             connection.Stats, Guards);
         if (judged != viewTime) Trace?.Add($"view time {viewTime / 256.0} at {now / 256.0} moved to {judged / 256.0}, {Guards[NetGuard.CombatViewTime]} so far, delay {judge.Delay / 256.0}, link {connection.Stats.MinimumRttMicros} {connection.Stats.RttMicros} {connection.Stats.LastRttMicros} {connection.Stats.JitterMicros}");
