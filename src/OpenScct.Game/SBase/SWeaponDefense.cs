@@ -984,5 +984,5 @@ public partial class SWeaponDefense
     [Uc("SBase.SWeaponDefense.LocalMessage", Sha1 = "f2493b837e571ebcffa102a61299a768380d8066")]
     [PortOf("uc:SBase.SWeaponDefense:LocalMessage", Spec = "spec/equipment/merc-rifle.md#network")]
     public void LocalMessage(string Message, float Time, byte prio) =>
-        CombatFx.Notify(OwnerPC ?? (Actor)this, CombatFx.LocalMessage, Time, prio);
+        (OwnerPC?.myHUD as SHud)?.AddReticuleMessage(Message, SvmMath.Trunc(Time), prio);
 }

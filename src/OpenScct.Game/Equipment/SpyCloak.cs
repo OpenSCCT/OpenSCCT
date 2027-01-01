@@ -2,6 +2,7 @@ using System;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
 using OpenScct.Game.SBase;
+using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
@@ -10,6 +11,10 @@ public static class SpyCloak
 {
     public const string LegacyGadgetClass = "SBase.SGadCloak";
     public const int LegacyGadgetOption = 3;
+
+    /// <summary>The original script's own text, which its text files do not hold.</summary>
+    [Provenance(ProvenanceKind.Decoded, "SGadCloak.QuickUse LocalMessage text")]
+    public const string UnavailableMessage = "Camo. Suit unavailable";
 
     public static bool IsLegacyGadget(string? path) =>
         string.Equals(path, LegacyGadgetClass, StringComparison.OrdinalIgnoreCase);
@@ -38,7 +43,7 @@ public static class SpyCloak
     {
         if (active && !CanActivate(spy))
         {
-            CombatFx.Notify(spy.Controller ?? (Actor)spy, CombatFx.LocalMessage, K.CloakMessageTime);
+            GadgetHud.AddMessageToAuxiliaryStack(spy.Controller as SPlayerController, UnavailableMessage, K.CloakMessageTime);
             return;
         }
 
