@@ -76,6 +76,7 @@ public partial class SProjFlare
         FVector v = Velocity.MirrorByVector(normal) * ActorReboundFactor;
         Velocity = new FVector(0f, 0f, v.Z);
         ProjectileSpeed = Velocity.Size();
+        SendDeflection(Other);
     }
 
     /// <summary>
@@ -94,15 +95,29 @@ public partial class SProjFlare
             PlaySound(SoundExplode, ESoundSlot.SLOT_Misc, 1f, false, K.FlareExplodeSoundRadius, null, true);
         }
 
-        Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
+        if (!IsStandIn)
+        {
+            Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
+        }
+
         CourseEmitter?.Destroy();
         EndCopy();
     }
 
-    private protected override void Vanish()
+    private protected override void Hide()
     {
         CourseEmitter?.Destroy();
-        base.Vanish();
+        base.Hide();
+    }
+
+    private protected override void Show()
+    {
+        if (CourseEmitter is null or { bDeleteMe: true })
+        {
+            CourseEmitter = Spawn<SFlareCourseEmitter>(this);
+        }
+
+        base.Show();
     }
 
     protected override void Destroyed()
