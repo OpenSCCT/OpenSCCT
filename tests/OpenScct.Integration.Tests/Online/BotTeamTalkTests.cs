@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenScct.Bots;
@@ -49,16 +50,21 @@ public sealed class BotTeamTalkTests(ITestOutputHelper output)
         Assert.Empty(toHost);
         Assert.Empty(toGuest);
 
-        // The guest lies on the ground and hears nothing. The host listens.
-        SBasePawn down = Assert.IsAssignableFrom<SBasePawn>(host.Players.Single(p => p.PlayerId == guest.Session!.PlayerId).Controller!.Pawn);
-        mercs[1].SBPawn!.Health = 30;
+        // The guest lies on the ground and hears nothing, in whatever body he has by then: the mercs hunt him. The host listens.
+        var down = host.Players.Single(p => p.PlayerId == guest.Session!.PlayerId).Controller!;
+        // A mate or a station heals him sooner or later, and a call just made is not made again: he is hurt until he calls.
         bool heard = rig.RunUntil(() =>
         {
             foreach (SPlayerController bot in mercs)
-                if (bot.SBPawn is { Health: > 0 } pawn) pawn.HitBySpyBullet(0);
-            down.bLyingOnGround = true;
+            {
+                if (bot.SBPawn is not { Health: > 0 } pawn) continue;
+                pawn.Health = Math.Min(pawn.Health, 30);
+                pawn.HitBySpyBullet(0);
+            }
+
+            if (down.Pawn is SBasePawn body) body.bLyingOnGround = true;
             return toHost.Count > 0;
-        }, 15);
+        }, 90);
         foreach (SessionMessage m in toHost) output.WriteLine($"{m.Team} {m.Sender}: {m.Text}");
         Assert.True(heard);
         Assert.All(toHost, m => Assert.True(m is { TeamOnly: true, Team: 1, Hacked: true }));
