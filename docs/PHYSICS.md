@@ -409,8 +409,8 @@ clip's step frames (spec/native/ANSWERS-fidelity.md).
 - **Zone points**: arms `Location + Rotation (offset + PrePivot - Default.PrePivot)`, feet the same with the yaw,
   back feet mirrored in X; the standing-equivalent height is `Location.Z - ZCDecal[ZoneConfig * 4]`.
 - **FindArmsGE**: the nearest GE closer than m_CurrentArmsRadius (on a pipe or a bar the nearest of that kind
-  first); the second: PIPE best with HOH, ZL or LG (last wins), HOH best with ZL or PIPE (first), LG best with PIPE
-  (first), or the same kind connected (last wins). Candidates come in GE list order (ties only can differ from
+  first); the second: PIPE best with HOH, ZL or LG (nearest wins), HOH best with ZL or PIPE (first), LG best with PIPE
+  (first), or the same kind connected (nearest wins). Candidates come in GE list order (ties only can differ from
   the stored k-d tree order). Inactive GEs (ID not 0 and not in GEActivationMask) never take part.
 - **CheckArmsZone**: ZipP from the best GE, then the kind's test: LG (AutoFeetLedge while walking; else
   WaistLedge with standing then crouched room, then Ledge: 24.5 end margin, Velocity.Z above -1270, the -5 / +35

@@ -61,11 +61,13 @@ Nothing when m_CurrentArmsRadius is 0. Candidates from GetGEInBox around the arm
 d_i = Distance(Z) and limit r = m_CurrentArmsRadius:
 1. In PHYS_OnPipe, Best = the nearest PIPE with d < r; in PHYS_OnPipeH, the nearest HOH with d < r.
 2. Otherwise, or when that found nothing, Best = the nearest of any kind with d < r (strictly nearer replaces).
-3. Second, scanning every other candidate in order:
-   - Best is PIPE and the candidate is HOH, ZL or LG with d < r: Second = it (later ones overwrite).
+3. Second, scanning every other candidate in order (game 0x10ac90a0):
+   - Best is PIPE and the candidate is HOH, ZL or LG with d < r: Second = it when strictly nearer than the Second so
+     far.
    - Best is HOH and the candidate is ZL or PIPE with d < r: Second = it, stop.
    - Best is LG and the candidate is PIPE with d < r: Second = it, stop.
-   - Same kind, d < r, and Connected(Best) (or both PIPE): Second = it (later ones overwrite).
+   - Same kind, d < r, and Connected(Best) (or both PIPE): Second = it when strictly nearer than the Second
+     so far.
 
 ### 3. CheckArmsZone()
 

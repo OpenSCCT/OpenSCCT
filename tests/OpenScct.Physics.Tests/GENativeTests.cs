@@ -79,10 +79,16 @@ public sealed class GENativeTests
         Assert.Same(near, best);
         Assert.Same(pipe, second);
 
-        // On a pipe the nearest PIPE comes first; a PIPE best takes the last LG as its second.
+        // On a pipe the nearest PIPE comes first. Its second is the nearest other GE, not the last in the list.
         p.Physics = EPhysics.PHYS_OnPipe;
         Assert.True(s.Driver.FindArmsGE(p, out best, out second));
         Assert.Same(pipe, best);
+        Assert.Same(near, second);
+        Scene turned = GeScene(null, near, far, pipe);
+        TestSBasePawn q = turned.SpawnSpy(V(0f, 0f, 100f), EPhysics.PHYS_OnPipe);
+        q.m_CurrentArmsZone = V(0f, 0f, 60f);
+        q.m_CurrentArmsRadius = 40f;
+        Assert.True(turned.Driver.FindArmsGE(q, out _, out second));
         Assert.Same(near, second);
 
         // No radius, no search; inactive GEs never take part.

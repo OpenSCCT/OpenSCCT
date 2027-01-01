@@ -140,7 +140,7 @@ public sealed partial class PhysicsDriver
     /// <summary>The active GEs closer than <paramref name="radius"/>, in GE list order.</summary>
     [UcNative("ULevel::GetGEInBox", Editor = 0x1111fc00)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 1 (box query, then Distance below the radius)")]
-    [Provenance(ProvenanceKind.Estimated, "Candidates come in GE list order, not the stored k-d tree order: only exact distance ties can differ")]
+    [Provenance(ProvenanceKind.Estimated, "Candidates come in GE list order, not the stored k-d tree order. This decides exact distance ties, and which pipe or cable FindArmsGE takes as Second where the first one found counts")]
     private List<GEHit> SearchGEs(Pawn p, FVector center, float radius)
     {
         SearchGEs(GEs, center, radius, p.Level.GEActivationMask, _geHits);
@@ -160,12 +160,12 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The nearest GE in the current arms zone (on a pipe or a bar that kind comes first) and the second one that
-    /// chains with it. False when nothing is in range.
+    /// The nearest GE in the current arms zone (on a pipe or a bar that kind comes first) and the nearest other one that
+    /// chains with it. For a bar or a ledge the first pipe found is the second one. False when nothing is in range.
     /// </summary>
     [UcNative("ASBasePawn::FindArmsGE", Exe = 0x10ac90a0, Editor = 0x11204510)]
     [PortOf("eng:ASBasePawn::FindArmsGE", Spec = "spec/native/physics-ge-queries.md#2-findarmsgeout-best-out-second-pawn-method")]
-    [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 2")]
+    [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 2 (game 0x10ac90a0)")]
     public bool FindArmsGE(Pawn Pawn, out GERecord? Best, out GERecord? Second)
     {
         NotNull(Pawn);
@@ -216,6 +216,7 @@ public sealed partial class PhysicsDriver
 
         GERecord b = hits[best].GE;
         Best = b;
+        float nearest = float.MaxValue;
         for (int i = 0; i < hits.Count; i++)
         {
             if (i == best)
@@ -224,23 +225,17 @@ public sealed partial class PhysicsDriver
             }
 
             GERecord c = hits[i].GE;
-            if (b.Kind == GEKind.PIPE && c.Kind is GEKind.HOH or GEKind.ZL or GEKind.LG)
-            {
-                Second = c;
-            }
-            else if (b.Kind == GEKind.HOH && c.Kind is GEKind.ZL or GEKind.PIPE)
+            if ((b.Kind == GEKind.HOH && c.Kind is GEKind.ZL or GEKind.PIPE) || (b.Kind == GEKind.LG && c.Kind == GEKind.PIPE))
             {
                 Second = c;
                 break;
             }
-            else if (b.Kind == GEKind.LG && c.Kind == GEKind.PIPE)
+
+            bool chains = b.Kind == GEKind.PIPE ? c.Kind is GEKind.HOH or GEKind.ZL or GEKind.LG or GEKind.PIPE : c.Kind == b.Kind && GEConnected(b, c);
+            if (chains && hits[i].Distance < nearest)
             {
                 Second = c;
-                break;
-            }
-            else if (c.Kind == b.Kind && (GEConnected(b, c) || b.Kind == GEKind.PIPE))
-            {
-                Second = c;
+                nearest = hits[i].Distance;
             }
         }
 
