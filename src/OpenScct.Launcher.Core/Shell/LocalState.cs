@@ -112,6 +112,9 @@ internal sealed record RunningState(IReadOnlyList<int> Game, IReadOnlyList<int> 
 {
     public static RunningState None { get; } = new([], [], [], [], []);
 
+    /// <summary>Copies of OpenSCCT from other folders. They use the same game files, maps and settings.</summary>
+    public IReadOnlyList<int> Others { get; init; } = [];
+
     public IReadOnlyList<int> Of(LauncherProduct product) => product switch
     {
         LauncherProduct.Editor => Editor,
@@ -121,9 +124,12 @@ internal sealed record RunningState(IReadOnlyList<int> Game, IReadOnlyList<int> 
         _ => Game,
     };
 
-    public bool Same(RunningState other) => Game.SequenceEqual(other.Game) && Editor.SequenceEqual(other.Editor) && Unreal.SequenceEqual(other.Unreal)
+    public bool Same(RunningState other) => Game.SequenceEqual(other.Game) && Others.SequenceEqual(other.Others) && Editor.SequenceEqual(other.Editor) && Unreal.SequenceEqual(other.Unreal)
         && Retail.SequenceEqual(other.Retail) && Ps2.SequenceEqual(other.Ps2);
 
     /// <summary>A program that reads game or map files.</summary>
-    public bool UsesMaps => Game.Count + Editor.Count + Unreal.Count > 0;
+    public bool UsesMaps => Game.Count + Editor.Count + Unreal.Count + Others.Count > 0;
+
+    /// <summary>Only another copy is in the way, which has to be named as such.</summary>
+    public bool OnlyOthers => Others.Count > 0 && Game.Count + Editor.Count + Unreal.Count == 0;
 }

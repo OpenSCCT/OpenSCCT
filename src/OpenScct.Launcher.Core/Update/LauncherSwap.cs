@@ -10,10 +10,11 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Update;
 
 /// <summary>
-/// Replaces the launcher's own exe. Windows lets a running exe be renamed but not overwritten, so the swap is:
-/// the verified new exe is staged as <c>&lt;exe&gt;.new</c>; on restart the running exe is renamed to
-/// <c>&lt;exe&gt;.old</c>, the new one takes its name and is started, and that new process deletes the .old file.
-/// A swap cut short is finished (or undone) the next time the launcher starts. The staged exe's version is kept beside it
+/// Replaces the launcher's own exe. The verified new exe is staged as <c>&lt;exe&gt;.new</c>. On restart the running exe
+/// gets a second name, <c>&lt;exe&gt;.old</c>, the new one takes the first name and is started, and that new process
+/// deletes the .old file. A running exe can lose a name on Windows too, as long as it keeps another. So there is a
+/// launcher under the usual name at every moment. A disk without hard links needs two renames instead, and a swap cut
+/// short between them is finished the next time the launcher starts. The staged exe's version is kept beside it
 /// in <c>&lt;exe&gt;.new.version</c>.
 /// </summary>
 public sealed class LauncherSwap
@@ -33,6 +34,12 @@ public sealed class LauncherSwap
     public string NewPath => ExePath + ".new";
 
     public string OldPath => ExePath + ".old";
+
+    /// <summary>Another name for the old exe, for the rare case that <see cref="OldPath"/> is taken by a link that cannot go.</summary>
+    private string SparePath => ExePath + ".old2";
+
+    /// <summary>Off in tests, for a disk without hard links.</summary>
+    internal bool UseLinks { get; set; } = true;
 
     public string VersionPath => NewPath + ".version";
 
@@ -171,28 +178,65 @@ public sealed class LauncherSwap
         }
 
         string target = TargetPath();
-        if (File.Exists(OldPath))
-        {
-            File.Delete(OldPath);
-        }
-
+        File.Delete(OldPath);
+        File.Delete(SparePath);
         LoadBundledAssemblies();
         _swappedVersion = ReadVersion();
-        // Known gap: a crash or power cut between these two renames leaves only the .new and .old files. Nothing is then
-        // under the launcher's name to start and repair it, so the player has to rename one by hand.
-        File.Move(ExePath, OldPath);
-        try
+        if (!UseLinks || !Replace(target))
         {
-            File.Move(NewPath, target);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            File.Move(OldPath, ExePath);
-            throw;
+            // Only where one step is not possible, such as a disk without hard links: a crash between these two renames
+            // leaves no launcher under its usual name. Nothing can then start and repair it, so the player has to rename
+            // the .new or the .old file.
+            string aside = File.Exists(OldPath) ? SparePath : OldPath;
+            File.Move(ExePath, aside);
+            try
+            {
+                File.Move(NewPath, target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                File.Move(aside, ExePath);
+                throw;
+            }
         }
 
         TryDelete(VersionPath);
         return target;
+    }
+
+    /// <summary>
+    /// Puts the staged exe at <paramref name="target"/> in one step and keeps the old one as <see cref="OldPath"/>. False
+    /// when this disk or system cannot do it. The launcher is then still under its own name.
+    /// </summary>
+    private bool Replace(string target)
+    {
+        try
+        {
+            File.CreateHardLink(OldPath, ExePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+
+        try
+        {
+            File.Move(NewPath, target, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An older Windows can refuse to take any name from a running exe, this one too. It goes at the next start.
+            TryDelete(OldPath);
+            return false;
+        }
+
+        // A launcher with an old versioned name leaves that name behind. Until now it could still be started.
+        if (!string.Equals(ExePath, target, StringComparison.OrdinalIgnoreCase))
+        {
+            TryDelete(ExePath);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -207,8 +251,23 @@ public sealed class LauncherSwap
             return;
         }
 
-        File.Move(target, NewPath, overwrite: true);
-        File.Move(OldPath, ExePath);
+        try
+        {
+            // The new exe gets its staged name back first, then the old one takes its place in one step.
+            File.Delete(NewPath);
+            File.CreateHardLink(NewPath, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            File.Move(target, NewPath, overwrite: true);
+        }
+
+        File.Move(OldPath, ExePath, overwrite: true);
+        if (!string.Equals(target, ExePath, StringComparison.OrdinalIgnoreCase))
+        {
+            TryDelete(target);
+        }
+
         if (_swappedVersion is not null)
         {
             File.WriteAllText(VersionPath, _swappedVersion);
@@ -223,7 +282,7 @@ public sealed class LauncherSwap
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Read only together with a staged exe, and rewritten with the next one.
+            // A version file is rewritten with the next staged exe. An exe left over goes at the next start.
         }
     }
 
@@ -257,7 +316,7 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Run at start: finishes a swap that stopped between the two renames and removes the old exe once the process
+    /// Run at start: finishes a swap that stopped half-way and removes the old exe once the process
     /// that ran it has exited. Never throws; a file still locked is removed on a later start.
     /// </summary>
     public void CleanupAfterStart(TimeSpan waitForOldProcess)
@@ -280,7 +339,7 @@ public sealed class LauncherSwap
         string[] olds;
         try
         {
-            olds = Directory.GetFiles(Path.GetDirectoryName(ExePath)!, ReleasePicker.LauncherPrefix + "*-" + _platform.RuntimeIdentifier + _platform.ExecutableSuffix + ".old");
+            olds = Directory.GetFiles(Path.GetDirectoryName(ExePath)!, ReleasePicker.LauncherPrefix + "*-" + _platform.RuntimeIdentifier + _platform.ExecutableSuffix + ".old*");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -288,7 +347,7 @@ public sealed class LauncherSwap
         }
 
         DateTime until = DateTime.UtcNow + waitForOldProcess;
-        foreach (string old in olds.Append(OldPath).Distinct(_platform.PathComparer))
+        foreach (string old in olds.Append(OldPath).Append(SparePath).Distinct(_platform.PathComparer))
         {
             while (File.Exists(old))
             {

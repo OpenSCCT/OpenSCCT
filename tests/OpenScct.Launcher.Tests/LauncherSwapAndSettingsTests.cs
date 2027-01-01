@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -33,13 +34,15 @@ public sealed class LauncherSwapAndSettingsTests
         Assert.False(swap.HasStaged);
     }
 
-    [Fact]
-    public void UndoPutsTheOldExeBackAndKeepsTheUpdateStaged()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UndoPutsTheOldExeBackAndKeepsTheUpdateStaged(bool links)
     {
         using var dir = new TempDir();
         string exe = dir.Combine("OpenSCCT.Launcher.exe");
         File.WriteAllText(exe, "old");
-        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64);
+        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64) { UseLinks = links };
         File.WriteAllText(swap.NewPath, "new");
 
         swap.Undo(swap.Swap());
@@ -47,6 +50,62 @@ public sealed class LauncherSwapAndSettingsTests
         Assert.Equal("old", File.ReadAllText(exe));
         Assert.Equal("new", File.ReadAllText(swap.NewPath));
         Assert.False(File.Exists(swap.OldPath));
+        Assert.Equal(exe, swap.Swap());
+        Assert.Equal("new", File.ReadAllText(exe));
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Runs a Windows program.", SkipUnless = nameof(OnWindows))]
+    public void ARunningLauncherIsReplacedAndPutBackWithoutLosingItsName()
+    {
+        using var dir = new TempDir();
+        string exe = dir.Combine("OpenSCCT.Launcher.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
+        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64);
+        File.WriteAllText(swap.NewPath, "new");
+        long size = new FileInfo(exe).Length;
+        int gone = 0;
+        using var watch = new FileSystemWatcher(dir.Path) { NotifyFilter = NotifyFilters.FileName };
+        // Renaming the exe itself is the step that leaves nothing under its name.
+        watch.Renamed += (_, e) => { if (e.OldFullPath == exe) System.Threading.Interlocked.Increment(ref gone); };
+        watch.EnableRaisingEvents = true;
+        using Process running = Process.Start(new ProcessStartInfo(exe, "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            Assert.Equal(exe, swap.Swap());
+            Assert.Equal("new", File.ReadAllText(exe));
+            Assert.Equal(size, new FileInfo(swap.OldPath).Length);
+
+            swap.Undo(exe);
+            Assert.Equal(size, new FileInfo(exe).Length);
+            Assert.Equal("new", File.ReadAllText(swap.NewPath));
+            Assert.False(File.Exists(swap.OldPath));
+            Assert.False(running.HasExited);
+            Assert.Equal(0, gone);
+        }
+        finally
+        {
+            running.Kill();
+            running.WaitForExit();
+        }
+    }
+
+    [Fact]
+    public void ASwapStoppedBeforeTheNewExeTookTheNameChangesNothing()
+    {
+        using var dir = new TempDir();
+        string exe = dir.Combine("OpenSCCT.Launcher.exe");
+        File.WriteAllText(exe, "old");
+        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64);
+        File.WriteAllText(swap.NewPath, "new");
+        File.CreateHardLink(swap.OldPath, exe);
+
+        swap.CleanupAfterStart(TimeSpan.Zero);
+
+        Assert.Equal("old", File.ReadAllText(exe));
+        Assert.False(File.Exists(swap.OldPath));
+        Assert.True(swap.HasStaged);
         Assert.Equal(exe, swap.Swap());
         Assert.Equal("new", File.ReadAllText(exe));
     }

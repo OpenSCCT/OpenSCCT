@@ -1,8 +1,10 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using OpenScct.Launcher.Launch;
 using OpenScct.Launcher.Shell;
 using OpenScct.Maps;
 using Xunit;
@@ -216,6 +218,13 @@ public sealed class LauncherMapsTests
         shell.Until(() => shell.State.Notice?.Severity == Severity.Error);
 
         Assert.EndsWith("Close the game and the Editor to change maps.", shell.State.Notice!.Text, StringComparison.Ordinal);
+        Assert.Equal(MapCardState.Installed, shell.Map(A).State);
+
+        // A copy from another folder reads the same maps.
+        shell.Games.Games[0] = new RunningGame(9, Path.Combine(Path.GetTempPath(), "a checkout", "OpenSCCT.exe"));
+        shell.Press(shell.Map(A).Main);
+        shell.Answer("Remove");
+        shell.Until(() => shell.State.Notice?.Text.EndsWith("Another copy of OpenSCCT is running. Close it to change maps.", StringComparison.Ordinal) == true);
         Assert.Equal(MapCardState.Installed, shell.Map(A).State);
     }
 }
