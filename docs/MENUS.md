@@ -797,6 +797,7 @@ sensitivity, movement and button layout.
 Crosshair settings use the same rows with a live preview dock on wide windows and a Preview button on smaller
 ones. These settings browsers and Mouse & Aim open with **All** selected, show category headings across the combined
 list and search results, and use the binding editor's divider between the category sidebar and settings.
+HUD starts with HUD colour (`hud_colour`, docs/HUD.md "HUD colour"). The HUD editor's preview shows the chosen one.
 HUD editor has searchable element navigation, aligned properties, a persistent drag preview and a compact
 More menu for presets, resets, copying and importing. Browsing and editing stay within the existing Apply,
 Save & Close and discard workflow; category and search selections survive page rebuilds.

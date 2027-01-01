@@ -43,6 +43,9 @@ public partial class HudLayer : CanvasLayer
     private Func<SPlayerController?>? _controller;
     private WhiteRegion? _white;
 
+    /// <summary>The overall HUD colour (the hud_colour setting), applied to the finished frame.</summary>
+    public HudTintFilter Tint { get; } = new();
+
     /// <summary>Text size, backings and flash colour of the Accessibility page, applied to the finished frame.</summary>
     public HudAccessibilityFilter Accessibility { get; } = new();
 
@@ -563,7 +566,8 @@ public partial class HudLayer : CanvasLayer
         HudEditorTransform.Apply(Location.DrawList.Items, editorLayout, screen);
         _items.AddRange(Location.DrawList.Items);
 
-        _canvas?.Submit(Accessibility.Apply(_items, screen, _white, _canvas.Assets));
+        IReadOnlyList<MagmaDrawItem> frame = Tint.Apply(_items, OpenScctGame.Options.SettingsStore.Current.HudColour);
+        _canvas?.Submit(Accessibility.Apply(frame, screen, _white, _canvas.Assets));
     }
 
     /// <summary>

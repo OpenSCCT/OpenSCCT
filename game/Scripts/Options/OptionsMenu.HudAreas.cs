@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using OpenScctGame.Hud;
 
 namespace OpenScctGame.Options;
 
@@ -13,6 +14,9 @@ public partial class OptionsMenu
     {
         _hudAreaRows.Clear();
         Section(grid, "HUD areas", "Choose which parts of the HUD you see. Move, resize and fade them in the HUD editor.");
+        Choice(grid, "HUD colour", "hud_colour", HudPalette.All, _edit.HudColour, v => _edit.HudColour = v, HudPalette.Label);
+        _controls["hud_colour"].TooltipText = "The colour of the HUD's lines and text for both teams. The normal look is green for spies and orange for " +
+            "mercenaries. Team colours, alarms, warnings and your own crosshair keep their colours. The HUD editor shows it.";
         Area(grid, "Event log", "event_log", HudAreas.EventLogs, () => HudAreas.EventLog(_edit), v => HudAreas.SetEventLog(_edit, v),
             "Kills, knockouts, joins and other match events. Modern is the feed in the corner. Classic writes them as the original game's message lines.");
         Area(grid, "Location name", "show_location", HudAreas.Roles, () => HudAreas.LocationShown(_edit), v => HudAreas.ShowLocation(_edit, v),

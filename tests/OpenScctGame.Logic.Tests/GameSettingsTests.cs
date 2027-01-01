@@ -163,6 +163,17 @@ public sealed class GameSettingsTests : IDisposable
     }
 
     [Fact]
+    public void HudColourKeepsTheOriginalByDefaultAndPersists()
+    {
+        foreach (GameSettings plain in new[] { new GameSettings(), GameSettings.FromJson("{}"), GameSettings.FromJson("{\"hud_colour\":\"Mauve\"}") })
+            Assert.Equal(OpenScctGame.Hud.HudPalette.ChaosTheory, plain.HudColour);
+
+        string path = Path.Combine(_dir, "settings.json");
+        new GameSettings { HudColour = OpenScctGame.Hud.HudPalette.DoubleAgent }.Save(path);
+        Assert.Equal(OpenScctGame.Hud.HudPalette.DoubleAgent, GameSettings.Load(path).HudColour);
+    }
+
+    [Fact]
     public void StayingOutOfTheCamViewIsOffByDefaultAndPersists()
     {
         Assert.False(new GameSettings().StickyCamStayOut);

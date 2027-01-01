@@ -1000,6 +1000,10 @@ public sealed class GameSettings
     [JsonPropertyName("event_log")]
     public string EventLog { get; set; } = HudAreas.Modern;
 
+    /// <summary>The overall colour of the in-game HUD (<see cref="OpenScctGame.Hud.HudPalette"/>).</summary>
+    [JsonPropertyName("hud_colour")]
+    public string HudColour { get; set; } = OpenScctGame.Hud.HudPalette.ChaosTheory;
+
     /// <summary>The icons over objectives and alarms in the world (Enhanced Reality's drawing, both roles).</summary>
     [JsonPropertyName("show_objective_markers")]
     public bool ShowObjectiveMarkers { get; set; } = true;
@@ -1140,6 +1144,7 @@ public sealed class GameSettings
         HudLayout.Clamp();
         Accessibility ??= new();
         Accessibility.Clamp();
+        HudColour = OneOf(OpenScctGame.Hud.HudPalette.All, HudColour);
         if (EventLog != HudAreas.Classic) EventLog = HudAreas.Modern;
         FpsTelemetry ??= new FpsTelemetrySettings();
         FpsTelemetry.Clamp();

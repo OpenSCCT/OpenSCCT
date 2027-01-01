@@ -406,6 +406,19 @@ the report with the action that failed. It works in offline and online play with
 preserve their full float precision; rotations are original UE units (65536 is one turn), with pitch/yaw/roll
 labelled separately for the pawn and the player's view. The clipboard changes only with the explicit `copy` form.
 
+## HUD colour
+
+Options > HUD has one colour for the whole in-game HUD (`hud_colour`). Chaos Theory green is the normal look: green for
+spies and orange for mercenaries, drawn exactly as before. Pandora Tomorrow green, Mercenary orange and Double Agent blue
+change both sides. `HudTintFilter` does it in one place, on the finished frame, so no widget knows about it.
+`HudPalette.Map` moves only the HUD's own green and orange hues. Brightness, transparency and the share of white stay.
+
+Colours with a meaning stay. `HudPalette.HasMeaning` lists those items by their path: objective and alarm icons, alerts,
+team and enemy marks on the radar, teammate names, the activity feed, chat, captions, warnings, readouts, flashes and the
+player's own crosshair. Reds, yellows, whites and blues are no HUD hue, so they stay everywhere. The original mercenary
+reticle follows the colour and still turns red on a target. Colour-blind profiles keep their team colours. A new HUD
+element follows the colour by itself. Add its path to the list when its green or orange means something.
+
 ## Options and settings
 
 The settings live in `user://settings.json`, JSON with comments and trailing commas allowed, keys named as
@@ -420,7 +433,7 @@ applies them at start and on save.
 | controller | `controller`: `enabled`, `deadzone_left` 0.25, `deadzone_right` 0.15, `vertical_scale` 0.75, `run_threshold` 0.95, `slow_walk` (on), `prompted`, `rumble` (off), `rumble_strength` 1.0, 8-way move per side, `look_scale` (1 = Enhanced's stick speed), the pad layouts (`Clutch1`, `Clutch2` hold the clutches) |
 | display | `display_mode` (Windowed, Fullscreen: the exclusive one, BorderlessFullscreen), `display_monitor`, `resolution` (the window), `window_position` (Default, Centered, Stretched), `fullscreen_resolution` (empty: the screen's own), `aspect_ratio` (Auto, 4:3, 5:4, 16:10, 16:9, 21:9, 32:9), `picture_fit` (Stretch, Keep), `vsync`, `widescreen`, `ultrawide` (off), `widescreen_hud`, `ws_er_small`, `ws_fov` (95..112, default 112), `max_fps` (Match refresh rate by default, Unlimited or 30 to 700), `resolution_scale`, `auto_scale_fps` (0 off, or the frame rate the automatic render scale holds: 30, 45, 60, 75, 90, 120, 144), `filter_level`, `msaa`, `msaa_samples`, `smaa`, `shadow_quality`, `shadow_edge_smoothing`, `post_quality` (0 Normal: no glow, 1 High), `low_latency_mode`, `throttle_stop` (docs/RENDERING.md) |
 | audio | `master_volume`, `sound_volume`, `objective_volume` (the objective jingles; 0 is profile bObjectiveSounds off; replaces the old `objective_sounds` switch), `music_volume` (a round's music), `menu_music_volume`, `menu_sound_volume`, `voice_output_volume` (Godot buses Master, SvmWorld and the effect buses, SvmObjective, SvmMusic, SvmMenuMusic, SvmMenuSound, SvmVoice), `menu_music_file` (empty: the game's menu music; else the path of an OGG, MP3 or WAV file on this PC, never synced with the account). A file without the three new volumes takes `sound_volume` for the objective and menu sounds (0 for the objective when `objective_sounds` was off) and `music_volume` for the menu music |
-| HUD | `show_fps`, `show_net`, `show_net_loss` (off), `show_location`, `event_log` (Modern), `show_objective_markers` (on), `show_team_pings` (on), `hack_alpha` (0..255, 178), `hud_feet` (profile bInFeet), `fire_prediction` (on; docs/NETCODE.md "Lag compensation and fire prediction"); old compact-scoreboard preferences are ignored |
+| HUD | `show_fps`, `show_net`, `show_net_loss` (off), `show_location`, `event_log` (Modern), `hud_colour` (ChaosTheory; PandoraTomorrow, MercOrange, DoubleAgent), `show_objective_markers` (on), `show_team_pings` (on), `hack_alpha` (0..255, 178), `hud_feet` (profile bInFeet), `fire_prediction` (on; docs/NETCODE.md "Lag compensation and fire prediction"); old compact-scoreboard preferences are ignored |
 | console | `override_console_key` (true: the key left of 1; false: the apostrophe key) |
 
 `OptionsMenu` is the screen from the main menu or the in-game F12 overlay. Spy and Mercenary each contain
