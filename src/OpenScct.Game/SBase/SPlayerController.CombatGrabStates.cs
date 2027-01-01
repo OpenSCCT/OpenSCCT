@@ -509,6 +509,12 @@ public partial class SPlayerController
         {
         }
 
+        public override void BeginState(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            pc.fGrabDate = pc.Level.TimeSeconds;
+        }
+
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_Begin.PlayerMove", Sha1 = "e9a3f786e838523d369db622f6e2d8bde3bdc436")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_Begin.PlayerMove", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -517,6 +523,10 @@ public partial class SPlayerController
             if (self.SBPawn?.m_AttackTarget is { bIsCrouched: false })
             {
                 self.eventChangeState(GNAME_s_GrabbingPlayer_RealBegin);
+            }
+            else if (self.SBPawn is { m_AttackTarget: null } && self.Level.TimeSeconds - self.fGrabDate > K.GrabPartnerGoneTime)
+            {
+                self.eventChangeState(GNAME_s_ReleaseGrabbedPlayer_LD);
             }
         }
 

@@ -34,6 +34,29 @@ public sealed class MeleeGrabRegressionTests
         Assert.Equal(new Name("s_GrabbedByPlayer_Begin"), merc.Controller.GetStateName());
     }
 
+    /// <summary>A bot or the host has no server to clear the link for them: their own machine has to.</summary>
+    [Theory]
+    [InlineData(true, "s_GrabbedByPlayer")]
+    [InlineData(false, "s_GrabbedByPlayer")]
+    [InlineData(true, "s_GrabbedByPlayer_Begin")]
+    [InlineData(false, "s_GrabbedByPlayer_Begin")]
+    public void AGrabEndsWhenThePartnersPawnIsGone(bool spyLeaves, string when)
+    {
+        PawnRig rig = Rig(PawnTeam.Spy, yaw: 0, options: MovesetTestKit.ContentOptions());
+        CombatEquipment.Install(rig.Level);
+        RigMate merc = rig.AddMate(PawnTeam.Merc, new FVector(100f, 0f, 0f), 0);
+        rig.Hold(default, 360);
+        rig.Step(new PlayerInputFrame { bUsing = 1 });
+        for (int i = 0; i < 300 && !merc.Controller.IsInState(when); i++) rig.Step(default);
+        Assert.Equal(new Name(when), merc.Controller.GetStateName());
+
+        SPlayerController left = spyLeaves ? merc.Controller : rig.Controller;
+        (spyLeaves ? rig.Pawn : merc.Pawn).Destroy();
+        for (int i = 0; i < 240; i++) rig.World.Step(1);
+
+        Assert.True(left.StateNode is SPlayerController.s_PlayerWalking, left.GetStateName().ToString());
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(8192)]

@@ -25,6 +25,17 @@ public partial class SBasePawn
     /// <summary>Scratch list for the GE zone searches (no allocation per tick).</summary>
     internal readonly System.Collections.Generic.List<OpenScct.Physics.Traversal.GEHit> GEScratch = new(16);
 
+    /// <summary>A player who leaves takes his pawn with him: the partner's grab, co-op and finishing states end on a null link.</summary>
+    protected override void CleanupDestroyedReferences()
+    {
+        base.CleanupDestroyedReferences();
+        m_InteractionTarget = Live(m_InteractionTarget);
+        m_AttackTarget = Live(m_AttackTarget);
+        m_AttackedBy = Live(m_AttackedBy);
+        m_PawnNoMoreGrabbed = Live(m_PawnNoMoreGrabbed);
+        m_PawnToTerminate = Live(m_PawnToTerminate);
+    }
+
     // ---- per tick -------------------------------------------------------------------------------------------
 
     /// <summary>

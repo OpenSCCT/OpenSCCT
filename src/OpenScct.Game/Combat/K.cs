@@ -214,6 +214,9 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "s_Grabbing_GotoPosition owner timeout 3.0 s")]
     public const float GrabApproachTimeout = 3f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the spy gives up a catch whose merc left; longer than the link takes to replicate")]
+    public const float GrabPartnerGoneTime = 1f;
+
     [Provenance(ProvenanceKind.Decoded, "s_Grabbing_GotoPosition height abort 32")]
     public const float GrabApproachHeightAbort = 32f;
 

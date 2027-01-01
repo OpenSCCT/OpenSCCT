@@ -794,6 +794,13 @@ Sequenced movement disables new commands for corpses. Their authority and autono
 once per world tick, including a fatal blast's airborne phase. Applying the legacy 0.1 s falling catch-up here would
 make the remote body freeze between large position updates even though its animation phase advances normally.
 
+## Moves two players share
+
+Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a range, an angle or an amount of damage.
+
+- When a pawn is destroyed, every pawn linked to it loses the link (`SBasePawn.CleanupDestroyedReferences`). The grab
+  states end on a missing partner. A spy whose merc leaves during the catch gives up after `K.GrabPartnerGoneTime`.
+
 ## Traversal over the network
 
 Ledges, pipes, ladders, fences, hand over hand, vaults and zip lines are played by the client's controller states;
