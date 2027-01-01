@@ -1103,10 +1103,12 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>
     /// Puts early copies of <paramref name="channel"/>'s small unacknowledged reliable bunches in the packet being built,
     /// each in the two packets after its first. The receiver drops the copies it does not need by their sequence. A lost
-    /// packet then costs what waits for such a bunch one packet instead of the round trip a resend takes.
+    /// packet then costs what waits for such a bunch one packet instead of the round trip a resend takes. True when a
+    /// copy was written.
     /// </summary>
-    internal void RepeatReliable(Channel channel)
+    internal bool RepeatReliable(Channel channel)
     {
+        long before = Stats.OutReliableRepeats;
         int left = RepeatBytesPerPacket * 8;
         for (int i = 0; i < _reliableOut.Count; i++)
         {
@@ -1125,9 +1127,12 @@ public sealed partial class NetConnection : INetObjectMap
             rec.HasRepeat = true;
             Stats.OutReliableRepeats++;
         }
+
+        return Stats.OutReliableRepeats != before;
     }
 
-    private const int RepeatPackets = 2, RepeatBunchBytes = 64, RepeatBytesPerPacket = 96;
+    // The spy's shot is about 72 bytes.
+    private const int RepeatPackets = 2, RepeatBunchBytes = 128, RepeatBytesPerPacket = 256;
 
     private int WriteBunch(bool bOpen, bool bClose, bool reliable, int chIndex, int chSequence, EChannelType chType,
         byte[] payload, int payloadBits)

@@ -130,6 +130,51 @@ public sealed class WeaponLifetimeNetworkTests
         Assert.Equal((gun.ClipAmmo, gun.Ammo), (authority.ClipAmmo, authority.Ammo));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheSpysShotIsRepeatedInTheNextPackets(bool lost)
+    {
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 617, new SimLinkProfile("lost shot", 200, 0, 0f));
+        using var match = new BotMatch(new BotMatchSettings
+        {
+            Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
+            Bots = [new BotSpec("Spy", BotTeam.Spy, () => new IdleBrain())],
+        }, network.Bind, "server", 0);
+        long frame = 0;
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
+                match.Step(clock.NowMicroseconds);
+            }
+        }
+
+        Tick(900);
+        var bot = match.Bots[0];
+        var spy = Assert.IsAssignableFrom<SBasePawn>(bot.Controller!.Pawn);
+        var pistol = Assert.IsAssignableFrom<SWeaponAttaque>(spy.MyWeapon);
+        var stats = bot.Session.Driver.ServerConnection!.Stats;
+        long before = stats.OutReliableRepeats;
+        var bridge = match.Server.World.Level.GetService<NetCombatBridge>()!;
+        bridge.Trace = [];
+        pistol.ServerFireWeaponWithLocation(spy.Location, 0, 0, 0);
+        // The packet with the shot is lost. Waiting for a resend would take a whole round trip more.
+        if (lost) network.PauseLink("Spy", "server", clock.NowMicroseconds + 20_000);
+        int ticks = 0;
+        while (ticks < 60 && !bridge.Trace.Exists(static t => t.StartsWith("recv ServerFireWeaponWithLocation", System.StringComparison.Ordinal)))
+        {
+            Tick(1);
+            ticks++;
+        }
+
+        Assert.InRange(ticks, 6, 12);
+        Assert.Equal(2, stats.OutReliableRepeats - before);
+        Assert.InRange(network.MaximumDatagramBytes, 1, 1200);
+    }
+
     private sealed class AlwaysHits(Actor target) : IHitZones
     {
         public BoneTraceResult TraceBone(Actor shooter, FVector end, FVector start, bool real) =>

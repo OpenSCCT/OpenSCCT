@@ -318,8 +318,9 @@ that runs a little fast never runs dry) and holds at most 12 ticks above the lat
 
 **Control calls ride along twice** (`NetConnection.RepeatReliable`). A command waits for the reliable calls before it, so a
 lost call used to hold all input for a round trip. Unacknowledged reliable bunches of the controller's channel of
-up to 64 bytes go out again in each of the next two packets (96 bytes a packet at most) under the same channel
-sequence. The receiver already drops duplicates by it, so the wire format is unchanged.
+up to 128 bytes go out again in each of the next two packets (256 bytes a packet at most) under the same channel
+sequence. The receiver already drops duplicates by it, so the wire format is unchanged. An idle player otherwise sends
+every third tick. While copies go out, their commands go out every tick too, since a call waits for the command it came with.
 
 **What the server takes on the owner's word** (`MoveTrust`, OpenSCCT deviation). A big move may put the server's pawn at the
 reported place because its actions explain a small difference. The original takes any place within 100 uu each time.
