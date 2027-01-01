@@ -26,7 +26,7 @@ public partial class LobbyRoomScreen
     private SideView _view;
     private int _chosenPlayer = -1;
     private string? _backdropMap;
-    private (string Map, EGameMode Mode, HudSide? Side)? _jobOf;
+    private (string Map, EGameMode Mode, int Kills, HudSide? Side)? _jobOf;
     private Control? _lastFocus;
     private ConfirmBox? _question;
 
@@ -262,13 +262,15 @@ public partial class LobbyRoomScreen
     /// <summary>The map's words for the player's side. The Briefing has them in full with the plan.</summary>
     private void ShowJob(IOnlineLobbySession s, HudSide? side)
     {
-        (string, EGameMode, HudSide?) now = (s.Setup.Map, s.Setup.Mode, side);
+        (string, EGameMode, int, HudSide?) now = (s.Setup.Map, s.Setup.Mode, s.Setup.ScoreLimit, side);
         if (_jobOf != now)
         {
             _jobOf = now;
-            string words = side is null ? string.Empty : BriefingPages.For(s.MapSettings(s.Setup.Map), s.Setup.Mode, side == HudSide.Spy).Objective;
+            // The map only has the words of the team Deathmatch for a free-for-all.
+            bool mapWords = side is not null && s.Setup.Mode != EGameMode.GM_MercDeathMatch;
+            string words = !mapWords ? string.Empty : BriefingPages.For(s.MapSettings(s.Setup.Map), s.Setup.Mode, side == HudSide.Spy).Objective;
             _jobTitle!.Text = side is null ? "What this match is about" : "Your job on this map";
-            _jobWords!.Text = words.Length > 0 ? words.Replace('\n', ' ') : LobbyPresentation.Objective(s.Setup.Mode);
+            _jobWords!.Text = words.Length > 0 ? words.Replace('\n', ' ') : LobbyPresentation.Objective(s.Setup);
             _jobWords.TooltipText = _jobWords.Text;
         }
 

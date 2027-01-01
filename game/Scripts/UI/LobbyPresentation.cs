@@ -65,9 +65,11 @@ public static class LobbyPresentation
         return summary;
     }
 
-    public static string Objective(EGameMode mode) => mode switch
+    public static string Objective(LobbySetup setup) => setup.Mode switch
     {
-        EGameMode.GM_MercDeathMatch or EGameMode.GM_DeathMatch => "Eliminate the opposing team.",
+        EGameMode.GM_MercDeathMatch => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Free for all. The first to {setup.ScoreLimit} {(setup.ScoreLimit == 1 ? "kill" : "kills")} wins."),
+        EGameMode.GM_DeathMatch => "Eliminate the opposing team.",
         EGameMode.GM_DiskHunt => "Collect disks to reach the winning score.",
         EGameMode.GM_Extraction => "Spies extract disks; mercenaries prevent extraction.",
         EGameMode.GM_Sabotage => "Spies plant bombs; mercenaries defend the targets.",

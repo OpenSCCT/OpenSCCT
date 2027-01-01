@@ -459,12 +459,12 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Bots | Off, Per Side, Fill Slots, Custom teams | Custom teams offers separate exact bot counts; humans take priority when slots fill |
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
 | Customize bots | | opens the page of the same name ([below](#customize-bots)) |
-| Revenge | | two games, sides swapped for the second; hides Games in a Row |
+| Revenge | | two games, sides swapped for the second; hides Games in a Row. Hidden in Merc Deathmatch, which has no sides |
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row). It turns the map playlist off |
 | Keep my rules on a new map | on | [below](#keep-my-rules-and-the-map-playlist) |
 | Map playlist | off | [below](#keep-my-rules-and-the-map-playlist) |
 | Voice in Lobby | on | players talk in the lobby |
-| Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead |
+| Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead. Hidden in Merc Deathmatch |
 | Alternate | off | Alternate Mode; "Alternate rules" under Match Configuration opens its page (below) |
 | Games in a Row | 1 to 10 | |
 | Game Length (min) | 0 to 20, 0 is "Inf." | |
