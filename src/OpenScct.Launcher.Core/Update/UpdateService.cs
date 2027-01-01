@@ -23,6 +23,23 @@ public sealed record UpdateCheck(
 {
     /// <summary>The version of the launcher the latest release carries (its own, not the game's), or null.</summary>
     public SemVersion? LatestLauncher { get; init; }
+
+    /// <summary>A release newer than <see cref="Latest"/> and the installed version that has no build for this system, or null.</summary>
+    public SemVersion? WithoutBuild { get; init; }
+
+    /// <summary>What the check found, in words.</summary>
+    public CheckLine Line => CheckLine.For(Feed, ProductName, Installed is not null, Latest is not null, GameUpdateAvailable, WithoutBuild);
+
+    /// <summary>Why there is nothing to install, for a player without the game.</summary>
+    public string NothingToInstall => CheckLine.NothingToInstall(Feed, ProductName, WithoutBuild);
+
+    /// <summary>
+    /// The same answer after an install: no second check is needed for it, which could fail and hide that the install went
+    /// well.
+    /// </summary>
+    public UpdateCheck AfterInstall(SemVersion? installed) => this with { Installed = installed, GameUpdateAvailable = false };
+
+    private const string ProductName = "OpenSCCT";
 }
 
 public enum InstallOutcome
@@ -37,10 +54,10 @@ public enum InstallOutcome
 }
 
 /// <summary>Raised for an update that must not be installed: no checksum, a wrong checksum, no game build.</summary>
-public sealed class UpdateRejectedException(string message) : Exception(message);
+public class UpdateRejectedException(string message) : Exception(message);
 
-/// <summary>The steps of an install, for a caller that names them to the player (the Unreal build's progress).</summary>
-internal enum UpdatePhase
+/// <summary>The steps of an install, for a caller that names them to the player.</summary>
+public enum UpdatePhase
 {
     /// <summary>Reading the file list and hashing the installed files it could reuse.</summary>
     CheckingFiles,
@@ -48,11 +65,22 @@ internal enum UpdatePhase
     /// <summary>Downloading changed files or the whole ZIP.</summary>
     Downloading,
 
-    /// <summary>Unpacking the downloaded ZIP, or building the version folder when no file needs downloading.</summary>
+    /// <summary>Building the version folder: unpacking the downloaded ZIP, or copying the unchanged files.</summary>
     Installing,
 
     /// <summary>Making the new version current (or pending); too short and too final to cancel.</summary>
     Activating,
+}
+
+public static class UpdatePhases
+{
+    /// <summary>The step as a title, such as "Downloading OpenSCCT".</summary>
+    public static string Title(this UpdatePhase phase, string product) => phase switch
+    {
+        UpdatePhase.CheckingFiles => "Checking installed files",
+        UpdatePhase.Downloading => "Downloading " + product,
+        _ => "Installing " + product,
+    };
 }
 
 /// <summary>Check, download, verify, install and switch, with no UI.</summary>
@@ -63,8 +91,6 @@ public sealed class UpdateService
     private readonly LauncherLayout _layout;
     private readonly VersionStore _store;
     private readonly GitHubReleaseClient _github;
-    private readonly HttpClient _http;
-    private readonly ResumableDownloader _downloader;
     private readonly IGameProcessProbe _games;
     private readonly ReleaseNames _names;
 
@@ -86,45 +112,49 @@ public sealed class UpdateService
         _layout = layout;
         _store = store;
         _github = github;
-        _http = http;
-        _downloader = new ResumableDownloader(http);
+        Downloader = new ResumableDownloader(http);
         _games = games;
     }
 
-    /// <summary>Told when an install moves to its next step; null for the game, whose window shows bytes only.</summary>
+    /// <summary>Told when an install moves to its next step.</summary>
     internal Action<UpdatePhase>? PhaseChanged { get; set; }
+
+    /// <summary>Fetches every asset. Tests replace it with one that does not wait.</summary>
+    internal ResumableDownloader Downloader { get; set; }
 
     private bool IsGame => ReferenceEquals(_names, ReleaseNames.Game);
 
     public async Task<UpdateCheck> CheckAsync(bool includePrereleases, SemVersion? launcherVersion, CancellationToken cancel)
     {
         ReleaseFeed feed = await _github.GetReleasesAsync(cancel).ConfigureAwait(false);
-        VersionedRelease? latest = ReleasePicker.Latest(feed.Releases, includePrereleases);
-        if (latest is not null)
+        VersionedRelease? newest = ReleasePicker.Latest(feed.Releases, includePrereleases);
+        VersionedRelease? latest = newest;
+        if (newest is not null)
         {
             // The game files release: in the list, or asked for by tag once it is older than the list's first page.
             ReleaseInfo? files = feed.Releases.FirstOrDefault(r => string.Equals(r.TagName, _names.StoreTag, StringComparison.Ordinal) && !r.Draft)
-                ?? (ReleasePicker.FilesAsset(latest, _layout.Platform, _names) is null && ReleasePicker.GameAsset(latest, _layout.Platform, _names) is null
-                    ? await _github.GetReleaseByTagAsync(_names.StoreTag, cancel).ConfigureAwait(false)
-                    : null);
-            latest = latest with { Store = files };
-            // Linux bundles need not accompany every Windows release. Select the newest release that
-            // actually publishes this platform's build or launcher, including manifests in game-files.
-            if (_layout.Platform.IsLinux)
-            {
-                latest = ReleasePicker.Latest(feed.Releases, includePrereleases, _layout.Platform, files);
-            }
+                ?? (HasBuild(newest) ? null : await _github.GetReleaseByTagAsync(_names.StoreTag, cancel).ConfigureAwait(false));
+            newest = newest with { Store = files };
+            // A release need not carry a build for every system. Select the newest one that actually publishes this
+            // platform's build or launcher, including manifests in game-files. When none does, the newest still has the
+            // release notes.
+            latest = (IsGame ? ReleasePicker.Latest(feed.Releases, includePrereleases, _layout.Platform, files) : null) ?? newest;
         }
 
         SemVersion? installed = _store.Current();
-        bool game = latest is not null && (ReleasePicker.FilesAsset(latest, _layout.Platform, _names) is not null || ReleasePicker.GameAsset(latest, _layout.Platform, _names) is not null)
-            && (installed is null || latest.Version > installed);
+        // A version that waits for the game to close is downloaded already: only something newer than that is an update.
+        SemVersion? have = _store.Pending() ?? installed;
+        bool game = latest is not null && HasBuild(latest) && (have is null || latest.Version > have);
+        SemVersion? withoutBuild = newest is not null && !HasBuild(newest) && (have is null || newest.Version > have) ? newest.Version : null;
         // The launcher updates itself only to a newer launcher: a game release usually carries the same one again.
         // Only game releases carry it.
         SemVersion? latestLauncher = latest is null || !IsGame ? null : ReleasePicker.LauncherVersion(latest, _layout.Platform);
         bool launcher = latestLauncher is not null && launcherVersion is not null && latestLauncher > launcherVersion;
-        return new UpdateCheck(feed, latest, installed, game, launcher) { LatestLauncher = latestLauncher };
+        return new UpdateCheck(feed, latest, installed, game, launcher) { LatestLauncher = latestLauncher, WithoutBuild = withoutBuild };
     }
+
+    private bool HasBuild(VersionedRelease release) =>
+        ReleasePicker.FilesAsset(release, _layout.Platform, _names) is not null || ReleasePicker.GameAsset(release, _layout.Platform, _names) is not null;
 
     /// <summary>Folders a running game uses. A game whose exe path cannot be read counts as using every version.</summary>
     public IReadOnlyCollection<string> VersionDirsInUse()
@@ -150,7 +180,25 @@ public sealed class UpdateService
     /// release's file list only the files the player does not already have are downloaded; the whole zip is the
     /// fallback for a release without one, or when a file's asset can no longer be found.
     /// </summary>
-    public async Task<InstallOutcome> InstallAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel)
+    public async Task<InstallOutcome> InstallAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel, IProgress<UpdatePhase>? phases = null)
+    {
+        if (phases is null)
+        {
+            return await InstallCoreAsync(release, progress, cancel).ConfigureAwait(false);
+        }
+
+        PhaseChanged = phases.Report;
+        try
+        {
+            return await InstallCoreAsync(release, progress, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            PhaseChanged = null;
+        }
+    }
+
+    private async Task<InstallOutcome> InstallCoreAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(release);
         cancel.ThrowIfCancellationRequested();
@@ -168,7 +216,9 @@ public sealed class UpdateService
                     ?? throw new UpdateRejectedException($"Release {release.Version} has no game build ({ReleasePicker.GameAssetName(release.Version, _layout.Platform, _names)}).");
                 // Room for the ZIP and the folder it unpacks to, before anything is downloaded: the file list's size
                 // when there is one, else at least the ZIP's own size again.
-                DiskSpace.Ensure(_layout.Root, asset.Size + (_listedBuildSize ?? asset.Size), FreeSpaceProbe);
+                // What an earlier try already downloaded needs no room again.
+                DiskSpace.Ensure(_layout.Root,
+                    asset.Size - ResumableDownloader.BytesOnDisk(DownloadPath(release, asset), asset.Size) + (_listedBuildSize ?? asset.Size), FreeSpaceProbe);
                 PhaseChanged?.Invoke(UpdatePhase.Downloading);
                 string zip = await DownloadVerifiedAsync(release, asset, progress, cancel).ConfigureAwait(false);
                 PhaseChanged?.Invoke(UpdatePhase.Installing);
@@ -180,8 +230,9 @@ public sealed class UpdateService
             }
         }
 
-        cancel.ThrowIfCancellationRequested();
+        // The version folder is complete: a stop from here on would only leave it behind for the next start to delete.
         PhaseChanged?.Invoke(UpdatePhase.Activating);
+        RemoveOldDownloads(v => v <= release.Version);
         return FinishSwitch(release.Version);
     }
 
@@ -237,20 +288,24 @@ public sealed class UpdateService
         }
 
         _listedBuildSize = files.Files.Sum(f => f.Size);
-        var delta = new DeltaInstaller(_layout, _store, _github, _downloader);
-        ReleaseFeed feed = await _github.GetReleasesAsync(cancel).ConfigureAwait(false);
+        var delta = new DeltaInstaller(_layout, _store, _github, Downloader)
+        {
+            FreeSpaceProbe = FreeSpaceProbe,
+            Copying = () => PhaseChanged?.Invoke(UpdatePhase.Installing),
+        };
         DeltaInstaller.Plan plan;
         try
         {
-            plan = await delta.PlanAsync(files, feed.Releases, cancel).ConfigureAwait(false);
+            // The list of the check that offered this release. Reading it again would cost another request.
+            plan = await delta.PlanAsync(files, _github.KnownReleases(), cancel).ConfigureAwait(false);
+            PhaseChanged?.Invoke(plan.DownloadBytes > 0 ? UpdatePhase.Downloading : UpdatePhase.Installing);
+            await delta.InstallAsync(release.Version, files, plan, progress, cancel).ConfigureAwait(false);
         }
         catch (BlobUnavailableException) when (ReleasePicker.GameAsset(release, _layout.Platform, _names) is not null)
         {
             return false;
         }
 
-        PhaseChanged?.Invoke(plan.DownloadBytes > 0 ? UpdatePhase.Downloading : UpdatePhase.Installing);
-        await delta.InstallAsync(release.Version, files, plan, progress, cancel).ConfigureAwait(false);
         LastDelta = (plan.DownloadBytes, files.Files.Sum(f => f.Size));
         return true;
     }
@@ -260,6 +315,68 @@ public sealed class UpdateService
     {
         SemVersion? pending = _store.Pending();
         return pending is null ? null : FinishSwitch(pending);
+    }
+
+    /// <summary>
+    /// The housekeeping of a launcher start: a waiting version becomes current, a preview the player no longer wants is
+    /// dropped and leftovers are deleted. Never throws, since a locked file must not keep the launcher from starting.
+    /// Returns what went wrong, for the status line, or null.
+    /// </summary>
+    public string? Start(bool includePrereleases)
+    {
+        try
+        {
+            DiscardWaitingPreview(includePrereleases);
+            TryFinishPending();
+            RemoveOldVersions();
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "Could not finish the last update yet: " + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Call before the game starts. Makes a waiting version current at once when the game has closed since the last look.
+    /// False when it is still waiting: the game runs, and another start would be a second copy of the old version.
+    /// </summary>
+    public bool PrepareToPlay()
+    {
+        try
+        {
+            return TryFinishPending() is not InstallOutcome.WaitingForGameToClose;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A file is in use. The current version is whole, and the next look tries the switch again.
+            return true;
+        }
+    }
+
+    /// <summary>What to say when <see cref="PrepareToPlay"/> is false.</summary>
+    public const string WaitingMessage = "An update is ready. Close the running game to finish it, then play.";
+
+    /// <summary>
+    /// Without previews, a preview that waits for the game to close does not become current: it is deleted. True when there
+    /// was one. Call when the setting changes.
+    /// </summary>
+    public bool DiscardWaitingPreview(bool includePrereleases)
+    {
+        if (includePrereleases || _store.Pending() is not { } pending)
+        {
+            return false;
+        }
+
+        // A release can also be a preview by its mark on GitHub alone.
+        if (!pending.IsPrerelease && !_github.KnownReleases().Any(r => r.Prerelease && SemVersion.TryParse(r.TagName, out SemVersion? v) && v == pending))
+        {
+            return false;
+        }
+
+        _store.ClearPending();
+        _store.Prune(VersionDirsInUse());
+        return true;
     }
 
     /// <summary>
@@ -275,6 +392,38 @@ public sealed class UpdateService
         }
 
         _store.Prune(VersionDirsInUse());
+        if (_store.Current() is { } current)
+        {
+            // The current version's own folder may hold an unfinished launcher download.
+            RemoveOldDownloads(v => v < current);
+        }
+    }
+
+    /// <summary>
+    /// Deletes what was downloaded for the versions <paramref name="done"/> names. Downloads for a newer one stay, so that
+    /// an update given up half-way goes on where it stopped.
+    /// </summary>
+    private void RemoveOldDownloads(Func<SemVersion, bool> done)
+    {
+        try
+        {
+            if (!Directory.Exists(_layout.Downloads))
+            {
+                return;
+            }
+
+            foreach (string dir in Directory.GetDirectories(_layout.Downloads))
+            {
+                if (SemVersion.TryParse(Path.GetFileName(dir), out SemVersion? version) && done(version))
+                {
+                    SafeDelete.Tree(dir, _layout.Downloads);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Leftover downloads only cost disk space.
+        }
     }
 
     /// <summary>Downloads and verifies the launcher exe of <paramref name="release"/> and stages it for the swap on restart.</summary>
@@ -290,7 +439,7 @@ public sealed class UpdateService
         ReleaseAsset asset = ReleasePicker.LauncherAsset(release, _layout.Platform)
             ?? throw new UpdateRejectedException($"Release {release.Version} has no launcher ({_layout.Platform.LauncherFileName}).");
         string file = await DownloadVerifiedAsync(release, asset, progress, cancel).ConfigureAwait(false);
-        swap.Stage(file);
+        swap.Stage(file, ReleasePicker.LauncherVersion(release, _layout.Platform));
         TryDeleteFile(file);
     }
 
@@ -318,25 +467,37 @@ public sealed class UpdateService
         return InstallOutcome.Activated;
     }
 
+    private string DownloadPath(VersionedRelease release, ReleaseAsset asset) =>
+        Path.Combine(_layout.Downloads, release.Version.ToString(), Path.GetFileName(asset.Name));
+
+    /// <summary>
+    /// Downloads <paramref name="asset"/> and checks it against its published SHA-256. A mismatch is fetched once more, its
+    /// checksum too: an earlier try may have left a damaged file, or the asset was replaced between the two requests.
+    /// </summary>
     private async Task<string> DownloadVerifiedAsync(VersionedRelease release, ReleaseAsset asset, IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {
-        string expected = await ExpectedHashAsync(release, asset, cancel).ConfigureAwait(false);
-        string folder = Path.Combine(_layout.Downloads, release.Version.ToString());
-        string target = Path.Combine(folder, Path.GetFileName(asset.Name));
-        await _downloader.DownloadAsync(
-            () => _github.CreateAssetRequest(asset),
-            target,
-            new DownloadIdentity(asset.Id, asset.Size, asset.UpdatedAt),
-            progress,
-            cancel).ConfigureAwait(false);
-
-        if (!await Checksums.VerifyAsync(target, expected, cancel).ConfigureAwait(false))
+        string target = DownloadPath(release, asset);
+        for (bool again = false; ; again = true)
         {
-            TryDeleteFile(target);
-            throw new UpdateRejectedException($"{asset.Name} does not match its published SHA-256. The download was deleted; try again.");
-        }
+            string expected = await ExpectedHashAsync(release, asset, cancel).ConfigureAwait(false);
+            await Downloader.DownloadAsync(
+                () => _github.CreateAssetRequest(asset),
+                target,
+                new DownloadIdentity(asset.Id, asset.Size, asset.UpdatedAt),
+                progress,
+                cancel).ConfigureAwait(false);
 
-        return target;
+            if (await Checksums.VerifyAsync(target, expected, cancel).ConfigureAwait(false))
+            {
+                return target;
+            }
+
+            TryDeleteFile(target);
+            if (again)
+            {
+                throw new UpdateRejectedException($"{asset.Name} does not match its published SHA-256. The download was deleted; try again.");
+            }
+        }
     }
 
     private async Task<string> ExpectedHashAsync(VersionedRelease release, ReleaseAsset asset, CancellationToken cancel)
@@ -348,10 +509,7 @@ public sealed class UpdateService
             throw new UpdateRejectedException($"{sums.Name} is too large to be a checksum file.");
         }
 
-        using HttpRequestMessage request = _github.CreateAssetRequest(sums);
-        using HttpResponseMessage response = await _http.SendAsync(request, cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        string text = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
+        string text = await Downloader.GetTextAsync(() => _github.CreateAssetRequest(sums), MaxChecksumFileBytes, cancel).ConfigureAwait(false);
         return Checksums.FindExpected(text, asset.Name)
             ?? throw new UpdateRejectedException($"{sums.Name} has no SHA-256 for {asset.Name}; it will not be installed.");
     }

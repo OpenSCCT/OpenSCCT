@@ -37,7 +37,26 @@ public sealed class VersionStore
         _keepPrevious = keepPrevious;
     }
 
-    public InstallManifest LoadManifest() => InstallManifest.Load(_layout.Manifest);
+    public InstallManifest LoadManifest() => _lastManifest = InstallManifest.Load(_layout.Manifest);
+
+    private InstallManifest? _lastManifest;
+
+    /// <summary>
+    /// The manifest for a question. While another program holds the file (a scanner, a backup) the last one read answers:
+    /// the launcher asks all the time and must not fail over it. A change goes through <see cref="LoadManifest"/>, which
+    /// does fail, so that nothing is overwritten.
+    /// </summary>
+    private InstallManifest ReadManifest()
+    {
+        try
+        {
+            return LoadManifest();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return _lastManifest ?? new InstallManifest();
+        }
+    }
 
     /// <summary>Every complete version folder, newest first.</summary>
     public IReadOnlyList<SemVersion> Installed()
@@ -73,7 +92,7 @@ public sealed class VersionStore
     public SemVersion? Current()
     {
         IReadOnlyList<SemVersion> installed = Installed();
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         if (SemVersion.TryParse(manifest.Current, out SemVersion? current) && installed.Contains(current))
         {
             return current;
@@ -84,7 +103,7 @@ public sealed class VersionStore
 
     public SemVersion? Previous()
     {
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         return SemVersion.TryParse(manifest.Previous, out SemVersion? previous) && Installed().Contains(previous) ? previous : null;
     }
 
@@ -187,7 +206,7 @@ public sealed class VersionStore
     }
 
     /// <summary>A rename that waits a moment for a virus scanner to let go of a new build.</summary>
-    private static void MoveDirectory(string from, string to)
+    private static void MoveDirectory(string from, string to, int retries = 5)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -196,7 +215,7 @@ public sealed class VersionStore
                 Directory.Move(from, to);
                 return;
             }
-            catch (Exception ex) when (attempt < 5 && ex is (IOException or UnauthorizedAccessException))
+            catch (Exception ex) when (attempt < retries && ex is (IOException or UnauthorizedAccessException))
             {
                 Thread.Sleep(100);
             }
@@ -282,7 +301,8 @@ public sealed class VersionStore
         // An incomplete folder from an older launcher or a manual copy: set it aside, it is pruned later.
         SetAside(version);
         RemoveLink(target);
-        Directory.Move(payload, target);
+        // A scanner reads every new exe and DLL. Waiting three seconds beats losing a whole download.
+        MoveDirectory(payload, target, retries: 30);
     }
 
     /// <summary>
@@ -295,7 +315,7 @@ public sealed class VersionStore
         string target = DirOf(version);
         if (Directory.Exists(target))
         {
-            Directory.Move(target, TrashDir(version.ToString()));
+            MoveDirectory(target, TrashDir(version.ToString()));
         }
     }
 
@@ -337,19 +357,33 @@ public sealed class VersionStore
         Settle();
     }
 
-    /// <summary>Records an installed version that becomes current when the game is closed.</summary>
+    /// <summary>
+    /// Records an installed version that becomes current when the game is closed. Writes only a change: the launcher asks
+    /// every few seconds for as long as the game runs.
+    /// </summary>
     public void MarkPending(SemVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        SetPending(version.ToString());
+    }
+
+    /// <summary>The waiting version does not become current any more; the next <see cref="Prune"/> deletes it.</summary>
+    public void ClearPending() => SetPending(null);
+
+    private void SetPending(string? version)
+    {
         InstallManifest manifest = LoadManifest();
-        manifest.Pending = version.ToString();
-        manifest.Save(_layout.Manifest);
+        if (manifest.Pending != version)
+        {
+            manifest.Pending = version;
+            manifest.Save(_layout.Manifest);
+        }
     }
 
     /// <summary>The pending version if it is still installed and newer than the current one.</summary>
     public SemVersion? Pending()
     {
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         return SemVersion.TryParse(manifest.Pending, out SemVersion? pending) && IsInstalled(pending) && pending > Current() ? pending : null;
     }
 

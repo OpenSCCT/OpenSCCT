@@ -192,7 +192,8 @@ public sealed class UnrealServiceTests
         Assert.Equal(pack.Length + Gzip(version).Length + Patch.Length, result.DownloadedBytes);
         Assert.Equal(files.Files.Sum(f => f.Size), result.BuildBytes);
         Assert.Contains(phases, p => p.Phase == "Checking installed files");
-        Assert.Contains(github.Requests, r => r.EndsWith("/releases/tags/" + UnrealService.StoreTag, StringComparison.Ordinal));
+        // The file list names tag and file: no lookup, which would count against GitHub's hourly limit.
+        Assert.DoesNotContain(github.Requests, r => r.Contains("/releases/tags/", StringComparison.Ordinal));
         Assert.Contains(store.Keys.Single(k => k.EndsWith(".osdiff", StringComparison.Ordinal)), github.Requests.Select(Name));
         Assert.DoesNotContain(Builds.Sha256(New) + ".gz", github.Requests.Select(Name));
         Assert.DoesNotContain("OpenSCCT-Unreal-0.2.0-win-x64.zip", github.Requests.Select(Name));

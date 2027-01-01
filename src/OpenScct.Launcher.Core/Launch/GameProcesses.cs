@@ -19,9 +19,11 @@ public sealed class GameProcessProbe : IGameProcessProbe
     private readonly string[] _names;
 
     public GameProcessProbe(LauncherPlatform? platform = null)
+        : this(ProcessNames(platform ?? LauncherPlatform.Current))
     {
-        _names = ProcessNames(platform ?? LauncherPlatform.Current);
     }
+
+    internal GameProcessProbe(string[] names) => _names = names;
 
     internal static string[] ProcessNames(LauncherPlatform platform) => platform.IsLinux
         ? ["OpenSCCT.x86_64", "OpenSCCT"]
@@ -37,7 +39,8 @@ public sealed class GameProcessProbe : IGameProcessProbe
             {
                 using (process)
                 {
-                    if (!seen.Add(process.Id))
+                    // A launcher renamed to the game's name is not a running game.
+                    if (process.Id == Environment.ProcessId || !seen.Add(process.Id))
                     {
                         continue;
                     }

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using OpenScct.Launcher.Versioning;
 
 namespace OpenScct.Launcher.Update;
 
@@ -11,11 +13,13 @@ namespace OpenScct.Launcher.Update;
 /// Replaces the launcher's own exe. Windows lets a running exe be renamed but not overwritten, so the swap is:
 /// the verified new exe is staged as <c>&lt;exe&gt;.new</c>; on restart the running exe is renamed to
 /// <c>&lt;exe&gt;.old</c>, the new one takes its name and is started, and that new process deletes the .old file.
-/// A swap cut short is finished (or undone) the next time the launcher starts.
+/// A swap cut short is finished (or undone) the next time the launcher starts. The staged exe's version is kept beside it
+/// in <c>&lt;exe&gt;.new.version</c>.
 /// </summary>
 public sealed class LauncherSwap
 {
     private readonly LauncherPlatform _platform;
+    private string? _swappedVersion;
 
     public LauncherSwap(string exePath, LauncherPlatform? platform = null)
     {
@@ -30,16 +34,85 @@ public sealed class LauncherSwap
 
     public string OldPath => ExePath + ".old";
 
+    public string VersionPath => NewPath + ".version";
+
     public bool HasStaged => File.Exists(NewPath);
 
-    /// <summary>Copies a verified download next to the exe. Throws when the launcher folder is not writable.</summary>
-    public void Stage(string verifiedFile)
+    /// <summary>The staged launcher's version, or null when there is none or nothing says which it is.</summary>
+    public SemVersion? StagedVersion()
+    {
+        if (!HasStaged)
+        {
+            return null;
+        }
+
+        if (SemVersion.TryParse(ReadVersion(), out SemVersion? version))
+        {
+            return version;
+        }
+
+        // Staged by a launcher that did not write the version down yet. A Windows exe says it itself.
+        try
+        {
+            return SemVersion.TryParse(FileVersionInfo.GetVersionInfo(NewPath).ProductVersion, out version) ? version : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Deletes a staged launcher that is not newer than the running one: the player replaced the exe by hand, and a restart
+    /// into the staged one would be a step back. One of unknown version goes too; the next check stages it again if it is
+    /// newer. Call at start. Never throws.
+    /// </summary>
+    public void DiscardStale(SemVersion? running)
+    {
+        if (running is null || !HasStaged || StagedVersion() > running)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(NewPath);
+            File.Delete(VersionPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A scanner holds it: the next start tries again.
+        }
+    }
+
+    private string? ReadVersion()
+    {
+        try
+        {
+            return File.Exists(VersionPath) ? File.ReadAllText(VersionPath).Trim() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Copies a verified download next to the exe, over one staged earlier. Throws when the launcher folder is not writable.
+    /// </summary>
+    public void Stage(string verifiedFile, SemVersion? version = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(verifiedFile);
         string temp = NewPath + ".tmp";
         File.Copy(verifiedFile, temp, overwrite: true);
         _platform.MakeExecutable(temp);
+        // Without the old version's name first: a stop in between leaves an unknown version, never a wrong one.
+        File.Delete(VersionPath);
         File.Move(temp, NewPath, overwrite: true);
+        if (version is not null)
+        {
+            File.WriteAllText(VersionPath, version.ToString());
+        }
     }
 
     /// <summary>
@@ -104,6 +177,9 @@ public sealed class LauncherSwap
         }
 
         LoadBundledAssemblies();
+        _swappedVersion = ReadVersion();
+        // Known gap: a crash or power cut between these two renames leaves only the .new and .old files. Nothing is then
+        // under the launcher's name to start and repair it, so the player has to rename one by hand.
         File.Move(ExePath, OldPath);
         try
         {
@@ -115,6 +191,7 @@ public sealed class LauncherSwap
             throw;
         }
 
+        TryDelete(VersionPath);
         return target;
     }
 
@@ -132,6 +209,22 @@ public sealed class LauncherSwap
 
         File.Move(target, NewPath, overwrite: true);
         File.Move(OldPath, ExePath);
+        if (_swappedVersion is not null)
+        {
+            File.WriteAllText(VersionPath, _swappedVersion);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Read only together with a staged exe, and rewritten with the next one.
+        }
     }
 
     /// <summary>
@@ -174,6 +267,7 @@ public sealed class LauncherSwap
             if (!File.Exists(ExePath) && File.Exists(NewPath))
             {
                 File.Move(NewPath, ExePath);
+                TryDelete(VersionPath);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
