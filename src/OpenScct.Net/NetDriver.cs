@@ -1122,6 +1122,8 @@ public sealed class NetDriver : IDisposable
     {
         long stamp = ++_captureStamp;
         PropagateDirty(stamp);
+        _passActors.Clear();
+        _passScanned = 0;
         for (int i = 0; i < _connections.Count; i++)
         {
             NetConnection connection = _connections[i];
@@ -1146,6 +1148,28 @@ public sealed class NetDriver : IDisposable
             ServerTickClient(connection, World!.Level, stamp, now);
         }
     }
+
+    // The actors this pass may send, in list order: what every connection would ask of each actor, asked once.
+    private readonly List<Actor> _passActors = [];
+    private int _passScanned;
+
+    /// <summary>
+    /// Takes the level's actors not looked at yet into <see cref="_passActors"/>; false when none of them may be sent.
+    /// The list only grows at its end during a pass, so an actor spawned by a callback in the middle of one is found too.
+    /// </summary>
+    private bool FindPassActors(Level level)
+    {
+        int known = _passActors.Count;
+        for (; _passScanned < level.Actors.Count; _passScanned++)
+        {
+            Actor actor = level.Actors[_passScanned];
+            if (MaySend(actor) && OnNetworkList(actor) && CanBeNamed(actor)) _passActors.Add(actor);
+        }
+
+        return _passActors.Count > known;
+    }
+
+    private static bool MaySend(Actor actor) => !actor.bDeleteMe && actor.RemoteRole != ENetRole.ROLE_None;
 
     /// <summary>The channels of destroyed actors close.</summary>
     private void CloseDestroyed()
@@ -1222,12 +1246,10 @@ public sealed class NetDriver : IDisposable
         connection.InWorldPass = true;
         _candidateCount = 0;
         FVector facing = sorted ? FacingOf(viewer) : default;
-        IReadOnlyList<Actor> actors = level.Actors;
-        for (int i = 0; i < actors.Count; i++)
+        for (int i = 0; i < _passActors.Count || FindPassActors(level); i++)
         {
-            Actor actor = actors[i];
-            if (actor.bDeleteMe || actor.RemoteRole == ENetRole.ROLE_None || !OnNetworkList(actor) ||
-                connection.SentTemporaries.Contains(actor.ActorId) || !CanBeNamed(actor))
+            Actor actor = _passActors[i];
+            if (!MaySend(actor) || connection.SentTemporaries.Contains(actor.ActorId))
             {
                 continue;
             }

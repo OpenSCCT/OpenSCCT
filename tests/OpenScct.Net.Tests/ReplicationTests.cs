@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
@@ -280,6 +281,44 @@ public sealed class ReplicationTests
         wall.Blocked = false;
         rig.Step(60);
         Assert.NotNull(rig.Clients[0].Copy<TestMover>(mover));
+    }
+
+    private sealed class SightCallback(Action onQuery) : INetLineOfSight
+    {
+        public bool IsBlockedByWorld(FVector start, FVector end)
+        {
+            onQuery();
+            return false;
+        }
+    }
+
+    [Fact]
+    public void APassSendsWhatIsSpawnedDuringItAndSkipsWhatIsDestroyedDuringIt()
+    {
+        using var rig = new NetRig(SimLinkProfile.A, 8, 2);
+        rig.Step(120);
+        Level level = rig.ServerWorld.Level;
+        TestMover? late = null, gone = null;
+        rig.Server.Relevancy.LineOfSight = new SightCallback(() =>
+        {
+            if (late is not null) return;
+            late = level.Spawn<TestMover>()!;
+            late.bAlwaysRelevant = true;
+            gone!.Destroy();
+        });
+
+        // The far mover needs the line of sight; the one destroyed comes after it in the list.
+        level.Spawn<TestMover>(new FVector(6000f, 0f, 0f));
+        gone = level.Spawn<TestMover>()!;
+        gone.bAlwaysRelevant = true;
+        for (int i = 0; i < 60 && late is null; i++) rig.Step(1);
+
+        Assert.NotNull(late);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.NotNull(rig.ServerSide(i).FindActorChannel(late));
+            Assert.Null(rig.ServerSide(i).FindActorChannel(gone));
+        }
     }
 
     [Fact]
