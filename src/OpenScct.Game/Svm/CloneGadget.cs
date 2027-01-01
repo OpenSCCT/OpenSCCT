@@ -3,6 +3,7 @@ using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Combat;
 using OpenScct.Game.Equipment;
+using OpenScct.Game.Modes;
 using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Svm;
@@ -18,7 +19,7 @@ public sealed class CloneGadget : SpyDeployableGadget
     // Remaining time is replicated, so owner HUDs do not subtract clocks from different worlds.
     public float RechargeLeft;
     public float RechargeRemaining => RechargeLeft;
-    private bool Ready => Charge > 0 && RechargeRemaining <= 0f;
+    private long _lastUseTick = -1;
 
     public override UcClassInfo GetUcClass() => ClassInfo;
 
@@ -36,7 +37,14 @@ public sealed class CloneGadget : SpyDeployableGadget
 
     public override void Use(float value)
     {
-        if (!Ready || OwnerPawn?.Controller is not SPlayerController pc) return;
+        // A mouse button can run both alternate fire and the legacy quick-slot command on the same tick.
+        if (OwnerPawn?.Controller is not SPlayerController pc || _lastUseTick == XLevel.TickCount) return;
+        _lastUseTick = XLevel.TickCount;
+        if (!HasCharge)
+        {
+            ShowMessage(pc, "Clone is recharging.");
+            return;
+        }
 
         if (!GadgetNet.ToServer(this, pc, new CombatCall(new Name("DeployClone")) { Target = this, Rotation = pc.Rotation }))
             Deploy(pc, pc.Rotation.Yaw);
@@ -44,21 +52,29 @@ public sealed class CloneGadget : SpyDeployableGadget
 
     internal void Deploy(SPlayerController pc, int yaw)
     {
-        if (!Ready || _lastDeploymentTick == XLevel.TickCount || !CanDeploy(pc) || OwnerPawn is not SPawnAttaque spy ||
-            spy.Physics != EPhysics.PHYS_Walking) return;
+        if (!HasCharge || _lastDeploymentTick == XLevel.TickCount || !CanDeploy(pc) || OwnerPawn is not SPawnAttaque spy) return;
+        if (spy.Physics != EPhysics.PHYS_Walking)
+        {
+            ShowMessage(pc, "Stand on the ground to send a clone.");
+            return;
+        }
 
         var heading = new FRotator(0, yaw & 65535, 0);
         var clone = new SpyClone();
         clone.CopyAppearance(spy);
         FVector standing = spy.Location + new FVector(0f, 0f, clone.CollisionHeight - spy.CollisionHeight);
-        if (spy.XLevel.SpawnActor(clone, standing, heading) is null) return;
+        if (spy.XLevel.SpawnActor(clone, standing, heading) is null)
+        {
+            ShowMessage(pc, "No room for a clone here.");
+            return;
+        }
 
-        // A mouse button can run both alternate fire and the legacy quick-slot command on the same tick.
         _lastDeploymentTick = XLevel.TickCount;
+        LastUsed = Level.TimeSeconds;
+        if (PracticeRules.ResourcesInfinite(this)) return;
         Charge = 0;
         _rechargeUntil = Level.TimeSeconds + RechargeSeconds;
         RechargeLeft = RechargeSeconds;
-        LastUsed = Level.TimeSeconds;
     }
 
     protected override void Tick(float deltaTime)
