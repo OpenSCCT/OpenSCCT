@@ -46,12 +46,6 @@ public static class ViewportTimings
         }
     }
 
-    /// <summary>The registered viewports still alive (SVM_RD_PROTO turns their rendering off, RdProtoRenderer).</summary>
-    public static List<SubViewport> Alive()
-    {
-        lock (s_lock) return s_entries.FindAll(e => GodotObject.IsInstanceValid(e.Viewport)).ConvertAll(e => e.Viewport);
-    }
-
     /// <summary>Starts or stops render-time measurement on every registered viewport (later ones join at the next sample).</summary>
     public static void SetMeasuring(bool on)
     {

@@ -267,9 +267,6 @@ public sealed class RenderMap
 
     public RenderMapStats Stats { get; } = new();
 
-    /// <summary>SVM_RD_PROTO only: the merged cell geometry for the RenderingDevice prototype, else null.</summary>
-    internal OpenScctGame.Render.RdProto.RdProtoGeometry? RdGeometry { get; set; }
-
     /// <summary>SVM_RD_WORLD=1: the merged geometry the world pass on the RenderingDevice draws (Rd/RdWorldRenderer).</summary>
     internal Rd.RdWorldGeometry? RdWorld { get; set; }
 
@@ -523,8 +520,6 @@ public static class MapBuilder
         map.SkipProjectorDecals = projectors is not null;
         map.SoftBodies = new OpenScctGame.Render.SoftBodies.SoftBodyViews(root);
         LoadTimer.Mark("build.actors");
-        // SVM_RD_PROTO: copy the merged cell geometry out for the RenderingDevice prototype (RdProto/RdProtoRenderer).
-        map.RdGeometry = RdProto.RdProtoGeometry.Enabled ? new RdProto.RdProtoGeometry() : null;
         Rd.RdWorldRenderer.LatchOwnFrame(options.GodotRenderer);
         map.RdWorld = !options.GodotRenderer && Rd.RdWorldGeometry.Enabled ? new Rd.RdWorldGeometry(map.Compiler) : null;
         foreach (bool step in new Builder(map, glb).Run(spread))
@@ -533,7 +528,6 @@ public static class MapBuilder
         }
 
         map.MeshSpheres.Flush();
-        map.RdGeometry?.Finish();
         map.RdWorld?.Finish();
         LoadTimer.Mark("build.outdoor");
         yield return true;
@@ -1598,9 +1592,6 @@ public static class MapBuilder
 
                 // A cell with more materials than one mesh can hold (MoonD's pass 256) is split over several meshes.
                 int part = 0;
-                // SVM_RD_PROTO=frame hides whole layers. A cell with an animated shadow material goes on the World
-                // layer, so Godot keeps it.
-                bool keptByGodot = RdProto.RdProtoGeometry.InFrame && cell.sky == 0 && drawn.Exists(d => AnimatesShadow(d.Material));
                 var surfaces = new List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)>(MaxSurfacesPerMesh);
                 // The buckets the world pass draws get meshes of their own, on its layers (RdWorldGeometry).
                 var rdSurfaces = new List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)>();
@@ -1615,7 +1606,7 @@ public static class MapBuilder
 
                     if (surfaces.Count == MaxSurfacesPerMesh)
                     {
-                        FlushCellPart(surfaces, CellPartName(baseName, part++), cell.sky != 0, keptByGodot);
+                        FlushCellPart(surfaces, CellPartName(baseName, part++), cell.sky != 0);
                         surfaces.Clear();
                     }
 
@@ -1643,13 +1634,9 @@ public static class MapBuilder
                     }
 
                     surfaces.Add((b, material, twins, split));
-                    if (!keptByGodot)
-                    {
-                        _map.RdGeometry?.Add(cell, key.Item2, material, entry, b, _map.Textures);
-                    }
                 }
 
-                FlushCellPart(surfaces, CellPartName(baseName, part), cell.sky != 0, keptByGodot);
+                FlushCellPart(surfaces, CellPartName(baseName, part), cell.sky != 0);
                 yield return true;
                 FlushCellPart(rdSurfaces, CellPartName(baseName + "_Rd", rdPart), cell.sky != 0, rdLayer: rdLayer);
             }
@@ -1683,14 +1670,14 @@ public static class MapBuilder
         private static bool AnimatesShadow(Material material) =>
             material is ShaderMaterial { Shader: { } shader } && shader.HasMeta("svm_shadow_animated") && shader.GetMeta("svm_shadow_animated").AsBool();
 
-        private void FlushCellPart(List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)> surfaces, string name, bool sky, bool worldLayer = false, uint rdLayer = 0)
+        private void FlushCellPart(List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)> surfaces, string name, bool sky, uint rdLayer = 0)
         {
             if (surfaces.Count == 0)
             {
                 return;
             }
 
-            bool animatedShadow = worldLayer;
+            bool animatedShadow = false;
             var grouped = new ArrayMesh { ResourceName = name };
             var groupedTwins = new List<LightReach.Twins>();
             var bounded = new List<(ArrayMesh Mesh, LightReach.Twins Twins, Aabb? Spheres, bool Ordered)>();
