@@ -162,6 +162,7 @@ public partial class RdWorldRenderer : Node
             // Godot draws nothing 3D in the main viewport: no pre-pass, no float target, no tonemap copy.
             GetViewport().Disable3D = true;
             RdSheets.ResetScene();
+            s_ownFrames = this;
             _renderOwn = Callable.From(_gpu.RenderOwn);
             GetTree().NodeAdded += OnTreeChanged;
             GetTree().NodeRemoved += OnTreeChanged;
@@ -197,6 +198,7 @@ public partial class RdWorldRenderer : Node
         {
             GetTree().NodeAdded -= OnTreeChanged;
             GetTree().NodeRemoved -= OnTreeChanged;
+            if (ReferenceEquals(s_ownFrames, this)) s_ownFrames = null;
             RdSheets.Active = false;
             RdSheets.Clear();
             _ownRect.Texture = null;
@@ -311,6 +313,15 @@ public partial class RdWorldRenderer : Node
     /// (<see cref="LatchOwnFrame"/>): the map's geometry is sorted between the two renderers then.
     /// </summary>
     internal static bool OwnFrame { get; private set; }
+
+    // The renderer whose own frame is the main view's, from its first frame until its map goes.
+    private static RdWorldRenderer? s_ownFrames;
+
+    /// <summary>
+    /// Godot draws no 3D this frame, so nothing reads what is written into its particle meshes. Asked while the scene
+    /// is still being placed: when Godot takes over this frame it is false already and the meshes are filled for it.
+    /// </summary>
+    internal static bool DrawsAlone => s_ownFrames is { _ownActive: true } own && !Loading && own.DrawsOwnFrame(own._view.Camera);
 
     /// <summary>The options' choice (Fast); takes effect at the next map.</summary>
     internal static bool OwnFrameSetting { get; set; }
@@ -539,6 +550,13 @@ public partial class RdWorldRenderer : Node
         }
     }
 
+    private bool DrawsOwnFrame(Camera3D camera)
+    {
+        // SVM_RD_FRAME_FLIP=seconds (a check of the hand-over, not a way to play): Godot's renderer takes every other period.
+        if (s_flip < 0.0 || (s_flip > 0.0 && ((long)(Time.GetTicksMsec() / 1000.0 / s_flip) & 1) == 1)) return false;
+        return !_gpu.Failed && OwnVision(_view.RendMap) && !ResponsiveSmokeShaders.Enabled && camera.IsInsideTree() && camera.Current;
+    }
+
     private void PreDrawOwn(Camera3D camera)
     {
         long preDraw = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -549,10 +567,7 @@ public partial class RdWorldRenderer : Node
         // responsive smoke goes back to Godot's renderer whole: it draws the 3D scene again and this pass hands over
         // the map's meshes it had taken.
         int vision = _view.RendMap;
-        bool own = !_gpu.Failed && OwnVision(vision) && !ResponsiveSmokeShaders.Enabled
-            && camera.IsInsideTree() && camera.Current;
-        // SVM_RD_FRAME_FLIP=seconds (a check of the hand-over, not a way to play): Godot's renderer takes every other period.
-        if (s_flip < 0.0 || (s_flip > 0.0 && ((long)(Time.GetTicksMsec() / 1000.0 / s_flip) & 1) == 1)) own = false;
+        bool own = DrawsOwnFrame(camera);
         // While the play scene loads (its cover is up) both renderers draw: Godot's makes the pipelines of the vision
         // modes, the responsive smoke and the view's post effects as it does without this pass (GameplayFxWarmup,
         // LightReach.Warm), and this pass makes its own, so neither waits for a compile in play.

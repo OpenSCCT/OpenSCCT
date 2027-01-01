@@ -1217,6 +1217,9 @@ bounce against the current floors and props. Render-only previews use the map's 
 The view rejects sprite layers against conservative live-particle bounds before building their quads, and checks
 exact generated bounds before uploading sprite/beam layers. Simulation continues off screen; a returning layer
 uploads the current particles immediately. Colour-only effects stay out of custom shadow-depth cameras.
+The gameplay effects (`Fx/EffectViews`) are rejected the same way. While Fast draws alone
+(`RdWorldRenderer.DrawsAlone`) the quads go to its own pass only and Godot's particle meshes stay hidden and unfilled;
+they are filled again in the frame Godot takes over.
 Mesh emitters (Fact parts, ORP lamps and mannequins, Aquarium vase shards and fish, Missile bricks, Stee debris)
 draw their static mesh from the map library: the converter adds each MeshEmitter's StaticMesh as a library node
 flagged `particle` (render.py `_particle_meshes`), MapBuilder builds it actor-lit into `RenderMap.ParticleMeshes`,
