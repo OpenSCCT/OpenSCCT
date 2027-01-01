@@ -276,9 +276,17 @@ public partial class SAlarm
         }
     }
 
+    /// <summary>
+    /// The alarm only keeps count of who is where: it has no name and no message, and its sensor is hidden. River Mall
+    /// has seven of them with their sensors far outside the map, so a marker there pointed at nothing (OpenSCCT choice).
+    /// </summary>
+    private bool IsSilentCount(Actor sensor) =>
+        sensor is SVolumetricSensor { bHidden: true } && MessagePriority == 0 && string.IsNullOrEmpty(AlarmName);
+
     /// <summary>A gameplay object that raises the alarm becomes the marked device (shown on HUDs, always relevant).</summary>
     internal void MarkTriggerActor(Actor? Other)
     {
+        if (Other is not null && IsSilentCount(Other)) return;
         if (Other is SBasicGamePlayObject gpo && !ReferenceEquals(TriggerActor, gpo))
         {
             ClearTriggerActor();

@@ -124,4 +124,60 @@ public sealed class MercAlarmTests
         Assert.InRange(Alone(35, AiSkill.Hard), 0.45f, 0.75f);
         Assert.Equal(0f, Alone(50, AiSkill.Hard));
     }
+
+    /// <summary>River Mall counts who is where with nameless alarms on hidden sensors outside the map: no marker, nobody goes.</summary>
+    [Theory]
+    [InlineData("", 0, true, false)]
+    [InlineData("Lobby", 0, true, true)]
+    [InlineData("", 0, false, true)]
+    public void AHiddenSensorOfANamelessAlarmIsNoMarker(string name, int priority, bool hidden, bool marks)
+    {
+        using BotScene scene = BotScene.Start();
+        Level level = scene.World.Level;
+        var sensor = level.SpawnActor(new SVolumetricSensor { bStatic = false, bNoDelete = false }, new FVector(0f, 0f, 9000f), default)!;
+        sensor.bHidden = hidden;
+        var alarm = level.SpawnActor(new SAlarm { bStatic = false, bNoDelete = false, Duration = 60 }, default, default)!;
+        alarm.AlarmName = name;
+        alarm.MessagePriority = (byte)priority;
+        alarm.MarkTriggerActor(sensor);
+        Assert.Equal(marks, ReferenceEquals(alarm.TriggerActor, sensor));
+    }
+
+    [Fact]
+    public void AMercSearchesRoundATerminalThatHasJustBeenTaken()
+    {
+        using BotScene scene = BotScene.Start();
+        scene.Spy.Pawn!.Destroy();
+        SComputerObjectiveTrigger terminal = scene.World.Terminals.First(t => !scene.World.IsTaken(t));
+        scene.Step(0.2f);
+        terminal.bTriggering = true;
+        scene.Step(0.2f);
+        Assert.DoesNotContain(scene.World.AlarmCalls, c => ReferenceEquals(c.Source, terminal));
+        terminal.bTriggering = false;
+        terminal.SkinState = SComputerObjectiveTrigger.SKIN_Hacked;
+        scene.Step(0.2f);
+        Assert.Contains(scene.World.AlarmCalls, c => ReferenceEquals(c.Source, terminal) && c.Open);
+        scene.Release(scene.Merc);
+        Assert.True(scene.Until(() => Answers(scene.Merc), 4f), scene.Merc.Status);
+    }
+
+    /// <summary>A hack nearly through goes before a spy far from the terminal, for a merc whose mind is on the objectives.</summary>
+    [Theory]
+    [InlineData(50, false)]
+    [InlineData(95, true)]
+    public void ANearlyFinishedHackComesBeforeASpyInSight(int percent, bool goes)
+    {
+        using BotScene scene = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { Traits = AiTraits.None.With(AiTrait.Objective, 100) });
+        Assert.True(scene.Pair(350f, 700f, 1));
+        scene.Release(scene.Merc);
+        Assert.True(scene.Until(() => scene.MercBrain.Goal == MercAi.GEngage, 4f), scene.Merc.Status);
+        SComputerObjectiveTrigger terminal = scene.World.Terminals.Where(t => !scene.World.IsTaken(t))
+            .OrderByDescending(t => (t.Location - scene.Spy.Pawn!.Location).Size()).First();
+        terminal.DominationCaptureTime = 400;
+        terminal.CaptureTime = 400 - percent * 4;
+        terminal.bTriggering = true;
+        Assert.InRange(terminal.GetHackPercent(), percent - 1, percent + 1);
+        bool went = scene.Until(() => scene.MercBrain.Goal == MercAi.GRespond, 1.5f);
+        Assert.True(goes == went, $"{scene.Merc.Status}; {string.Join(" / ", scene.Merc.Events.Since(0))}");
+    }
 }

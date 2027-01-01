@@ -18,7 +18,7 @@ public sealed class MercSignTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_merc_turns_on_the_spy_whose_laser_passes_him(bool laser)
+    public void A_laser_on_his_screen_makes_a_merc_quicker_with_cameras_and_does_not_turn_him(bool laser)
     {
         using BotScene scene = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert));
         Assert.True(scene.Pair(350f, 700f, 1, facing: false));
@@ -30,18 +30,22 @@ public sealed class MercSignTests
         FRotator aim = (merc.Location + side * 70f - spy.Location).Rotation();
         scene.Merc.Held = false;
         int best = int.MaxValue;
+        float reaction = scene.Merc.CameraReactionTime(scene.World.Now), quickest = reaction;
         void Hold()
         {
             scene.Spy.Controller.SetViewRotation(aim);
             spy.WeaponLoaded = 2;
             ((SWeaponAttaque)((SPawnAttaque)spy).WeaponDummy!).bLaserOn = laser;
-            if (scene.Merc.LasersSeen > 0) best = Math.Min(best, YawErrorTo(scene.Merc, spy.Location));
+            if (scene.Merc.LasersSeen == 0) return;
+            quickest = Math.Min(quickest, scene.Merc.CameraReactionTime(scene.World.Now));
+            if (scene.Merc.Memory.Find(spy) is { Visible: false, Source: AiContactSource.Sign }) best = 0;
         }
 
         Hold();
         scene.Step(3.5f, Hold);
         Assert.Equal(laser, scene.Merc.LasersSeen > 0);
-        if (laser) Assert.True(best < 4000, $"closest look at the spy was {best} units off");
+        Assert.Equal(laser, quickest < reaction);
+        Assert.NotEqual(0, best);
     }
 
     [Fact]

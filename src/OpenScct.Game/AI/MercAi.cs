@@ -17,6 +17,15 @@ public static class MercAiK
     /// <summary>Hit by somebody unseen he keeps looking to where it came from this long before he looks round.</summary>
     public const float HurtLookSeconds = 2.5f;
 
+    /// <summary>A hack counts as nearly through from this percent on, up to this much later: each time he notices it a little sooner or later.</summary>
+    public const int LateHackFrom = 80, LateHackSpread = 10;
+
+    /// <summary>How often he notices that a hack is nearly through, at the middle of the trait, and what the trait changes.</summary>
+    public const float LateHackChance = 0.65f, LateHackTrait = 0.35f;
+
+    /// <summary>Its score (over a fight, a body and a throw), how much nearer such a terminal counts (uu), and a spy this near it is the one to fight (uu).</summary>
+    public const float LateHackScore = 2.6f, LateHackNearer = 1500f, LateHackSpyNear = 600f;
+
     /// <summary>A hack that stopped while he was on his way: the longest walk that is left, the search there, and the watch of the one on the way out.</summary>
     public const float LeftHackWalkSeconds = 20f, LeftHackSearchSeconds = 18f, LeftHackCoverSeconds = 7f;
 
@@ -297,7 +306,8 @@ public sealed partial class MercAi : AiBrain
         if (_bombShotAt is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombShotAt = null;
         if (_standFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _standFor = null;
         if (_bombAimFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombAimFor = null;
-        if (_bomb is not null && !ImmediateBombThreat() && BombIsMine(_bomb)) return GDefuse;
+        // A ticking charge that is his comes before everything else, a spy in front of him included.
+        if (_bomb is not null && BombIsMine(_bomb)) return GDefuse;
         if (Goal == GFrag && _fragPhase is > 0 and < 4 && now - _fragPhaseAt < 2.5f)
         {
             return GFrag;
@@ -319,16 +329,16 @@ public sealed partial class MercAi : AiBrain
                 SmokeShot(c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
                 (c.Position - Pawn.Location).Size() < EngageRange)
             {
-                // The nearest, one on his feet before one on the floor.
+                // The nearest, one on his feet before one on the floor. In Disk Hunt one with more disks counts as nearer.
                 if (_target is null || (Standing(c) != Standing(_target) ? Standing(c)
-                    : (c.Position - Pawn.Location).SizeSquared() < (_target.Position - Pawn.Location).SizeSquared()))
+                    : TargetDistance(c) < TargetDistance(_target)))
                 {
                     _target = c;
                 }
             }
             else if ((c.Confidence > 0.2f || c.Visible && c.Spot > 0f) && (c.Visible || Search.CanSearch(c, now)) &&
                 !Shrugged(c, now) && !LeftToMate(c, now) && !TooFarToChase(c, now) &&
-                (lost is null || c.Visible && !lost.Visible || c.Visible == lost.Visible && c.Confidence > lost.Confidence))
+                (lost is null || c.Visible && !lost.Visible || c.Visible == lost.Visible && c.Confidence + DiskLean(c) > lost.Confidence + DiskLean(lost)))
             {
                 lost = c;
             }
@@ -360,6 +370,14 @@ public sealed partial class MercAi : AiBrain
                 options[n++] = new AiOption(GRespond, (_responseCover ? 1.35f : 1.55f) + .3f * Traits.Lean(AiTrait.Objective));
                 hacked = true;
             }
+        }
+
+        // Nearly through: that terminal goes before the spy in front of him, for those who keep an eye on it.
+        if (_alert is { } late && LateHack(late))
+        {
+            if (!hacked) (_responseCover, _responseApproach) = (false, default);
+            options[n++] = new AiOption(GRespond, MercAiK.LateHackScore);
+            hacked = true;
         }
 
         // An alarm of the map, unless he has something surer to do. It takes him off mines and errands.
@@ -436,7 +454,7 @@ public sealed partial class MercAi : AiBrain
         {
             _investigating = lost;
             float score = (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
-                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting + ChaseLean(lost);
+                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting + ChaseLean(lost) + DiskLean(lost);
             options[n++] = new AiOption(GInvestigate, MathF.Max(score, TrackerScore(lost, now)));
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - lost.Position) > 200f)
             {
@@ -579,6 +597,7 @@ public sealed partial class MercAi : AiBrain
 
                 // A person of the team is on his way to that one.
                 if (World.IsHumanTarget(t, 1)) d += 3000f;
+                if (t.GetHackPercent() >= MercAiK.LateHackFrom) d -= MercAiK.LateHackNearer;
                 if (d < bestD)
                 {
                     bestD = d;
@@ -764,7 +783,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         KeepOffBlast(ref plan);
-        if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag) && now - _feltAt < MercAiK.FeltLookSeconds)
+        if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag or GDefuse) && now - _feltAt < MercAiK.FeltLookSeconds)
         {
             // Something stopped the walk: stand and look at it (down at the feet for a crouched spy).
             plan.Keys.BT_Up = 0;
@@ -776,7 +795,7 @@ public sealed partial class MercAi : AiBrain
         }
         else if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag or GDefuse) && now - Bot.SignAt < SignK.LookSeconds)
         {
-            // Dust from the ceiling or a laser: his eyes go there and stay on it while he walks on.
+            // Dust from the ceiling: his eyes go there and stay on it while he walks on.
             LookAt(Bot.SignPosition, ref plan);
         }
 
@@ -1845,7 +1864,7 @@ public sealed partial class MercAi : AiBrain
         bool dark = light < (torch.bInUse ? 0.35f : 0.15f);
         bool wantTorch = TorchAllowed && dark && (searching || Goal == GEngage || _guardTorch);
         if (wantTorch) _torchWantedAt = now;
-        // Kept lit for a while after its last use: every switch is a click the spies hear.
+        // Kept lit for a while after its last use: switching it again and again gives him away.
         if (wantTorch ? !torch.bInUse : torch.bInUse && now - _torchWantedAt > MercAiK.TorchKeepSeconds)
         {
             plan.Keys.Press(AiCommand.GadTorcheSwitch);

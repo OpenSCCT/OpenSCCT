@@ -237,7 +237,12 @@ public abstract partial class AiBrain
         {
             _errandCandidates.Clear();
             foreach (SAmmoStock stock in World.Devices.AmmoCrates)
-                if (!stock.bDeleteMe && !stock.bHidden && stock.InteractionObj is { } entry) _errandCandidates.Add(entry);
+            {
+                if (stock.bDeleteMe || stock.bHidden || stock.InteractionObj is not { } entry) continue;
+                (entry as SAmmoStockInteraction)?.OpenForModem(Pawn);
+                _errandCandidates.Add(entry);
+            }
+
             return Nearest(AiErrand.Ammo, AiErrandK.CrateCost, 0.9f, now);
         }
 

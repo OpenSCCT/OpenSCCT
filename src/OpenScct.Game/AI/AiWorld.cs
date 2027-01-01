@@ -95,7 +95,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>A charge is planted and no other merc bot on its feet is clearly nearer to it.</summary>
+    /// <summary>A charge is planted and no other merc bot on its feet, and not under a shock, is clearly nearer to it.</summary>
     internal bool NeededForBomb(AiController bot)
     {
         if (bot.Pawn is not { } pawn) return false;
@@ -106,7 +106,7 @@ public sealed partial class AiWorld
             float mine = (at - pawn.Location).Size();
             bool left = false;
             foreach (AiController mate in _bots)
-                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && (at - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
+                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && mate.Pawn is not SBasePawn { bStickyShocking: true } && (at - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
             if (!left) return true;
         }
 
@@ -317,6 +317,7 @@ public sealed partial class AiWorld
             if (!terminal.bTriggering && _responses.TryGetValue(terminal, out MercResponse? answered) && Now >= answered.ReassignAt)
                 _responses.Remove(terminal);
         GatherTriggers();
+        WatchTaken();
         WatchPs2();
         WatchPeople();
         Noise.Gather(Level);

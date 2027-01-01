@@ -331,11 +331,15 @@ public sealed partial class TeamAi
 
     private void Choose(SBasePawn pawn, float now)
     {
-        bool busy = WorkFirst(pawn, now);
-        if (busy && Goal != TeamGoal.None && !AtTheBody(pawn))
+        // A charge that is his to remove waits for nobody, a mate at his feet included.
+        bool bomb = pawn is SPAWNDEFENSE && _bot.World.NeededForBomb(_bot);
+        bool busy = bomb || WorkFirst(pawn, now);
+        if (busy && Goal != TeamGoal.None && (bomb || !AtTheBody(pawn)))
         {
             CallOff();
         }
+
+        if (bomb) return;
 
         if (now - _gaveUpAt < TeamAiK.GoalCooldown * 3f)
         {

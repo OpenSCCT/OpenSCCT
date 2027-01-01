@@ -34,9 +34,9 @@ public sealed class MercBombTests
     [Theory]
     // Beyond AiK.BombThreatRange the charge comes first; a spy on his feet with a clear shot inside it is fought.
     [InlineData(900f, MercAi.GDefuse)]
-    [InlineData(600f, MercAi.GEngage)]
-    [InlineData(150f, MercAi.GEngage)]
-    public void ArmedBombOverridesChasingButAllowsImmediateSelfDefense(float spyDistance, int expected)
+    [InlineData(600f, MercAi.GDefuse)]
+    [InlineData(150f, MercAi.GDefuse)]
+    public void AnArmedBombComesBeforeASpyInSight(float spyDistance, int expected)
     {
         var rig = Rig(Floor(), null, V(0, 0, 0), PawnTeam.Merc);
         var world = World(rig, V(-640, -640, -100), V(640, 960, 400));

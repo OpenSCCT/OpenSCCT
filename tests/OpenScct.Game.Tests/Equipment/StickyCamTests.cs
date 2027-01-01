@@ -424,4 +424,23 @@ public sealed class StickyCamTests
         cam.eventTakeDamage(10, merc, cam.Location, default, SDamageType.SDTBase);
         Assert.True(cam.bDeleteMe);
     }
+
+    /// <summary>The view of a cam that is gone stayed on the spy's screen. Losing another cam leaves him where he is.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheViewOfADestroyedCamEnds(bool watched)
+    {
+        (CombatScene scene, SPlayerController pc, _, SGadStickyCam gad) = Spy();
+        gad.Use(1f);
+        SStickyCam cam = Assert.Single(Cams(scene));
+        SStickyCam other = scene.World.Level.SpawnActor(new SStickyCam(), cam.Location + new FVector(0f, 0f, 400f), default)!;
+        other.SetOwner(pc.SBPawn);
+        Assert.Same(cam, pc.SBPawn!.UsedObject);
+        Assert.True(GadgetStates.InStickyCamView(pc));
+        Assert.False(cam.bDeleteMe);
+        (watched ? cam : other).eventTakeDamage(10, null, cam.Location, default, SDamageType.SDTBase);
+        Assert.Equal(watched, cam.bDeleteMe);
+        Assert.Equal(!watched, GadgetStates.InStickyCamView(pc));
+    }
 }

@@ -62,9 +62,14 @@ public partial class SGadTorcheLaser
     [PortOf("uc:SBase.SGadTorcheLaser:TorcheON", Spec = "spec/equipment/merc-laser.md#rules")]
     public void TorcheON()
     {
-        if (((OwnerPawn?.Controller as PlayerController)?.GameReplicationInfo ?? Level.Game?.GameReplicationInfo) is { bAvlb_MERC_Laser: false } ||
-            ServerRelay(CNAME_TorcheON))
+        if (((OwnerPawn?.Controller as PlayerController)?.GameReplicationInfo ?? Level.Game?.GameReplicationInfo) is { bAvlb_MERC_Laser: false })
         {
+            return;
+        }
+
+        if (ServerRelay(CNAME_TorcheON))
+        {
+            LightSwitchSound.Play(this, SndUse);
             return;
         }
 
@@ -92,6 +97,7 @@ public partial class SGadTorcheLaser
     {
         if (ServerRelay(CNAME_TorcheOFF))
         {
+            if (bInUse) LightSwitchSound.Play(this, SndUse);
             return;
         }
 

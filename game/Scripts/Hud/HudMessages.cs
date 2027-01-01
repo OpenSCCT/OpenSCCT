@@ -62,8 +62,8 @@ public static class HudMessages
     {
         string trigger = (obj as SObjectiveTrigger)?.TriggerName ?? "";
         string objective = (obj as SObjectiveTrigger)?.Objective?.ObjectiveName ?? "";
-        string name1 = pri1?.PlayerName ?? "";
-        string name2 = pri2?.PlayerName ?? "";
+        string name1 = NameOf(pri1);
+        string name2 = NameOf(pri2);
         // Original PS2 SBase.eng uses tube messages for this profile; the PC
         // disk messages continue to come from the player's shared localization.
         bool ps2Flag = obj is SFlag { bPS2Objective: true };
@@ -140,7 +140,11 @@ public static class HudMessages
 
     /// <summary>OpenSCCT's own: a kill line's name with the player's level tag before it ("(P3 42) Name"); guests as they are.</summary>
     private static string Ranked(PlayerReplicationInfo pri) =>
-        OpenScct.Net.Cosmetics.PlayerRank.Unpack(pri.SvmRank) is { IsNone: false } rank ? "(" + rank.Tag + ") " + pri.PlayerName : pri.PlayerName;
+        OpenScct.Net.Cosmetics.PlayerRank.Unpack(pri.SvmRank) is { IsNone: false } rank ? "(" + rank.Tag + ") " + NameOf(pri) : NameOf(pri);
+
+    /// <summary>The player's name. It can be missing for a moment after he joins: a line never shows a gap for it.</summary>
+    private static string NameOf(PlayerReplicationInfo? pri) =>
+        pri is null ? "" : string.IsNullOrWhiteSpace(pri.PlayerName) ? "Unknown player" : pri.PlayerName;
 
     /// <summary><c>SDeathMessage.GetString</c>: the kill line ("Killer killed Victim", "Victim has resigned...").</summary>
     [Uc("SBase.SDeathMessage.GetString", Sha1 = "fb23e354a6bd97aa1c342246da3e732f6d05811e")]

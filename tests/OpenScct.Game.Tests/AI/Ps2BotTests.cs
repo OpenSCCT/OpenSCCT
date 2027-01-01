@@ -179,4 +179,38 @@ public sealed class Ps2BotTests
             }
         }
     }
+
+    /// <summary>A lost modem is not lost for the life: a crate has another for a spy who needs it, and nothing else for him.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASpyGetsAnotherModem(bool crate)
+    {
+        PawnRig rig = Rig(WallAt(400), null, V(-300, -300, 0));
+        CombatEquipment.Install(rig.Level);
+        SBombTargetObjectiveTrigger target = Target(rig, V(100, 340, 60));
+        AiWorld world = World(rig, V(-500, -500, -100), V(500, 420, 300));
+        SAmmoStock? stock = crate ? rig.Level.SpawnActor(new SAmmoStock { bStatic = false, bNoDelete = false }, V(-350, -350, 40), default) : null;
+        SGadBomb gadget = rig.Level.SpawnActor(new SGadBomb(), rig.Pawn.Location, default)!;
+        gadget.GiveTo(rig.Pawn);
+        gadget.Charge = 1;
+        rig.Controller.Player = new AiViewport();
+        if (stock is not null) Assert.False(Assert.IsType<SAmmoStockInteraction>(stock.InteractionObj).CanUse(rig.Controller));
+        var bot = new AiController(world, rig.Controller, Calm, 0);
+        Run(rig, world, bot, 25f, () => target.bTriggering);
+        Ps2Modem modem = ModemIn(rig)!;
+        Assert.Equal(0, gadget.Charge);
+        modem.eventTakeDamage(10, null, modem.Location, default, SDamageType.SDTBase);
+        Assert.False(target.bTriggering);
+        if (stock is null)
+        {
+            Assert.Equal(1, gadget.Charge);
+            return;
+        }
+
+        Assert.Equal(0, gadget.Charge);
+        Run(rig, world, bot, 40f, () => gadget.Charge > 0);
+        Assert.True(gadget.Charge == 1, $"{bot.Status}; {string.Join(" / ", bot.Events.Since(0))}");
+        Assert.False(((SAmmoStockInteraction)stock.InteractionObj!).CanUse(rig.Controller));
+    }
 }

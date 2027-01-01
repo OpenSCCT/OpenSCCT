@@ -75,6 +75,9 @@ public sealed partial class AiWorld
         /// <summary>Answers in a row that found nobody.</summary>
         public int Vain;
 
+        /// <summary>The disks the spy it is about carries (Disk Hunt).</summary>
+        public int Weight;
+
         public float QuietUntil = -100f;
         internal FVector QuietAt;
         internal bool WasOn;
@@ -217,7 +220,7 @@ public sealed partial class AiWorld
         }
 
         int most = Math.Max(1, mercs - 1);
-        foreach (AlarmCall call in _calls)
+        foreach (AlarmCall call in ByWeight())
         {
             if (!call.Open || away >= most || PersonSeesTo(call.Place)) continue;
             if (call.First is null && Nearest(call, now) is { } first)

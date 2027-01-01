@@ -9,7 +9,7 @@ namespace OpenScct.Game.AI;
 public sealed class MercGasProtection
 {
     private SBasePawn? _pawn;
-    private float _noticed = -1f;
+    private float _noticed = -1f, _reaction;
     private float _safeAt;
     private float _retryAt;
 
@@ -31,22 +31,26 @@ public sealed class MercGasProtection
         foreach (SSmokeEmitter smoke in bot.World.Smokes)
             if (!smoke.bDeleteMe && (smoke.Location - pawn.Location).Size() < smoke.RadiusEffect + 200f && Visible(smoke.Location) &&
                 (!ResponsiveSmokeWorld.IsEnabled(bot.World.Level) || bot.World.InSmoke(eye, 200f))) threat = true;
+        bool camera = false;
         foreach (SStickyCam cam in bot.World.Level.DynamicActors<SStickyCam>())
             if (cam is not SCamNetwork && !cam.bDeleteMe && (cam.Location - pawn.Location).SizeSquared() < 550f * 550f &&
-                Visible(cam.Location) && !bot.World.SmokeBetween(eye, cam.Location)) threat = true;
+                Visible(cam.Location) && !bot.World.SmokeBetween(eye, cam.Location)) camera = true;
         foreach (SStickyCamEmitter gas in bot.World.Level.DynamicActors<SStickyCamEmitter>())
             if (!gas.bDeleteMe && (gas.RefLocation - pawn.Location).SizeSquared() < 250f * 250f &&
-                bot.World.LineOpen(eye, gas.RefLocation) && (Visible(gas.RefLocation) || (gas.RefLocation - pawn.Location).Size() < 128f)) threat = true;
+                bot.World.LineOpen(eye, gas.RefLocation) && (Visible(gas.RefLocation) || (gas.RefLocation - pawn.Location).Size() < 128f)) camera = true;
         foreach (AiNoise noise in bot.World.Noise.Noises)
             if (noise.Source is SStickyCam and not SCamNetwork && (noise.Location - pawn.Location).SizeSquared() < 550f * 550f &&
-                AiNoiseBoard.Heard(bot.World, noise, eye, bot.Difficulty) > 0f) threat = true;
-        if (threat && bot.Difficulty.GadgetUse > 0f)
+                AiNoiseBoard.Heard(bot.World, noise, eye, bot.Difficulty) > 0f) camera = true;
+        if ((threat || camera) && bot.Difficulty.GadgetUse > 0f)
         {
-            if (_noticed < 0f) _noticed = now;
+            float usual = bot.Difficulty.ReactionTime * 1.5f;
+            if (_noticed < 0f) (_noticed, _reaction) = (now, usual);
+            // A laser on his screen just now: he half expected a camera.
+            if (camera) _reaction = System.MathF.Min(_reaction, usual * bot.LaserAlert(now));
             _safeAt = now + 2f;
         }
         else if (now >= _safeAt) _noticed = -1f;
-        bool want = _noticed >= 0f && now - _noticed >= bot.Difficulty.ReactionTime * 1.5f;
+        bool want = _noticed >= 0f && now - _noticed >= _reaction;
         if (!want && !pawn.bGasMask) return;
         SGadGasMask? mask = null;
         int slot = 0;

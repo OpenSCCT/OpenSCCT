@@ -100,6 +100,8 @@ public sealed partial class MercAi
             if (Defensible(objective) && (objective.Location - at).SizeSquared() < TrapCoverRange * 1.5f * (TrapCoverRange * 1.5f)) return true;
         foreach (SInfirmary station in World.Devices.HealthStations)
             if (!station.bDeleteMe && (station.Location - at).SizeSquared() < TrapCoverRange * TrapCoverRange) return true;
+        foreach (SInterrupteur button in World.Devices.Switches)
+            if ((button.Location - at).SizeSquared() < SwitchTrapRange * SwitchTrapRange && World.Devices.OpensForSpies(button)) return true;
         // A trap at a way in guards what that way leads to.
         if (!World.WayInNear(at, WayInTrapRange)) return false;
         foreach (SObjectiveTrigger objective in World.Level.AllActors<SObjectiveTrigger>())

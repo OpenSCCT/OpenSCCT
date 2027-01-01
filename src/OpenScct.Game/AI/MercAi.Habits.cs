@@ -68,7 +68,7 @@ public sealed partial class MercAi
             LookForCam(now);
         }
 
-        if (_stickySeen is not { bDeleteMe: false } cam || now - _stickySeenAt < Bot.ReactionTime * 2f) return false;
+        if (_stickySeen is not { bDeleteMe: false } cam || now - _stickySeenAt < Bot.CameraReactionTime(now) * 2f) return false;
         if (now - _stickyLastSeen > 1.5f || _stickyShots >= CamShotTries)
         {
             _stickyLeft = cam;

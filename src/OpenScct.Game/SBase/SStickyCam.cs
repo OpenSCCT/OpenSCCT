@@ -82,6 +82,17 @@ public partial class SStickyCam
         base.Tick(DeltaTime);
     }
 
+    /// <summary>
+    /// The owner loses the cam (server). Looking through this one he leaves the view too: his state's version does that.
+    /// Another of his cams that he looks through is still there, so he stays in that view.
+    /// </summary>
+    private void TellOwnerGone(SPlayerController? picker, int doses)
+    {
+        if (OwnerController is not { } owner) return;
+        if (owner.SBPawn?.UsedObject is SStickyCam { bDeleteMe: false } used && !ReferenceEquals(used, this)) owner.StickyCamWasDestroyed(picker, doses);
+        else owner.eventStickyCamWasDestroyed(picker, doses);
+    }
+
     /// <summary>A moving mover touching the cam destroys it (server); the owner loses it with its doses.</summary>
     [Uc("SBase.SStickyCam.Touch", Sha1 = "3f9f6d9944e83392207dd3faad7d03acdc6c31e2")]
     [PortOf("uc:SBase.SStickyCam:Touch", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]
@@ -89,7 +100,7 @@ public partial class SStickyCam
     {
         if (Role == ENetRole.ROLE_Authority && Other is Mover && !Other.Velocity.IsZero())
         {
-            OwnerController?.StickyCamWasDestroyed(null, Smoke_NbDoses);
+            TellOwnerGone(null, Smoke_NbDoses);
             Destroy();
         }
     }
@@ -192,11 +203,11 @@ public partial class SStickyCam
         {
             if (HitLocation == K.StickyPickupMarker)
             {
-                owner?.StickyCamWasDestroyed(EventInstigator?.Controller as SPlayerController, Smoke_NbDoses);
+                TellOwnerGone(EventInstigator?.Controller as SPlayerController, Smoke_NbDoses);
             }
             else
             {
-                owner?.StickyCamWasDestroyed(null, CamDefaults.Smoke_NbDoses);
+                TellOwnerGone(null, CamDefaults.Smoke_NbDoses);
             }
         }
 
@@ -210,7 +221,7 @@ public partial class SStickyCam
     {
         if (Role == ENetRole.ROLE_Authority)
         {
-            OwnerController?.StickyCamWasDestroyed(null, Smoke_NbDoses);
+            TellOwnerGone(null, Smoke_NbDoses);
             Destroy();
         }
     }

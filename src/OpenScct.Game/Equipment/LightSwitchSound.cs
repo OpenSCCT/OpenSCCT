@@ -7,8 +7,9 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The click of the merc's torch and laser (an OpenSCCT addition). Going from one to the other switches two lights in
-/// the same moment, which the original plays as two clicks on top of each other. Here a merc clicks once.
+/// The click of the merc's torch and laser (an OpenSCCT choice). Only the merc who switches hears it: in the original it
+/// carries to everybody near, team mates and spies. Going from one light to the other switches two lights in the same
+/// moment, which the original plays as two clicks on top of each other. Here a merc clicks once.
 /// </summary>
 internal static class LightSwitchSound
 {
@@ -32,6 +33,9 @@ internal static class LightSwitchSound
         }
 
         last.At = now;
-        light.PlaySound(sound, ESoundSlot.SLOT_None, null, false, K.LightSwitchSoundRadius);
+        // Played on his own controller, which the server sends to nobody (NetHearSound), as the vision sounds are. A remote
+        // merc's machine has clicked when he asked for the switch. A bot has no speakers.
+        if (light.OwnerPawn?.Controller is PlayerController { IsRemotePlayer: false } owner && SGoggle.OwnerHearsVision(owner))
+            owner.PlaySound(sound, ESoundSlot.SLOT_None, 1f, false, K.LightSwitchSoundRadius);
     }
 }

@@ -24,7 +24,7 @@ The retained `nd133_1mesh` asset contains the original PS2-authored skeleton and
 
 ## Sabotage modem
 
-On PS2 maps, the spy selects the Modem gadget and places it against nearby world geometry inside an active bomb target. Placement checks the source range, target cylinder, lock state, console visibility, refire delay, and existing modem. One charge is available; refilling restores that charge.
+On PS2 maps, the spy selects the Modem gadget and places it against nearby world geometry inside an active bomb target. Placement checks the source range, target cylinder, lock state, console visibility, refire delay, and existing modem. One charge is available; refilling restores that charge. A spy whose modem is used up takes another at any ammo crate, also at one that otherwise serves mercenaries only (OpenSCCT). The HUD says so near an active target. On a map without an ammo crate the spy who placed a modem gets it back when it is destroyed.
 
 The modem has no slot key. It is reached by cycling (5 and 6 or the mouse wheel by default). OpenSCCT adds two things for a living spy near an active target that has no modem yet:
 
@@ -43,7 +43,7 @@ The hidden placement target remains relevant to clients and replicates its sourc
 
 Bots play these objectives by the same rules as people.
 
-- **Planting** (`SpyAi.Ps2.cs`, `AiWorld.Ps2.cs`). The floors round each target are tried with the game's own placement checks until up to twelve places to stand are known. The spy goes to the cheapest one, stands up, selects the modem, looks at the wall and presses alternate fire. He leaves a target alone while a modem runs on it. With his one modem used up he fetches another at an ammo crate that serves spies. The crates of the shared classes serve mercenaries only.
+- **Planting** (`SpyAi.Ps2.cs`, `AiWorld.Ps2.cs`). The floors round each target are tried with the game's own placement checks until up to twelve places to stand are known. The spy goes to the cheapest one, stands up, selects the modem, looks at the wall and presses alternate fire. He leaves a target alone while a modem runs on it. With his one modem used up he fetches another at an ammo crate.
 - **Answering a modem** (`MercAi.Bombs.cs`). Mercenaries treat it as any planted bomb, at the place of the modem itself. They shoot it from the first place with a line of fire or take it off the wall. They do not charge at it, because it does not stop them.
 - **Delivering.** The carrier walks into the drop volume. A vial that lies about is taken up by walking over it.
 - **A stolen vial** (`MercAi.Vial.cs`). The mercenary nearest to the drop zone holds it. The others go to the first place on the likely way from the console to the zone that they can reach before the carrier, come back along that way and search at its start. They know the theft, the place it was taken from and where they or a mate last saw the carrier. Where he is now they do not know. The nearest one sends a dropped vial home.

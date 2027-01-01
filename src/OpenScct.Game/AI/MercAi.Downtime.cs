@@ -26,7 +26,7 @@ public sealed partial class MercAi
     }
 
     /// <summary>A disk a dead spy dropped, off its place (everyone was told). A merc's touch sends it back.</summary>
-    private SFlag? LooseDisk()
+    private SObjectiveTrigger? LooseDisk()
     {
         if (World.FreeForAll) return null;
         foreach (SFlag flag in World.Level.AllActors<SFlag>())
@@ -35,7 +35,15 @@ public sealed partial class MercAi
                 NavFollower.Horizontal(flag.Location - flag.InitialLocation) > 1f) return flag;
         }
 
-        return null;
+        if (!World.DiskHunt) return null;
+        SDisk? nearest = null;
+        foreach (SDisk disk in World.Level.AllActors<SDisk>())
+        {
+            if (!disk.bDeleteMe && disk.bActive && !disk.bHidden && NavFollower.Horizontal(disk.Location - disk.InitialLocation) > 1f &&
+                (nearest is null || (disk.Location - Pawn.Location).SizeSquared() < (nearest.Location - Pawn.Location).SizeSquared())) nearest = disk;
+        }
+
+        return nearest;
     }
 
     /// <summary>With every spy dead, the nearest merc walks over a disk that lies about.</summary>

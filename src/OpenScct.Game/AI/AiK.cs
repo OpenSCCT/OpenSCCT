@@ -261,9 +261,6 @@ public static class AiK
     /// <summary>Range at which a merc engages.</summary>
     public const float MercEngageRange = 2500f;
 
-    /// <summary>A spy in sight with a clear shot within this of a merc going for a charge is fought first (uu).</summary>
-    public const float BombThreatRange = 800f;
-
     /// <summary>Another merc must be this much nearer a charge to be the one who deals with it (uu).</summary>
     public const float BombNearerMargin = 300f;
 
@@ -300,20 +297,6 @@ public static class AiK
 
     /// <summary>Way a place to shoot from must save over the spot the charge is removed at.</summary>
     public const float BombStandGain = 100f;
-
-    /// <summary>What a shot at a charge and its removal by hand take, once he is there.</summary>
-    public const float BombShotSeconds = 1.5f;
-    public const float BombRemoveSeconds = 2f;
-
-    /// <summary>
-    /// Fuse seconds left over the way to the charge: under the first a spy in sight counts only when he is close, under
-    /// the second not at all.
-    /// </summary>
-    public const float BombShortSpare = 8f;
-    public const float BombNoSpare = 2.5f;
-
-    /// <summary>A spy this near can stop a merc who hurries to a charge.</summary>
-    public const float BombCloseThreat = 400f;
 
     /// <summary>With this left on the fuse every merc who may still make it goes for the charge.</summary>
     public const float BombAllHands = 9f;

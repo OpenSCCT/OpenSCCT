@@ -86,7 +86,7 @@ public sealed class MercSmokedTests
     [InlineData("TestBox")]
     [InlineData("FAC05")]
     [InlineData("BNK11")]
-    public void AMercWithACloudBeforeHimFiresShortlyThenCoversIt(string map)
+    public void AMercWithACloudBeforeHimFiresShortlyThenGoesThroughIt(string map)
     {
         Run[] runs = Enumerable.Range(0, 4).Select(i => Play(map, onMerc: false, mask: false, i)).ToArray();
         AiTestKit.SaveReport($"merc-before-smoke-{map}", string.Join('\n', runs.Select(r => r.ToString())));
@@ -94,9 +94,11 @@ public sealed class MercSmokedTests
         {
             Assert.True(r.Bursts > 0, r.ToString());
             Assert.True(r.LastShot < 4f, r.ToString());
-            Assert.True(r.Inside < 1f, r.ToString());
+            Assert.True(r.Inside < 4.5f, r.ToString());
+            Assert.False(r.Asleep, r.ToString());
             Assert.False(r.SawThroughSmoke, r.ToString());
         });
+        Assert.Contains(runs, r => r.Inside > 0.3f);
         Assert.True(runs.Average(r => r.Moved) > 150f, "he stands and stares at the smoke");
     }
 }

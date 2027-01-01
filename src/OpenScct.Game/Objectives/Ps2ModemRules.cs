@@ -20,6 +20,9 @@ public enum Ps2ModemStep : byte
 
     /// <summary>It is selected. There is no wall of the target in front.</summary>
     FaceWall,
+
+    /// <summary>His modem is used up: an ammo crate has another.</summary>
+    Fetch,
 }
 
 /// <summary>The original surface placement checks (PS2 natives 1315/1316, 0x43FAA0/0x43FE90).</summary>
@@ -44,12 +47,16 @@ public static class Ps2ModemRules
         return null;
     }
 
+    /// <summary>He carries the modem's gadget and has put the modem on a wall or lost it: an ammo crate has another.</summary>
+    public static bool IsSpent(SBasePawn? pawn) => pawn is SPawnAttaque { Health: > 0 } spy && Carried(spy) is { Charge: < 1 };
+
     /// <summary>
-    /// The next step for a living spy with a charged modem at a target that can take one. Changes nothing, so the HUD
+    /// The next step for a living spy with a modem at a target that can take one. Changes nothing, so the HUD
     /// may ask in every frame.
     /// </summary>
     public static Ps2ModemStep NextStep(SPawnAttaque spy)
     {
+        if (spy is { bDeleteMe: false } && IsSpent(spy)) return HasCrate(spy.XLevel) && IsNearOpenTarget(spy) ? Ps2ModemStep.Fetch : Ps2ModemStep.None;
         if (spy is not { Health: > 0, bDeleteMe: false } || Carried(spy) is not { Charge: >= 1 } modem || !IsNearOpenTarget(spy))
             return Ps2ModemStep.None;
         if (!ReferenceEquals(spy.SelectedGadget, modem)) return Ps2ModemStep.Select;
@@ -60,6 +67,14 @@ public static class Ps2ModemRules
             // Another target's wall, a roll, or the pause after the last one: nothing to say.
             _ => Ps2ModemStep.None,
         };
+    }
+
+    /// <summary>The map has an ammo crate to take another modem from.</summary>
+    internal static bool HasCrate(Level level)
+    {
+        foreach (SAmmoStock crate in level.AllActors<SAmmoStock>())
+            if (!crate.bDeleteMe && !crate.bHidden) return true;
+        return false;
     }
 
     private static bool IsNearOpenTarget(SBasePawn pawn)

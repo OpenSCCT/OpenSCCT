@@ -42,7 +42,7 @@ public sealed partial class TeamAi
 
     /// <summary>
     /// The round needs him where no mate's wound can wait for: a terminal under attack or a planted charge that is his to
-    /// see to, a hack he has begun, a spy in his hands. A mate lying beside him is picked up all the same by a merc.
+    /// see to, a hack he has begun, a spy in his hands. A mate lying beside him is picked up all the same by a merc, unless it is a charge.
     /// </summary>
     private bool WorkFirst(SBasePawn pawn, float now)
     {

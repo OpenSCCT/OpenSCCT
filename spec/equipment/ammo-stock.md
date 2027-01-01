@@ -40,7 +40,7 @@ All three are tagged `SAmmoStock`, in group `stmtotal,__ALL-Icones`, placed with
    `AcceptStickableGPO` is false (sticky cams and similar cannot attach).
 2. **Interaction volume** (SInteractObject base): a collision cylinder with the instance's `fInteractionRadius` and
    `fInteractionHeight` when they are >= 0, else the crate's collision size plus 150 uu; based on the crate. Usable
-   by mercs only. Approach, prompt and priority handling belong to the interaction spec.
+   by mercs only. OpenSCCT differs for the PS2 Sabotage modem: a spy whose modem is used up may use the crate too. Approach, prompt and priority handling belong to the interaction spec.
 3. **Use** (server, `SAmmoStockInteraction.InitInteract`): `SAmmoStock.Use(Instigator)` calls
    `Instigator.ReloadAmmoStock()`, then the base `InitInteract` returns the controller to its previous state
    (`MirrorState(PreviousState)` if alive and a previous state exists).

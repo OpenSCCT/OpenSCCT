@@ -20,6 +20,7 @@ public sealed class Ps2Modem : SGamePlayObject
     public AssetRef SmokeTexture;
     public AssetRef FireTexture;
     private bool _waitingForUnlock;
+    private SPlayerController? _placer;
 
     protected override void SetDefaults()
     {
@@ -44,7 +45,8 @@ public sealed class Ps2Modem : SGamePlayObject
     {
         base.PostBeginPlay();
         if (Target is not { } target) return;
-        target.ControllerWhoTakesIt = (Owner as Pawn)?.Controller as PlayerController;
+        _placer = (Owner as Pawn)?.Controller as SPlayerController;
+        target.ControllerWhoTakesIt = _placer;
         SetOwner(null);
         AmbientSound = ActiveSound;
         if (Role == ENetRole.ROLE_Authority)
@@ -91,7 +93,13 @@ public sealed class Ps2Modem : SGamePlayObject
 
     protected override void Destroyed()
     {
-        if (Role == ENetRole.ROLE_Authority) StopCapture();
+        if (Role == ENetRole.ROLE_Authority)
+        {
+            StopCapture();
+            // On a map without an ammo crate there is nowhere to fetch another (OpenSCCT).
+            if (_placer is { bDeleteMe: false } spy && Ps2ModemRules.IsSpent(spy.SBPawn) && !Ps2ModemRules.HasCrate(XLevel)) spy.ReloadAmmoStock();
+        }
+
         InteractionObj?.Destroy();
         base.Destroyed();
     }
@@ -100,5 +108,6 @@ public sealed class Ps2Modem : SGamePlayObject
     {
         base.CleanupDestroyedReferences();
         Target = Live(Target);
+        _placer = Live(_placer);
     }
 }

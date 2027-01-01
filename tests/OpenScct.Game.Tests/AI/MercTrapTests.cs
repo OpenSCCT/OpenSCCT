@@ -123,4 +123,32 @@ public sealed class MercTrapTests
         Assert.All(s.World.WaysIn, way => Assert.True(s.World.MercNav.NearestNode(way, 0f) >= 0));
         Assert.True(s.World.WayInNear(s.World.WaysIn[0], 1f));
     }
+
+    /// <summary>Mines stacked up where others had placed theirs. Those in the lane to the objective count, whoever they belong to.</summary>
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 3)]
+    public void AnObjectiveWithItsMinesGetsNoMore(int placed, int left)
+    {
+        var geometry = Floor();
+        geometry.AddBox(V(45, -1000, 0), V(85, 1000, 300));
+        var rig = Rig(geometry, null, V(0, 0, 0), PawnTeam.Merc, yaw: 0);
+        OpenScct.Game.Equipment.PawnGadgets.RegisterNotifies(rig.Level);
+        var world = World(rig, V(-400, -640, -100), V(0, 640, 400));
+        rig.Level.SpawnActor(new SComputerObjectiveTrigger { bStatic = false, bNoDelete = false,
+            bCollideActors = false, bBlockPlayers = false }, V(-150, 150, 90), default);
+        for (int i = 0; i < placed; i++) rig.Level.SpawnActor(new SMineProx(), V(-300 + (i * 300), 900, 90), default);
+        var launcher = new SGadMultiMinesLauncher();
+        rig.Level.SpawnActor(launcher, rig.Pawn.Location, default);
+        launcher.GiveTo(rig.Pawn);
+        launcher.Charge = 3;
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal), 0);
+        for (int i = 0; i < 4 * Sim.Hz; i++)
+        {
+            bot.Tick();
+            rig.World.Step();
+        }
+
+        Assert.Equal(left, launcher.Charge);
+    }
 }

@@ -477,6 +477,9 @@ public sealed partial class MercAi
         post = default;
         float postScore = float.MaxValue;
         var eyeLift = new FVector(0f, 0f, Follower.Graph.Profile.StandingHeight + AiK.EyeHeightStanding);
+        var own = new List<FVector>();
+        foreach (SMines mine in World.Level.AllActors<SMines>())
+            if (!mine.bDeleteMe && ReferenceEquals(mine.PcOwner, Pc) && (mine.Location - spot).SizeSquared() < 500f * 500f) own.Add(mine.Location);
         foreach (int n in NodesAround(spot, 300f))
         {
             FVector f = Follower.Graph.Node(n).Floor;
@@ -490,6 +493,9 @@ public sealed partial class MercAi
             // Prefer 150 to 300 uu beside the use spot, with a closer reachable post only in cramped rooms.
             float s = MathF.Abs(d - 235f * (1f - (0.25f * Holding)) / Bot.Personality.Aggression) + (d < 150f ? 300f : 0f) +
                 Bot.Random.FRand() * 60f + PatrolTaste.OfPlace(f, 130f) * 80f - World.Patrol.Interest(f) * 65f * Bot.Personality.Curiosity;
+            // Of two places about as good, not the one beside his own mine.
+            foreach (FVector mine in own)
+                if (NavFollower.Horizontal(mine - f) < 180f) { s += 40f; break; }
             // Not back to a spot where something he could not see was in his way.
             if (World.Now < _feltAvoidUntil) s += 5f * MathF.Max(0f, MercAiK.FeltAvoidRadius - NavFollower.Horizontal(f - _feltAvoid));
             if (s < postScore)

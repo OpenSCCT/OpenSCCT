@@ -166,6 +166,7 @@ public sealed class SpyHudPage : HudPage
             Ps2ModemStep.Select => Bound("bUsing", "Shift") + "Select modem",
             Ps2ModemStep.Place => Bound("AltFire", "RightMouse") + "Place modem",
             Ps2ModemStep.FaceWall => "Face a wall close to the target",
+            Ps2ModemStep.Fetch => "Take another modem at an ammo crate",
             _ => "",
         };
         // Above the line of the hack from a distance.

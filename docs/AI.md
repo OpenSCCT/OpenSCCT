@@ -202,8 +202,8 @@ an open line and no smoke between.
   takes the place for the spy's and follows the next puffs. He may shoot through the tile there as he does after a
   noise. EMF and thermal vision do not show the dust.
 - **The shocker's laser.** The merc sees the red dot up to 1500 uu away, or the laser on himself when the spy's side
-  is in his view. After his reaction time he looks at the dot. After 0.7 s more he looks along the laser for the spy.
-  Where the spy stands is a guess, up to 15% of the distance off on each axis.
+  is in his view. He does not look at it or for its owner. For a few seconds he takes a little less time to notice a spy
+  camera (`CameraReactionTime`, `LaserAlert`). That is all it does.
 
 A sign never confirms a contact. It is reported as `AiContactSource.Sign`, so the merc goes to look.
 
@@ -603,10 +603,10 @@ a beam (`given up`).
 
 | Merc goal | When | What |
 |---|---|---|
-| Defuse | an active planted bomb, unless a spy in sight comes first (see "A planted bomb") | go for it and shoot it from the first place that has a line of fire, run into it with an empty rifle, or remove it by hand |
+| Defuse | an active planted bomb that is his to see to. It comes before everything else (see "A planted bomb") | go for it and shoot it from the first place that has a line of fire, run into it with an empty rifle, or remove it by hand |
 | Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, with the fall inside his view, where the floor is too dark to make the body out: he goes there with the torch). A spy on his feet in sight comes first, unless he is over 900 uu off and looks elsewhere while the lying one is a clear shot | with a clear shot from 320 uu out to 500 uu (Easy) or 1100 uu (Expert), stand and shoot him where he lies. Otherwise run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate (with one in the line he steps to where it is clear); side-step at range; reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
-| Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm. When the hack stops he carries on and searches there (see "A hack that stops") |
+| Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm. One nearly through goes first (see "A hack nearly through"). When the hack stops he carries on and searches there (see "A hack that stops") |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
 | Answer alarm | an alarm of the map marks a device, or a door switch is being hacked | run there, search round it, then look at the terminals the alarm locks (see "Alarms") |
 | Go for vial | a PS2 vial was stolen or lies about | one merc holds the drop zone and the others cut the carrier off, or the nearest walks over the vial (see docs/PS2-OBJECTIVES.md, "Bots") |
@@ -635,6 +635,9 @@ that set it off. Merc bots get exactly that, from the replicated state the HUD r
 starts again with each further call, and `TriggerActor` where its priority puts a mark on the HUD. An alarm without a
 mark sends them to the first terminal it locks. One with neither names no place and sends nobody. A noise emitter that
 fools a sensor fools the bots as well. The warning that a door switch is being hacked is answered the same way.
+
+A terminal that has just been hacked through and a disk that has just been picked up are calls of the same kind
+(`AiWorld.Taken.cs`). Both are on every merc's HUD. The spy is still near, so somebody searches round the place.
 
 - **Who goes.** The nearest free merc, by distance and aggression. A second one goes along where a third stays behind. He
   takes the locked terminals first. One merc of two always holds. A person of the team within 900 uu of the place sees to
@@ -816,10 +819,20 @@ guarding outweighs a noise or a callout: only a spy in sight, a hack alert, a hi
 mines. It skips the overwatch, stops no longer than 6 s where no wall is found, walks on as soon as the objective has
 its traps, and looks for the next wall after 1.5 to 2 s instead of 4 to 7 s.
 
+**A hack nearly through.** From 80 to 90 % on, a hack goes before a spy in front of him (`LateHack`). The chance is rolled
+once a hack: 0.65, more or less by his objective trait. He must be able to get there in time. A spy who stands at that
+terminal is fought as usual.
+
 **One spy, one merc.** A spy the bot does not see (heard, called out by a team mate, or lost) is left to a nearer
 merc when it is more than 900 uu from the bot and more than 1200 uu from every objective of the bot's sector
 (LeftToMate; not with teamwork at or under 0.3, nor within 3 s of being hit). One callout no longer draws the
 whole team to the same spot.
+
+**Mines do not pile up.** Every mine and tracker of the team counts, and so does the wall a mate is on his way to
+(`TrapPlaces`, `TrapClaim`). A mine in a lane up to 950 uu out counts for the objective it is nearest to. No place gets
+more than two within 450 uu. A heal station gets one. With every objective looked after, a switch by which the spies open
+a way (a door, the fans of a duct) gets one too. When there is nowhere left he keeps the rest. Walking routes take no
+notice of his own mines. Of two spots to stand guard he prefers the one without his mine beside it.
 
 **Mines and trackers.** An objective wants two traps within 600 uu (its own walls and the lanes into it) while the
 bot's sector is one or two objectives, and one each over a wider sector, so the charges go round. Arriving at a stop
@@ -901,13 +914,16 @@ run the laser's normal beam tracing and mark timer on dedicated servers too.
 
 In and around smoke (`MercAi.Smoke.cs`):
 
-- A merc inside a cloud walks out by the nearest floor outside it that is not within 350 uu of where he last saw the
-  spy, after his reaction time and with the mask on or off, since he sees nothing there. He stays in for the thing he
-  came for only: a bomb, a downed spy or a terminal being hacked, for 2.5 s or as long as his mask is on.
-- With a cloud between him and the spy he fires the short burst above, then moves (never less than 200 uu, not where he
-  fired from) to a floor 380 to 1000 uu from the cloud that sees most of its edges, and watches the last known place
+- A merc who is after a spy goes through the cloud, toward where the spy was heading (`PushesThrough`, `PushOn`). He
+  follows a spy who ran at once. After one who stood there he goes when the short burst above is over. Without his mask
+  he has about 6 s before he faints: when his breath does not last for the way through he does not go in, or comes out.
+- A merc in a cloud for any other reason steps out of it after his reaction time, on the side that suits what he was
+  doing and no farther than his breath lasts. A bomb, a downed spy and a terminal being hacked keep him in for as long as
+  he has breath.
+- With a cloud between him and a spy he cannot follow he fires the burst, then moves (never less than 200 uu, not where
+  he fired from) to a floor 380 to 1000 uu from the cloud that sees most of its edges, and watches the last known place
   and the edges in turn until the cloud thins. The search starts then.
-- A route that leads into a cloud waits at its edge.
+- The route of a merc who is not after a spy waits at the edge of a cloud.
 
 Bots under a host's rules (Alternate Mode):
 
@@ -1613,11 +1629,10 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
     without effect and he tries from somewhere else or removes it by hand.
   - With no round in the rifle, or under 2 s on the fuse, he charges into it from 450 uu (`ChargeBomb`). A charge into a
     bomb defuses it for players too. The elbow does not reach it.
-  - A spy in sight against the time left over the way there (`ImmediateBombThreat`): with more than 8 s to spare one
-    within 800 uu with a clear shot is fought first and one lying near by is finished. With less only one within 400 uu
-    counts, and under 2.5 s nobody. One he can shoot at once goes before any spy beyond 400 uu. A spy who gets out of
-    sight is not chased.
-  - The merc with a line, or the nearest by 300 uu, goes. One who is fighting does not count as nearer. With under 9 s
+  - It comes first. No spy in sight, hit, bump, downed mate, hack or alarm takes him off it, and he helps nobody up on
+    the way. He may fire at a spy he passes, without stopping or turning aside for them.
+  - The merc with a line, or the nearest by 300 uu, goes. One who is fighting, and one who is stunned, does not
+    count as nearer. With under 9 s
     left everybody who may still make it goes.
 - **No gadgets on walls with a spy about** (`SpyAbout`): one in sight within 2000 uu, one believed within 1000 uu
   (confidence 0.25), or a hit in the last 5 s. Mines and detectors wait, and one on its way to a wall is put off.
@@ -1631,6 +1646,8 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
 - Hit by somebody he neither saw nor heard, a merc turns to where the push of the hit came from
   (`SPlayerController.HitFrom`: a direction, no place) and looks there for 2.5 s before he looks round.
 - The seconds of a search (`SearchSeconds`) run from the arrival at the place. The walk there is left out, up to 20 s.
+- In Disk Hunt each disk a spy carries makes them count as 250 uu nearer and adds to the hunt for them when they are lost.
+  A merc walks over a disk that lies near when he has nothing better to do.
 - The disk at home and, once a spy carries it, its drop zones are objectives to defend.
 - A shape not made out after 1.5 s is walked up to. A hack still running 2 s after the first responder reached his
   vantage is walked onto. With several alarms each merc takes the one it is relatively nearest to.

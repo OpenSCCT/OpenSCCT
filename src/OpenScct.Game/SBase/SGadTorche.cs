@@ -70,6 +70,7 @@ public partial class SGadTorche
     {
         if (ServerRelay(CNAME_TorcheON))
         {
+            LightSwitchSound.Play(this, SndUse);
             return;
         }
 
@@ -89,7 +90,13 @@ public partial class SGadTorche
     [PortOf("uc:SBase.SGadTorche:TorcheOFF", Spec = "spec/equipment/merc-flashlight.md#rules")]
     public void TorcheOFF()
     {
-        if (ServerRelay(CNAME_TorcheOFF) || !bInUse)
+        if (ServerRelay(CNAME_TorcheOFF))
+        {
+            if (bInUse) LightSwitchSound.Play(this, SndUse);
+            return;
+        }
+
+        if (!bInUse)
         {
             return;
         }

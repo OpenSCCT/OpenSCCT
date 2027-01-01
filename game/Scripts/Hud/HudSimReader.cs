@@ -226,7 +226,7 @@ public sealed class HudSimReader : IHudSource
 
         if (pawn.SelectedGadget is { bDeleteMe: false } gadget)
         {
-            s.Gadget = new HudGadget(gadget.ItemName, gadget.Charge, gadget.MagmaIconName, gadget.IconU, gadget.IconV,
+            s.Gadget = new HudGadget(gadget.ItemName, gadget.Charge, gadget is SGadBomb ? HudPage.ModemIcon : gadget.MagmaIconName, gadget.IconU, gadget.IconV,
                 Unavailable: gadget is SGadCamNetwork { HasNetwork: false },
                 MineHackPercent: (gadget as MineHackGadget)?.HeldHackPercent ?? 0,
                 RechargeRemaining: (gadget as CloneGadget)?.RechargeRemaining ?? 0f);

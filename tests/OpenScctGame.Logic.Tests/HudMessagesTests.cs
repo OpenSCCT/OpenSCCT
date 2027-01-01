@@ -74,6 +74,8 @@ public sealed class HudMessagesTests
         var victim = new PlayerReplicationInfo { PlayerName = "Ghost" };
         Assert.Equal("Shadownet killed Ghost", HudMessages.DeathString(0, killer, victim));
         Assert.Equal("Shadownet sniped Ghost", HudMessages.DeathString(23, killer, victim));
+        // A name can be missing for a moment: no gap in the line.
+        Assert.Equal("Unknown player killed Ghost", HudMessages.DeathString(0, new PlayerReplicationInfo(), victim));
         Assert.Equal("Ghost has resigned from the game.", HudMessages.DeathString(24, killer, victim));
         Assert.Equal("Shadownet has broken Ghost's neck", HudMessages.DeathString(19, killer, victim));
         Assert.StartsWith("Ghost ", HudMessages.DeathString(18, killer, victim), System.StringComparison.Ordinal);

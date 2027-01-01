@@ -76,6 +76,35 @@ public sealed partial class MercAi
         DropLeftHack();
     }
 
+    private SComputerObjectiveTrigger? _lateFor;
+    private int _lateFrom;
+
+    /// <summary>
+    /// The hack is nearly through, he has noticed, and he can still be there in time. The roll is made once a hack. With a
+    /// spy before him who stands at that terminal he stays on the spy.
+    /// </summary>
+    private bool LateHack(SComputerObjectiveTrigger terminal)
+    {
+        if (!ReferenceEquals(terminal, _lateFor))
+        {
+            _lateFor = terminal;
+            _lateFrom = Bot.Random.FRand() < MercAiK.LateHackChance + (MercAiK.LateHackTrait * Traits.Lean(AiTrait.Objective))
+                ? MercAiK.LateHackFrom + Bot.Random.Rand(MercAiK.LateHackSpread + 1) : int.MaxValue;
+        }
+
+        int percent = terminal.GetHackPercent();
+        if (percent < _lateFrom) return false;
+        float left = (100 - percent) * 0.01f * terminal.DominationCaptureTime;
+        return (terminal.Location - Pawn.Location).Size() < AiK.RunSpeed * (left + 1f) &&
+            !(_target is { } spy && (spy.Position - terminal.Location).Size() < MercAiK.LateHackSpyNear);
+    }
+
+    /// <summary>How far off a spy in sight counts: each disk he carries brings him nearer (Disk Hunt).</summary>
+    private float TargetDistance(AiContact c) => (c.Position - Pawn.Location).Size() - (250f * World.DisksOf(c.Pawn));
+
+    /// <summary>What the disks of a lost spy add to the hunt for him (Disk Hunt).</summary>
+    private float DiskLean(AiContact c) => MathF.Min(0.4f, 0.08f * World.DisksOf(c.Pawn));
+
     private void DropLeftHack()
     {
         if (_leftHack is null) return;

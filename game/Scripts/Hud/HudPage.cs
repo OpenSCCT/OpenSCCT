@@ -165,6 +165,7 @@ public abstract class HudPage
         Renderer.DrawPage(Root, screen, DrawList);
         if (Root.Visible)
         {
+            DrawModemIcon(s);
             DrawGadgetCross(s);
             DrawGadgetRecharge(s);
             DrawCanvas(screen, s);
@@ -431,6 +432,21 @@ public abstract class HudPage
     private static readonly Color GadgetCrossColour = new(0.9f, 0.12f, 0.1f, 0.95f);
 
     private WhiteRegion? _white;
+
+    /// <summary>The modem's picture: the original HUD has none and shows the words "Icon Missing" in its place.</summary>
+    internal const string ModemIcon = "OpenSCCT_Modem";
+
+    /// <summary>An OpenSCCT addition: draws the modem's own picture where the missing icon would be.</summary>
+    private void DrawModemIcon(HudSnapshot s)
+    {
+        if (s.Gadget is not { MagmaIconName: ModemIcon } || HudActivityIcons.Load("modem") is not { } picture) return;
+        foreach (MagmaDrawItem item in DrawList.Items)
+        {
+            if (item.Path != "Gadget/Gadget" || item.Points.Length != 4) continue;
+            item.NativeTexture = picture;
+            item.SetGeometry(item.Points, [new(0f, 0f), new(1f, 0f), new(1f, 1f), new(0f, 1f)], item.Colors);
+        }
+    }
 
     /// <summary>
     /// An OpenSCCT addition: a red cross drawn over the gadget box's icon when the selected gadget cannot work on this

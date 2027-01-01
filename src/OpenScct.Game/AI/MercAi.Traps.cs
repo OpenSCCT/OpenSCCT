@@ -181,7 +181,7 @@ public sealed partial class MercAi
             if (!searched) return false;
             _trapChecking = false;
             if (++_trapOption >= _trapOptions.Count) _trapStage = TrapStage.Idle;
-            if (!TrapRoute(option.Floor, out float routeLength) || routeLength > TrapRouteLength || OccupiedWall(option.Wall))
+            if (!TrapRoute(option.Floor, out float routeLength) || routeLength > TrapRouteLength || OccupiedWall(option.Wall) || !TrapStillWanted(option.Wall))
                 return false;
             _trapStage = TrapStage.Idle;
             TrapScoreLoss += option.Plain - _trapBest;
@@ -301,14 +301,80 @@ public sealed partial class MercAi
         return reach.Size() <= TrapPlanReach && reach.SafeNormal().Z <= Equipment.K.MineMaxViewUp - 0.03f;
     }
 
-    /// <summary>Mines and trackers within <see cref="TrapCoverRange"/> of <paramref name="at"/>, as a merc sees them on the map.</summary>
-    private int TrapsNear(FVector at)
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: how far a mine in a lane still counts for its objective (uu), how much of a storey that reaches, how many may stand in one place, and the range of a heal station's and a switch's own")]
+    private const float TrapLaneRange = 950f, TrapStorey = 250f, TrapAreaRange = 450f, StationTrapRange = 500f, SwitchTrapRange = 350f, SwitchValue = 110f;
+
+    private const int TrapAreaMost = 2;
+
+    private readonly List<FVector> _trapPlaces = new();
+
+    /// <summary>The wall he is on his way to with a mine: his mates leave that place to him.</summary>
+    internal FVector? TrapClaim => _trapApproach && Pawn is { bDeleteMe: false, Health: > 0 } ? _trapWall : null;
+
+    /// <summary>Every mine and tracker that stands, whoever placed it, and those his mates are on their way to place.</summary>
+    private List<FVector> TrapPlaces()
+    {
+        _trapPlaces.Clear();
+        foreach (SMines mine in World.Level.AllActors<SMines>())
+            if (!mine.bDeleteMe) _trapPlaces.Add(mine.Location);
+        if (World.FreeForAll) return _trapPlaces;
+        foreach (AiController mate in World.Bots)
+            if (!ReferenceEquals(mate, Bot) && mate.Team == Bot.Team && mate.Brain is MercAi { TrapClaim: { } wall }) _trapPlaces.Add(wall);
+        return _trapPlaces;
+    }
+
+    /// <summary>
+    /// The traps an objective has: those within <see cref="TrapCoverRange"/>, and those in the lanes farther out that are
+    /// nearer to it than to any other objective.
+    /// </summary>
+    private int TrapsNear(SObjectiveTrigger objective)
     {
         int count = 0;
-        foreach (SMines mine in World.Level.AllActors<SMines>())
-            if (!mine.bDeleteMe && (mine.Location - at).SizeSquared() < TrapCoverRange * TrapCoverRange) count++;
+        foreach (FVector trap in TrapPlaces())
+        {
+            float d = (trap - objective.Location).SizeSquared();
+            if (d < TrapCoverRange * TrapCoverRange || d < TrapLaneRange * TrapLaneRange &&
+                MathF.Abs(trap.Z - objective.Location.Z) < TrapStorey && !OtherObjectiveNearer(trap, objective, d)) count++;
+        }
+
         return count;
     }
+
+    private bool OtherObjectiveNearer(FVector trap, SObjectiveTrigger objective, float d)
+    {
+        foreach (SObjectiveTrigger other in World.Level.AllActors<SObjectiveTrigger>())
+            if (!ReferenceEquals(other, objective) && (other.Location - trap).SizeSquared() < d && Defensible(other)) return true;
+        return false;
+    }
+
+    /// <summary>Enough traps stand, or are on their way, in this one place.</summary>
+    private bool TrapAreaFull(FVector wall)
+    {
+        int count = 0;
+        foreach (FVector trap in TrapPlaces())
+            if ((trap - wall).SizeSquared() < TrapAreaRange * TrapAreaRange && MathF.Abs(trap.Z - wall.Z) < TrapStorey && ++count >= TrapAreaMost) return true;
+        return false;
+    }
+
+    /// <summary>A mate may have taken the place while he was looking: the objective the wall is for still wants one.</summary>
+    private bool TrapStillWanted(FVector wall)
+    {
+        if (TrapAreaFull(wall)) return false;
+        if (!_trapForObjectives) return true;
+        SObjectiveTrigger? nearest = null;
+        float best = TrapLaneRange * TrapLaneRange;
+        foreach (SObjectiveTrigger objective in World.Level.AllActors<SObjectiveTrigger>())
+        {
+            float d = (objective.Location - wall).SizeSquared();
+            if (d >= best || !Defensible(objective)) continue;
+            best = d;
+            nearest = objective;
+        }
+
+        return nearest is null || NeedsTrap(nearest);
+    }
+
+    private bool _trapForObjectives;
 
     /// <summary>
     /// Fewer traps near the objective than wanted: two each while the bot's sector is one or two objectives, one each
@@ -317,7 +383,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool NeedsTrap(SObjectiveTrigger objective)
     {
-        return TrapsNear(objective.Location) < TrapsWanted(objective);
+        return TrapsNear(objective) < TrapsWanted(objective);
     }
 
     internal int TrapsWanted(SObjectiveTrigger objective)
@@ -403,8 +469,9 @@ public sealed partial class MercAi
 
     /// <summary>
     /// Starts a search for a mine wall: lists what to probe round (the three nearest objectives that want a trap,
-    /// then the heal stations near), nearest first. With those looked after, what is left goes to the ways in: the foot
-    /// of a ladder or a pipe, the mouth of a duct. Nothing is traced here.
+    /// then the heal stations near without one), nearest first. With those looked after, what is left goes to the ways
+    /// in: the foot of a ladder or a pipe, the mouth of a duct. A switch that opens a way for the spies comes last.
+    /// Nothing is traced here.
     /// </summary>
     private void BeginTrapSearch(float now)
     {
@@ -422,10 +489,17 @@ public sealed partial class MercAi
         if (!ChooseTrap(warning: objectives.Count == 0)) return;
         foreach (SObjectiveTrigger objective in objectives.OrderBy(o => (o.Location - Pawn.Location).SizeSquared()).Take(3))
             _trapSources.Add((objective, objective.Location));
-        if (objectives.Count == 0) AddWaysIn(now);
+        _trapForObjectives = objectives.Count > 0;
+        if (objectives.Count == 0)
+        {
+            AddWaysIn(now);
+            AddSwitches();
+        }
+
         foreach (SInfirmary station in World.Level.AllActors<SInfirmary>())
         {
-            if (station.bDeleteMe || station.bHidden || (station.Location - Pawn.Location).SizeSquared() >= 700f * 700f) continue;
+            if (station.bDeleteMe || station.bHidden || (station.Location - Pawn.Location).SizeSquared() >= 700f * 700f ||
+                MineWithin(station.Location, StationTrapRange)) continue;
             _trapSources.Add((station, station.Location));
         }
 
@@ -467,9 +541,24 @@ public sealed partial class MercAi
 
     private bool MineWithin(FVector at, float range)
     {
-        foreach (SMines mine in World.Level.AllActors<SMines>())
-            if (!mine.bDeleteMe && (mine.Location - at).SizeSquared() < range * range) return true;
+        foreach (FVector trap in TrapPlaces())
+            if ((trap - at).SizeSquared() < range * range) return true;
         return false;
+    }
+
+    /// <summary>
+    /// The switches near him by which the spies open a way (a door, the fans of a duct) and that have no trap yet. Only
+    /// with every objective of his looked after.
+    /// </summary>
+    private void AddSwitches()
+    {
+        foreach (SObjectiveTrigger objective in _sector)
+            if (Defensible(objective) && NeedsTrap(objective)) return;
+        foreach (SInterrupteur button in World.Devices.Switches)
+        {
+            if ((button.Location - Pawn.Location).SizeSquared() < 1100f * 1100f && World.Devices.OpensForSpies(button) &&
+                !MineWithin(button.Location, SwitchTrapRange)) _trapSources.Add((button, button.Location));
+        }
     }
 
     /// <summary>Probes the walls round the next source of the search: an objective's use spot and the lanes into it, a heal station, or a way in.</summary>
@@ -488,6 +577,11 @@ public sealed partial class MercAi
             if (!GuardSpot(objective, out FVector spot)) return;
             ProbeTrapSite(new(spot, 210f), now);
             foreach (TrapSite lane in TrapLanes(spot)) ProbeTrapSite(lane, now);
+        }
+        else if (source is SInterrupteur button)
+        {
+            int floor = Follower.Graph.NearestNode(button.Location, 0f, 250f);
+            if (floor >= 0) ProbeTrapSite(new(Follower.Graph.Node(floor).Floor, SwitchValue), now);
         }
         else if (source is SInfirmary station)
         {
@@ -740,13 +834,12 @@ public sealed partial class MercAi
 
     /// <summary>
     /// The places a new trap keeps clear of, read from the level once for a whole round of wall probes: 220 uu
-    /// round each mine and tracker, 80 uu round each objective and heal station.
+    /// round each mine and tracker (one a mate is about to place too), 80 uu round each objective and heal station.
     /// </summary>
     private void GatherKeepOuts()
     {
         _trapKeepOuts.Clear();
-        foreach (SMines mine in World.Level.AllActors<SMines>())
-            if (!mine.bDeleteMe) _trapKeepOuts.Add((mine.Location, 220f * 220f));
+        foreach (FVector trap in TrapPlaces()) _trapKeepOuts.Add((trap, 220f * 220f));
         foreach (SObjectiveTrigger terminal in World.Level.AllActors<SObjectiveTrigger>())
             _trapKeepOuts.Add((terminal.Location, 80f * 80f));
         foreach (SInfirmary station in World.Level.AllActors<SInfirmary>())

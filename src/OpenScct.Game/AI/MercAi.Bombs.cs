@@ -195,40 +195,6 @@ public sealed partial class MercAi
     private float FuseLeft(SBombTargetObjectiveTrigger bomb) =>
         World.ChargeOn(bomb) is { TimerRate: > 0f } charge ? charge.TimerRate - charge.TimerCounter : float.MaxValue;
 
-    /// <summary>What the fuse leaves him over the walk and the shot (or the removal).</summary>
-    private float BombSpare(SBombTargetObjectiveTrigger bomb) =>
-        FuseLeft(bomb) - (CanShootBomb(bomb) ? AiK.BombShotSeconds : (_bombWay / AiK.RunSpeed) + AiK.BombRemoveSeconds);
-
-    /// <summary>
-    /// A spy in sight who comes before the charge, by how much time it leaves. Plenty: one on his feet within 250 uu, or
-    /// within <see cref="AiK.BombThreatRange"/> with a clear shot (he guards his bomb; walking past him to it gets the
-    /// merc grabbed or shocked), and one on the floor near by, to finish. Less: only one close enough to stop him. None:
-    /// straight to the bomb whoever is there. One he can shoot at once goes before a spy who is not on top of him. A spy
-    /// who gets out of sight is not run after: the charge is next again.
-    /// </summary>
-    private bool ImmediateBombThreat()
-    {
-        if (_bomb is not { } bomb) return false;
-        float spare = BombSpare(bomb);
-        if (spare < AiK.BombNoSpare) return false;
-        bool hurry = spare < AiK.BombShortSpare;
-        float range = hurry || CanShootBomb(bomb) ? AiK.BombCloseThreat : AiK.BombThreatRange;
-        foreach (AiContact contact in Bot.Memory.Contacts)
-        {
-            if (!contact.Visible || !contact.Confirmed || contact.Pose is { Alive: false }) continue;
-            float d2 = (contact.Position - Pawn.Location).SizeSquared();
-            if (contact.Pose is { Downed: true })
-            {
-                if (!hurry && d2 < AiK.BombCloseThreat * AiK.BombCloseThreat) return true;
-                continue;
-            }
-
-            if (d2 < 250f * 250f || d2 < range * range && !ShotBlocked(contact.Position)) return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// The charge is this merc's to deal with: it has a bullet line to it from where it stands, or no other merc
     /// bot on its feet and free to go is clearly nearer. The others keep to what they were doing, so one bomb does not
@@ -243,7 +209,7 @@ public sealed partial class MercAi
         foreach (AiController mate in World.Bots)
         {
             if (ReferenceEquals(mate, Bot) || mate.Team != 1 || mate.Brain is MercAi { Goal: GEngage or GFinish } ||
-                mate.Pawn is not SPAWNDEFENSE { Health: > 0, bDeleteMe: false, bSleeping: false, bLyingOnGround: false } other) continue;
+                mate.Pawn is not SPAWNDEFENSE { Health: > 0, bDeleteMe: false, bSleeping: false, bLyingOnGround: false, bStickyShocking: false } other) continue;
             if ((At(bomb) - other.Location).Size() + AiK.BombNearerMargin < mine) return false;
         }
 

@@ -97,7 +97,7 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "Fire, Reload, SwitchROF sound radius 60")]
     public const float WeaponSoundRadius = 60f;
 
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice after player feedback: the original's torch and laser switch carries as far as a reload (60)")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice after player feedback: the original's torch and laser switch carries as far as a reload (60). Here the merc who switches is the only one who hears it")]
     public const float LightSwitchSoundRadius = 30f;
 
     [Provenance(ProvenanceKind.Decoded, "s_Reloading reticle message 3 s, priority 2")]

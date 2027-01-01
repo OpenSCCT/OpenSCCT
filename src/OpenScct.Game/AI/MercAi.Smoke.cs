@@ -7,10 +7,11 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// The merc and smoke. Inside a cloud he sees nothing and faints after a few seconds without his mask: he walks out,
-/// by a way that keeps off the last place he saw the spy. With a cloud between him and the spy he fires a short burst
-/// where the spy was, then moves to where he sees the cloud's edges and watches them until it thins. He does not walk
-/// into a cloud, except to a bomb, a downed spy or a terminal being hacked.
+/// The merc and smoke. Inside a cloud he sees nothing and faints after a few seconds without his mask. After a spy he
+/// goes on through it, the way the spy was heading, and turns back only when he would faint in it. Otherwise he comes out
+/// on the side that suits what he was doing. With a cloud between him and a spy who stood there he fires a short burst
+/// where the spy was and watches the cloud's edges for a moment before he goes after him. He does not walk into a cloud
+/// for anything else than a spy, a bomb or a terminal being hacked.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -23,7 +24,7 @@ public sealed partial class MercAi
     private readonly HashSet<int> _nearOpen = new();
     private readonly List<FVector> _smokeRim = new();
     private float _inSmokeSince = -1f;
-    private FVector _smokeExit;
+    private FVector _smokeExit, _smokeToward;
     private float _smokeExitUntil = -100f, _smokeSearchNext = -100f;
     private FVector _watchCloud, _watchSpot;
     private float _watchPickedAt = -100f, _rimAt = -100f;
@@ -98,6 +99,62 @@ public sealed partial class MercAi
     /// <summary>Goals that go into a cloud for a moment: the thing he goes for is inside.</summary>
     private bool SmokeWorthEntering => Goal is GDefuse or GFinish || Goal == GRespond && !_responseCover;
 
+    /// <summary>He keeps this much of his breath (s) for the last steps, and a merc whose cough has not begun has this long.</summary>
+    private const float BreathKept = 1f, BreathFull = 6f;
+
+    /// <summary>How far past the spy's last place he makes for, and a spy slower than this stood there (uu, uu/s).</summary>
+    private const float ChasePast = 450f, ChaseRunning = 60f, ChaseSeconds = 10f, ChaseBurstSeconds = 2.5f;
+
+    /// <summary>Seconds he can still be in a cloud before he faints.</summary>
+    private float Breath(float now) => Pawn.bGasMask ? 1000f
+        : (Pc.bInSmoke ? MathF.Min(BreathFull, Pc.fSmoke_FallDate - now) : BreathFull) - BreathKept;
+
+    /// <summary>The spy he is after, seen a moment ago, or null when he is about something else.</summary>
+    private AiContact? Chased(float now) => Goal is GEngage or GInvestigate or GCutOff && (_target ?? _investigating) is { } c &&
+        now - c.LastConfirmedAt < ChaseSeconds && c.Pose is not { Alive: false } ? c : null;
+
+    /// <summary>Where the spy was heading when he was seen last: past his last place, the way he ran, or straight on from here.</summary>
+    private FVector Ahead(AiContact c)
+    {
+        var way = new FVector(c.Velocity.X, c.Velocity.Y, 0f);
+        if (way.Size() < ChaseRunning) way = new FVector(c.Position.X - Pawn.Location.X, c.Position.Y - Pawn.Location.Y, 0f);
+        FVector ahead = c.Position + (way.SafeNormal() * ChasePast);
+        return World.LineOpen(c.Position, ahead) ? ahead : c.Position;
+    }
+
+    /// <summary>He is after a spy and gets through the clouds near him on the breath he has.</summary>
+    private bool PushesThrough(float now)
+    {
+        if (Chased(now) is not { } c) return false;
+        float across = 0f;
+        foreach (SSmokeEmitter smoke in World.Smokes)
+            if (!smoke.bDeleteMe && MathF.Min((smoke.Location - Pawn.Location).Size(), (smoke.Location - c.Position).Size()) < smoke.RadiusEffect + 250f)
+                across += 2f * smoke.RadiusEffect;
+        return across / AiK.RunSpeed < Breath(now);
+    }
+
+    private FVector _pushFor, _pushTo;
+    private float _pushAt = -100f;
+
+    /// <summary>After the spy through the cloud, firing where he was as long as that makes sense.</summary>
+    private void PushOn(AiContact c, float now, ref AiPlan plan)
+    {
+        if (now - _pushAt > 3f || (_pushFor - c.Position).SizeSquared() > 150f * 150f)
+        {
+            _pushAt = now;
+            _pushFor = c.Position;
+            int node = Follower.Graph.NearestNode(Ahead(c), 0f, 300f);
+            if (node < 0) node = Follower.Graph.NearestNode(c.Position, 0f, 300f);
+            _pushTo = node < 0 ? c.Position : Follower.Graph.Node(node).Floor;
+        }
+
+        MoveTo(_pushTo, now, ref plan, sneak: false);
+        if (OpeningWay || !SmokeShot(c, now, out FVector remembered)) return;
+        float spread = Spread(now, 3f);
+        Aim(remembered, ref plan);
+        Shoot(now, remembered, spread, ref plan);
+    }
+
     /// <summary>In a cloud: out of it. True while that has the keys.</summary>
     private bool LeaveSmoke(float now, ref AiPlan plan)
     {
@@ -109,10 +166,15 @@ public sealed partial class MercAi
         }
         else
         {
-            if (_inSmokeSince < 0f) _inSmokeSince = now;
+            if (_inSmokeSince < 0f)
+            {
+                _inSmokeSince = now;
+                // What he was about when it closed round him.
+                _smokeToward = Goal == GGuard && _post is not null ? _postFloor : Follower.HasGoal ? Follower.Goal : Feet;
+            }
 
-            // With the mask on, or for a couple of breaths, he may go for what is inside.
-            if (now - _inSmokeSince < Bot.ReactionTime || SmokeWorthEntering && (Pawn.bGasMask || now - _inSmokeSince < 2.5f)) return false;
+            // With the mask on, or as long as his breath lasts, he may go for what is inside.
+            if (now - _inSmokeSince < Bot.ReactionTime || SmokeWorthEntering && Breath(now) > 0.5f) return false;
         }
 
         bool noExit = now >= _smokeExitUntil;
@@ -120,9 +182,14 @@ public sealed partial class MercAi
         if (noExit || now >= _smokeSearchNext && World.InSmoke(_smokeExit + new FVector(0f, 0f, 90f), 20f))
         {
             _smokeSearchNext = now + NoFloorSeconds;
-            AiContact? near = _target ?? _investigating;
+            // No farther than his breath lasts. With no such floor the nearest will have to do.
+            float reach = MathF.Max(0f, Breath(now)) * AiK.RunSpeed * 0.8f;
+            AiContact? chased = Chased(now);
+            FVector toward = chased is not null ? Ahead(chased) : _smokeToward;
+            float pull = chased is not null ? 1.5f : 0.6f;
+            FVector feet = Feet;
             FVector? out_ = NearFloor(1400f, floor => World.InSmoke(floor + new FVector(0f, 0f, 90f), SmokeEdge) ? null
-                : near is not null && (floor - near.Position).Size() < 350f ? 400f : 0f);
+                : (floor - feet).Size() > reach ? 20000f : (floor - toward).Size() * pull);
             if (out_ is not { } exit)
             {
                 _smokeExitUntil = -100f;
@@ -161,6 +228,13 @@ public sealed partial class MercAi
     /// </summary>
     private void WatchSmoke(AiContact c, float now, ref AiPlan plan)
     {
+        // One who ran is followed at once, one who stood there after the burst.
+        if ((c.Velocity.Size() > ChaseRunning || now - c.LastConfirmedAt > ChaseBurstSeconds) && PushesThrough(now))
+        {
+            PushOn(c, now, ref plan);
+            return;
+        }
+
         FVector eye = AiSight.Eye(Pawn);
         if ((_watchCloud - c.Position).SizeSquared() > 250f * 250f || now - _watchPickedAt > 12f)
         {
@@ -249,7 +323,7 @@ public sealed partial class MercAi
         }
 
         if (World.Smokes.Count == 0 || SmokeWorthEntering || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking || World.InSmoke(Pawn.Location) ||
-            World.InSmoke(AiSight.Eye(Pawn))) return false;
+            World.InSmoke(AiSight.Eye(Pawn)) || PushesThrough(World.Now)) return false;
         for (int i = Follower.NextIndex; i < Follower.Path.Count && i < Follower.NextIndex + 3; i++)
         {
             FVector at = Follower.Path[i].Point;

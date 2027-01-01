@@ -16,8 +16,8 @@ public static class SignK
     /// <summary>The tile a puff falls through is no thicker than this (uu).</summary>
     public const float TileDepth = 48f;
 
-    /// <summary>How sure a puff of dust, and a laser, make him that a spy is there.</summary>
-    public const float DustConfidence = 0.65f, LaserConfidence = 0.6f;
+    /// <summary>How sure a puff of dust makes him that a spy is there.</summary>
+    public const float DustConfidence = 0.65f;
 
     /// <summary>The laser's dot is a small thing: no further than this (uu) from him.</summary>
     public const float DotRange = 1500f;
@@ -25,13 +25,10 @@ public static class SignK
     /// <summary>A break in the laser shorter than this (s) is the same laser.</summary>
     public const float LaserGapSeconds = 1.5f;
 
-    /// <summary>He watches the dot this long (s) before he looks for the hand behind it.</summary>
-    public const float DotWatchSeconds = 0.7f;
+    /// <summary>A laser on his screen makes him quicker with a spy camera for this long (s), by this share of his reaction time.</summary>
+    public const float LaserAlertSeconds = 4f, LaserAlertShare = 0.75f;
 
-    /// <summary>How far off his guess at the laser's source is, as a share of the distance.</summary>
-    public const float SourceBlur = 0.15f;
-
-    /// <summary>He keeps his eyes on a sign for this long (s) after it was last there.</summary>
+    /// <summary>He keeps his eyes on the dust for this long (s) after it was last there.</summary>
     public const float LookSeconds = 1.6f;
 
     /// <summary>How often a puff of dust in view is noticed.</summary>
@@ -46,15 +43,13 @@ public static class SignK
 
 /// <summary>
 /// Signs of a spy a merc sees without seeing the spy: the dust his running feet shake out of a thin ceiling, and the
-/// laser of his pistol. Both are judged from the merc's own view, as a player would notice them (docs/AI.md, "Signs").
+/// laser of his pistol. He looks up at the dust; the laser only makes him quicker with a spy camera. Both are judged from the merc's own view, as a player would notice them (docs/AI.md, "Signs").
 /// </summary>
 public sealed partial class AiController
 {
-    private SBasePawn? _laserFrom;
-    private float _laserSince = -100f, _laserLast = -100f, _dustJudged = -100f;
-    private FVector _laserBlur;
+    private float _laserAt = -100f, _dustJudged = -100f;
 
-    /// <summary>When the last sign was seen, and where he looks because of it.</summary>
+    /// <summary>When the last dust was seen, and where he looks because of it.</summary>
     public float SignAt { get; private set; } = -100f;
 
     public FVector SignPosition { get; private set; }
@@ -101,8 +96,8 @@ public sealed partial class AiController
     }
 
     /// <summary>
-    /// The laser of the spy's pistol: its red dot near him, which every machine draws, or the laser on himself from
-    /// somewhere in his view. He watches the dot, then looks along it for the spy; where that is he can only guess.
+    /// The laser of the spy's pistol on his screen: its red dot near him, which every machine draws, or the laser on himself
+    /// from somewhere in his view. He need not look at it, and he does not turn to it. It only makes him expect a spy camera.
     /// </summary>
     private void SeeLaser(SPawnAttaque spy, FVector eye, FRotator view, float now)
     {
@@ -118,22 +113,13 @@ public sealed partial class AiController
         if (!onMe && (on is null || to.SizeSquared() > SignK.DotRange * SignK.DotRange) || !AiSight.InView(to, view, Controller.FovAngle) ||
             !World.LineOpen(eye, seen) || World.SmokeBetween(eye, seen)) return;
 
-        float distance = (start - eye).Size();
-        if (!ReferenceEquals(_laserFrom, spy) || now - _laserLast > SignK.LaserGapSeconds)
-        {
-            _laserFrom = spy;
-            _laserSince = now;
-            float blur = distance * SignK.SourceBlur;
-            _laserBlur = new FVector(Random.RandRange(-blur, blur), Random.RandRange(-blur, blur), 0f);
-            LasersSeen++;
-        }
-
-        _laserLast = now;
-        float watched = now - _laserSince;
-        if (watched < ReactionTime) return;
-        FVector source = start + _laserBlur;
-        SignAt = now;
-        SignPosition = onMe || watched > ReactionTime + SignK.DotWatchSeconds ? source : shown;
-        Memory.Report(spy, source, now, SignK.LaserConfidence, AiContactSource.Sign);
+        if (now - _laserAt > SignK.LaserGapSeconds) LasersSeen++;
+        _laserAt = now;
     }
+
+    /// <summary>His reaction time to a spy camera and its gas: a little shorter with a laser on his screen just now.</summary>
+    internal float CameraReactionTime(float now) => ReactionTime * LaserAlert(now);
+
+    /// <summary>The share of his usual reaction time he takes over a spy camera.</summary>
+    internal float LaserAlert(float now) => now - _laserAt < SignK.LaserAlertSeconds ? SignK.LaserAlertShare : 1f;
 }

@@ -50,8 +50,8 @@ def:SBase.SGadTorcheLaser (ItemName localized "Laser"):
    `SPAWNDEFENSE.LaserON()` (`bLaserOn = true`); `bInUse = true`. **TorcheOFF**: sound, `LaserOFF()`, `bInUse = false`.
    **Unload**: message if on, `TorcheOFF()`.
    OpenSCCT differs in the sound only: a laser that is already off makes none (the original's torch key unloads the
-   laser first, so every torch switch clicked twice), changing between torch and laser is one click, and the switch
-   sound of both has radius 30 instead of 60, after player feedback that it carried too far.
+   laser first, so every torch switch clicked twice), changing between torch and laser is one click, and only
+   the merc who switches hears it. In the original everybody within 60 uu did. Players took it for an enemy beside them.
 5. **Temporary off** (`EteintLaser`, used by reload, full reload, grenade throw, electric shock, interactions, mine
    placement, elbow attack): only for a merc on the machine that controls him (`RemoteRole != AutonomousProxy`):
    if the laser is on, `bLaserEtaitAllume = true` and `Use(1)` (off, message suppressed).

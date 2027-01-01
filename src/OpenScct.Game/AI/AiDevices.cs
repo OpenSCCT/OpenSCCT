@@ -197,6 +197,19 @@ public sealed class AiDevices
         return MathF.Abs(net) < AiDeviceK.WorthPressing ? null : new AiDeviceEffect(net, passing && !lasting, hazards);
     }
 
+    private readonly Dictionary<SInterrupteur, bool> _opensForSpies = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A switch the spies can press that moves something or turns off something that hurts: it opens a way for them.</summary>
+    internal bool OpensForSpies(SInterrupteur button)
+    {
+        if (button.bDeleteMe || button.TriggerInteraction is not { bDeleteMe: false } entry || !ObjectiveNatives.UsableByAllows(entry.UsableBy, PawnType.SPAWNOFFENSE)) return false;
+        if (_opensForSpies.TryGetValue(button, out bool opens)) return opens;
+        _deliveries.Clear();
+        if (!Follow(button.Event, true, 0f, button, 0)) return false;
+        foreach (Delivery d in _deliveries) opens |= d.Actor is Mover or SDamageVolume;
+        return _opensForSpies[button] = opens;
+    }
+
     /// <summary>
     /// Collects what <paramref name="name"/> reaches, in the order it arrives. False when work of an earlier press is
     /// still queued on the way: its result is not known yet.
