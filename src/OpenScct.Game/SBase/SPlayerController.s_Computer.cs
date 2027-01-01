@@ -120,21 +120,10 @@ public partial class SPlayerController
 
         private static void AbortWalk(SPlayerController pc)
         {
-            if (!pc.IAmOnClient() || pc.SBPawn is not { } pawn)
+            if (pc.IAmOnClient())
             {
-                return;
+                pc.StopUseWalk();
             }
-
-            // Leaving a repositioning normally snaps the server's pawn to its destination. A cancelled one must stop
-            // here, even when a correction already restored walking physics on the owner.
-            if (pawn.Physics == EPhysics.PHYS_Repositionnal)
-            {
-                pawn.ChangeEnumAction(SBasePawn.SA_EXIT_REPOS);
-            }
-
-            pawn.vVandammePos = pawn.Location;
-            pawn.SetInfoForVandamme(pawn.Rotation.Vector());
-            pc.GotoWaitingState();
         }
     }
 

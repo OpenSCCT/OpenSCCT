@@ -49,12 +49,12 @@ public partial class STriggerInteraction
             }
             else if (sw is { iHackingTime: not 0 } and not HackPanel { Hacked: true } && ObjectiveNatives.IsAlive(Instigator))
             {
-                ObjectiveNatives.MirrorState(Instigator, K.s_Hack_GoTo);
+                Instigator.MirrorPredictedState(K.s_Hack_GoTo);
                 return;
             }
             else if (sw is { bMaintainsSwitch: true } && ObjectiveNatives.IsAlive(Instigator))
             {
-                ObjectiveNatives.MirrorState(Instigator, K.s_Maintain_GoTo);
+                Instigator.MirrorPredictedState(K.s_Maintain_GoTo);
                 return;
             }
             else

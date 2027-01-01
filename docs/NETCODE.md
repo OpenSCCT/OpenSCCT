@@ -632,6 +632,12 @@ replay the owner's reload sound or action merely to update server ammunition.
 A panel hack counts when the server's own timer ends (`SwitchHackRules.UseTimer`). The owner then hears of it, and the
 answer finds no session and does nothing. In the original it counts with that answer, a round trip later.
 
+The walk to a panel, hold switch or terminal starts on the owner's machine when Use is released
+(`SPlayerController.UseWalk.cs`). The server's order for the same walk only confirms it. It keeps the old acknowledgement
+time, so the states the owner has asked for since then stay valid. A walking state as the answer is a refusal: the owner
+stands where they are and a drawn gun comes back out. Without any answer the walk ends after 2 s. Progress, alarms and
+success still come from the server.
+
 `NetDriver.ProcessRemoteFunction(actor, name, args)` is `AActor::ProcessRemoteFunction`: static, standalone
 and dying actors run locally; a non-simulated, non-native call on a proxy is swallowed; a net function whose
 condition (evaluated once, in the actor's current flags) holds goes to the owning connection (server) or the

@@ -181,6 +181,7 @@ public static class InteractionMenuRules
     {
         if (SendToServer(pc, "InteractionInit", Obj, Index))
         {
+            pc.StartUseWalk(Obj);
             return;
         }
 

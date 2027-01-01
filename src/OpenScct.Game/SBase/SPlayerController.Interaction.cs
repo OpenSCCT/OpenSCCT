@@ -43,6 +43,7 @@ public partial class SPlayerController
         ZoneHorsCrouch();
         UpdateCamRotation(DeltaTime);
         SendMove(DeltaTime, FVector.Zero);
+        CheckUseWalkTimeout();
     }
 
     // ---- s_InteractWithObject (rule 15, 16) ------------------------------------------------------------------------

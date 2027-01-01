@@ -80,7 +80,10 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Changes state here and orders it from a remote player at once (PCChangeClientState).</summary>
+    /// <summary>
+    /// Changes state here and tells a remote player who has changed already (PCChangeClientState). The acknowledgement
+    /// stays as it is, because a new one would refuse the states that player has asked for since.
+    /// </summary>
     [Uc("SBase.SPlayerController.MirrorPredictedState", Sha1 = "7d4415a7e8b77c8bb61e2afe2033a18bacae650b")]
     [PortOf("uc:SBase.SPlayerController:MirrorPredictedState", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
     public void MirrorPredictedState(Name nomdustate, bool bDontSaveCurrentState = false)
@@ -94,7 +97,7 @@ public partial class SPlayerController
         GameFlowServices.Host(this).ClientCall(this, new GameCall("PCChangeClientState")
         {
             Float1 = MirrorStateAcknowledgementTime,
-            Float2 = Level.TimeSeconds,
+            Float2 = NextStateOrderTime(),
             Name1 = nomdustate,
             Bool = bDontSaveCurrentState,
         });
