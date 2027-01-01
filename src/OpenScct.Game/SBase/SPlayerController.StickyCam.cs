@@ -22,6 +22,12 @@ public partial class SPlayerController
     private static readonly Name CNAME_ServerUpdateOrientableRotation = new("ServerUpdateOrientableRotation");
     private static readonly ClassRef CREF_SGadStickyCam = new("SBase.SGadStickyCam");
 
+    /// <summary>
+    /// An OpenSCCT addition: a fired sticky cam becomes the used cam but the view stays with the spy. The previous
+    /// cam key enters it. The server learns the choice with each shot (<see cref="ServerSpawnStickyCam"/>).
+    /// </summary>
+    public bool bStayOutOfCamView;
+
     /// <summary>A state's version of StickyCamWasDestroyed.</summary>
     public interface IStickyCamWasDestroyed
     {
@@ -45,6 +51,7 @@ public partial class SPlayerController
     /// <summary>
     /// UseStickyCam (event, rule 8): the gas edges reset, the predicted cam retired, a previous cam destroyed on the
     /// server and forgotten, the new cam used, and the smooth entry (keeping the previous state from the menu).
+    /// <see cref="bStayOutOfCamView"/> leaves out the entry.
     /// </summary>
     [Uc("SBase.SPlayerController.UseStickyCam", Sha1 = "32fb9f4dc2268eb1ce112fbdafbed68e65050374")]
     [PortOf("uc:SBase.SPlayerController:UseStickyCam", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
@@ -69,7 +76,7 @@ public partial class SPlayerController
         }
 
         pawn.UsedObject = ObjToUse;
-        if (pawn.Health > 0)
+        if (pawn.Health > 0 && !bStayOutOfCamView)
         {
             MirrorPredictedState(GadgetStates.s_UseObject_StickyCam_SmoothToPosition, GetStateName() == GadgetStates.s_StickyCam_MenuInteraction);
         }
@@ -211,7 +218,8 @@ public partial class SPlayerController
     /// <summary>A client's cam request (rule 6): refused for another pawn's gadget or a dead pawn.</summary>
     [Uc("SBase.SPlayerController.ServerSpawnStickyCam", Sha1 = "86702da6d975ec00cdf8b6ce169c44aff8eb244c")]
     [PortOf("uc:SBase.SPlayerController:ServerSpawnStickyCam", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
-    public void ServerSpawnStickyCam(SGadStickyCam? gad, ClassRef CamClass, FVector Loc, FRotator Rot, int NbGasCharge, Actor? HitActor)
+    public void ServerSpawnStickyCam(SGadStickyCam? gad, ClassRef CamClass, FVector Loc, FRotator Rot, int NbGasCharge, Actor? HitActor,
+        bool bStayOut = false)
     {
         if (GadgetNet.ToServer(this, this, new CombatCall(CNAME_ServerSpawnStickyCam)
         {
@@ -221,6 +229,7 @@ public partial class SPlayerController
             Rotation = Rot,
             Int1 = NbGasCharge,
             Actor1 = HitActor,
+            Bool1 = bStayOutOfCamView,
         }))
         {
             return;
@@ -236,6 +245,7 @@ public partial class SPlayerController
             return;
         }
 
+        bStayOutOfCamView = bStayOut;
         gad.SpawnCam(CamClass, pawn, Loc, Rot, NbGasCharge, HitActor);
     }
 
@@ -262,7 +272,8 @@ public partial class SPlayerController
 
     /// <summary>
     /// The predicted cam each tick (rule 31): the server's cam takes over its angles and FOV, the view uses it until
-    /// then, and it is dropped (leaving the view) after its deadline.
+    /// then, and it is dropped (leaving the view) after its deadline. With <see cref="bStayOutOfCamView"/> it is the
+    /// used cam outside the view too, so the previous cam key works before the server's cam is here.
     /// </summary>
     [Uc("SBase.SPlayerController.ReconcilePredictedStickyCam", Sha1 = "48f2803d38c93f592f79ff17eddf84fab53f1a85")]
     [PortOf("uc:SBase.SPlayerController:ReconcilePredictedStickyCam", Spec = "spec/equipment/sticky-cam.md#prediction-reloaded-40-script")]
@@ -283,7 +294,7 @@ public partial class SPlayerController
         }
 
         bool inCamView = GadgetStates.InStickyCamView(this);
-        if (pawn.UsedObject is null && inCamView)
+        if (pawn.UsedObject is null && (inCamView || bStayOutOfCamView))
         {
             pawn.UsedObject = predicted;
         }

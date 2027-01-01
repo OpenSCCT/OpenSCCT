@@ -776,8 +776,10 @@ inversion remain under Mouse & Aim. The Controller (Shared) tab holds shared con
 vibration settings.
 Mouse & Aim follows the binding editor's category navigation and search, with Sensitivity, Scope & cameras,
 Modifiers and View categories. Each setting has its own aligned row and exact numeric fields;
-focusing or hovering a control explains it below the list. A category dropdown replaces the sidebar on narrow
-windows. Reset is a compact menu and remains staged until Apply. Role resets preserve the global Performance frame cap.
+focusing or hovering a control explains it below the list. The Spy's View category also has Free camera while rolling
+and Keep your view after firing a sticky camera (`sticky_cam_stay_out`, off). With the second one on, a fired camera is
+placed and the Previous sticky camera key enters it. Both work with a controller too. A category dropdown replaces
+the sidebar on narrow windows. Reset is a compact menu and remains staged until Apply. Role resets preserve the global Performance frame cap.
 
 Display, Performance, Audio, Voice, HUD and Controller (Shared) use the same category/search browser. Display separates
 screen setup, widescreen layout and image quality (Render scale, and Automatic render scale, `auto_scale_fps`: off, or a

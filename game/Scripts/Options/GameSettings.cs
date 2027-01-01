@@ -542,6 +542,10 @@ public sealed class GameSettings
     [JsonPropertyName("spy_roll_free_look")]
     public bool SpyRollFreeLook { get; set; }
 
+    /// <summary>Keeps the spy's own view after a sticky cam is fired. The cam is placed and the previous cam key enters it.</summary>
+    [JsonPropertyName("sticky_cam_stay_out")]
+    public bool StickyCamStayOut { get; set; }
+
     /// <summary>The mouse wheel: "Gadget" (profile SelectedMouse 0, changes gadgets) or "Speed" (1, walk and run).</summary>
     [JsonPropertyName("mouse_wheel")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Gadget, as the rewrite has always played; DefaultProfile.ini has SelectedMouse=1 (Speed)")]

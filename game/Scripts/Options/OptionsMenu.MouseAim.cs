@@ -79,6 +79,9 @@ public partial class OptionsMenu
         if (merc) Modifier(true);
         if (!merc) Toggle(3, "spy_roll_free_look", "Free camera while rolling", "Look around with the mouse or controller while rolling. The roll continues in its starting direction.",
             _edit.SpyRollFreeLook, v => _edit.SpyRollFreeLook = v);
+        if (!merc) Toggle(3, "sticky_cam_stay_out", "Keep your view after firing a sticky camera",
+            "The camera is placed but you stay in your own view. Press Previous sticky camera to look through it. Works with a controller too.",
+            _edit.StickyCamStayOut, v => _edit.StickyCamStayOut = v);
         if (merc) Add(3, "ws_fov", "Field of view cap", "Maximum field of view for the Mercenary camera, in degrees.",
             g => Slider(g, "Field of view cap", "ws_fov", GameSettings.MinMercFov, GameSettings.MaxMercFov, 1,
                 _edit.MercFovCap, v => _edit.MercFovCap = v, "0", typed: true));

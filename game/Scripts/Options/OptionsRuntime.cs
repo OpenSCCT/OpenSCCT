@@ -129,6 +129,7 @@ public partial class OptionsRuntime : Node
         {
             session.Mouse = SettingsApplier.MouseLookOf(s, session.Mouse);
             session.SpyRollFreeLook = s.SpyRollFreeLook;
+            session.StickyCamStayOut = s.StickyCamStayOut;
             session.SpyCloakHold = s.SpyKbm.CloakBehavior == "Hold";
         }
 

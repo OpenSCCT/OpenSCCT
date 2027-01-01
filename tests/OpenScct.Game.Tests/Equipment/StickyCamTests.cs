@@ -166,6 +166,34 @@ public sealed class StickyCamTests
     }
 
     [Fact]
+    public void WithTheStayOutOptionTheCamIsPlacedAndOnlyTheKeyEntersIt()
+    {
+        (CombatScene scene, SPlayerController pc, SPawnAttaque spy, SGadStickyCam gad) = Spy();
+        pc.bStayOutOfCamView = true;
+        Name before = pc.GetStateName();
+        gad.Use(1f);
+        SStickyCam cam = Assert.Single(Cams(scene));
+        scene.Run(1.1f);
+        Assert.Equal(before, pc.GetStateName());
+        Assert.Same(cam, spy.UsedObject);
+        Assert.Equal(4, gad.Charge);
+
+        // A bound gadget key fires again although a cam is in use. The new cam replaces it as always.
+        spy.SelectedGadget = gad;
+        pc.UseGadgetBinding(SGadget.BindingId(gad));
+        scene.World.Step();
+        Assert.True(cam.bDeleteMe);
+        cam = Assert.IsType<SStickyCam>(spy.UsedObject);
+        Assert.False(GadgetStates.InStickyCamView(pc));
+
+        pc.UsePreviousStickyCam(spy.UsedObject);
+        Assert.True(GadgetStates.InStickyCamViewState(pc), pc.GetStateName().ToString());
+        scene.Run(1.1f);
+        pc.UseGadgetBinding(SGadget.BindingId(gad));
+        Assert.Same(cam, spy.UsedObject);
+    }
+
+    [Fact]
     public void AnEmptyLauncherOnlyClicks()
     {
         (CombatScene scene, _, _, SGadStickyCam gad) = Spy();

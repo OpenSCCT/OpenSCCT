@@ -152,6 +152,16 @@ public sealed class GameSettingsTests : IDisposable
     }
 
     [Fact]
+    public void StayingOutOfTheCamViewIsOffByDefaultAndPersists()
+    {
+        Assert.False(new GameSettings().StickyCamStayOut);
+        Assert.False(GameSettings.FromJson("{}").StickyCamStayOut);
+        string path = Path.Combine(_dir, "settings.json");
+        GameSettings.FromJson("{\"sticky_cam_stay_out\":true}").Clone().Save(path);
+        Assert.True(GameSettings.Load(path).StickyCamStayOut);
+    }
+
+    [Fact]
     public void DefaultsAreReloadedsFirstRunValues()
     {
         var s = new GameSettings();

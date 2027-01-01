@@ -295,8 +295,16 @@ stateDiagram-v2
 - The charge: the server's `TellClientToDecCharge` reaches the owner, whose `DecCharge` lowers its own copy at once
   and asks the server (`ServerDecCharge`) to lower the replicated value: one charge per cam.
 - Angles: the user's machine sends them unreliably; non-users adopt the replicated copies.
+- The view choice: `ServerSpawnStickyCam` carries the sender's `bStayOutOfCamView` with each shot, so the server and the
+  client agree about that shot.
 - Gas: `SpawnGaz` runs on the server (`ServerStickyCamGas`); the emitter replicates (SimulatedProxy) and its scan
   runs on every machine; the client-side `GoInSmoke` decides the merc's faint (`smoke-grenade.md` Network).
+
+### Staying out of the view (intentional OpenSCCT addition)
+With `bStayOutOfCamView` (a player option, off by default) rule 8 sets `UsedObject` and skips the state change. The spy
+keeps his own view and can move and fire at once. Rule 24 enters the cam. In rule 31 the predicted cam is the used object
+outside the view too, until the server's cam arrives. A used sticky cam stops a bound gadget key only while the spy looks
+through it.
 
 ### Server checks (intentional OpenSCCT deviation)
 For a remote spy the server checks that he is alive, has a cam left and has his pistol out, and that the cam sticks to

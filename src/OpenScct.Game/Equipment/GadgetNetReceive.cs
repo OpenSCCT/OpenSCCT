@@ -41,7 +41,7 @@ public static class GadgetNetReceive
                 PC.ServerStickyCamGas(c.Int1, c.Int2);
                 return true;
             case "ServerSpawnStickyCam":
-                PC.ServerSpawnStickyCam(target as SGadStickyCam, new ClassRef(c.Name1.ToString()), c.Vector1, c.Rotation, c.Int1, c.Actor1);
+                PC.ServerSpawnStickyCam(target as SGadStickyCam, new ClassRef(c.Name1.ToString()), c.Vector1, c.Rotation, c.Int1, c.Actor1, c.Bool1);
                 return true;
             case "ServerUpdateOrientableRotation":
                 if (OwnsView(PC, c.Actor1)) PC.ServerUpdateOrientableRotation(c.Actor1 as SOrientableObject, c.Int1, c.Int2);

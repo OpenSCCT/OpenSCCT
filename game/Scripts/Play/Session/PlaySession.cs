@@ -319,6 +319,9 @@ public sealed class PlaySession : IDisposable
     /// <summary>Release the spy's built-in cloak when its input is released.</summary>
     public bool SpyCloakHold { get; set; }
 
+    /// <summary>Keep the spy's own view after a sticky cam is fired (the sticky_cam_stay_out setting).</summary>
+    public bool StickyCamStayOut { get; set; }
+
     /// <summary>Hear hacked enemy communications without holding the Hack Comm key (the auto_hack_comms setting).</summary>
     public bool AutoHackComms { get; set; }
 
@@ -525,6 +528,7 @@ public sealed class PlaySession : IDisposable
         {
             pc.SpyRollFreeLook = SpyRollFreeLook;
             pc.SpyCloakHold = SpyCloakHold;
+            pc.bStayOutOfCamView = StickyCamStayOut;
             pc.bAutoHackComms = AutoHackComms;
             Input.ApplyButtons(pc);
             Mouse.Apply(pc, Input.MouseX, Input.MouseY);
