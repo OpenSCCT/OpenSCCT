@@ -566,6 +566,22 @@ public sealed class LauncherGuardTests
     }
 
     [Fact]
+    public void ALinkAsksAboutAnUpdateThatIsKnownAlready()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Release("0.8.188");
+        shell.Start();
+        Assert.Equal("Update 0.8.188 is ready", shell.Blade().Heading);
+
+        shell.Model.Open(new LauncherRequest(LauncherRequestKind.Join, Session));
+        shell.Until(() => shell.State.Question is not null || shell.Programs.Started.Count > 0);
+
+        Assert.Empty(shell.Programs.Started);
+        shell.Answer("Play without updating");
+        shell.Until(() => shell.Programs.Started.Count == 1);
+    }
+
+    [Fact]
     public void AMapThatComesWithTheGameFilesShowsItsProgress()
     {
         using var shell = new ShellFixture();

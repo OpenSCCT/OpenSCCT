@@ -73,28 +73,35 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
 
     private async Task<bool> AskForUpdateAsync(string old)
     {
-        if (!Shell.Settings.CheckOnStart || !Shell.Checks.IsDue(list) && !Shell.Checks.IsRunning(list)) return true;
+        if (!Shell.Settings.CheckOnStart) return true;
+        // An update that is known already is asked about as well: the last look can have ended a moment ago.
+        if ((Shell.Checks.IsDue(list) || Shell.Checks.IsRunning(list)) && !await LookAsync()) return true;
+        if (Update is not { } update) return true;
+        Chosen chosen = await Shell.Questions.AskAsync($"Update {update} is ready", $"Version {Installed} is installed. Do you want to update first?",
+            [new Answer(Wording.Update, ActionStyle.Primary), new Answer(old), new Answer(Wording.Cancel)]);
+        if (chosen.Index == 0) Install();
+        return chosen.Index == 1;
+    }
+
+    /// <summary>False when the server was too slow to wait for.</summary>
+    private async Task<bool> LookAsync()
+    {
         _asking = true;
         Shell.Invalidate(Part.Blades);
         try
         {
             await Shell.Checks.ReadAsync(list).WaitAsync(StartCheck, Shell.Time);
+            return true;
         }
         catch (TimeoutException)
         {
-            return true;
+            return false;
         }
         finally
         {
             _asking = false;
             Shell.Invalidate(Part.Blades);
         }
-
-        if (Update is not { } update) return true;
-        Chosen chosen = await Shell.Questions.AskAsync($"Update {update} is ready", $"Version {Installed} is installed. Do you want to update first?",
-            [new Answer(Wording.Update, ActionStyle.Primary), new Answer(old), new Answer(Wording.Cancel)]);
-        if (chosen.Index == 0) Install();
-        return chosen.Index == 1;
     }
 
     /// <summary>Puts the end of work on the blade.</summary>
