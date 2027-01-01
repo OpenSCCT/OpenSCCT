@@ -57,8 +57,8 @@ internal sealed class ColliderState
     public FVector Min;
     public FVector Max;
 
-    // Cheap transformed local box, independent of the lazily updated primitive/BVH transform. Live actor
-    // coordinates key this cache, not the tick: teleports, movement substeps and prediction rewind are visible.
+    // Cached bounds of the transformed local box. Keyed by the actor's live pose, not the tick, so teleports, movement
+    // substeps and prediction rewind are seen.
     public bool QueryBoundsValid;
     public FVector QueryLocation;
     public FRotator QueryRotation;
@@ -95,11 +95,9 @@ internal struct ActorSlot
 }
 
 /// <summary>
-/// The collision world of one map, built from <c>sim/collision.bin</c> (<see cref="CollisionData"/>): a static BVH
-/// over every collider that never moves (world BSP polygons, brushes, static mesh triangles and hulls), one BVH per
-/// dynamic collider (movers, glass, gameplay objects, attached collision) that follows its actor, and the
-/// collision cylinders of the level's actors. Not thread-safe: queries share scratch buffers. The static geometry is
-/// built once per map and shared read-only by every world of it (<see cref="CollisionModel"/>).
+/// The collision world of one map (<c>sim/collision.bin</c>): a shared static BVH (<see cref="CollisionModel"/>), one
+/// BVH per dynamic collider that follows its actor, and the level's actor cylinders. Not thread-safe, because queries
+/// share scratch buffers.
 /// </summary>
 [PortOf("fmt:svmap.collision", Spec = "spec/svmap/1.0/collision.md#coll-colliders-stride-128")]
 public sealed partial class CollisionWorld : ICollisionWorld
@@ -192,7 +190,7 @@ public sealed partial class CollisionWorld : ICollisionWorld
 
     /// <summary>
     /// Builds the collision world of a map. Worlds built from the same <paramref name="data"/> share its static
-    /// geometry (built once); each has its own colliders, bindings and query buffers.
+    /// geometry.
     /// </summary>
     public static CollisionWorld Build(CollisionData data) => Build(data, ps2WorldGeometryTrace: false);
 
@@ -207,8 +205,7 @@ public sealed partial class CollisionWorld : ICollisionWorld
     public bool Ps2WorldGeometryTrace { get; }
 
     /// <summary>
-    /// Builds the collision world of a loaded SVMap. It shares its static geometry with every other world of the same
-    /// collision.bin, including one read from the file by <see cref="Load"/>.
+    /// Builds the collision world of a loaded SVMap. Shares static geometry with every world of the same collision.bin.
     /// </summary>
     public static CollisionWorld Build(SvMap map)
     {
@@ -218,8 +215,7 @@ public sealed partial class CollisionWorld : ICollisionWorld
     }
 
     /// <summary>
-    /// Builds the collision world of a collision.bin file. The file is only parsed when no world of the same bytes
-    /// exists (such as the play session's server and client worlds of that map).
+    /// Builds the collision world of a collision.bin file. Only parses it when no world of the same bytes exists.
     /// </summary>
     public static CollisionWorld Load(string path)
     {
@@ -254,9 +250,8 @@ public sealed partial class CollisionWorld : ICollisionWorld
     public Level? Level => _level;
 
     /// <summary>
-    /// Binds the world to a level: collider owners, zone actors and actor cylinders are resolved by actor id with
-    /// <paramref name="resolveActor"/> (none when null), world BSP hits report the LevelInfo, and actor cylinders
-    /// come from the level's colliding actors.
+    /// Binds the world to a level. <paramref name="resolveActor"/> finds collider owners, zone actors and cylinders by
+    /// actor id. World BSP hits report the LevelInfo.
     /// </summary>
     public void BindLevel(Level level, Func<string, Actor?>? resolveActor = null)
     {
@@ -279,9 +274,8 @@ public sealed partial class CollisionWorld : ICollisionWorld
             }
 
             c.Actor = actor;
-            // The converted Double Agent maps hold their panes the way they stand in the map, with no rotation, and give
-            // the pane's actor its yaw too. Turning them again puts a pane across its window. Other maps store the
-            // actor's own rotation.
+            // Converted Double Agent maps store their panes already turned, and give the pane's actor its yaw too.
+            // Turning them again puts a pane across its window.
             c.StoredTurned = c.Kind == ColliderKind.Glass && c.Rotation == default && actor.Rotation != default;
             c.BaseCollideActors = actor.bCollideActors;
             c.BaseBlockActors = actor.bBlockActors;
@@ -343,8 +337,8 @@ public sealed partial class CollisionWorld : ICollisionWorld
     }
 
     /// <summary>
-    /// A stationary replicated device replaces its deleted client map actor. Keep that map actor's collision
-    /// primitives, including their converted scale and pivot, attached to the replacement through relevance changes.
+    /// Gives a replicated device the collision of the client map actor it replaces, including its converted scale and
+    /// pivot.
     /// </summary>
     public bool TryRebindActorColliders(Actor replacement)
     {
@@ -414,10 +408,7 @@ public sealed partial class CollisionWorld : ICollisionWorld
         }
     }
 
-    /// <summary>
-    /// Moves a dynamic collider. Colliders bound to an actor follow that actor's Location and Rotation by
-    /// themselves; this is for unbound ones.
-    /// </summary>
+    /// <summary>Moves an unbound dynamic collider. Colliders bound to an actor follow it by themselves.</summary>
     public void SetColliderTransform(int index, FVector location, FRotator rotation)
     {
         ColliderState c = _colliders[index];
@@ -483,8 +474,8 @@ public sealed partial class CollisionWorld : ICollisionWorld
     private static FRotator FacingOf(ColliderState c, Actor actor) => c.StoredTurned ? default : actor.Rotation;
 
     /// <summary>
-    /// A moved mesh outside a query needs only its eight transformed local box corners, not a rewrite of every
-    /// triangle, hull plane and BVH node. Candidate order and the subsequent exact world-bounds test are unchanged.
+    /// Makes a moved mesh ready for a query. Far from the query only its eight box corners are updated, not its
+    /// triangles, planes and BVH.
     /// </summary>
     private bool SyncColliderForQuery(ColliderState c, FVector queryMin, FVector queryMax, FVector expansion = default)
     {
@@ -557,8 +548,8 @@ public sealed partial class CollisionWorld : ICollisionWorld
         kind is ColliderKind.Mover or ColliderKind.Glass or ColliderKind.Gpo or ColliderKind.Attached;
 
     /// <summary>
-    /// The trace class bits a collider answers to. A brush that blocks (BlockingVolume) is level geometry and a
-    /// volume; one that does not block (a plain or damage volume) is only seen by traces asking for volumes.
+    /// The trace class bits a collider answers to. A blocking brush (BlockingVolume) is level geometry and a volume.
+    /// Another brush is only seen by traces that ask for volumes.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2: volumes need TRACE_Volumes, BlockingVolumes are world geometry")]
     internal static ETraceFlags KindBits(ColliderKind kind, ColliderFlags flags) => kind switch

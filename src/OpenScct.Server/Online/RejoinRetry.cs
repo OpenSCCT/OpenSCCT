@@ -30,8 +30,8 @@ public enum RejoinStep
 }
 
 /// <summary>
-/// Decides whether a remembered round is offered, forgotten or asked about again (docs/ONLINE.md, "Rejoining a
-/// round"). Only an answer forgets a round: a player whose connection dropped often has none yet when the menu shows.
+/// Decides whether a remembered round is offered, forgotten or asked about again (docs/ONLINE.md, "Rejoining a round").
+/// Only an answer forgets a round: a player whose connection dropped often has none yet when the menu shows.
 /// </summary>
 public sealed class RejoinRetry
 {

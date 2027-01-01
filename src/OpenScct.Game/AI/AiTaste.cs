@@ -4,20 +4,19 @@ using OpenScct.Core;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// What a bot likes in one life: a smooth field over the map and a number for each thing it chooses among, both from
-/// one seeded draw. Two good routes, objectives or walls that score nearly the same come out differently from life to
-/// life and from bot to bot, and the same for the same match seed. A clearly better choice stays the choice.
+/// What a bot prefers in one life, from one seeded draw. Varies the choice between options that score nearly the same.
+/// A clearly better one still wins.
 /// </summary>
 public readonly record struct AiTaste(uint Seed)
 {
     /// <summary>0 to 1 for the choice numbered <paramref name="key"/>.</summary>
     public float Of(int key) => (Mix(Seed ^ ((uint)key * 0x9E3779B1u)) >> 8) * (1f / 16777216f);
 
-    /// <summary>0 to 1 for the place <paramref name="p"/>, the same within a block of <paramref name="cell"/> uu.</summary>
+    /// <summary>0 to 1 for a place. The same within a block of <paramref name="cell"/> uu.</summary>
     public float OfPlace(FVector p, float cell) =>
         Corner((int)MathF.Floor(p.X / cell), (int)MathF.Floor(p.Y / cell), (int)MathF.Floor(p.Z / 256f));
 
-    /// <summary>0 to 1 at <paramref name="p"/>, smooth over about <paramref name="cell"/> uu; floors 256 uu apart differ.</summary>
+    /// <summary>0 to 1 at a place, smooth over about <paramref name="cell"/> uu. Floors differ.</summary>
     public float At(FVector p, float cell)
     {
         float x = p.X / cell, y = p.Y / cell;
@@ -28,11 +27,7 @@ public readonly record struct AiTaste(uint Seed)
         return SvmMath.Lerp(a, b, fy);
     }
 
-    /// <summary>
-    /// The extra cost of a route's step of <paramref name="spacing"/> uu at <paramref name="floor"/>: nothing in the
-    /// half of the map the bot likes, up to <paramref name="strength"/> times the step in what it likes least. A route
-    /// is therefore at most 1 + strength times as long as the shortest.
-    /// </summary>
+    /// <summary>Extra cost of a route step: 0 in the liked half of the map, at most <c>strength</c> steps.</summary>
     public float RouteCost(FVector floor, float spacing, float strength)
     {
         float v = (At(floor, 1500f) * 0.55f) + (At(floor + new FVector(431f, 977f, 0f), 600f) * 0.45f);

@@ -6,26 +6,26 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What the walker knows of doors with a touch sensor: which open for him, from where, and which stand open for a while because of somebody else.</summary>
+/// <summary>Doors with a touch sensor: which open for this walker, and which somebody else has opened.</summary>
 public sealed partial class DoorAi
 {
     private static readonly Name NameGrabbing = new("s_GrabbingPlayer");
 
     private enum Opening : byte
     {
-        /// <summary>No sensor opens it for this walker from here.</summary>
+        /// <summary>No sensor opens it from here.</summary>
         No,
 
         /// <summary>Walking on opens it.</summary>
         OnTheWay,
 
-        /// <summary>A sensor beside the way opens it.</summary>
+        /// <summary>A sensor beside the route opens it.</summary>
         Aside,
     }
 
     private readonly List<int> _openWays = new();
 
-    /// <summary>How the door opens to this walker from the side <paramref name="normal"/> points to; <paramref name="spot"/> is where its sensor is met.</summary>
+    /// <summary>How the door opens from the side <paramref name="normal"/> points to, and where.</summary>
     private Opening Sensor(Mover door, SBasePawn pawn, FVector normal, FVector from, out FVector spot)
     {
         spot = default;
@@ -34,7 +34,7 @@ public sealed partial class DoorAi
         if (_bot.World.SensorDoors(_spy)?.Of(door)?.Toward(normal) is not { Opens: true } face) return Opening.No;
         foreach (Actor sensor in face.Sensors)
         {
-            // Where the route meets the door, or anywhere between here and there.
+            // Check where the route meets the door and the points before it.
             for (int k = 0; k <= 4; k++)
             {
                 FVector at = pawn.Location + ((from - pawn.Location) * (k / 4f));
@@ -49,7 +49,7 @@ public sealed partial class DoorAi
         return Opening.Aside;
     }
 
-    /// <summary>A spy who drags a mercenary along opens the mercenaries' sensors that look for that (SPresenceTrigger.Touch).</summary>
+    /// <summary>A spy dragging a merc opens the mercs' sensors that check for that (SPresenceTrigger.Touch).</summary>
     private bool HoldsAKey(Mover door, SBasePawn pawn)
     {
         if (pawn is not SPawnAttaque { m_AttackTarget: { } held } spy || spy.Controller?.GetStateName() != NameGrabbing) return false;
@@ -62,11 +62,7 @@ public sealed partial class DoorAi
         return false;
     }
 
-    /// <summary>
-    /// Doors that do not open for this walker but stand open now, because a mercenary or a mate went through: he may
-    /// use them while they last. He knows the map, so it does not matter whether he sees the door, only whether the
-    /// way to it is short enough to get through before it shuts.
-    /// </summary>
+    /// <summary>Finds open doors that do not open for this walker but can be reached in time.</summary>
     private void SeeOpenDoors(SBasePawn pawn)
     {
         if (_bot.World.SensorDoors(_spy) is not { } doors) return;
@@ -94,6 +90,6 @@ public sealed partial class DoorAi
         _route.TakeOpen(_openWays);
     }
 
-    /// <summary>The longest run (s) to an open door that is worked out.</summary>
+    /// <summary>Longest run to an open door that is considered (s).</summary>
     private const float LongestRun = 6f;
 }

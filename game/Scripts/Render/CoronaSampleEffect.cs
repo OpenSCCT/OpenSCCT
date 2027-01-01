@@ -7,31 +7,22 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// What the coronas read of the scene (docs/RENDERING.md#coronas), without Godot's full-screen copies. A corona reads
-/// the opaque colour under each of its pixels and the depth at its centre. Through hint_screen_texture and
-/// hint_depth_texture that cost a copy of the whole colour buffer (and its mip chain) and of the whole depth buffer in
-/// every frame a corona drew. Before the transparent pass, this effect copies the colour and depth under each corona
-/// drawn this frame (its quad's screen rectangle and <see cref="Margin"/> more pixels) into two textures of the
-/// frame's size. svm_corona_copies.gdshader samples them where svm_corona.gdshader samples the screen and depth
-/// textures, with the same filter and repeat, so it reads the same texels with the same values. Texels outside the
-/// rectangles keep older values that no corona fragment reads.
+/// Copies the colour and depth under each corona before the transparent pass (docs/RENDERING.md#coronas). Godot's
+/// hint_screen_texture and hint_depth_texture would copy the whole frame. svm_corona_copies.gdshader reads the copies
+/// and gives the same values. Texels outside the rectangles are stale, and no corona reads them.
 /// </summary>
 /// <remarks>
-/// The render thread makes the textures at the frame's internal size; before the next frame the main thread binds them
-/// to <see cref="Scene"/> and <see cref="Depth"/>. Before each frame (RenderingServer.frame_pre_draw, after all of
-/// the frame's main-thread changes) <see cref="UseCopies"/> learns whether the bound textures have the size this frame
-/// renders at, which is the size the render thread last saw under the same viewport settings (its size, 3D scale and
-/// scaling mode fix the internal size). Until they match (the first frames, a resize) the coronas keep
-/// svm_corona.gdshader and its screen copies. Godot renders on the main thread here (thread model Safe), so the
-/// coronas published in a frame are the ones that frame draws.
+/// The render thread makes the textures at the frame's internal size. The main thread binds them to <see cref="Scene"/>
+/// and <see cref="Depth"/> before the next frame. Before each frame <see cref="UseCopies"/> learns whether their size
+/// matches. Until it does (first frames, a resize) the coronas use svm_corona.gdshader. This relies on Godot rendering
+/// on the main thread (thread model Safe).
 /// </remarks>
 public sealed partial class CoronaSampleEffect : CompositorEffect
 {
     // Pixels added around each corona's rectangle, for the rasterizer at the quad's edges.
     private const int Margin = 4;
 
-    // Metres added to each quad's half size per metre of world coordinates (centre and camera): the float error of this
-    // view-space centre against the GPU's is a few ulps of those coordinates (about 1e-7 each), far below this.
+    // Extra half size (m) per metre of world coordinates. Covers the float error against the GPU's view-space centre.
     private const double Slack = 2e-5;
 
     private const string Source = """
@@ -90,8 +81,7 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
     private Action<bool>? _useCopies;
     private volatile bool _released;
 
-    // Set by Preload and cleared by the render thread once it has tried to make the pipeline and copies: keeps the
-    // effect on until then, so that work happens in a loading frame rather than at the first corona in play.
+    // Set by Preload, cleared once the render thread has tried to make the pipeline and copies in a loading frame.
     private volatile bool _warmup;
 
     // Render thread.
@@ -126,9 +116,8 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
     public Texture2Drd Depth { get; } = new();
 
     /// <summary>
-    /// Told before each frame whether the coronas may draw with the copies (true) or must keep the screen-texture
-    /// shader (false). A callback replaced by another is told false first: only the newest coronas are copied for.
-    /// Main thread.
+    /// Told before each frame whether the coronas may draw with the copies. A callback being replaced is told false
+    /// first. Main thread.
     /// </summary>
     public Action<bool>? UseCopies
     {
@@ -145,10 +134,7 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
         }
     }
 
-    /// <summary>
-    /// Makes the copy pipeline and the copies in the next frames the view draws (while the map loads), not in the
-    /// first frame a corona shows. Main thread.
-    /// </summary>
+    /// <summary>Makes the pipeline and the copies while the map loads. Main thread.</summary>
     public void Preload() => _warmup = true;
 
     /// <summary>The coronas drawn this frame (their nodes visible). Main thread.</summary>
@@ -193,7 +179,7 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
 
         if (current.IsValid && current != _bound)
         {
-            // Texture2Drd hands the change to the render thread; the frees below are queued after it.
+            // Texture2Drd hands the change to the render thread. The frees below are queued after it.
             Scene.TextureRdRid = current.Scene;
             Depth.TextureRdRid = current.Depth;
             _bound = current;
@@ -282,10 +268,7 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
             }
         }));
 
-    /// <summary>
-    /// Stops the effect and frees its textures (once, main thread): the coronas go back to the screen-texture shader
-    /// first, then the textures' bindings, then the textures on the render thread.
-    /// </summary>
+    /// <summary>Stops the effect and frees its textures. Main thread.</summary>
     public void Release()
     {
         if (_released)
@@ -433,9 +416,8 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
             return;
         }
 
-        // The scene data's projection is the camera's: the renderer adds its y flip (and jitter) to the shader's
-        // PROJECTION_MATRIX, so a corona's rows are mirrored from this projection's. Each rectangle is copied flipped
-        // and as it is, so the copies hold the rows the shader reads either way.
+        // The renderer adds a y flip (and jitter) to the camera's projection, so a corona's rows are mirrored from this
+        // one's. Copy each rectangle both flipped and as it is. The shader then finds its rows either way.
         Transform3D camera = sceneData.GetCamTransform();
         Transform3D view = camera.AffineInverse();
         Projection projection = sceneData.GetCamProjection();
@@ -479,10 +461,9 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
     }
 
     /// <summary>
-    /// The pixels <paramref name="sample"/>'s quad can cover (x, y, width, height), or false when it covers none of the
-    /// frame. The quad is camera-facing at the centre's view depth, its corners at most half size x sqrt 2 from the
-    /// centre on each axis at any roll. <paramref name="cameraReach"/> is the camera's distance from the origin (m).
-    /// <paramref name="flipY"/> mirrors the rows (the renderer's y flip).
+    /// The pixels the quad of <paramref name="sample"/> can cover at any roll (x, y, width, height), or false when it
+    /// is off the frame. <paramref name="cameraReach"/> is the camera's distance from the origin (m).
+    /// <paramref name="flipY"/> mirrors the rows.
     /// </summary>
     private static bool RectOf(Sample sample, Transform3D view, float cameraReach, Projection p, Vector2I size, bool flipY, out Vector4I rect)
     {
@@ -512,8 +493,7 @@ public sealed partial class CoronaSampleEffect : CompositorEffect
             x1 = y1 = double.PositiveInfinity;
         }
 
-        // Both samplers clamp to the frame. When the centre is offscreen but its rim draws, the rectangle includes
-        // the nearest edge texel used for occlusion; no opposite-edge copies are needed.
+        // Both samplers clamp to the frame. An offscreen centre needs the nearest edge texel for occlusion.
         x0 = Math.Max(x0, 0);
         y0 = Math.Max(y0, 0);
         x1 = Math.Min(x1, size.X - 1);

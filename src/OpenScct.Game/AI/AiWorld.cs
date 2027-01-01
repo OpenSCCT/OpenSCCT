@@ -8,7 +8,7 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What the bots of one level share: the map's navigation, light and noise, the objectives and the teams' boards.</summary>
+/// <summary>What the bots of one level share: navigation, light, noise, objectives and the team boards.</summary>
 public sealed partial class AiWorld
 {
     internal const ETraceFlags SightFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
@@ -26,7 +26,7 @@ public sealed partial class AiWorld
     private readonly Dictionary<(Pawn Enemy, (int X, int Y, int Z) Cell), float> _patrolSeen = new();
 
     internal AiPatrolHistory Patrol { get; }
-    /// <summary>Who answers an alarm: a bot or a person goes in, a bot covers the way out.</summary>
+    /// <summary>Who answers an alarm. A bot or a person goes in and a bot covers the way out.</summary>
     private sealed record MercResponse(AiController? Primary, SBasePawn? Person, AiController? Cover, FVector Approach, float ReassignAt)
     {
         public bool Stands => Person is not null || AvailableForAlarm(Primary!);
@@ -36,12 +36,12 @@ public sealed partial class AiWorld
     internal (bool Assigned, bool Cover, FVector Approach) RespondTo(AiController bot, SComputerObjectiveTrigger terminal, float now)
     {
         if (bot.PlaysAlone(now)) return (true, false, default);
-        // Simultaneous alerts split the team by objective. One alarm gets a responder and an exit guard.
+        // Simultaneous alarms split the team by objective. One alarm gets a responder and an exit guard.
         int alarms = 0;
         foreach (SComputerObjectiveTrigger t in _terminals)
             if (t.bTriggering && !IsTaken(t) && ++alarms > 1) return (true, false, default);
 
-        // A person who goes for it is the one of the pair who goes in.
+        // A person who heads for it takes the responder's place.
         SBasePawn? person = HumanAnswering(terminal, 1);
         if (!_responses.TryGetValue(terminal, out MercResponse? response) ||
             now >= response.ReassignAt || !ReferenceEquals(person, response.Person) || !response.Stands)
@@ -79,10 +79,7 @@ public sealed partial class AiWorld
         return (covering || ReferenceEquals(response.Primary, bot), covering, response.Approach);
     }
 
-    /// <summary>
-    /// A terminal is being hacked and nobody else has it in hand: this merc is one of the pair that answers it, or no
-    /// pair is named yet.
-    /// </summary>
+    /// <summary>True when a hacked terminal needs this merc: one of the pair, or no pair is named yet.</summary>
     internal bool NeededForAlarm(AiController bot, float now)
     {
         foreach (SComputerObjectiveTrigger t in _terminals)
@@ -95,7 +92,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>A charge is planted and no other merc bot on its feet, and not under a shock, is clearly nearer to it.</summary>
+    /// <summary>True when a charge is planted and no other able merc bot is clearly closer.</summary>
     internal bool NeededForBomb(AiController bot)
     {
         if (bot.Pawn is not { } pawn) return false;
@@ -134,7 +131,7 @@ public sealed partial class AiWorld
     internal IReadOnlyList<AiController> Bots => _bots;
     internal void RegisterBot(AiController bot) => _bots.Add(bot);
 
-    /// <summary>The bot that plays <paramref name="controller"/>, or null (a person, or nobody).</summary>
+    /// <summary>The bot that plays <paramref name="controller"/>, or null.</summary>
     internal AiController? BotOf(Controller controller)
     {
         foreach (AiController bot in _bots)
@@ -142,12 +139,12 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>A bot says something to the people of its own side, for the team chat. Who has tapped it reads it too.</summary>
+    /// <summary>Raised when a bot writes in team chat. An enemy who tapped it reads it too.</summary>
     public event Action<AiController, string>? Said;
 
     internal void Say(AiController bot, string line) => Said?.Invoke(bot, line);
 
-    /// <summary>A bot leaves the round: what it held goes back and no other bot counts on it.</summary>
+    /// <summary>A bot leaves the round: returns what it held and clears the other bots' references to it.</summary>
     public void Forget(AiController bot)
     {
         ArgumentNullException.ThrowIfNull(bot);
@@ -193,7 +190,7 @@ public sealed partial class AiWorld
         Collision = collision ?? throw new ArgumentNullException(nameof(collision));
         SpyNav = spyNav ?? throw new ArgumentNullException(nameof(spyNav));
         MercNav = mercNav ?? throw new ArgumentNullException(nameof(mercNav));
-        // The unknown field is shared by every world: this one gets its own, for its flares and its time.
+        // All worlds share the unknown field. This world needs its own for its flares and time.
         Light = light is null || ReferenceEquals(light, AiLightField.Unknown) ? new AiLightField([]) : light;
         Patrol = level.GetService<AiPatrolHistory>() ?? new AiPatrolHistory();
         Teams = [new AiTeamBoard(0), new AiTeamBoard(1)];
@@ -201,10 +198,10 @@ public sealed partial class AiWorld
         Match = new AiMatchState(level);
     }
 
-    /// <summary>The clock, the objectives left and the lives, as the scoreboard shows them to everybody.</summary>
+    /// <summary>Clock, objectives left and lives, as the scoreboard shows them to everybody.</summary>
     public AiMatchState Match { get; }
 
-    /// <summary>How the merc bots share out the objectives that are left (MercDefence.cs).</summary>
+    /// <summary>How merc bots share out the remaining objectives (MercDefence.cs).</summary>
     public MercDefence Defence { get; }
 
     public Level Level { get; }
@@ -215,12 +212,12 @@ public sealed partial class AiWorld
 
     public NavGraph MercNav { get; }
 
-    /// <summary>The map's light as the bots read it (a test may replace it, as with a dark field).</summary>
+    /// <summary>The map's light as the bots read it. Tests may replace it.</summary>
     public AiLightField Light { get; set; }
 
     public AiNoiseBoard Noise { get; } = new();
 
-    /// <summary>The spies' (0) and mercs' (1) boards.</summary>
+    /// <summary>The team boards: spies (0) and mercs (1).</summary>
     public AiTeamBoard[] Teams { get; }
 
     public float Now => Level.TimeSeconds;
@@ -231,10 +228,7 @@ public sealed partial class AiWorld
     /// <summary>Smoke clouds alive this tick.</summary>
     public IReadOnlyList<SSmokeEmitter> Smokes => _smokes;
 
-    /// <summary>
-    /// Installs <paramref name="world"/> on its level: the MakeNoise listener and the HUD message tap over the level's
-    /// objective net calls.
-    /// </summary>
+    /// <summary>Installs <paramref name="world"/> on its level, with its noise and net call listeners.</summary>
     public static void Install(AiWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -249,7 +243,7 @@ public sealed partial class AiWorld
 
     public static AiWorld? Of(Level level) => level?.GetService<AiWorld>();
 
-    /// <summary>Refreshes the per-tick lists (smoke, torches, terminals, noises) once a tick.</summary>
+    /// <summary>Refreshes the per-tick lists. Call once a tick.</summary>
     public void BeginTick()
     {
         if (_gatheredTick == Level.TickCount)
@@ -312,7 +306,7 @@ public sealed partial class AiWorld
             }
         }
 
-        // Who answered a hack that stopped answers it again when it goes on a moment later.
+        // Keep the responders when a stopped hack resumes a moment later.
         foreach (SComputerObjectiveTrigger terminal in _terminals)
             if (!terminal.bTriggering && _responses.TryGetValue(terminal, out MercResponse? answered) && Now >= answered.ReassignAt)
                 _responses.Remove(terminal);
@@ -329,16 +323,13 @@ public sealed partial class AiWorld
 
     private readonly List<SNoiseEmitter> _snares = new();
 
-    /// <summary>The spies' alarm snares on the walls now.</summary>
+    /// <summary>The spies' alarm snares on walls now.</summary>
     public IReadOnlyList<SNoiseEmitter> Snares => _snares;
 
     private byte[]? _beyondMercs;
     private readonly List<int> _mercNear = new();
 
-    /// <summary>
-    /// No merc can walk up to this node of the spies' graph: a duct, a ledge, a pipe, a roof. Map knowledge, the same
-    /// for the whole match.
-    /// </summary>
+    /// <summary>True for nodes of the spies' graph that no merc can walk to. Fixed during a match.</summary>
     public bool BeyondMercs(int spyNode)
     {
         _beyondMercs ??= new byte[SpyNav.NodeCount];
@@ -358,7 +349,7 @@ public sealed partial class AiWorld
     private long _workCharged;
     private long _budgetTick = -1;
 
-    /// <summary>A new tick has the whole budget, whether or not <see cref="BeginTick"/> has run yet.</summary>
+    /// <summary>Resets the budget on a new tick, even before <see cref="BeginTick"/> has run.</summary>
     private void StartBudget()
     {
         if (_budgetTick == Level.TickCount) return;
@@ -367,14 +358,7 @@ public sealed partial class AiWorld
         _workCharged = 0;
     }
 
-    /// <summary>
-    /// True once the bots' heavy work of this tick has used the tick's budget (<see cref="AiK.TickWorkBudget"/>):
-    /// the graph nodes their searches expanded, plus what the jobs that trace a lot charged
-    /// (<see cref="ChargeWork"/>). A job that can wait a tick asks first and waits when it is spent: a route plan,
-    /// a step of a merc's search for a mine wall or a grenade arc, a spy's scan of the other objectives. Counted in
-    /// work done, not time, so a match plays the same on any machine; bots tick in a fixed order, so the same bots
-    /// wait every time.
-    /// </summary>
+    /// <summary>True once this tick's heavy work is used up. Counts work, not time, to stay deterministic.</summary>
     public bool BudgetSpent
     {
         get
@@ -384,7 +368,7 @@ public sealed partial class AiWorld
         }
     }
 
-    /// <summary>Counts work that is not a graph search against the tick's budget, in graph nodes (<see cref="AiK.TraceWork"/>).</summary>
+    /// <summary>Charges work other than a graph search to the tick's budget, in graph nodes.</summary>
     public void ChargeWork(int nodes)
     {
         StartBudget();
@@ -393,16 +377,13 @@ public sealed partial class AiWorld
 
     private readonly float[]?[] _sweeps = new float[]?[2];
 
-    /// <summary>Room for one cost per node of the side's graph. Everybody uses the same: read it before anybody else can sweep.</summary>
+    /// <summary>Shared storage for one cost per node. Read it before anybody else sweeps.</summary>
     internal float[] SweepRoom(bool spy) => _sweeps[spy ? 0 : 1] ??= new float[NavFor(spy).NodeCount];
 
     private readonly Stack<NavGraph.PathSearch>[] _freeSearches = [new(), new()];
     private readonly int[] _searchesOut = new int[2];
 
-    /// <summary>
-    /// A search for a route planned over several ticks (<see cref="NavFollower.BeginGoal"/>), or null while the side
-    /// has <see cref="AiK.PathSearches"/> out. Hand it back with <see cref="ReturnSearch"/>.
-    /// </summary>
+    /// <summary>Borrows a search for a route planned over several ticks. Null when all are out.</summary>
     public NavGraph.PathSearch? RentSearch(bool spy)
     {
         int side = spy ? 0 : 1;
@@ -431,18 +412,18 @@ public sealed partial class AiWorld
 
     // ---- lines ------------------------------------------------------------------------------------------------
 
-    /// <summary>True when the line from <paramref name="a"/> to <paramref name="b"/> hits no level geometry or mover.</summary>
+    /// <summary>True when the line between two points hits no level geometry or mover.</summary>
     public bool LineOpen(FVector a, FVector b) => !Collision.LineCheck(out _, null, b, a, default, SightFlags);
 
-    /// <summary>True when something solid is under <paramref name="at"/> within <paramref name="depth"/>.</summary>
+    /// <summary>True when something solid is within <paramref name="depth"/> below <paramref name="at"/>.</summary>
     public bool FloorWithin(FVector at, float depth) => Collision.LineCheck(out _, NavBuilder.CollisionProbe,
         at - new FVector(0f, 0f, depth), at, default, FloorFlags) || !LineOpen(at, at - new FVector(0f, 0f, depth));
 
-    /// <summary>What a body stands on. Some floors stop no look.</summary>
+    /// <summary>Flags for what a body can stand on. Some floors do not block sight.</summary>
     private const ETraceFlags FloorFlags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
         ETraceFlags.TRACE_Volumes | ETraceFlags.TRACE_Others;
 
-    /// <summary>True when the floor goes on, a step up or down at most, for <paramref name="length"/> in a straight line.</summary>
+    /// <summary>True when the floor continues straight for <paramref name="length"/> uu.</summary>
     public bool FloorAlong(FVector feet, int yaw, float length)
     {
         FVector way = new FRotator(0, yaw, 0).Vector();
@@ -454,14 +435,11 @@ public sealed partial class AiWorld
         return true;
     }
 
-    /// <summary>
-    /// True when nothing of the level, doors as they stand now included, is between two neighbouring floors: a box
-    /// from the knee to the chest of a standing merc, slimmer than he is.
-    /// </summary>
+    /// <summary>True when a merc fits between two neighbouring floors, with doors as they stand now.</summary>
     public bool BodyFits(FVector floorA, FVector floorB) => !Collision.LineCheck(out _, null,
         floorB + new FVector(0f, 0f, 95f), floorA + new FVector(0f, 0f, 95f), new FVector(14f, 14f, 45f), SightFlags);
 
-    /// <summary>True when the segment passes through a smoke cloud (a sphere of RadiusEffect round the emitter).</summary>
+    /// <summary>True when the segment passes through a smoke cloud (a sphere of RadiusEffect).</summary>
     public bool SmokeBetween(FVector a, FVector b)
     {
         if (OpenScct.Game.Equipment.ResponsiveSmokeWorld.IsEnabled(Level))
@@ -507,18 +485,14 @@ public sealed partial class AiWorld
 
     private readonly List<(FVector Location, FRotator Aim, bool Clear)> _torchPoses = [];
 
-    /// <summary>
-    /// The light level on <paramref name="target"/> as seen from <paramref name="eye"/>, as the screen lights it: the
-    /// map's lights and spot shadow lights by the actor lighting rules (<see cref="AiLightField"/>), plus every other
-    /// merc torch that is on (a spot shadow light, its line open), all under the same saturation.
-    /// </summary>
+    /// <summary>Light on a target seen from <paramref name="eye"/>, with other mercs' torches.</summary>
     public float LightOn(Pawn target, FVector eye)
     {
         ArgumentNullException.ThrowIfNull(target);
         return LightAt(target.Location, target.CollisionRadius + target.CollisionHeight * 0.5f, eye, target);
     }
 
-    /// <summary>The same light rule at a hypothetical body position, for inspecting a search location.</summary>
+    /// <summary>The same light rule for a body at any position, to check a search location.</summary>
     public float LightAt(FVector point, float radius, FVector eye, Pawn? self = null)
     {
         _torchPoses.Clear();
@@ -534,18 +508,15 @@ public sealed partial class AiWorld
         return Light.LevelAt(point, radius, eye, _torchPoses);
     }
 
-    /// <summary>The light around a floor point (for hiding spots); the unknown level without light data.</summary>
+    /// <summary>Light around a floor point, for hiding spots. The unknown level without light data.</summary>
     public float LightAround(FVector floor) => Light.LevelAround(floor + new FVector(0f, 0f, AiK.SpyCrouchHeight), AiK.PawnRadius);
 
-    /// <summary>The light burning flares throw on a body at this floor point.</summary>
+    /// <summary>Light from burning flares on a body at this floor point.</summary>
     public float FlareLight(FVector floor) => Light.FlareLevel(floor + new FVector(0f, 0f, AiK.SpyCrouchHeight));
 
     // ---- objectives -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// True when the terminal is taken (hacked screen, or its objective taken), or was never one to take: the console of a
-    /// PS2 vial or modem target.
-    /// </summary>
+    /// <summary>True when the terminal is hacked or taken, or only belongs to a PS2 objective.</summary>
     public bool IsTaken(SComputerObjectiveTrigger terminal)
     {
         ArgumentNullException.ThrowIfNull(terminal);
@@ -568,7 +539,7 @@ public sealed partial class AiWorld
 
     // ---- links that failed ------------------------------------------------------------------------------------
 
-    /// <summary>Leaves link <paramref name="link"/> of the side's graph out of plans for <see cref="AiK.BadLinkSeconds"/>.</summary>
+    /// <summary>Leaves a link of the side's graph out of plans for <see cref="AiK.BadLinkSeconds"/>.</summary>
     public void MarkBadLink(bool spy, int link)
     {
         if (link < 0)
@@ -588,16 +559,15 @@ public sealed partial class AiWorld
         return Expire(_badLinkSets[side], _badLinks[side]);
     }
 
-    // ---- edges that are shut (closed doors, movers, places a walker stuck at twice) -----------------------------
 
-    /// <summary>Leaves edges <paramref name="edges"/> of the side's graph out of plans for <see cref="AiK.BlockedEdgeSeconds"/>.</summary>
+    /// <summary>Leaves edges of the side's graph out of plans for <see cref="AiK.BlockedEdgeSeconds"/>.</summary>
     public void MarkBadEdges(bool spy, IReadOnlyList<int> edges)
     {
         ArgumentNullException.ThrowIfNull(edges);
         int side = spy ? 0 : 1;
         foreach (int e in edges)
         {
-            // Shut for good (a way the side cannot open, a lift's shaft) stays shut for good.
+            // Edges blocked for good stay blocked: ways the side cannot open, and lift shafts.
             if (_badEdges[side].TryGetValue(e, out float until) && float.IsPositiveInfinity(until)) continue;
             _badEdges[side][e] = Now + AiK.BlockedEdgeSeconds;
             if (_badEdgeSets[side].Add(e)) BadRevision++;
@@ -607,7 +577,7 @@ public sealed partial class AiWorld
     private readonly Dictionary<Mover, List<int>>[] _shutWith = [new(ReferenceEqualityComparer.Instance), new(ReferenceEqualityComparer.Instance)];
     private readonly List<Mover> _opened = new();
 
-    /// <summary>The edges across this place were shut because of <paramref name="door"/>: they come back when it opens.</summary>
+    /// <summary>Ties the blocked edges here to <paramref name="door"/>, so they return when it opens.</summary>
     internal void ShutWith(bool spy, Mover door, float floorZ, FVector center, FVector normal)
     {
         FVector along = new FVector(-normal.Y, normal.X, 0f) * AiK.DoorBlockHalfWidth;
@@ -631,7 +601,7 @@ public sealed partial class AiWorld
         foreach (Mover door in _opened) _shutWith[side].Remove(door);
     }
 
-    /// <summary>The edges of the side's graph that are left out now.</summary>
+    /// <summary>Edges of the side's graph that are left out now.</summary>
     public IReadOnlySet<int> BadEdges(bool spy)
     {
         int side = spy ? 0 : 1;
@@ -639,10 +609,7 @@ public sealed partial class AiWorld
         return WithSensorDoors(side, Expire(_badEdgeSets[side], _badEdges[side]));
     }
 
-    /// <summary>
-    /// Changes whenever a link or edge is shut or opens again (either side): a search result stays valid for its
-    /// start while this is unchanged.
-    /// </summary>
+    /// <summary>Changes whenever a link or edge is blocked or freed, which makes older sweeps invalid.</summary>
     public int BadRevision { get; private set; }
 
     private HashSet<int> Expire(HashSet<int> set, Dictionary<int, float> until)
@@ -672,7 +639,7 @@ public sealed partial class AiWorld
     private readonly List<int> _expired = new();
 }
 
-/// <summary>A team's shared knowledge: callouts of enemy positions, and claims on objectives and posts.</summary>
+/// <summary>A team's shared knowledge: callouts, and claims on objectives and posts.</summary>
 public sealed class AiTeamBoard
 {
     private readonly List<Callout> _callouts = new();
@@ -688,10 +655,10 @@ public sealed class AiTeamBoard
 
     internal AiSpyPlays Plays { get; } = new();
 
-    /// <summary>What the bots of this side have asked for lately.</summary>
+    /// <summary>Recent requests of this side's bots.</summary>
     internal AiRequestBoard Requests { get; } = new();
 
-    /// <summary>False where everyone plays for himself: nothing is called and no claim counts.</summary>
+    /// <summary>False where everyone plays alone: no callouts, and claims do not count.</summary>
     public bool Shared { get; internal set; } = true;
 
     private readonly Dictionary<SComputerObjectiveTrigger, (AiController Lead, AiController Helper, FVector Screen, float HoldUntil, float Expires)> _smokePlays = new();
@@ -732,7 +699,7 @@ public sealed class AiTeamBoard
 
     public IReadOnlyList<Callout> Callouts => _callouts;
 
-    /// <summary>A called position: where a player would say he is, to the nearest <see cref="AiK.CalloutGrid"/> uu.</summary>
+    /// <summary>Rounds a called position to <see cref="AiK.CalloutGrid"/> uu, like a player's words.</summary>
     private static FVector Rough(FVector p) => new(MathF.Round(p.X / AiK.CalloutGrid) * AiK.CalloutGrid,
         MathF.Round(p.Y / AiK.CalloutGrid) * AiK.CalloutGrid, p.Z);
 
@@ -743,7 +710,7 @@ public sealed class AiTeamBoard
         {
             if (ReferenceEquals(_callouts[i].Enemy, enemy))
             {
-                // A callout is a few words, not a live feed: one per enemy every 1.5 s.
+                // One callout per enemy every 1.5 s. It is a few words, not a live feed.
                 if (time - _callouts[i].Time >= AiK.CalloutSeconds || time < _callouts[i].Time)
                 {
                     _callouts[i] = new Callout(enemy, Rough(position), time, from);
@@ -768,7 +735,7 @@ public sealed class AiTeamBoard
         }
     }
 
-    /// <summary>Claims <paramref name="target"/> (an objective or post) for <paramref name="owner"/>; false when another holds it.</summary>
+    /// <summary>Claims an objective or post for <paramref name="owner"/>. False when another holds it.</summary>
     public bool Claim(Actor target, object owner)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -782,10 +749,10 @@ public sealed class AiTeamBoard
         return true;
     }
 
-    /// <summary>The objectives the people of this side see to themselves (<see cref="AiWorld.IsHumanTarget"/>).</summary>
+    /// <summary>Objectives that people on this side are handling (<see cref="AiWorld.IsHumanTarget"/>).</summary>
     internal HashSet<Actor> PeopleSeeTo { get; } = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Another bot holds <paramref name="target"/>, or a person of this side is at it.</summary>
+    /// <summary>True when another bot holds <paramref name="target"/> or a person on this side is at it.</summary>
     public bool IsClaimedByOther(Actor target, object owner) =>
         Shared && (PeopleSeeTo.Contains(target) || _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner));
 
@@ -802,7 +769,7 @@ public sealed class AiTeamBoard
         return true;
     }
 
-    /// <summary>Notes a line about <paramref name="enemy"/> at <paramref name="place"/>; false when the side has just read that place.</summary>
+    /// <summary>Records a line about an enemy at a place. False when the side has just read it.</summary>
     internal bool Tell(Pawn enemy, string place, float now)
     {
         _told.RemoveAll(line => now - line.Time >= AiK.TalkSamePlaceSeconds || now < line.Time);
@@ -854,10 +821,7 @@ public sealed class AiTeamBoard
 }
 
 /// <summary>
-/// The level's objective net calls, watched for the one HUD message that tells a merc bot something it does not learn
-/// elsewhere: the warning that a switch is being hacked, which names the place. The other messages (terminals, disks,
-/// charges) say what the objective markers show all the time, which the bots read there. Everything goes on to the real
-/// implementation unchanged.
+/// Watches the objective net calls for the HUD warning that names a switch being hacked. Passes all calls on unchanged.
 /// </summary>
 public sealed class AiObjectiveTap : IObjectiveNet
 {

@@ -10,9 +10,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-crawl --svm-maps=&lt;folder&gt;</c>: the spy at the keys crouches before the map's first crawlspace,
-/// crawls through it and gets up behind it (docs/CRAWLSPACES.md). With SVM_PLAY_SHOTS it saves the window in third and
-/// first person, and the crawling body from the side.
+/// <c>--svm-smoke=play-crawl --svm-maps=&lt;folder&gt;</c>: the spy crawls through the map's first crawlspace and gets
+/// up behind it (docs/CRAWLSPACES.md). SVM_PLAY_SHOTS saves third person, first person and a side view.
 /// </summary>
 public sealed class PlayCrawlSmoke : PlaySmoke
 {
@@ -143,7 +142,7 @@ public sealed class PlayCrawlSmoke : PlaySmoke
         }
 
         FVector forward = new FRotator(0, pawn.Rotation.Yaw, 0).Vector();
-        // Square to him, from outside the space: the near plane cuts its wall away.
+        // From the side and outside the space. The near plane cuts its wall away.
         FVector eye = pawn.Feet + new FVector(-forward.Y, forward.X, 0f) * 230f + new FVector(0f, 0f, 35f);
         _camera!.LookAtFromPosition(UeSpace.ToGodot(eye), UeSpace.ToGodot(pawn.Feet + new FVector(0f, 0f, 35f)), Vector3.Up);
     }

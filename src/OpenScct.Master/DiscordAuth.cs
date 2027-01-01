@@ -13,8 +13,7 @@ namespace OpenScct.Master;
 internal sealed class DiscordAuthException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// The OAuth2 code flow with Discord (scope <c>identify</c>): the authorize page the browser goes to, and the code
-/// exchange that gives the player's Discord user id. Nothing else of the Discord account is read or kept.
+/// The OAuth2 code flow with Discord (scope <c>identify</c>). Only the player's Discord user id is read.
 /// </summary>
 internal static class DiscordAuth
 {
@@ -28,9 +27,8 @@ internal static class DiscordAuth
     }
 
     /// <summary>
-    /// Discord's authorize page for the sign-in <paramref name="state"/> (the link code). <c>prompt=consent</c> makes
-    /// Discord show its Authorize button every time; with <c>prompt=none</c> a player who had authorised the app before
-    /// was sent straight back and signed in without pressing anything.
+    /// Discord's authorize page for the sign-in <paramref name="state"/> (the link code). <c>prompt=consent</c> always
+    /// shows the Authorize button. <c>prompt=none</c> would sign in a returning player without any click.
     /// </summary>
     public static string AuthorizeUrl(MasterOptions options, string state) =>
         options.Discord.AuthorizeUrl + "?client_id=" + Uri.EscapeDataString(options.Discord.ClientId ?? string.Empty) +

@@ -7,10 +7,7 @@ public enum UcRepMemberKind : byte
     Function,
 }
 
-/// <summary>
-/// One member of a replication block. For functions, <see cref="FunctionFlags"/> holds the function's flags
-/// (FUNC_Net, FUNC_NetReliable, FUNC_Simulated, the SCCT FUNC_NetAllClients...).
-/// </summary>
+/// <summary>One member of a replication block. <see cref="FunctionFlags"/> is only set for functions.</summary>
 public readonly record struct UcRepMember(string Name, UcRepMemberKind Kind, UcFunctionFlags FunctionFlags = UcFunctionFlags.None)
 {
     public bool IsFunction => Kind == UcRepMemberKind.Function;
@@ -20,9 +17,8 @@ public readonly record struct UcRepMember(string Name, UcRepMemberKind Kind, UcF
 }
 
 /// <summary>
-/// One condition of a replication block (<c>reliable if (...)</c> or <c>unreliable if (...)</c>) and the members it
-/// covers, in source order. <see cref="Offset"/> is the condition's offset in the replication script, which the
-/// properties' and functions' RepOffset values point at.
+/// One <c>reliable if (...)</c> or <c>unreliable if (...)</c> condition and its members, in source order.
+/// <see cref="Offset"/> is its offset in the replication script, which RepOffset values point at.
 /// </summary>
 public sealed class UcRepBlock
 {
@@ -45,8 +41,8 @@ public sealed class UcRepBlock
 }
 
 /// <summary>
-/// The replication statement of one class: its blocks in source order, plus the functions this class redefines
-/// that keep the replication of the parent class's declaration.
+/// The replication statement of one class, plus the functions it redefines that keep the parent declaration's
+/// replication.
 /// </summary>
 public sealed class UcReplication
 {

@@ -41,9 +41,9 @@ public static partial class K
         public const ETraceFlags DropAttackSight = (ETraceFlags)0x29f;
 
         /// <summary>
-        /// Reloaded's drop-attack line of sight in the plain fall (rl:fix.jump_lockon): 0x29f with Others (0x10) swapped
-        /// for OnlyProjActor (0x20), which alone selects nothing, so volumes and other non-world actors no longer block
-        /// the lock-on and the trigger.
+        /// Reloaded's drop-attack line of sight in the plain fall (rl:fix.jump_lockon): 0x29f with Others (0x10)
+        /// swapped for OnlyProjActor (0x20). Volumes and other non-world actors no longer block the lock-on and the
+        /// trigger.
         /// </summary>
         [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001a860 and 0x1001a870 replace PUSH 0x29f at game 0x10ad4cd5 and 0x10ad4e9a with PUSH 0x2af; physFallingInRootMotion 0x10ad3b6f is not patched")]
         public const ETraceFlags DropAttackSightReloaded = (ETraceFlags)0x2af;
@@ -434,8 +434,8 @@ public static partial class K
 
         /// <summary>
         /// Pipe to ledge on maps for a round climber: the ledge is level within this, within
-        /// <see cref="RoundPipeLedgeDz"/> of the hands and no further than <see cref="RoundPipeLedgeEnd"/> past an end
-        /// (Double Agent's online game, 0x10c14382, 0x10c143b0 and 0x10c14502).
+        /// <see cref="RoundPipeLedgeDz"/> of the hands and at most <see cref="RoundPipeLedgeEnd"/> past an end (Double
+        /// Agent's online game, 0x10c14382, 0x10c143b0 and 0x10c14502).
         /// </summary>
         public const float RoundPipeLedgeLevel = 1.2f;
 
@@ -443,7 +443,10 @@ public static partial class K
 
         public const float RoundPipeLedgeEnd = 10f;
 
-        /// <summary>OpenSCCT's own: how far ledges are searched, how square he faces one, this game's step aside, and the room above the hang.</summary>
+        /// <summary>
+        /// OpenSCCT's own: how far ledges are searched, how squarely the spy faces one, this game's step aside, and the
+        /// room above the hang.
+        /// </summary>
         public const float RoundPipeLedgeReach = 60f;
 
         public const float RoundPipeLedgeFacing = 0.7f;
@@ -465,14 +468,16 @@ public static partial class K
         [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c141c4, 0x10c141d1: the hang under a cable at most 60 above or below him")]
         public const float RoundPipeWayDz = 60f;
 
-        /// <summary>How squarely a cable or a bar must lead away behind him.</summary>
+        /// <summary>How squarely a cable or a bar must lead away behind the spy.</summary>
         [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c14255: cable direction . facing below -0.3")]
         public const float RoundPipeZipFacing = 0.3f;
 
         [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c158d0: bar direction . facing below -0.7 (a level bar)")]
         public const float RoundPipeHohFacing = 0.7f;
 
-        /// <summary>At the top of a pipe Up turns him round to the way on, until it leads this squarely behind him.</summary>
+        /// <summary>
+        /// At the top of a pipe Up turns the spy round to the way on, until it leads this squarely behind them.
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT: Double Agent leaves the turn to left and right")]
         public const float RoundPipeWayTurned = 0.95f;
 
@@ -480,7 +485,9 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the packs' cables start 1 to 24 under the top")]
         public const float RoundPipeWayTop = 40f;
 
-        /// <summary>The speed round a pole (uu/s on the circle he hangs on), under the turn rate of the hold.</summary>
+        /// <summary>
+        /// The speed round a pole (uu/s on the circle the spy hangs on), under the turn rate of the hold.
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "Double Agent's speed comes from its script and is not decoded; 50 is a half turn in 2.3 s")]
         public const float RoundPipeTurnSpeed = 50f;
 
@@ -614,8 +621,8 @@ public static partial class K
         public const float RoundShimmyBody = 20f;
 
         /// <summary>
-        /// On maps for a round climber: how far apart two ledges that meet may be, the cosine from which one runs on,
-        /// the cosine up to which it is a corner, and the length a ledge needs behind a corner.
+        /// On maps for a round climber: how far apart two ledges that meet may be. Then the cosine from which one runs
+        /// on, the cosine up to which it is a corner, and the length a ledge needs behind a corner.
         /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT, measured on the ten maps")]
         public const float RoundLedgeJoin = 20f;
@@ -629,7 +636,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeTurn = 50f;
 
-        /// <summary>How near the end counts as the end when a wall stops him there. Ledges reach up to 12 into the wall (USSG8 GE186).</summary>
+        /// <summary>
+        /// How near the end counts as the end when a wall stops the spy there. Ledges reach up to 12 into the wall
+        /// (USSG8 GE186).
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBlockedEnd = 48f;
 
@@ -767,7 +777,9 @@ public static partial class K
         /// <summary>Pipe grab: pipe above and pawn above the bottom, spot offset and radius.</summary>
         public const float PipeMinAbove = 85f;
 
-        /// <summary>The same under him, on maps for a round climber: at 60 the pipe may start 27.5 above the floor.</summary>
+        /// <summary>
+        /// The same under the spy, on maps for a round climber: at 60 the pipe may start 27.5 above the floor.
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float PipeMinUnderRound = 60f;
 
@@ -830,11 +842,16 @@ public static partial class K
 
         public const float TopCrouchUp = 206.1f;
 
-        /// <summary>The round body's radius on the way up from a hang. Sills and frames stick out some units past his chest.</summary>
+        /// <summary>
+        /// The round body's radius on the way up from a hang. Sills and frames stick out some units past the chest.
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the climb itself moves without collision; 30 clears the lips of the Double Agent windows")]
         public const float RoundUpRadius = 30f;
 
-        /// <summary>The waist ledge caught on landing (OpenSCCT): falling speed, how high over the hold, how far the floor holds him over it.</summary>
+        /// <summary>
+        /// The waist ledge caught on landing (OpenSCCT): falling speed, how high over the hold, how far the floor holds
+        /// the spy over it.
+        /// </summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a jump on the spot lands at 460 to 510")]
         public const float RoundLandingMinVelocityZ = -540f;
 

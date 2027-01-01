@@ -43,8 +43,8 @@ public sealed record GESource(string Kind, int? Index, string? Node, string? Not
 }
 
 /// <summary>
-/// One geometric event: an authored traversal element (ledge, pipe, zip line...) defined by 2 or 3 UE-space
-/// points and gated by its ID byte <see cref="Mask"/>.
+/// An authored traversal element (ledge, pipe, zip line...): 2 or 3 points in UE space, gated by its ID byte
+/// <see cref="Mask"/>.
 /// </summary>
 public sealed class GERecord
 {
@@ -142,8 +142,8 @@ public sealed class TraversalDoc
     public IReadOnlyList<GERecord> Ges { get; }
 
     /// <summary>
-    /// OpenSCCT: the map's pipes and ladders were laid out for a climber with a round body, which slides past collars
-    /// and edges that stand into his way (<c>"climber": "round"</c>). Chaos Theory's own maps do not say it.
+    /// OpenSCCT: pipes and ladders were laid out for a climber with a round body, which slides past collars and edges
+    /// (<c>"climber": "round"</c>). Never set in Chaos Theory's own maps.
     /// </summary>
     public bool RoundClimber { get; init; }
 

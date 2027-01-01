@@ -20,8 +20,8 @@ public enum UnappliedReason : byte
     TypeMismatch,
 
     /// <summary>
-    /// A reference to an actor that only the client draws (<c>{"$asset": "Map.Name"}</c>): the simulation has no such
-    /// actor, so the member keeps None (array elements become None; the rest of the value is applied).
+    /// A reference to an actor that only the client draws (<c>{"$asset": "Map.Name"}</c>). The simulation has none, so
+    /// it becomes None.
     /// </summary>
     RenderOnlyActor,
 
@@ -35,38 +35,30 @@ public enum UnappliedReason : byte
     WrongActorClass,
 
     /// <summary>
-    /// An actor reference to an <see cref="Actors.UnportedActor"/> marker (its class has no C# class), which does not
-    /// fit the member's class (the member keeps None).
+    /// A reference to an <see cref="Actors.UnportedActor"/>, which does not fit the member's class. It becomes None.
     /// </summary>
     UnportedTarget,
 
     /// <summary>
-    /// The actor is an <see cref="Actors.UnportedActor"/> marker and the value does not fit the Actor member of that
-    /// name (its original class redeclares the property with another type).
+    /// The actor is an <see cref="Actors.UnportedActor"/> and its original class redeclares an Actor property with
+    /// another type.
     /// </summary>
     UnportedMismatch,
 }
 
 /// <summary>
-/// Copies map property values onto actor members by UnrealScript name (ignoring ASCII case), so every generated or
-/// ported class takes its map values without per-class code. Public instance fields and settable properties are
-/// matched, most derived declaration first, plus the original names of members the generator renamed; readonly
-/// fields only take static array elements. Types: bool, int, byte, float, string, Name, enums, structs, static arrays
-/// (also inline arrays in structs), dynamic arrays and lists, actor references, <see cref="OpenScct.Core.Uc.AssetRef"/>,
-/// <see cref="ClassRef"/>, and None for <see cref="DelegateRef"/> and other object references. Values that do not fit
-/// are reported, never guessed.
+/// Copies map property values onto actor members by UnrealScript name, ignoring ASCII case. The most derived member
+/// wins, and names the generator changed still match. Values that do not fit are reported, never guessed.
 /// <para>
-/// Overlay (spec/svmap/1.1/README.md): a stored struct overlays the member's current value one level deep, each
-/// stored member replacing that member whole; a stored static array element replaces that element; a dynamic array
-/// replaces the whole value, its struct elements starting from zero.
+/// Overlay (spec/svmap/1.1/README.md): a stored struct replaces the members it names, one level deep. A static array
+/// element replaces that element. A dynamic array replaces the whole value, its struct elements starting from zero.
 /// </para>
-/// <para>Member lookups are cached per type for the whole process, so every map load reuses them; thread-safe.</para>
+/// <para>Member lookups are cached per type for the whole process. Thread-safe.</para>
 /// </summary>
 internal sealed class PropApplier
 {
-    // Reflection results depend only on the type (its UcClassInfo is static per type), so loaders share them.
-    // Built entries are never changed; s_buildGate guards the builds and s_holdsActors, whose cycle guard is a
-    // temporary false another thread must not see.
+    // Built entries never change, so loaders share them. s_buildGate guards the builds and s_holdsActors, whose cycle
+    // guard is a temporary false that no other thread may see.
     private static readonly object s_buildGate = new();
     private static readonly ConcurrentDictionary<Type, TypeMembers> s_members = new();
     private static readonly ConcurrentDictionary<Type, Dictionary<string, FieldInfo>> s_structFields = new();
@@ -157,8 +149,7 @@ internal sealed class PropApplier
     }
 
     /// <summary>
-    /// Applies the props of one pass. <paramref name="report"/> gets each prop that has no member (reported in the
-    /// values pass), whose value does not fit the member, or that was applied with references left None.
+    /// Applies the props of one pass. <paramref name="report"/> gets each prop that did not fully apply.
     /// <paramref name="skip"/> names props the caller applies itself.
     /// </summary>
     public void Apply(object target, UcClassInfo? meta, PropBag props, Pass pass, Func<ActorRef, Actor?>? resolve,
@@ -211,8 +202,8 @@ internal sealed class PropApplier
     }
 
     /// <summary>
-    /// What <paramref name="value"/> would make of a copy of <paramref name="current"/>, without touching it; false
-    /// when the value does not fit. Actor references convert to None.
+    /// What <paramref name="value"/> would make of a copy of <paramref name="current"/>. False when it does not fit.
+    /// Actor references become None.
     /// </summary>
     public bool TryPreview(Member m, object? current, PropValue value, out object? converted)
     {
@@ -467,8 +458,7 @@ internal sealed class PropApplier
 
         if (!t.IsValueType && typeof(UObject).IsAssignableFrom(t))
         {
-            // Non-actor objects (interactions, mesh instances...) are not created from map data: the member keeps
-            // what it holds (an array element is None).
+            // Map data creates no objects such as interactions or mesh instances. The member keeps what it holds.
             if (v.Kind == PropKind.Asset)
             {
                 ctx.Add(UnappliedReason.ObjectReference);

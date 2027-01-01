@@ -7,18 +7,15 @@ using System.Text.RegularExpressions;
 namespace OpenScct.Launcher.GitHub;
 
 /// <summary>
-/// Turns a release's notes (the GitHub markdown our releases use) into RTF for the launcher's What's new window:
-/// headings (<c>#</c> to <c>###</c>), paragraphs (soft-wrapped lines joined), bullets (<c>-</c>, <c>*</c>, with
-/// indented continuation lines), <c>**bold**</c>, <c>*italic*</c>, <c>`code`</c>, <c>[text](url)</c> and bare
-/// http(s) links. Anything else shows as its text. Colours are 0xRRGGBB.
+/// Turns release notes from GitHub markdown into RTF: headings (<c>#</c> to <c>###</c>), paragraphs, bullets,
+/// <c>**bold**</c>, <c>*italic*</c>, <c>`code`</c> and links. Anything else shows as its text. Colours are 0xRRGGBB.
 /// </summary>
 public static partial class ReleaseNotesRtf
 {
-    /// <summary>The RTF of <paramref name="markdown"/>.</summary>
-    /// <param name="text">Body text colour.</param>
-    /// <param name="accent">Heading and link colour.</param>
-    /// <param name="muted">Code colour.</param>
-    /// <param name="fontSize">Body size in points.</param>
+    /// <summary>
+    /// The RTF of <paramref name="markdown"/>. <paramref name="accent"/> colours headings and links,
+    /// <paramref name="muted"/> colours code. <paramref name="fontSize"/> is in points.
+    /// </summary>
     public static string Convert(string? markdown, int text, int accent, int muted, float fontSize = 9.5f)
     {
         int body = (int)Math.Round(fontSize * 2);

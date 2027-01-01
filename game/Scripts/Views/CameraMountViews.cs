@@ -11,10 +11,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// Draws the wall mounts security cameras spawn (SCamera.PreBeginPlay with bAutoWallSupport: a plain
-/// SBasicGamePlayObject owned by the camera, StaticMesh camera_blindee_pied, heat 0.2; spec/devices/security-camera.md
-/// rule 1). The mount is a spawned actor, so the map's gameplay meshes do not carry it. One mount is drawn per camera
-/// (a client has its own spawn and may also get the server's copy). Reads the simulation and never writes it.
+/// Draws the wall mount each security camera spawns (SCamera.PreBeginPlay, spec/devices/security-camera.md rule 1).
+/// Spawned actors are not in the map's gameplay meshes. One per camera, because a client can have its own and the
+/// server's copy. Only reads the simulation.
 /// </summary>
 [Provenance(ProvenanceKind.Decoded, "SCamera.PreBeginPlay: Spawn(class'SBasicGamePlayObject', self) with SetStaticMesh(WallSupportStaticmesh), DT_StaticMesh, bHidden false, WallSupportHeatIntensity")]
 public sealed class CameraMountViews

@@ -2,9 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Map load support. In a map file Base, Owner and Attached are ordinary serialized properties, so a load sets them
-// with no GainedChild, Attach or BaseChange event, unlike SetOwner and SetBase. For map loaders only, before the
-// level's begin-play passes.
+// For map loaders only, before the begin-play passes. Base, Owner and Attached are plain serialized properties in a map
+// file, so loading them sends no GainedChild, Attach or BaseChange event.
 public abstract partial class Actor
 {
     /// <summary>Sets <see cref="Owner"/> as a map load does: no LostChild or GainedChild event.</summary>
@@ -12,9 +11,8 @@ public abstract partial class Actor
     public void SetLoadedOwner(Actor? LoadedOwner) => Owner = LoadedOwner;
 
     /// <summary>
-    /// Sets <see cref="Base"/> as a map load does: no Attach, Detach or BaseChange event, with the base's
-    /// <see cref="Attached"/> list kept in step (the file stores it). A base that would make a loop is refused and
-    /// returns false.
+    /// Sets <see cref="Base"/> without events and keeps the base's <see cref="Attached"/> list in step. Returns false
+    /// for a base that would make a loop.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 map load: Base and Attached are serialized properties; no events run")]
     public bool SetLoadedBase(Actor? LoadedBase)

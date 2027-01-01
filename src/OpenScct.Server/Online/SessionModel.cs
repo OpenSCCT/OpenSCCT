@@ -16,10 +16,10 @@ public sealed record LobbyPlayer(int Id, string Name, byte Team, SessionPlayerFl
 
     public bool IsAdmin => (Flags & SessionPlayerFlags.Admin) != 0;
 
-    /// <summary>The player restricted his microphone to his team in the lobby.</summary>
+    /// <summary>The player restricted their microphone to the team in the lobby.</summary>
     public bool TeamVoiceOnly => (Flags & SessionPlayerFlags.TeamVoice) != 0;
 
-    /// <summary>The host or an admin banned this player from voice: nobody hears him and he hears nobody.</summary>
+    /// <summary>The host or an admin banned this player from voice: nobody hears them and they hear nobody.</summary>
     public bool VoiceBanned => (Flags & SessionPlayerFlags.VoiceBanned) != 0;
 
     /// <summary>The server lets this player change the setup and launch.</summary>
@@ -47,8 +47,7 @@ public sealed record ResultRow(int Id, string Name, byte Team, int Score, int Ki
 }
 
 /// <summary>
-/// The results of a round: the winning side and reason (EEndReason: 0 objectives or kill limit, 1 time out, 2 a side
-/// eliminated), the mission's objectives, the players' lines, and how many games of the series remain.
+/// The results of a round. The reason is EEndReason: 0 objectives or kill limit, 1 time out, 2 a side eliminated.
 /// </summary>
 public sealed record MatchResults
 {

@@ -18,7 +18,7 @@ public sealed record AiBotMatchSettings
 {
     public string Map { get; init; } = "SteeE";
 
-    /// <summary>The game options (Story by default: the map's 10 minutes, 4 spy and 3 merc lives, 10 s respawn).</summary>
+    /// <summary>The game options. Default Story: the map's 10 minutes, 4 spy and 3 merc lives, 10 s respawn.</summary>
     public string GameOptions { get; init; } = BotMatchSettings.StoryOptions;
 
     public IReadOnlyList<ServerBotSpec> Bots { get; init; } = ServerBotSettings.TwoVersusTwo(AiDifficulty.For(AiSkill.Normal), AiDifficulty.For(AiSkill.Normal));
@@ -59,13 +59,13 @@ public sealed record AiBotReport(
 
     public int SearchPlans { get; init; }
 
-    /// <summary>Errands that did what they were for, by <see cref="AiErrand"/>.</summary>
+    /// <summary>Errands completed, by <see cref="AiErrand"/>.</summary>
     public IReadOnlyList<int> Errands { get; init; } = [];
 
     /// <summary>Team goals finished, by <see cref="TeamGoal"/>.</summary>
     public IReadOnlyList<int> TeamGoals { get; init; } = [];
 
-    /// <summary>Mines a merc took up and placed again.</summary>
+    /// <summary>Mines a merc picked up and placed again.</summary>
     public int MinesMoved { get; init; }
 
     public string World { get; init; } = "";
@@ -105,11 +105,7 @@ public sealed record AiBotMatchReport(
     }
 }
 
-/// <summary>
-/// A dedicated server with the game rules and only server bots (no connections), stepped on the caller's thread at
-/// 60 Hz with a virtual clock: a bot-versus-bot match that reports the objectives taken, the kills, the round time and
-/// what each bot did.
-/// </summary>
+/// <summary>A headless match of server bots without connections, at 60 Hz with a virtual clock.</summary>
 public sealed class AiBotMatch : IDisposable
 {
     private readonly LoopbackNetwork _network = new();
@@ -159,7 +155,7 @@ public sealed class AiBotMatch : IDisposable
         Host.Tick(VirtualClock.TickToMicroseconds(_frame, Sim.Hz));
     }
 
-    /// <summary>Steps until the round ends (plus <paramref name="afterEndSeconds"/>) or <paramref name="maxSeconds"/> pass.</summary>
+    /// <summary>Steps until the round ends, plus <paramref name="afterEndSeconds"/>, or time runs out.</summary>
     public AiBotMatchReport Run(float maxSeconds, float afterEndSeconds = 1f, Action<AiBotMatch>? everySecond = null, AiLifeTrace? lives = null)
     {
         long maxFrames = (long)(maxSeconds * Sim.Hz);
@@ -190,8 +186,7 @@ public sealed class AiBotMatch : IDisposable
 
     public AiBotMatchReport Report()
     {
-        // Use the HUD's mission counters: inactive future stages and unused objectives also have
-        // ObjectiveTaken=true, so counting that flag reports progress before anyone has done anything.
+        // Use the HUD's mission counters. ObjectiveTaken is also true for inactive later stages and unused objectives.
         GameReplicationInfo? gri = Host.Game?.GameReplicationInfo;
         int needed = Math.Max(0, gri?.NumObjectives ?? 0);
         int taken = Math.Clamp(needed - MissionRules.GetObjectivesLeft(Host.World.Level), 0, needed);

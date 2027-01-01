@@ -2,13 +2,13 @@ namespace OpenScct.Net.Discovery;
 
 /// <summary>
 /// The build a server or client runs, as the browser and the master show it. Joining is decided by the protocol and
-/// content hashes, not by this text; the master compares it with its latest and minimum versions for update notices.
+/// content hashes, not by this. The master compares it with its latest and minimum versions for update notices.
 /// </summary>
 public static class BuildInfo
 {
     /// <summary>
     /// The release version ("0.5.0", "0.6.0-beta.1"): VersionPrefix in Directory.Build.props, or the release's
-    /// -p:Version, as the build stamped it into this assembly.
+    /// -p:Version.
     /// </summary>
     public static string Version { get; }
 
@@ -28,8 +28,8 @@ public static class BuildInfo
     }
 
     /// <summary>
-    /// What a build stamped into <paramref name="assembly"/>: the informational version split into the version and the
-    /// short commit hash, and the AssemblyMetadata("BuildNumber") of Directory.Build.targets ("0" when missing).
+    /// What a build stamped into <paramref name="assembly"/>: version and short commit hash from the informational
+    /// version, and AssemblyMetadata("BuildNumber") of Directory.Build.targets ("0" when missing).
     /// </summary>
     public static (string Version, string BuildNumber, string Commit) Stamp(System.Reflection.Assembly assembly)
     {
@@ -75,7 +75,7 @@ public static class BuildInfo
     public const int DefaultMasterHttpPort = 28800;
 
     /// <summary>
-    /// Compares two versions "a.b.c" numerically (missing parts are 0, text after a dash is ignored); negative when
+    /// Compares two versions "a.b.c" numerically. Missing parts are 0 and text after a dash is ignored. Negative when
     /// <paramref name="a"/> is older.
     /// </summary>
     public static int CompareVersions(string? a, string? b)

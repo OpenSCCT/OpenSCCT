@@ -1,8 +1,8 @@
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.LevelInfo: level-wide settings and state. Every level has exactly one, created by the runtime
-/// <see cref="OpenScct.Core.Level"/>; actors reach it as <c>Level</c>. Only the core fields so far.
+/// Engine.LevelInfo: level-wide settings and state. The runtime <see cref="OpenScct.Core.Level"/> creates exactly one
+/// per level. Actors reach it as <c>Level</c>.
 /// </summary>
 public partial class LevelInfo : ZoneInfo
 {

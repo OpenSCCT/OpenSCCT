@@ -15,10 +15,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=spy-laser-colours</c>: the spy stands on SteeE with the pistol's laser on the wall beside his spawn and
-/// wears each laser colour in turn, on the Standard and the Fast renderer. The view must draw the worn colour, the dot must
-/// give at least the light of the retail red dot in the same place, and night and thermal vision must keep the retail laser.
-/// With a window and SVM_PLAY_SHOTS naming a folder (under local/) each colour is saved.
+/// <c>--svm-smoke=spy-laser-colours</c>: every laser colour on the Standard and Fast renderers. The worn colour must be
+/// drawn, the dot must give at least the light of the retail red one, and night and thermal vision must keep the retail
+/// laser. SVM_PLAY_SHOTS saves each colour.
 /// </summary>
 public sealed class SpyLaserColoursSmoke : SmokeTest
 {

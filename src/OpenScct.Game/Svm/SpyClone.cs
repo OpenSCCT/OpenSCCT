@@ -8,7 +8,7 @@ using OpenScct.Physics.Movement;
 
 namespace OpenScct.Game.Svm;
 
-/// <summary>A shootable Spy likeness with no controller, player input, or equipment.</summary>
+/// <summary>A decoy that looks like a spy and can be shot. It has no controller or equipment.</summary>
 public sealed class SpyClone : SBasePawn
 {
     private static readonly SPawnAttaque SpyDefaults = new SPawnAttaque_1Mesh();
@@ -92,7 +92,7 @@ public sealed class SpyClone : SBasePawn
             return;
         }
 
-        // Follow stairs in the same heading. A wall truncates the sweep without sliding along it.
+        // Keeps its heading over stairs. It stops at a wall and does not slide along it.
         var rise = new FVector(0f, 0f, StepHeight);
         if (physics.TraceMove(this, Location, delta, out _, bIgnorePawns: true) &&
             !physics.TraceMove(this, Location, rise, out _, bIgnorePawns: true) &&
@@ -117,7 +117,7 @@ public sealed class SpyClone : SBasePawn
         if (Location.Z < physics.Collision.KillZ) Destroy();
     }
 
-    /// <summary>The hit position and the visual effect are authoritative for both Mercs.</summary>
+    /// <summary>Runs on the server, so both mercs see the same hit and effect.</summary>
     public void ShotBy(Pawn shooter)
     {
         if (Role != ENetRole.ROLE_Authority || bDeleteMe || shooter is not SPAWNDEFENSE) return;

@@ -3,7 +3,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Animation;
 
-/// <summary>Archetype cylinder and mesh offset for a stance; authored overrides remain explicit on the wire.</summary>
+/// <summary>The default cylinder and mesh offset of a stance. Values that differ are sent explicitly.</summary>
 public readonly record struct NetworkPawnShape(float Radius, float Height, FVector PrePivot)
 {
     public static NetworkPawnShape Defaults(SBasePawn pawn, byte zone)

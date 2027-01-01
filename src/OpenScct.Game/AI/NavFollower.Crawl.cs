@@ -5,11 +5,11 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// Crawlspaces: down before the mouth, in, along the way and out at the far end. A crawling spy can do nothing else, so
-// once he is in he goes on to an end, whatever became of the route.
+// Crawlspaces: get down outside, crawl through and get up at the far end. A crawling spy can do nothing else, so it
+// always continues to an end, even when the route has changed.
 public sealed partial class NavFollower
 {
-    /// <summary>How long getting in, and a stretch without headway inside, may take (s).</summary>
+    /// <summary>Longest time to get in, and longest time inside without progress (s).</summary>
     private const float CrawlInSeconds = 5f, CrawlStuckSeconds = 2.5f;
 
     private NavCrawlWay? _crawl;
@@ -53,10 +53,7 @@ public sealed partial class NavFollower
         return now - _phaseAt > CrawlInSeconds ? Fail(pawn, link, step) : cmd;
     }
 
-    /// <summary>
-    /// True while the pawn crawls, with the keys that take it on to the end of its way. When it has just come out the
-    /// walk goes on from there.
-    /// </summary>
+    /// <summary>True while the pawn crawls. Gives the keys that take it to the end of its way.</summary>
     public bool Crawls(SBasePawn pawn, float now, out NavCommand cmd)
     {
         ArgumentNullException.ThrowIfNull(pawn);
@@ -96,7 +93,7 @@ public sealed partial class NavFollower
             _crawlLeft = float.MaxValue;
         }
 
-        // Somebody lies in the way, or the space is shut: back to the other end.
+        // Somebody is in the way or the space is shut: go back to the other end.
         if (now - _crawlMovedAt > CrawlStuckSeconds)
         {
             _crawlNext -= _crawlWay;
@@ -115,7 +112,7 @@ public sealed partial class NavFollower
         return true;
     }
 
-    /// <summary>The pawn is in a crawlspace without a way of its own: the way it lies on whose end is nearest to the goal.</summary>
+    /// <summary>The way for a pawn already in a crawlspace, with the end nearest to the goal.</summary>
     private bool PickCrawl(SBasePawn pawn)
     {
         FVector feet = Feet(pawn);

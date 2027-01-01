@@ -10,11 +10,9 @@ public sealed partial class PhysicsDriver
     private static readonly FVector s_gravDir = new(0f, 0f, -1f);
 
     /// <summary>
-    /// PHYS_Walking for an SBasePawn (ASBasePawn::physWalking): the base effects (mover time, drop attack on a pawn
-    /// base), the desired move (MycalcVelocity from Acceleration, or vDeltaMove for root-motion walking and
-    /// repositioning), the wall pre-probe, then sub-steps of at most 0.05 s: the ledge stop, the move, stepUp on a hit
-    /// with the after-step floor check, the 36 uu floor probe with the 1.39 / 1.405 / 1.42 floor band, and the lost
-    /// floor (MayFall, the ledge stop, the narrow probe, MyFalling with LeftTime 0). Velocity is the move made.
+    /// PHYS_Walking for an SBasePawn (ASBasePawn::physWalking). Order: base effects, the desired move, the wall
+    /// pre-probe, then sub-steps of at most 0.05 s with the ledge stop, the move, stepUp, and the floor probe. Velocity
+    /// is the move made.
     /// </summary>
     [UcNative("ASBasePawn::physWalking", Exe = 0x10ac6b40, Editor = 0x112025e0)]
     [UcNative("ASBasePawn::PhysWalkingWithChild", Editor = 0x111f8be0)]
@@ -377,9 +375,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The walking wall pre-probe (section 3): two thin box probes 0.2 uu either side of the move, lifted 18 uu; a hit
-    /// that counts bumps, raises processHitWall and slides the velocity and the move along the wall, then the slid
-    /// move is probed again and a second wall stops it. Returns the move to make.
+    /// The walking wall pre-probe (section 3): two thin box probes 0.2 uu either side of the move, lifted 18 uu. A hit
+    /// raises processHitWall and slides the move, which is probed again. A second wall stops it. Returns the move to
+    /// make.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-walking.md section 3: offsets 0.2, lift 18, flags 0xd6; extent (R - 0.2, R - 0.2, H - 18), the sign checked at editor 0x112025e0")]
     private FVector WallPreProbe(Pawn p, FVector move, float dt)
@@ -394,8 +392,8 @@ public sealed partial class PhysicsDriver
         float lift = K.Walk.FloorProbe * 0.5f;
         FVector s = p.Location + new FVector(0f, 0f, lift);
         FVector r = GetCylinderExtent(p);
-        // Extent Z is H + Down.Z / 2 = H - 18: lifted 18, the box spans from 36 above the feet to the head, so steps
-        // below the step height are left to stepUp (the spec text reads H + 18; the decompiled sign is minus).
+        // H + Down.Z / 2 = H - 18. Lifted by 18, the box spans from 36 above the feet to the head and leaves lower
+        // steps to stepUp. The spec text reads H + 18, but the decompiled sign is minus.
         var e = new FVector(r.X - K.Walk.ProbeOffset, r.Y - K.Walk.ProbeOffset, r.Z - lift);
         FVector dir = d.SafeNormal();
         if (ProbeSides(p, s, e, d, dir, K.Flags.WallProbe, parallelSkip: true, out FCheckResult h) != ProbeResult.Counting)
@@ -484,11 +482,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Ground velocity (ASBasePawn::MycalcVelocity). Braking (bBrake with no Acceleration) decays the velocity by
-    /// 2 V f in 0.03 s sub-steps, takes the time average of the sub-step velocities that still point along the start
-    /// velocity, and stops it below 10 uu/s or when it turns back; otherwise the velocity turns toward
-    /// <paramref name="AccelDir"/> keeping its speed. Then Acceleration dt is added (AccelRate is not used), and the
-    /// speed is capped at <paramref name="MaxSpeed"/> (times DesiredSpeed for a pawn that is not human controlled).
+    /// Ground velocity (ASBasePawn::MycalcVelocity). Braking decays it in 0.03 s sub-steps and stops it below 10 uu/s.
+    /// Otherwise it turns toward <paramref name="AccelDir"/> at the same speed. Then Acceleration dt is added, without
+    /// AccelRate, and the speed is capped at <paramref name="MaxSpeed"/> (times DesiredSpeed for a pawn that is not
+    /// human controlled).
     /// </summary>
     [UcNative("ASBasePawn::MycalcVelocity", Exe = 0x10ace4d0, Editor = 0x111fc2d0)]
     [PortOf("eng:ASBasePawn::MycalcVelocity", Spec = "spec/native/physics-walking.md#2-mycalcvelocityacceldir-dt-maxspeed-friction-bfluid-bbrake")]
@@ -551,10 +548,9 @@ public sealed partial class PhysicsDriver
         MycalcVelocity(Pawn, AccelDir, DeltaTime, MaxSpeed, Friction, bFluid: false, bBrake);
 
     /// <summary>
-    /// APawn::stepUp. A near-vertical or walkable hit lifts the pawn 34 and moves on; a sloped one (not walking) moves
-    /// along the slope. A hit after that pushes a pushable decoration (human players head-on), takes another step
-    /// (near-vertical, Time |Delta|^2 &gt; 144, with the shortened step of the original) or slides along the wall and
-    /// its crease. The pawn always ends moved back down by the step.
+    /// APawn::stepUp. A near-vertical or walkable hit lifts the pawn 34 and moves on. A sloped one moves along the
+    /// slope when not walking. A second hit pushes a decoration, takes another step or slides along the wall. The pawn
+    /// always ends moved back down by the step.
     /// </summary>
     [UcNative("APawn::stepUp", Exe = 0x10a2c460, Editor = 0x1117d2a0)]
     [PortOf("eng:APawn::stepUp", Spec = "spec/native/physics-walking.md#5-stepupg-desireddir-delta-hit")]
@@ -653,9 +649,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The part of the step <paramref name="up"/> (down, as gravity) that gets a pawn on. OpenSCCT: the vents of Double
-    /// Agent's maps have a lip about 2 high at the mouth and a low top. A whole step puts a crouched spy's back against
-    /// the frame there, and he could crawl in but not out. Where the whole step ends at something, a lower one is tried.
+    /// The lift to use for a step, <paramref name="up"/> or a lower one. OpenSCCT: Double Agent's vents have a low top
+    /// and a lip about 2 high. A whole step puts a crouched spy's back against the frame, so they could crawl in but
+    /// not out.
     /// </summary>
     private float LowStep(Pawn p, FVector up, FVector delta)
     {
@@ -675,7 +671,7 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The move left after hitting a second wall (AActor::TwoWallAdjust): along the crease of a closed corner, or along
+    /// The move left after hitting a second wall (AActor::TwoWallAdjust): along the crease of a closed corner or along
     /// the new wall of an open one, never back against the desired direction.
     /// </summary>
     [UcNative("AActor::TwoWallAdjust", Exe = 0x109b0630, Editor = 0x110dc0c0)]
@@ -702,12 +698,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The actor ran into a wall (APawn::processHitWall). Walls only (no actor or a pawn: nothing). Without a
-    /// controller, or with bDirectHitWall, the actor gets HitWall. In repositioning the controller's NotifyHitWall
-    /// comes first and true ends it. Otherwise, only while Acceleration is non-zero: walking compares horizontal
-    /// directions (the caller continues with the horizontal normal), and a nearly head-on hit (velocity . normal at
-    /// most Controller.MinHitWall) that NotifyHitWall does not take moves the pawn down a step (unless falling) and
-    /// raises HitWall.
+    /// APawn::processHitWall, for walls only, not pawns. Without a controller or with bDirectHitWall the actor gets
+    /// HitWall. In repositioning NotifyHitWall comes first, and true ends it. Otherwise only while accelerating: a
+    /// nearly head-on hit (velocity . normal at most Controller.MinHitWall) that NotifyHitWall does not take raises
+    /// HitWall. Walking compares horizontal directions.
     /// </summary>
     [UcNative("APawn::processHitWall", Exe = 0x10a2ced0, Editor = 0x1117d920)]
     [PortOf("eng:APawn::processHitWall", Spec = "spec/native/physics-walking.md#8-processhitwallhitnormal-hitactor-apawn-virtual-called-by-every-mode-above")]
@@ -775,9 +769,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::CheckForLedges, the ledge stop while bCanWalkOffLedges is false and an attack target is set: a
-    /// front probe, a floor probe below the front point (with the slope allowance), a narrow box floor test, and a
-    /// sidestep either way; returns the move to make (zero stops the pawn at the edge).
+    /// ASBasePawn::CheckForLedges, the ledge stop while bCanWalkOffLedges is false and an attack target is set. Probes
+    /// ahead, below and to either side. Returns the move to make, zero at the edge.
     /// </summary>
     [UcNative("ASBasePawn::CheckForLedges", Editor = 0x111face0)]
     [PortOf("eng:ASBasePawn::CheckForLedges", Spec = "spec/native/physics-walking.md#6-checkforledgesacceldir-delta-g-only-while-bcanwalkoffledges-is-false-and-m_attacktarget-is-set")]
@@ -847,11 +840,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::physWalkingSimulated, for pawns without a controller in root motion with walking: the sub-step move
-    /// by vDeltaMove (all three axes) with stepUp, the floor probe (Floor takes its normal), then by the floor: on a
-    /// walkable one, or with no move, or moving away from it, the lift to 1.405 when it is the Base within 1.39, or the
-    /// drop by the probe when it is another actor or farther than 1.42 (no floor: nothing); on a steep surface moved
-    /// into, the slide down it. No pre-probe, ledge logic, SetBase or events.
+    /// ASBasePawn::physWalkingSimulated, for pawns without a controller in root motion with walking. Moves by
+    /// vDeltaMove with stepUp, then keeps the height above a walkable floor in the 1.39 / 1.405 / 1.42 band or slides
+    /// down a steep one. No pre-probe, ledge logic, SetBase or events.
     /// </summary>
     [UcNative("ASBasePawn::physWalkingSimulated", Exe = 0x10ac5db0, Editor = 0x11202080)]
     [PortOf("eng:ASBasePawn::physWalkingSimulated", Spec = "spec/native/physics-walking.md#7-physwalkingsimulateddeltatime-iterations-proxies-in-root-motion-with-walking")]
@@ -862,8 +853,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// <see cref="physWalkingSimulated"/> for a client's proxy (net-proxy.md rule 13): the pawn walks by its
-    /// vDeltaMove and its Velocity becomes the displacement over the time.
+    /// <see cref="physWalkingSimulated"/> for a client's proxy (net-proxy.md rule 13). Velocity becomes the
+    /// displacement over the time.
     /// </summary>
     public void PhysWalkingSimulated(Pawn p, float deltaTime) => PhysWalkingSimulatedCore(p, deltaTime, 0);
 

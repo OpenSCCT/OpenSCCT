@@ -11,10 +11,9 @@ namespace OpenScct.Physics.Traversal;
 public readonly record struct GEHit(int Index, GERecord GE, float Distance, FVector ClosestPoint, float Alpha);
 
 /// <summary>
-/// Spatial index over a map's GEs (traversal.json). A GE is the segment from its first to its second point
-/// (bottom to top for PIPE and LADDER, whose third point is the side point). Queries take a kind mask (GEKind
-/// bits) and the level's activation mask: a GE takes part only while its ID byte is 0 or shares a bit with the
-/// mask. Results come in GE list order, so they do not depend on the index's internal layout.
+/// Spatial index over a map's GEs (traversal.json). A GE is the segment from its first to its second point, bottom to
+/// top for PIPE and LADDER, whose third point is the side point. A GE takes part while its ID byte is 0 or shares a bit
+/// with the activation mask. Results come in GE list order.
 /// </summary>
 public sealed class GEIndex
 {
@@ -70,7 +69,7 @@ public sealed class GEIndex
 
     /// <summary>
     /// OpenSCCT: ties GE <paramref name="index"/>, stored in world space, to <paramref name="owner"/> where it stands
-    /// now. Its points become offsets along the actor's axes, so every later query finds it at the actor's pose.
+    /// now. Later queries find it at the actor's pose.
     /// </summary>
     public void Attach(int index, string ownerId, Actor owner)
     {
@@ -97,9 +96,9 @@ public sealed class GEIndex
     public GERecord Stored(int index) => _ges[index];
 
     /// <summary>
-    /// The attached GE whose two points, where its actor stands now, are nearest to <paramref name="a"/> and
-    /// <paramref name="b"/> (in either order) with each within about <paramref name="radius"/>. Used on the machine
-    /// that chose the GE, a tick or so after it did.
+    /// The attached GE whose points, where its actor stands now, are nearest to <paramref name="a"/> and
+    /// <paramref name="b"/> in either order, each within about <paramref name="radius"/>. Only for the machine that
+    /// chose the GE, about a tick later.
     /// </summary>
     public GERecord? MovingNear(FVector a, FVector b, float radius)
     {
@@ -117,11 +116,10 @@ public sealed class GEIndex
     }
 
     /// <summary>
-    /// The attached GE that the segment <paramref name="a"/>-<paramref name="b"/> is a copy of, told by another
-    /// machine whose copy of the carrying actor stands elsewhere: the same length (within 4 uu) and direction (within
-    /// about 30 degrees, either way round) and no further than <paramref name="reach"/> away. With
-    /// <paramref name="owner"/>, only that actor's GEs count and the one nearest to <paramref name="near"/> wins (a
-    /// pawn placed on this machine's copy of the actor); without, the one that is the shortest move away.
+    /// The attached GE that another machine's segment <paramref name="a"/>-<paramref name="b"/> is a copy of, although
+    /// the carrying actor stands elsewhere there. Length must match within 4 uu, direction within about 30 degrees,
+    /// distance within <paramref name="reach"/>. With <paramref name="owner"/> only that actor's GEs count, and the one
+    /// nearest to <paramref name="near"/> wins. Without it the shortest move wins.
     /// </summary>
     public GERecord? MovingMatch(FVector a, FVector b, Actor? owner, FVector near, float reach)
     {
@@ -205,9 +203,8 @@ public sealed class GEIndex
     }
 
     /// <summary>
-    /// GEs within <paramref name="radius"/> of <paramref name="center"/>, of the kinds in
-    /// <paramref name="kindMask"/>, active under <paramref name="activationMask"/>. Fills
-    /// <paramref name="results"/> (cleared first) in GE list order and returns the count.
+    /// Active GEs of the kinds in <paramref name="kindMask"/> within <paramref name="radius"/> of
+    /// <paramref name="center"/>. Clears and fills <paramref name="results"/> in GE list order and returns the count.
     /// </summary>
     public int QuerySphere(FVector center, float radius, int kindMask, byte activationMask, List<GEHit> results)
     {

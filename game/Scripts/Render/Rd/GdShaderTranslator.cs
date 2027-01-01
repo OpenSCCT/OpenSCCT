@@ -10,10 +10,10 @@ namespace OpenScctGame.Render.Rd;
 /// <summary>A global shader parameter as a translated shader declares it (ShaderGlobals gives the places).</summary>
 internal readonly record struct RdGlobal(string Name, bool Texture, int Place);
 
-/// <summary>A material value uniform: its GLSL type, its std140 offset and its default (floats, or ints for int types).</summary>
+/// <summary>A material value uniform. Offset is std140. Default holds floats, or ints for int types.</summary>
 internal sealed record RdMaterialValue(string Name, string Type, int Offset, int Size, double[] Default);
 
-/// <summary>A material texture uniform: binding, filter and repeat from its hints, and the default texture's colour.</summary>
+/// <summary>A material texture uniform. Filter and repeat come from its hints.</summary>
 internal sealed record RdMaterialTexture(string Name, int Binding, RdFilter Filter, bool Repeat, bool DefaultBlack);
 
 internal enum RdFilter
@@ -34,7 +34,7 @@ internal sealed class RdTranslatedShader
     public required int ValueBlockSize { get; init; }
     public required IReadOnlyList<RdMaterialTexture> Textures { get; init; }
     public required IReadOnlySet<string> RenderModes { get; init; }
-    /// <summary>The stencil reference solid surfaces write (stencil_mode write, compare_always, N), or null.</summary>
+    /// <summary>The stencil reference solid surfaces write, or null.</summary>
     public required int? StencilWrite { get; init; }
     /// <summary>0: merged map geometry. 1: a rigid actor mesh, 2: a skinned one (RdObjects' vertices, object block and bones).</summary>
     public int Actor { get; init; }
@@ -44,14 +44,14 @@ internal sealed class RdTranslatedShader
 }
 
 /// <summary>
-/// Turns the code of a Godot spatial shader built on svm_world.gdshaderinc into GLSL 450 vertex and fragment sources,
-/// so the world pass on the RenderingDevice (RdWorldRenderer) runs the same source as Godot's renderer: the
-/// preprocessor conditionals are resolved here, uniforms become two std140 blocks (global parameters, material
-/// values) and combined samplers, instance uniforms their defaults (merged map geometry never sets them), varyings
-/// stage inputs and outputs, and vertex() and fragment() run inside a main() that gives them Godot's built-ins.
-/// Engine free: plain text in, plain text out. Anything it cannot carry throws <see cref="NotSupportedException"/>,
-/// and the surface stays with Godot's renderer.
+/// Translates a Godot spatial shader built on svm_world.gdshaderinc to GLSL 450, so RdWorldRenderer runs the same
+/// source as Godot. Uniforms become two std140 blocks and samplers, and instance uniforms their defaults. vertex() and
+/// fragment() run inside a main() that gives them Godot's built-ins. Free of Godot.
 /// </summary>
+/// <remarks>
+/// Throws <see cref="NotSupportedException"/> for anything it cannot translate. The surface then stays with Godot's
+/// renderer.
+/// </remarks>
 internal static partial class GdShaderTranslator
 {
     /// <summary>Set 0: binding 0 the frame block, 1 the global value block, 2 + place the global textures.</summary>
@@ -61,8 +61,8 @@ internal static partial class GdShaderTranslator
     public const int FrameBlockSize = (4 * 64) + (3 * 16);
 
     /// <summary>
-    /// The depth-only shader of the pass's own pre-pass: the same clip position, by the same expression, as every
-    /// translated vertex stage (invariant), so the colour pass finds its own depth.
+    /// The pre-pass's depth-only shader. It uses the same invariant position expression as every translated vertex
+    /// stage, so the colour pass finds its own depth.
     /// </summary>
     public const string DepthVertex = "#version 450\n" + FrameBlock + """
         layout(location = 0) in vec3 svm_a_vertex;
@@ -117,8 +117,8 @@ internal static partial class GdShaderTranslator
 
         """;
 
-    // An actor: its model matrix (the vertex stage sets it: the object's, or the vertex's blend of bones), its
-    // instance uniforms from its block (RdObjects), and the draw's push constant in both stages.
+    // An actor: its model matrix (the object's or the bones' blend), its instance uniforms from RdObjects' block, and
+    // the draw's push constant.
     private const string ActorModel = """
         mat4 svm_model = mat4(1.0);
         #define MODEL_MATRIX svm_model
@@ -196,11 +196,10 @@ internal static partial class GdShaderTranslator
     [GeneratedRegex(@"-?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?")]
     private static partial Regex Number();
 
-    /// <param name="code">The Godot shader's code.</param>
-    /// <param name="include">Reads an included file (res:// path) as text.</param>
-    /// <param name="globals">The registered global parameters (name to place).</param>
-    /// <param name="define">Names defined before the code's first line.</param>
-    /// <param name="suppress">Names whose #define lines in the code are dropped.</param>
+    /// <param name="include">Reads an included file (res:// path).</param>
+    /// <param name="globals">The registered global parameters.</param>
+    /// <param name="define">Names defined before the first line.</param>
+    /// <param name="suppress">Names whose #define lines are dropped.</param>
     public static RdTranslatedShader Translate(string code, Func<string, string> include, IReadOnlyDictionary<string, RdGlobal> globals,
         IReadOnlyCollection<string>? define = null, IReadOnlyCollection<string>? suppress = null, int actor = 0, bool visionStream = false)
     {
@@ -473,12 +472,11 @@ internal static partial class GdShaderTranslator
             : actor != 0
                 ? "    svm_v_vertex = (VIEW_MATRIX * (svm_model * vec4(VERTEX, 1.0))).xyz;\n    svm_v_normal = normalize(mat3(VIEW_MATRIX) * (mat3(svm_model) * NORMAL));\n"
                 : "    svm_v_vertex = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;\n    svm_v_normal = normalize(mat3(VIEW_MATRIX) * NORMAL);\n");
-        // Merged map geometry is placed by the one clip matrix (the template's own POSITION is the same product in
-        // another order); the sky zone keeps the position its vertex() wrote.
+        // Merged map geometry uses the one clip matrix. The sky zone keeps the position its vertex() wrote.
         vertex.Append("    svm_v_uv = UV;\n    svm_v_uv2 = UV2;\n    svm_v_color = COLOR;\n");
         vertex.Append(skipTransform ? "    gl_Position = POSITION;\n}\n"
-            // The local player's arms and gun keep the nearest hundredth of the depth range (svm_glow_hue.w, as the
-            // template's own POSITION does under SVM_COSMETIC): over the world and over the beam starting inside the gun.
+            // The local player's arms and gun take the nearest hundredth of the depth range (svm_glow_hue.w, as under
+            // SVM_COSMETIC), over the world and the beam that starts inside the gun.
             : actor != 0 ? "    gl_Position = svm_f.clip * (svm_model * vec4(VERTEX, 1.0));\n"
                 + "    if (svm_objects[svm_draw.object].glow_hue.w > 0.5) gl_Position.z = mix(0.99 * gl_Position.w, gl_Position.w, gl_Position.z / gl_Position.w);\n}\n" :"    gl_Position = svm_f.clip * vec4(svm_a_vertex, 1.0);\n}\n");
 
@@ -669,8 +667,8 @@ internal static partial class GdShaderTranslator
     }
 
     /// <summary>
-    /// Resolves #include and the conditional directives: the lines that stay, in order. #define and #undef lines stay
-    /// (the GLSL compiler expands them); object-like defines are tracked for defined().
+    /// Resolves #include and the conditionals. #define and #undef lines stay for the GLSL compiler. Object-like ones
+    /// are tracked for defined().
     /// </summary>
     private static void Flatten(string code, Func<string, string> include, HashSet<string> defined, HashSet<string> suppressed, List<string> output, int depth)
     {

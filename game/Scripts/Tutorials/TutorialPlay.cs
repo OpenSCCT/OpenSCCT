@@ -15,10 +15,8 @@ using GK = OpenScct.Game.GameFlow.K;
 namespace OpenScctGame.Tutorials;
 
 /// <summary>
-/// Offline play of a tutorial map or a Visit a Map (spec/game/tutorials.md): the player alone on the map, no bots,
-/// Story, the offline launch rules (no time limit, unlimited lives, 5 s respawn), through the same listen-server path
-/// as Create a Session's offline play. A <see cref="TutorialRoundWatch"/> on the play scene marks a won tutorial done
-/// and, after the end delay, plays the next tutorial or goes back to the Tutorials page.
+/// Plays a tutorial or Visit a Map offline (spec/game/tutorials.md): the player alone, Story, no time limit, unlimited
+/// lives, 5 s respawn. A <see cref="TutorialRoundWatch"/> handles the end of the round.
 /// </summary>
 public static class TutorialPlay
 {
@@ -27,16 +25,13 @@ public static class TutorialPlay
         OfflinePlayEntry.PlayableFolder(map, App.From(tree.Root).Options.MapRoots) is not null;
 
     /// <summary>
-    /// Tuto_MapsList.LoadMap and the loading page with a named tutorial: plays <paramref name="map"/> as the side of
-    /// <paramref name="team"/> (0 spies, 1 mercs), with the in-game help off.
+    /// Plays the tutorial <paramref name="map"/> as <paramref name="team"/> (0 spies, 1 mercs), with the in-game help
+    /// off (Tuto_MapsList.LoadMap).
     /// </summary>
     [PortOf("uc:GUI.Tuto_MapsList:LoadMap", Spec = "spec/game/tutorials.md#rules")]
     public static void PlayTutorial(SceneTree tree, string map, int team) => Start(tree, map, team == 0 ? PlaySide.Spy : PlaySide.Merc, help: false);
 
-    /// <summary>
-    /// The loading page's "TutoSpy" / "TutoSentry" with no map named: the team's first tutorial not done, or the
-    /// Tutorials page when every one is done (the original then replays the current map; from the menu there is none).
-    /// </summary>
+    /// <summary>Plays the team's first tutorial not done, or shows the Tutorials page when all are done.</summary>
     [PortOf("uc:GUI.TutoOrExam:ButtonClick", Spec = "spec/game/tutorials.md#rules")]
     public static void PlayNextTutorial(SceneTree tree, int team)
     {
@@ -91,10 +86,8 @@ public static class TutorialPlay
 }
 
 /// <summary>
-/// Watches an offline tutorial or visit round on the play scene (SPlayerController GameEnded.PlayerTick's offline
-/// branch): once the winner is known, a won tutorial is marked done and saved (MarkTutoAsDone); after the end delay
-/// the next spy tutorial plays (the Tutorials page once the exam is done), the next merc tutorial plays (the Tutorials
-/// page once all three are done), and a visit goes back to the Tutorials page.
+/// Ends an offline tutorial or visit round (SPlayerController GameEnded.PlayerTick). Saves a won tutorial as done.
+/// After the end delay it starts the next one, or shows the Tutorials page after a visit or the last tutorial.
 /// </summary>
 public partial class TutorialRoundWatch : Node
 {

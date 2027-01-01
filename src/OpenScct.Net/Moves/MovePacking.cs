@@ -6,14 +6,13 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Moves;
 
 /// <summary>
-/// The packed values of the move protocol: View, the pawn action pair, DiversInfos, the old-move acceleration and
-/// the packed words of Core.Object (spec/native/net-moves.md rules 7 to 10, spec/native/net-replication.md rule 27).
+/// The packed values of the move protocol (spec/native/net-moves.md rules 7 to 10, spec/native/net-replication.md rule
+/// 27).
 /// </summary>
 public static class MovePacking
 {
     /// <summary>
-    /// <c>View = ((Pitch / 2) &amp; 0x7FFF) × 32768 + ((Yaw / 2) &amp; 0x7FFF)</c>, integer division rounding toward
-    /// zero (rule 7).
+    /// <c>View = ((Pitch / 2) &amp; 0x7FFF) × 32768 + ((Yaw / 2) &amp; 0x7FFF)</c>, rounding toward zero (rule 7).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 7, RealReplicateMove game 0x10aad000")]
     public static int PackView(int pitch, int yaw) => ((pitch / 2) & 0x7FFF) * 32768 + ((yaw / 2) & 0x7FFF);
@@ -27,8 +26,8 @@ public static class MovePacking
     }
 
     /// <summary>
-    /// CompressActions (native 1823): <c>a1 | a2 &lt;&lt; 9 | a3 &lt;&lt; 18 | count &lt;&lt; 27</c> and
-    /// <c>a4 | a5 &lt;&lt; 9 | a6 &lt;&lt; 18</c>; 9-bit codes, a 3-bit count, unused top bits 0 (rule 8).
+    /// CompressActions (native 1823): <c>a1 | a2 &lt;&lt; 9 | a3 &lt;&lt; 18 | count &lt;&lt; 27</c> and <c>a4 | a5
+    /// &lt;&lt; 9 | a6 &lt;&lt; 18</c>. 9-bit codes, a 3-bit count, unused top bits 0 (rule 8).
     /// </summary>
     [UcNative("ASBasePawn::execCompressActions", Exe = 0x10ac20e0, Editor = 0x111fa7f0)]
     public static void CompressActions(ReadOnlySpan<int> actions, int count, out int val0, out int val1)
@@ -61,11 +60,10 @@ public static class MovePacking
     }
 
     /// <summary>
-    /// DiversInfos (rule 9): <c>Physics &lt;&lt; 4 | (bPressedJump ? 8 : 0) | speed | ZoneConfig</c>, speed being 4
-    /// for a charging merc and for a spy with adrenaline. The original writes the spy's flag as 1, into the zone bits,
-    /// so its server never raised the spy's cap and read a wrong zone: every client spy hit while running was pulled
-    /// back about 25 uu every 0.3 s for 5 s. A listen host's own spy never met it; here every player of a solo match
-    /// is a connected client, so the flag goes in the speed bit the server reads (a fix, spec/native/net-moves.md).
+    /// DiversInfos (rule 9): <c>Physics &lt;&lt; 4 | (bPressedJump ? 8 : 0) | speed | ZoneConfig</c>, speed being 4 for
+    /// a charging merc and for a spy with adrenaline. OpenSCCT: the original writes the spy's flag as 1, into the zone
+    /// bits. Its server never raises the spy's cap and pulls a spy who is hit while running back about 25 uu every 0.3
+    /// s for 5 s (spec/native/net-moves.md).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 9")]
     [Provenance(ProvenanceKind.Estimated, "the spy's adrenaline flag in the speed bit (4) instead of the zone bits (1): a fix of the decoded packing")]
@@ -84,14 +82,11 @@ public static class MovePacking
     public static bool DiversJump(byte divers) => (divers & 8) != 0;
 
     /// <summary>
-    /// The old-move acceleration (rule 10): <paramref name="accel"/> is the old acceleration itself (0.1 ×
-    /// vOldAccel). X and Y as <c>trunc(|a|)</c> with the two low bits cleared and a sign bit above (14-bit fields at
-    /// bits 18 and 6), Z as <c>trunc(|a.Z|) / 2</c> with a sign bit (8 bits at bit 0): 4 uu/s² on X and Y over ±8188,
-    /// 2 on Z over ±254. The layout is the original's: the client packs <c>x &lt;&lt; 18 | y &lt;&lt; 6 | z</c>
-    /// (game 0x10aad000) and the server reads X from bits 20..30 with the sign at 31, Y from bits 8..18 with the sign
-    /// at 19, Z from bits 0..6 with the sign at 7 (game 0x10aac4a0 and 0x10aaec30). The original neither clamps an
-    /// out of range component (it bleeds into the next field) nor clears the sign of a zero one; the clamp here only
-    /// changes values the original would corrupt.
+    /// The old-move acceleration (rule 10). <paramref name="accel"/> is 0.1 × vOldAccel. X and Y are <c>trunc(|a|)</c>
+    /// with the two low bits cleared and a sign bit above (14-bit fields at bits 18 and 6), in steps of 4 uu/s² over
+    /// ±8188. Z is <c>trunc(|a.Z|) / 2</c> with a sign bit (8 bits at bit 0), in steps of 2 over ±254. The client packs
+    /// at game 0x10aad000, the server reads at 0x10aac4a0 and 0x10aaec30. OpenSCCT clamps: in the original a component
+    /// out of range bleeds into the next field.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 10; layout of game 0x10aad000 (pack) and 0x10aac4a0 (unpack)")]
     public static int PackOldAccel(FVector accel)

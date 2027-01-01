@@ -18,16 +18,16 @@ public sealed record ServerSettings
     public int MaxPlayers { get; init; } = 4;
 
     /// <summary>
-    /// Network frames (replication passes and flushes) per second, 1 to 60; 0 (the default) takes the rate of
-    /// <see cref="Profile"/>: Stock 20 internet, 35 with <see cref="NetDriverSettings.LanPlay"/>; Enhanced 60. The world
-    /// always ticks at 60 Hz. <see cref="ServerHost.NetRate"/> is the rate in use.
+    /// Network frames per second, 1 to 60. 0 takes the rate of <see cref="Profile"/>: Stock 20, or 35 with
+    /// <see cref="NetDriverSettings.LanPlay"/>, Enhanced 60. The world always ticks at 60 Hz.
+    /// <see cref="ServerHost.NetRate"/> is the rate in use.
     /// </summary>
     public int NetRate { get; init; }
 
     /// <summary>
-    /// Stock (the decoded rates and <see cref="Net"/> as given) or Enhanced (every tick, a send budget per client);
-    /// see <see cref="NetProfiles"/> and docs/NETCODE.md, "Send rate and budget: Stock and Enhanced". Hosts that
-    /// players play on (svm-server, online lobbies, the game's own host) choose Enhanced unless told otherwise.
+    /// Stock (the decoded rates and <see cref="Net"/> as given) or Enhanced (every tick, a send budget per client). See
+    /// docs/NETCODE.md, "Send rate and budget: Stock and Enhanced". Hosts that players play on choose Enhanced unless
+    /// told otherwise.
     /// </summary>
     public NetProfile Profile { get; init; } = NetProfile.Stock;
 
@@ -39,9 +39,9 @@ public sealed record ServerSettings
     public ENetMode NetMode { get; init; } = ENetMode.NM_DedicatedServer;
 
     /// <summary>
-    /// Driver settings. The server default keeps the decoded update frequency gate with its starvation guard
-    /// (<see cref="NetUpdateGate.DecodedGuarded"/>, docs/NETCODE.md "Update frequency on a dedicated server"); it
-    /// changes nothing on a listen server, which has no tick cap.
+    /// Driver settings. By default the decoded update frequency gate with its starvation guard
+    /// (<see cref="NetUpdateGate.DecodedGuarded"/>, docs/NETCODE.md "Update frequency on a dedicated server"), which
+    /// changes nothing on a listen server.
     /// </summary>
     public NetDriverSettings Net { get; init; } = new() { UpdateGate = NetUpdateGate.DecodedGuarded };
 
@@ -56,17 +56,15 @@ public sealed record ServerSettings
 
     /// <summary>
     /// URL options of the SBase game rules (for example <c>?GameMode=5?TimeLimit=10?LivesATT=4?LivesDEF=3</c>). When
-    /// set, the server spawns <see cref="SGameInfo"/> with them during the map load, runs the gameplay services, logs
-    /// each joining player in as an SPlayerController (with the URL options its Hello carried after the name) and,
-    /// on a dedicated server, starts the match with <see cref="DedicatedStartGate"/> (a listen host's loading page does
-    /// it otherwise). Null runs the M0 walkers.
+    /// set, the server spawns <see cref="SGameInfo"/> with them during the map load, runs the gameplay services and
+    /// logs each player in as an SPlayerController. A dedicated server starts the match with
+    /// <see cref="DedicatedStartGate"/>. Null runs the M0 walkers.
     /// </summary>
     public string? GameOptions { get; init; }
 
     /// <summary>
-    /// With <see cref="GameOptions"/>: the host's settings object the rules read (<c>SPersistentData</c>: Disk Hunt's
-    /// disk counts), installed as the level's service before the map loads. Null leaves an empty one (the Play Level
-    /// behaviour: every disk in play, all of them to take).
+    /// With <see cref="GameOptions"/>: the host's settings object the rules read (<c>SPersistentData</c>), installed
+    /// before the map loads. Null leaves an empty one, as in Play Level: every disk in play, all of them to take.
     /// </summary>
     public USPersistentData? HostSettings { get; init; }
 
@@ -80,15 +78,15 @@ public sealed record ServerSettings
     public float RejectLingerSeconds { get; init; } = 2f;
 
     /// <summary>
-    /// With <see cref="GameOptions"/>: start the match with <see cref="DedicatedStartGate"/> whatever the net mode
-    /// (an online session's listen host, which has no loading page of its own). Null: on a dedicated server only.
+    /// With <see cref="GameOptions"/>: start the match with <see cref="DedicatedStartGate"/> whatever the net mode, for
+    /// an online session's listen host. Null: on a dedicated server only.
     /// </summary>
     public bool? UseStartGate { get; init; }
 
     /// <summary>
-    /// Trace clients' shots against the other players where each client saw them (Reloaded's lag compensation,
-    /// <see cref="OpenScct.Server.LagCompensation"/>). On by default, as in Reloaded; <see cref="ServerHost.LagCompensation"/> changes
-    /// it while the server runs.
+    /// Trace clients' shots against the other players where each client saw them
+    /// (<see cref="OpenScct.Server.LagCompensation"/>). On by default, as in Reloaded.
+    /// <see cref="ServerHost.LagCompensation"/> changes it while the server runs.
     /// </summary>
     public bool LagCompensation { get; init; } = true;
 
@@ -136,7 +134,10 @@ public sealed class PlayerSlot
     /// <summary>Free for the code that owns the session (an online session keeps its player record here).</summary>
     public object? Tag { get; set; }
 
-    /// <summary>When the player logged in, and the last loading beat (<see cref="ITransport.LoadingBeats"/>) of his load, or -1.</summary>
+    /// <summary>
+    /// When the player logged in, and the last loading beat (<see cref="ITransport.LoadingBeats"/>) of their load, or
+    /// -1.
+    /// </summary>
     internal long LoginTime { get; init; }
 
     internal long LastBeat { get; set; } = -1;
@@ -148,11 +149,9 @@ public sealed class PlayerSlot
 }
 
 /// <summary>
-/// The server: a <see cref="World"/> ticking at 60 Hz with its map (actors bound to channels by SVMap index,
-/// physics attached), a server <see cref="NetDriver"/> running a replication pass and a flush at
-/// <see cref="NetRate"/>, the handshake, the objective and game-host bridges, and one
-/// <see cref="CubeWalker"/> per joined player when <see cref="ServerSettings.SpawnWalkers"/> is set. The same code
-/// runs a dedicated server (any transport) and a listen server (see <see cref="ListenServer"/>).
+/// The server of one map: a <see cref="World"/> ticking at 60 Hz, a <see cref="NetDriver"/> that replicates at
+/// <see cref="NetRate"/>, the handshake and the bridges. The same code runs a dedicated server and a listen server
+/// (<see cref="ListenServer"/>).
 /// <para>Single-threaded: call <see cref="Tick"/> (or <see cref="RunRealtime"/>) from one thread only.</para>
 /// </summary>
 public sealed partial class ServerHost : INetworkNotify, IDisposable
@@ -315,8 +314,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     public int FlushIntervalTicks => (Sim.Hz + NetRate - 1) / NetRate;
 
     /// <summary>
-    /// Raised when a player joins (after its walker, if any, spawned). The handler may give the connection its
-    /// actor (normally a player controller); replication to the player starts with the next pass.
+    /// Raised when a player joins, after its walker, if any, spawned. The handler may give the connection its actor.
+    /// Replication to the player starts with the next pass.
     /// </summary>
     public event Action<PlayerSlot>? PlayerJoined;
 
@@ -324,19 +323,19 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     public event Action<PlayerSlot>? PlayerLeft;
 
     /// <summary>
-    /// Raised for each session line (<c>#svm ...</c> text, docs/ONLINE.md) a player sends; such lines are not kept in
+    /// Raised for each session line (<c>#svm ...</c> text, docs/ONLINE.md) a player sends. Such lines are not kept in
     /// <see cref="ReceivedTexts"/>. The slot is null before the player was accepted.
     /// </summary>
     public event Action<NetConnection, PlayerSlot?, string>? SessionLineReceived;
 
     /// <summary>
     /// Decides each Hello that passed the version checks, instead of the player count: the name and login options to
-    /// use, or the reason to refuse (an online session's capacity, password, bans and returning players).
+    /// use, or the reason to refuse.
     /// </summary>
     public Func<NetConnection, string, string, LoginDecision>? LoginFilter { get; set; }
 
     /// <summary>
-    /// Takes a chat line before the chat relay does (for example an admin's <c>!</c> command); true consumes it.
+    /// Takes a chat line before the chat relay does (for example an admin's <c>!</c> command). True consumes it.
     /// </summary>
     public Func<PlayerSlot, string, bool>? ChatFilter { get; set; }
 
@@ -344,10 +343,10 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     public bool AcceptingConnections { get; set; } = true;
 
     /// <summary>
-    /// Asks each client to prove its player key (rl:ac.bans, <see cref="Online.PlayerKey"/>) before the Hello is decided:
-    /// the server answers the Hello with a random challenge, the client signs it with the connection's salt, and the
-    /// proven key reaches <see cref="LoginFilter"/> as the <c>?SvmKey=</c> option (a client's own <c>SvmKey</c> is
-    /// dropped). A client without a key answers empty and logs in without one; a wrong signature is refused.
+    /// Asks each client to prove its player key (rl:ac.bans, <see cref="Online.PlayerKey"/>) before the Hello is
+    /// decided: the client signs a random challenge with the connection's salt, and the proven key reaches
+    /// <see cref="LoginFilter"/> as <c>?SvmKey=</c> (a client's own <c>SvmKey</c> is dropped). A client without a key
+    /// logs in without one. A wrong signature is refused.
     /// </summary>
     public bool KeyChallenge { get; set; }
 
@@ -358,14 +357,14 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     private sealed record PendingHello(string Name, string Options, int NetSpeed, string Nonce);
 
     /// <summary>
-    /// Raised on the host's thread after the received messages are dispatched and before the world steps: server-side
-    /// controllers (the bots of OpenScct.Bots) write their input bytes here, as the input layer of a local player would.
+    /// Raised on the host's thread after the received messages are dispatched and before the world steps. Server-side
+    /// controllers (the bots of OpenScct.Bots) write their input bytes here.
     /// </summary>
     public event Action<ServerHost>? BeforeWorldTick;
 
     /// <summary>
-    /// One fixed 60 Hz step: receive (handshakes, moves, calls), tick the world, then run the replication pass and
-    /// flush when a network frame is due. Frames are spread evenly (35 Hz runs 35 of every 60 ticks).
+    /// One fixed 60 Hz step: receive, tick the world, then run the replication pass and flush when a network frame is
+    /// due. Frames are spread evenly (35 Hz runs 35 of every 60 ticks).
     /// </summary>
     public void Tick(long nowMicros)
     {
@@ -378,8 +377,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         Driver.PrepareSendFrame(nowMicros);
         Movement.BeforeServerTick();
         BeforeWorldTick?.Invoke(this);
-        // Controller input and deferred actions can emit presentation events in the callbacks above. Relay
-        // their remaining late events before the world opens (and clears) its next event buffer.
+        // Controller input and deferred actions can raise presentation events in the callbacks above. Relay them before
+        // the world clears its event buffer.
         World.Level.GetService<NetHearSound>()?.RelayLate();
         World.Level.GetService<NetDeviceEvents>()?.RelayLate(World);
         World.Step();
@@ -416,16 +415,16 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         TickTimes.Add(TickTimes.MillisecondsSince(started), flushMs);
     }
 
-    /// <summary>A player may load for this long while his game keeps saying so.</summary>
+    /// <summary>A player may load for this long while their game keeps saying so.</summary>
     public const int MaxLoadSeconds = 300;
 
     /// <summary>A load counts as going on for this long after its last beat (they come once a second, and some get lost).</summary>
     private const long BeatFreshMicros = 10_000_000;
 
     /// <summary>
-    /// A player whose map is loading is silent, since the load holds his game's thread. He is given
+    /// A player whose map is loading is silent, because the load holds their game's thread. They get
     /// <see cref="ServerSettings.SceneLoadTimeoutSeconds"/>, and as much again after each loading beat up to
-    /// <see cref="MaxLoadSeconds"/>. Once he stands in the map the usual limit is back.
+    /// <see cref="MaxLoadSeconds"/>. Once they stand in the map the usual limit is back.
     /// </summary>
     private void FollowLoads(long now)
     {
@@ -467,8 +466,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
     /// <summary>
     /// Runs <see cref="Tick"/> on a fixed 60 Hz schedule from <paramref name="clock"/> until cancelled, calling
-    /// <paramref name="afterTick"/> (on this thread) after each tick. When the loop falls more than
-    /// <paramref name="maxCatchUpTicks"/> behind (a stall), the backlog is dropped.
+    /// <paramref name="afterTick"/> on this thread after each tick. More than <paramref name="maxCatchUpTicks"/>
+    /// behind, the backlog is dropped.
     /// </summary>
     public void RunRealtime(IClock clock, CancellationToken cancellationToken, Action<ServerHost>? afterTick = null,
         int maxCatchUpTicks = 5)
@@ -528,9 +527,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
     /// <summary>
     /// Starts recording a demo into <paramref name="writer"/> (docs/DEMOS.md): a recorder connection logs in as a
-    /// hidden spectator, so the file gets the Welcome and then everything a spectator anywhere would see. Needs the
-    /// game rules: <see cref="Game"/>, or <paramref name="game"/> when a map loader installed them (the game's own
-    /// host). Start it before players join so the demo has the whole match. One recording per host.
+    /// hidden spectator. Needs the game rules: <see cref="Game"/>, or <paramref name="game"/> when a map loader
+    /// installed them. Start it before players join so the demo has the whole match. One recording per host.
     /// </summary>
     public DemoRecorder StartRecording(DemoWriter writer, long nowMicros, SGameInfo? game = null)
     {
@@ -560,8 +558,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         // A recorder never takes a spectator place from a player.
         game.MaxSpectators++;
         string error = string.Empty;
-        // SGameInfo uses SpectatorOnly for admission, but Team=255 selects its spectator login path.
-        // Without that team the recorder becomes a playing spy and can occupy the last human slot.
+        // SGameInfo admits by SpectatorOnly, but Team=255 selects its spectator login path. Without that team the
+        // recorder becomes a playing spy and can take the last human slot.
         PlayerController? pc = game.Login(string.Empty, NativeUrl.Rebuild("?Name=Demo?SpectatorOnly=true?Team=255"), ref error);
         if (pc is null)
         {
@@ -644,7 +642,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
     bool INetworkNotify.NotifyAcceptingConnection(EndpointId endpoint) => AcceptingConnections;
 
-    /// <summary>Tells a player why the server lets go of him, so his game can show it.</summary>
+    /// <summary>Tells a player why the server lets go of them, for their game to show.</summary>
     void INetworkNotify.NotifyConnectionClosing(NetConnection connection, string reason)
     {
         if (connection.UserData is PlayerSlot && connection.State == EConnectionState.USOCK_Open)
@@ -698,8 +696,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
                     pawn.Destroy();
                 }
 
-                // Logout checks the round while the departing controller is still linked. Refresh the
-                // displayed aggregate after removal so spectators do not retain that player's lives.
+                // Logout checks the round while the departing controller is still linked. Refresh the displayed lives
+                // after removal, so spectators do not keep that player's.
                 Game?.UpdateTeamNumLives();
             }
 
@@ -769,7 +767,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
         if (key is not null && audience is { } meant && KeyAudienceCheck?.Invoke(connection, meant) == false)
         {
-            // The answer was made for another server. The key does not count, and the player goes on without one: an
+            // The answer was made for another server, so the key does not count. The player goes on without one: an
             // honest player behind an unusual network must not be shut out.
             key = null;
         }
@@ -856,9 +854,9 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         if (Game is not null)
         {
             // ULevel::SpawnPlayActor for a remote player: Login, the connection's player and roles, the connection's
-            // actor, then PostLogin. The joined connection owns the controller before PostLogin, so the login's calls
-            // to the player's machine (ClientSetHUD, ClientSetRotation) are sent to it instead of running on the
-            // server (the client never got its SHud: no alarms, HUD messages or objective countdowns).
+            // actor, then PostLogin. The connection must own the controller before PostLogin, or the login's calls to
+            // the player's machine (ClientSetHUD, ClientSetRotation) run on the server and the client never gets its
+            // SHud.
             string error = string.Empty;
             PlayerController? pc = Game.Login(string.Empty, NativeUrl.Rebuild("?Name=" + slot.Name + slot.LoginOptions), ref error);
             if (pc is null)
@@ -896,8 +894,8 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         Driver.ResetConnectionPing(connection);
         if (Recorder is { IsFinished: false }) connection.ControlChannel?.Send(ControlMessage.TextLine(DemoViewRequest));
         PlayerJoined?.Invoke(slot);
-        // Offline sessions can own login in PlayerJoined. Keep their controller registered for
-        // player identity, scoreboard ownership and disconnect cleanup, just like the rules login above.
+        // Offline sessions can own login in PlayerJoined. Keep their controller registered for player identity,
+        // scoreboard ownership and disconnect cleanup.
         slot.Controller ??= connection.Actor as PlayerController;
         OfferTeamPings(connection);
     }

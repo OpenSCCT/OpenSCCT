@@ -164,8 +164,8 @@ public abstract partial class Actor
     public bool Destroy() => XLevel is not null && XLevel.Destroy(this);
 
     /// <summary>
-    /// Spawns an actor next to this one (UnrealScript Spawn). Location and rotation default to this actor's,
-    /// the instigator is this actor's instigator, and the tag is applied after the spawn events, as in UE2.
+    /// UnrealScript Spawn. Location and rotation default to this actor's. The instigator is this actor's instigator.
+    /// The tag is applied after the spawn events, as in UE2.
     /// </summary>
     [UcNative("AActor::execSpawn")]
     public T? Spawn<T>(Actor? SpawnOwner = null, Name SpawnTag = default, FVector? SpawnLocation = null,
@@ -207,8 +207,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Changes the base. Refuses loops. The old base gets Detach and the new one Attach (unless world geometry);
-    /// this actor gets BaseChange when <paramref name="bNotifyActor"/> is set.
+    /// Changes the base and refuses loops. The old base gets Detach and the new one Attach, unless it is world
+    /// geometry. This actor gets BaseChange when <paramref name="bNotifyActor"/> is set.
     /// </summary>
     [UcNative("AActor::SetBase")]
     public void SetBase(Actor? NewBase, bool bNotifyActor = true)
@@ -302,11 +302,10 @@ public abstract partial class Actor
     // ---- per-tick update -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// Native per-tick update (UE2 AActor::Tick after the owner-first check): Tick event, state code, timer,
-    /// LifeSpan, then physics. The role gates of spec/native/net-replication.md rule 26 decide what runs: a dumb
-    /// proxy or ROLE_None actor gets no script, timers or state code, only falling or rotating physics; an
-    /// autonomous proxy skips physics (its moves run it); on the server, a remote player's autonomous actor runs no
-    /// physics of its own and only catches up when its moves stall (<see cref="CatchUpRemoteAutonomous"/>).
+    /// Native per-tick update (UE2 AActor::Tick after the owner-first check): Tick event, state code, timer, LifeSpan,
+    /// then physics. The roles decide what runs (spec/native/net-replication.md rule 26). Dumb proxies and ROLE_None
+    /// run no script, only falling or rotating physics. Autonomous actors get their physics from their moves, not from
+    /// here.
     /// </summary>
     [UcNative("AActor::Tick", Editor = 0x11183b50)]
     [PortOf("eng:AActor::Tick", Spec = "spec/native/net-replication.md#receive-and-apply-client")]
@@ -386,10 +385,11 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// The server side of a remote player's autonomous actor (rule 26): its moves run its physics, so the tick
-    /// does not; when no move arrived for more than half of <c>MaxResponseTime</c> (0.35 s) the physics catches up
-    /// for the elapsed time (only while the actor moves), and the controller's server time stamp becomes now.
-    /// <para>Pawn classes with their own native tick replace it (ASBasePawn::Tick, spec/native/net-moves.md rule 18).</para>
+    /// The server side of a remote player's autonomous actor (rule 26). Its moves run its physics. When none arrived
+    /// for more than half of <c>MaxResponseTime</c> (0.35 s), the physics of a moving actor catches up here and the
+    /// controller's server time stamp becomes now.
+    /// <para>Pawn classes with their own native tick replace it (ASBasePawn::Tick, spec/native/net-moves.md rule
+    /// 18).</para>
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-replication.md rule 26: 0.5 x MaxResponseTime stall, velocity not zero")]
     protected internal virtual void CatchUpRemoteAutonomous(PlayerController pc)
@@ -432,8 +432,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Clears references to destroyed actors, which UE2 does for every actor after a destroy
-    /// (ULevel::CleanupDestroyed). Subclasses clear their own actor references and call base.
+    /// Clears references to destroyed actors, as UE2 does after every destroy (ULevel::CleanupDestroyed). Subclasses
+    /// clear their own and call base.
     /// </summary>
     protected internal virtual void CleanupDestroyedReferences()
     {

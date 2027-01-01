@@ -3,8 +3,8 @@ using Godot;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Counts the input events that reach the scene's input pass, so <see cref="KeyPilot"/> can tell whether the events it
-/// parses are dispatched (they are not without a display server). It never handles an event.
+/// Counts input events that reach the scene, so <see cref="KeyPilot"/> can tell whether parsed events are dispatched.
+/// Without a display server they are not.
 /// </summary>
 public partial class KeyPilotProbe : Node
 {

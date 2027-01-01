@@ -48,7 +48,6 @@ public sealed class FxSubEmitter
     }
 }
 
-/// <summary>An Emitter actor of render/fx.json.</summary>
 public sealed class FxEmitter
 {
     internal FxEmitter(string id, FVector location, FRotator rotation, string tag, JsonElement props, List<FxSubEmitter> emitters)
@@ -79,9 +78,8 @@ public sealed class FxEmitter
 }
 
 /// <summary>
-/// An ERainVolume of render/fx.json rain[] (UE units): its location (the floor of the box), DrawScale x DrawScale3D, and
-/// the volume's m_RainSize, m_RainFalloff, m_RainFadeScale, m_DistanceToCamera, m_maxDistFromCamera, m_RainThickness,
-/// m_RainMatScale, with the rain material's texture, blend and panner.
+/// An ERainVolume of render/fx.json rain[], in UE units. Location is the floor of the box. Scale is DrawScale x
+/// DrawScale3D.
 /// </summary>
 public sealed record RainEntry(
     string Name,
@@ -111,8 +109,7 @@ public sealed class FxDoc
     public List<RainEntry> Rain { get; } = [];
 
     /// <summary>
-    /// The sub-emitters gameplay objects carry for their damage effects (SpawnableObjects[].SpawnParticle), by object
-    /// path; empty for content converted before they were exported.
+    /// Damage effect sub-emitters (SpawnableObjects[].SpawnParticle) by object path. Empty in older content.
     /// </summary>
     public Dictionary<string, FxSubEmitter> SpawnParticles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -258,7 +255,7 @@ public sealed class SharedClasses
         return new SharedClasses(File.Exists(path) ? JsonDocument.Parse(File.ReadAllBytes(path)) : null);
     });
 
-    /// <summary>The effective defaults of a class (Package.Class), or null.</summary>
+    /// <summary>A class's defaults by Package.Class, or null.</summary>
     public JsonElement? DefaultsOf(string cls) =>
         _doc is not null && _doc.RootElement.TryGetProperty("classes", out JsonElement c) && c.TryGetProperty(cls, out JsonElement entry)
             && entry.TryGetProperty("defaults", out JsonElement d)

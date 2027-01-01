@@ -6,9 +6,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The player's online settings, kept in <c>user://online.cfg</c>: the master (our own; never another game's), its
-/// invite key, the manual server list (rl:net.serverlist), how to connect, the hosting choices (port, listing, UPnP,
-/// password) and this install's id (bans and returning to a session).
+/// The player's online settings, kept in <c>user://online.cfg</c>: the master, the server list (rl:net.serverlist),
+/// hosting choices and this install's id.
 /// </summary>
 public sealed class OnlineSettings
 {
@@ -17,30 +16,18 @@ public sealed class OnlineSettings
     /// <summary>Our master on AWS (docs/ONLINE.md, "Deploying on a VPS"), used until the player sets another.</summary>
     public const string DefaultMasterUrl = "https://master.lumbridge.co.uk";
 
-    /// <summary>
-    /// The default master's invite key. It ships in every build, so it keeps the list away from strangers, not from
-    /// anyone who has a build.
-    /// </summary>
+    /// <summary>The default master's invite key. It ships in every build, so it is not a secret.</summary>
     public const string DefaultInviteKey = "b7cee2a094feca62d43bdac7f80be755a98c62a85c5977a0";
 
-    /// <summary>
-    /// Raised when the default master changes: a saved file below it with no master set picks up the default once.
-    /// A player who clears the master afterwards keeps it cleared.
-    /// </summary>
+    /// <summary>Raise when the default master changes, so older files without a master take it once.</summary>
     private const int MasterDefaultsVersion = 1;
 
-    /// <summary>
-    /// Match rules saved below it may have Clone and Mine Hack off without the host's doing, so they are allowed once.
-    /// A host who turns them off afterwards keeps them off.
-    /// </summary>
+    /// <summary>Rules saved below this version get Clone and Mine Hack allowed once.</summary>
     private const int GadgetDefaultsVersion = 1;
 
     private static OnlineSettings? _current;
 
-    /// <summary>
-    /// The master's address (empty: no internet list, LAN and direct addresses only). <see cref="Load"/> starts from
-    /// <see cref="DefaultMasterUrl"/>; smoke runs keep it empty so they never reach the real master.
-    /// </summary>
+    /// <summary>The master's address. Empty means LAN and direct only, which smoke runs keep.</summary>
     public string MasterUrl { get; set; } = string.Empty;
 
     public string InviteKey { get; set; } = string.Empty;
@@ -76,16 +63,10 @@ public sealed class OnlineSettings
     /// <summary>The host's rules of the modes <see cref="HostSetup"/> is not in (<c>KeptRules</c> text).</summary>
     public string HostKeptRules { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The LAN discovery port a host answers on and the browser searches (28889). <c>SVM_LAN_PORT</c> moves it, so a test
-    /// on this machine never meets a game someone else hosts.
-    /// </summary>
+    /// <summary>The LAN discovery port. <c>SVM_LAN_PORT</c> moves it, so tests meet no real games.</summary>
     public int LanPort { get; set; } = EnvPort("SVM_LAN_PORT", BuildInfo.DefaultLanPort);
 
-    /// <summary>
-    /// Smoke runs: the defaults, whatever the player saved, and <see cref="Save"/> writes nothing
-    /// (<see cref="OpenScctGame.Options.SettingsStore.Isolated"/>).
-    /// </summary>
+    /// <summary>Smoke runs use the defaults, and <see cref="Save"/> writes nothing.</summary>
     public static bool Isolated => OpenScctGame.Options.SettingsStore.Isolated;
 
     private static int EnvPort(string name, int fallback) =>
@@ -118,8 +99,7 @@ public sealed class OnlineSettings
     public string InstallId { get; set; } = string.Empty;
 
     /// <summary>
-    /// The install's player key (rl:ac.bans), made on first start and kept in <c>[player] key</c> (the private key):
-    /// it answers each server's join challenge, and servers ban by its public key.
+    /// The install's private key (rl:ac.bans). It answers join challenges. Servers ban by its public key.
     /// </summary>
     public OpenScct.Server.Online.PlayerKey Key { get; set; } = OpenScct.Server.Online.PlayerKey.Create();
 

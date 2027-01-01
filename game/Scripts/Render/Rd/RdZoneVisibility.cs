@@ -7,10 +7,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// The zones a camera can see through the map's portals (the world model's zone portals, LightingDoc.FogPortals):
-/// from the camera's zone, a neighbour is reached when the portal between them shows inside the part of the screen
-/// the walk has left, as the original's renderer walks its zones. Conservative: a portal that crosses the near plane
-/// keeps the whole of that part, and a camera whose zone is not known sees everything.
+/// The zones a camera can see through the map's portals (LightingDoc.FogPortals). As in the original, a neighbour is
+/// reached when the portal to it shows in the part of the screen still open. When unsure it sees more: a portal across
+/// the near plane keeps the whole part, and an unknown camera zone sees everything.
 /// </summary>
 internal sealed class RdZoneVisibility
 {
@@ -52,10 +51,9 @@ internal sealed class RdZoneVisibility
     public bool HasPortals => _portals.Length > 0;
 
     /// <summary>
-    /// Walks the portals from the camera's zone and from the zones just around the camera (<paramref name="near"/>:
-    /// a camera pressed against a wall can stand a hand's width inside the next room's zone). False when nothing can
-    /// be culled: no portals, or a camera zone that is not one of the map's numbered zones (zone 0 is the space
-    /// outside every zone).
+    /// Walks the portals from the camera's zone and from those in <paramref name="near"/>, because a camera pressed
+    /// against a wall can stand just inside the next room's zone. False when nothing can be culled: no portals, or the
+    /// camera is in no numbered zone (0 is outside them all).
     /// </summary>
     public bool Walk(int zone, ReadOnlySpan<int> near, in Projection clip)
     {
@@ -102,8 +100,8 @@ internal sealed class RdZoneVisibility
     }
 
     /// <summary>
-    /// Where the portal shows inside <paramref name="rect"/> (normalised device coordinates). A portal with a vertex
-    /// at or behind the eye's plane keeps all of the rectangle when any of it lies in front.
+    /// The part of <paramref name="rect"/> (normalised device coordinates) the portal shows in. All of it when a vertex
+    /// is at or behind the eye's plane and another lies in front.
     /// </summary>
     private static bool Shows(Vector3[] vertices, in Projection clip, Rect2 rect, out Rect2 through)
     {

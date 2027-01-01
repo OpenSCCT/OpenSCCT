@@ -8,15 +8,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The burning flares' light with cube shadows (an OpenSCCT addition, docs/RENDERING.md#flare-lights). The original
-/// lights a flare as an unshadowed point light kept to its own zone (bAffectOwnZoneOnly), so it stops in a hard line at
-/// a zone portal and shines through walls inside its zone. Here a flare lights every surface its radius reaches that
-/// it can see: six cameras around each of the nearest flares render the world's depth (one cube face each, pawns
-/// included) into a shared atlas, a few faces a frame, and the world template tests each pixel against the face it
-/// falls in.
-/// The light's colour, radius and falloff stay those of the flare's dynamic light (the world's dynamic lights on BSP
-/// and static meshes, the actor model on actors), so only what the flare can see changes. The light source wavers a
-/// little with the flame, so the shadows move as a flare's do.
+/// Cube shadows for burning flares, an OpenSCCT addition (docs/RENDERING.md#flare-lights). The original's flare has no
+/// shadows and stops at its zone's portals. Here it lights every surface in reach that it can see. Six depth cameras
+/// per flare fill a shared atlas, a few faces a frame.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: flares light across zones (Ryan, AquaD Entrance / Blue Room) and are shadowed by the world; not in the original")]
 public sealed partial class FlareLights : Node3D
@@ -25,10 +19,10 @@ public sealed partial class FlareLights : Node3D
     public const string ParamCount = "svm_flare_count";
     public const string ParamDepth = "svm_flare_depth";
 
-    /// <summary>Flares lit at once (the nearest to the camera); more are left dark.</summary>
+    /// <summary>The most flares lit at once, nearest first.</summary>
     public const int MaxFlares = 8;
 
-    /// <summary>Flares with a cube shadow (the nearest that are lit); the others light unshadowed.</summary>
+    /// <summary>The most flares with a cube shadow, nearest first.</summary>
     public const int MaxShadowed = 4;
 
     /// <summary>Texels per flare row of the row texture (svm_world.gdshaderinc, svm_flare_light).</summary>
@@ -37,7 +31,7 @@ public sealed partial class FlareLights : Node3D
     /// <summary>Near plane of the shadow cameras (uu).</summary>
     private const float NearUnits = 2f;
 
-    /// <summary>Far plane of the shadow cameras (uu): past the flare's reach, 25 x (LightRadius 25 + 1) = 650 uu.</summary>
+    /// <summary>Far plane of the shadow cameras (uu). A flare reaches 25 x (25 + 1) = 650 uu.</summary>
     private const float FarUnits = 1000f;
 
     /// <summary>Depth bias (uu) and bias per uu of depth.</summary>
@@ -53,10 +47,7 @@ public sealed partial class FlareLights : Node3D
     /// <summary>How far the light source wavers with the flame (uu, each axis).</summary>
     private const float WaverUnits = 1.5f;
 
-    /// <summary>
-    /// Cube faces rendered per frame for a flare at rest: each face is refreshed every third frame, a third of the cost
-    /// of all six. The depth lags the waver by up to two frames, well inside the bias.
-    /// </summary>
+    /// <summary>Cube faces rendered per frame for a flare at rest. Depth lags by at most two frames.</summary>
     private const int FacesPerFrame = 2;
 
     /// <summary>A flare moving more than this per frame (uu: thrown, still flying) renders all six faces each frame.</summary>
@@ -92,7 +83,6 @@ public sealed partial class FlareLights : Node3D
 
     private readonly record struct Flare(object Key, LightEntry Light, float Distance2);
 
-    /// <summary>Flares lit last frame, and how many of them had a shadow.</summary>
     public int Lit { get; private set; }
 
     public int Shadowed { get; private set; }
@@ -114,10 +104,7 @@ public sealed partial class FlareLights : Node3D
         s_globalsAdded = true;
     }
 
-    /// <summary>
-    /// A flare burning this frame: <paramref name="key"/> keeps its shadow from frame to frame (the flare actor),
-    /// <paramref name="light"/> its light as a world light (location, colour, brightness, radius, effect).
-    /// </summary>
+    /// <summary>Adds a flare burning this frame. <paramref name="key"/> is its actor.</summary>
     public void Add(object key, LightEntry light, FVector camera)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -125,7 +112,7 @@ public sealed partial class FlareLights : Node3D
         _frame.Add(new Flare(key, light, (light.Location - camera).SizeSquared()));
     }
 
-    /// <summary>Writes this frame's flares to the template, places their shadow cameras, and starts a new frame.</summary>
+    /// <summary>Writes this frame's flares to the template, places their cameras and starts a new frame.</summary>
     public void Flush(float time)
     {
         EnsureGlobals();
@@ -211,11 +198,7 @@ public sealed partial class FlareLights : Node3D
         return null;
     }
 
-    /// <summary>
-    /// Keeps the cubes of flares still among the nearest <paramref name="lit"/>, frees the others, and gives free cubes
-    /// to the nearest flares without one. A flare keeps its cube while it stays lit, so shadows do not hop between
-    /// flares as the camera moves.
-    /// </summary>
+    /// <summary>Gives cubes to the nearest flares. A lit flare keeps its cube, so shadows do not hop.</summary>
     private void AssignCubes(int lit)
     {
         foreach (Cube? c in _cubes)
@@ -264,8 +247,7 @@ public sealed partial class FlareLights : Node3D
     {
         if (_faceSize == 0)
         {
-            // A quarter of the spot shadow map: a flare's reach is short and its shadows are soft (about 5 uu a texel at
-            // the end of its reach at 256).
+            // A quarter of the spot shadow map is enough for a flare's short reach (about 5 uu a texel at 256).
             _faceSize = Math.Clamp(SpotShadowLight.MapSize / 4, 128, 256);
         }
 
@@ -394,7 +376,7 @@ public sealed partial class FlareLights : Node3D
         /// <summary>Every face has rendered for the cube's own flare (a frame ago or more): the flare may light with it.</summary>
         public bool Lights => _readyFrames >= 1 && Array.TrueForAll(_captures, c => c.Ready);
 
-        /// <summary>The faces see a little past 90 degrees, so a lookup at a face's edge stays inside its tile.</summary>
+        /// <summary>The faces see a little past 90 degrees, so a lookup at an edge stays inside its tile.</summary>
         public static float Widen(int size) => 1f + (4f / Math.Max(1, size));
 
         public void Take(object key)
@@ -415,9 +397,8 @@ public sealed partial class FlareLights : Node3D
         }
 
         /// <summary>
-        /// Renders this frame's faces from <paramref name="at"/> (Godot space, the wavering source): all six while the
-        /// cube is new or the flare (<paramref name="flare"/>, without the waver) is moving, else the next
-        /// <see cref="FacesPerFrame"/> in turn.
+        /// Renders this frame's faces from <paramref name="at"/> (the place with the waver): all six while the cube is
+        /// new or the flare moves, else the next <see cref="FacesPerFrame"/>.
         /// </summary>
         public void Render(Vector3 flare, Vector3 at)
         {

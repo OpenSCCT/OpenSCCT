@@ -19,7 +19,6 @@ public static class PlayUpdateFlow
 {
     /// <summary>
     /// Returns true to launch the installed game. An accepted update returns to the launcher when it finishes.
-    /// The check only reads release information; downloads start only after the player chooses Update.
     /// </summary>
     public static async Task<bool> RunAsync(
         Func<CancellationToken, Task<UpdateCheck>> check,

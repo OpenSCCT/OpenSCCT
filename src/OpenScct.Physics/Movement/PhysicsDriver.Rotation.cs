@@ -7,10 +7,8 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// The rotation step of AActor::performPhysics for a non-pawn actor: unless it is interpolating, an actor with a
-    /// RotationRate (any axis, low 16 bits) turns by <see cref="physicsRotation"/>. This is what spins a PHYS_Rotating
-    /// actor (a map mover with bFixedRotationDir, such as a carousel), turns a lid with bRotateToDesired, and spins
-    /// falling debris.
+    /// The rotation step of AActor::performPhysics for a non-pawn that is not interpolating and has a RotationRate. It
+    /// spins map movers (bFixedRotationDir), turns lids (bRotateToDesired) and spins falling debris.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10a2b130: physicsRotation when bInterpolating (0x2f0 bit 0x20000000) is clear and RotationRate.Pitch, Yaw or Roll & 0xffff is not 0")]
     [Provenance(ProvenanceKind.Estimated, "The original skips a PHYS_Rotating actor not rendered in the last second (Level.TimeSeconds - LastRenderTime > 1); the sim has no render time, so it always turns (a dedicated server's copy then turns too)")]
@@ -29,10 +27,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// AActor::physicsRotation: with bRotateToDesired or bFixedRotationDir (and with bRotateToDesired only while
-    /// Rotation is not DesiredRotation), each axis turns by the truncated RotationRate x dt through
-    /// <see cref="fixedTurn"/> (yaw, then pitch, then roll); a changed rotation is applied by a zero-delta MoveActor,
-    /// which an encroached pose can refuse.
+    /// AActor::physicsRotation: turns each axis by the truncated RotationRate x dt (yaw, pitch, roll) through
+    /// <see cref="fixedTurn"/>, then applies it with a zero-delta MoveActor, which an encroached pose can refuse.
     /// </summary>
     [UcNative("AActor::physicsRotation", Exe = 0x10a2bb20, Editor = 0x1117c140)]
     [PortOf("eng:AActor::physicsRotation", Spec = "spec/native/natives2-movement.md#2-aactorphysicsrotationdeltatime")]
@@ -80,9 +76,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// AActor::fixedTurn: one axis (0..65535) turned by <paramref name="rate"/>. bFixedRotationDir alone spins by the
-    /// rate; with bRotateToDesired too it turns the rate's way, stopping at <paramref name="desired"/>; bRotateToDesired
-    /// alone turns the short way by at most |rate|; otherwise the axis stays.
+    /// AActor::fixedTurn for one axis (0..65535). bFixedRotationDir spins by <paramref name="rate"/>. With
+    /// bRotateToDesired too it stops at <paramref name="desired"/>. bRotateToDesired alone turns the short way by at
+    /// most |rate|.
     /// </summary>
     [UcNative("AActor::fixedTurn", Exe = 0x10a2b210)]
     [Provenance(ProvenanceKind.Decoded, "game 0x10a2b210 (current, desired and rate in registers, the actor's 0x2f0 bits 0x08000000 bFixedRotationDir and 0x10000000 bRotateToDesired)")]

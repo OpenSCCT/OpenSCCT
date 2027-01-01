@@ -7,9 +7,8 @@ using System.Threading;
 namespace OpenScct.Launcher.Update;
 
 /// <summary>
-/// Applies an OSCTDIF1 binary patch, made by OpenSCCT-Unreal's Tools/ReleaseDelta (the format's reference; this is a
-/// port of its <c>Delta.Apply</c>). The format is bsdiff's: a list of controls (add, copy, seek), the bytes to add to
-/// the old file's bytes, and the bytes that are new, in three zlib streams. Everything is little-endian.
+/// Applies an OSCTDIF1 binary patch. A port of <c>Delta.Apply</c> in OpenSCCT-Unreal's Tools/ReleaseDelta, which
+/// defines the format. It works like bsdiff: controls, bytes to add to the old file's bytes, new bytes. Little-endian.
 /// <code>
 ///   "OSCTDIF1"            8 bytes
 ///   old size, new size    int64 each
@@ -18,10 +17,9 @@ namespace OpenScct.Launcher.Update;
 ///   control, diff, extra  int64 each: the length of each zlib stream
 ///   the three zlib streams, in that order
 /// </code>
-/// A control is three int64: add (bytes read from the diff stream, each added to the old file's byte at the old
-/// position, both positions then advance), copy (bytes read from the extra stream, the new position advances) and
-/// seek (moves the old position, may be negative). Old bytes outside the old file count as zero. The controls run
-/// until the new file is complete.
+/// A control is three int64. Add: read that many diff bytes, each added to the old file's byte, and advance both
+/// positions. Copy: read that many extra bytes and advance the new position. Seek: move the old position, which may be
+/// negative. Old bytes outside the old file count as zero. The controls run until the new file is complete.
 /// </summary>
 public static class BinaryPatch
 {
@@ -72,10 +70,9 @@ public static class BinaryPatch
     }
 
     /// <summary>
-    /// Writes the file <paramref name="patchPath"/> makes from <paramref name="oldPath"/> to <paramref name="newPath"/>.
-    /// Checks the old file's size and SHA-256 first and the new file's at the end; on any failure throws
-    /// <see cref="InvalidDataException"/> (or an <see cref="IOException"/>) and leaves no new or partial file. Every
-    /// handle is closed before the finished file is moved into place, so <paramref name="newPath"/> may be the old file.
+    /// Patches <paramref name="oldPath"/> into <paramref name="newPath"/>, which may be the same file. Checks size and
+    /// SHA-256 before and after. On failure it throws <see cref="InvalidDataException"/> or <see cref="IOException"/>
+    /// and leaves no new or partial file.
     /// </summary>
     public static void Apply(string oldPath, string patchPath, string newPath, CancellationToken cancel = default)
     {

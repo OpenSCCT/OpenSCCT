@@ -6,25 +6,22 @@ namespace OpenScct.Game.AI;
 
 public abstract partial class AiBrain
 {
-    /// <summary>How often the way ahead is looked at for danger learned since it was planned, and how long a new route is kept (s).</summary>
+    /// <summary>How often the route is checked for new danger, and how long a new route is kept (s).</summary>
     private const float DangerLookSeconds = 0.5f, RerouteRestSeconds = 3f;
 
-    /// <summary>The way ahead must have become this much worse to be planned again (uu of a run).</summary>
+    /// <summary>How much worse the route must have become before it is planned again (uu of running).</summary>
     private const float RerouteAt = 500f;
 
-    /// <summary>The danger must last this long: a gadget or a fight answers what is met face to face (s).</summary>
+    /// <summary>The danger must last this long (s). Shorter ones are left to gadgets and fighting.</summary>
     private const float DangerLastsSeconds = 1.5f;
 
     private float _nextDangerLook;
     private float _dangerSince = -1f;
 
-    /// <summary>Routes changed on the way because of danger learned (diagnostics).</summary>
+    /// <summary>Routes changed because of new danger (diagnostics).</summary>
     public int Reroutes { get; private set; }
 
-    /// <summary>
-    /// A walker who learns of an enemy, a camera or a running fan on his way, or finds that a door has shut, looks for
-    /// another way without stopping. He goes on as before when there is none that is better.
-    /// </summary>
+    /// <summary>Looks for a better route while walking when danger or a shut door turns up on this one.</summary>
     private void RouteRoundNewDanger(float now, Func<int, float>? penalty)
     {
         if (_nextDangerLook > now + RerouteRestSeconds) _nextDangerLook = 0f;
@@ -54,12 +51,12 @@ public abstract partial class AiBrain
         Bot.Events.Add(now, "danger on the way: another route is looked for");
     }
 
-    /// <summary>A door that does not open for him stands open near by: the route is searched again with it.</summary>
+    /// <summary>Plans again when a door the bot cannot open stands open nearby.</summary>
     private bool TakeNewWay(float now, Func<int, float>? penalty)
     {
         if (!Follower.CanKeepPath(Follower.Goal))
         {
-            // No whole way was known: the walk so far led to a place near the goal. Nothing is lost by a new plan.
+            // A partial route only leads near the goal, so nothing is lost by a new plan.
             if (!Follower.Partial || Follower.WantsPlan) return false;
             Follower.NewWay = false;
             Follower.Replan(Pawn);
@@ -80,7 +77,7 @@ public abstract partial class AiBrain
         return true;
     }
 
-    /// <summary>What the brain knows against a node beyond the caller's own reasons.</summary>
+    /// <summary>Adds what the brain knows against a node to the caller's own penalty.</summary>
     private Func<int, float>? RoutePenalty(Func<int, float>? penalty)
     {
         if (this is not SpyAi spy) return penalty;

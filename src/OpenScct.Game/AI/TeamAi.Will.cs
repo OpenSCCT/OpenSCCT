@@ -5,29 +5,27 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// Whether, how far and how soon a bot helps a mate (docs/AI.md, "Helping team mates"). Teamwork here is the
-// difficulty's knob times the personality's (AiController.Teamwork): about 0.1 for an Easy bot, 1 for an Expert one,
-// a third more for the Support style.
+// Whether, how far and how soon a bot helps (docs/AI.md, "Helping team mates"). Teamwork here includes the personality.
 public sealed partial class TeamAi
 {
     private TeamGoal _needGoal;
     private SBasePawn? _needFor;
     private float _needSince;
 
-    /// <summary>How far he goes for a mate (uu).</summary>
+    /// <summary>How far the bot goes for a teammate (uu).</summary>
     private float HelpRange => TeamAiK.HelpRange * (0.4f + 0.6f * SvmMath.Min(1.25f, _bot.Teamwork));
 
-    /// <summary>The share of his health under which a mate is worth a walk.</summary>
+    /// <summary>Share of a teammate's health below which the bot walks over to heal.</summary>
     private float HealBelow => 0.5f + 0.35f * SvmMath.Min(1f, _bot.Teamwork);
 
-    /// <summary>A need stands this long before he leaves what he does for it (s).</summary>
+    /// <summary>How long a need must exist before the bot leaves its own work for it (s).</summary>
     private float HelpDelay => TeamAiK.HelpDelaySeconds * SvmMath.Max(0f, 1f - _bot.Teamwork);
 
-    /// <summary>What a help of <paramref name="score"/> is worth to him, on the scale of <see cref="Work"/>.</summary>
+    /// <summary>What a help is worth to the bot, on the scale of <see cref="Work"/>.</summary>
     private float Will(float score, float distance) =>
         score * (0.35f + 0.65f * _bot.Teamwork) * (1f - (0.25f * SvmMath.Min(1f, distance / TeamAiK.HelpRange)));
 
-    /// <summary>What his own business is worth now: a help must be worth more to him.</summary>
+    /// <summary>What the bot's own work is worth now. A help must be worth more.</summary>
     private float Work(SBasePawn pawn) => _bot.Brain switch
     {
         MercAi { Goal: MercAi.GEngage or MercAi.GFinish or MercAi.GFrag or MercAi.GDefuse or MercAi.GRespond } => 1f,
@@ -40,17 +38,14 @@ public sealed partial class TeamAi
         _ => 0.15f,
     };
 
-    /// <summary>
-    /// The round needs him where no mate's wound can wait for: a terminal under attack or a planted charge that is his to
-    /// see to, a hack he has begun, a spy in his hands. A mate lying beside him is picked up all the same by a merc, unless it is a charge.
-    /// </summary>
+    /// <summary>True for work that no wound can wait for: an alarm, a charge, a hack or an attack.</summary>
     private bool WorkFirst(SBasePawn pawn, float now)
     {
         if (pawn is SPAWNDEFENSE) return _bot.World.NeededForAlarm(_bot, now) || _bot.World.NeededForBomb(_bot);
         return _bot.Brain is SpyAi { AtTerminal: true } or SpyAi { InMelee: true } or SpyAi { Goal: SpyAi.GShock };
     }
 
-    /// <summary>True once the need he would act on has stood for <see cref="HelpDelay"/>.</summary>
+    /// <summary>True when the need the bot would act on has existed for <see cref="HelpDelay"/>.</summary>
     private bool Noticed(TeamGoal goal, SBasePawn? mate, float now)
     {
         if (goal != _needGoal || !ReferenceEquals(mate, _needFor))
@@ -60,11 +55,11 @@ public sealed partial class TeamAi
             _needSince = now;
         }
 
-        // Someone who waits for him (a boost, a hoist) has asked already.
+        // Somebody who waits for the bot (a boost, a hoist) has already asked.
         return goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost || mate is not null && CalledFor(mate, now) || now - _needSince >= HelpDelay;
     }
 
-    /// <summary>Drops the goal under way without counting it as given up.</summary>
+    /// <summary>Drops the current goal without counting it as given up.</summary>
     private void CallOff()
     {
         Goal = TeamGoal.None;
@@ -80,7 +75,7 @@ public sealed partial class TeamAi
     private float _plannedAt = -10f;
     private int _planWaits;
 
-    /// <summary>The follower of the team goals' walks, with its own handling of closed doors.</summary>
+    /// <summary>The follower for team goals, with its own door handling.</summary>
     private NavFollower Follow(NavFollower route, bool spy)
     {
         _doors = new DoorAi(_bot, route, spy);
@@ -90,10 +85,7 @@ public sealed partial class TeamAi
     private float _pressedOnSince = -1f;
     private float _stepBackUntil = -100f;
 
-    /// <summary>
-    /// The mate himself stands in the way round him, in a corner or a doorway: a few steps back give him the room to turn
-    /// to the bot, and both see each other's face. True while it backs off.
-    /// </summary>
+    /// <summary>Backs off when the teammate's body blocks the way around. True while it does.</summary>
     private bool StepBackFrom(SBasePawn pawn, SBasePawn mate, float d, float now, ref AiPlan plan)
     {
         if (now >= _stepBackUntil)
@@ -125,7 +117,7 @@ public sealed partial class TeamAi
     private float _heldUpSince = -1f;
     private float _noRoomUntil = -100f;
 
-    /// <summary>Backing off gets him nowhere (a wall behind him): for a while he turns another way.</summary>
+    /// <summary>True when a wall stops the backing off. The bot then turns another way for a while.</summary>
     private bool NoRoomBehind(SBasePawn pawn, float now)
     {
         if (pawn.Velocity.SizeSquared() > 20f * 20f || _heldUpSince < 0f || now - _heldUpSince > 1f)
@@ -140,7 +132,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>What a spy's own walks keep away from: believed mercs, flares, sensors and mines.</summary>
+    /// <summary>Extra way cost for a spy's walks: believed mercs, flares, sensors and mines.</summary>
     private Func<int, float>? Danger()
     {
         if (_bot.Brain is not SpyAi spy) return null;
@@ -149,7 +141,7 @@ public sealed partial class TeamAi
         return n => (mercs?.Invoke(n) ?? 0f) + spy.Security.Penalty(_bot, graph.Node(n).Floor);
     }
 
-    /// <summary>A spy goes low where it is dark and a merc is believed about, as on his own errands.</summary>
+    /// <summary>True when a spy should crouch: in the dark with a merc believed near.</summary>
     private bool Sneaks(SBasePawn pawn, float now)
     {
         if (pawn is not SPawnAttaque || now - _bot.HurtAt < 2f || _bot.World.LightAround(NavFollower.Feet(pawn)) >= EvasionK.LitLevel) return false;

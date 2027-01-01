@@ -6,17 +6,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Objectives;
 
 /// <summary>
-/// Calls from the objective port into the game rules (<c>SGameInfo.AddPoint</c> and
-/// <c>SGameInfo.NotifyObjectiveTaken</c>, spec/game). Install another implementation with
-/// <see cref="Level.SetService{T}"/> to observe or replace them; <see cref="ObjectiveHostLocal"/> calls the level's
-/// SGameInfo.
+/// Calls from the objectives into the game rules (spec/game). <see cref="ObjectiveHostLocal"/> is the default.
 /// </summary>
 public interface IObjectiveHost
 {
     /// <summary><c>SGameInfo.AddPoint(0, Scorer, ActionIndex)</c>.</summary>
     void AddPoint(Controller? Scorer, int ActionIndex);
 
-    /// <summary><c>SGameInfo.NotifyObjectiveTaken(Objective)</c>: jingle, score broadcast time and the end check.</summary>
+    /// <summary>SGameInfo.NotifyObjectiveTaken: jingle, score broadcast time and the end check.</summary>
     void NotifyObjectiveTaken(SObjective Objective);
 }
 

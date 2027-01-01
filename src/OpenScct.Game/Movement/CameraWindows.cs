@@ -4,13 +4,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Movement;
 
-/// <summary>The yaw and pitch window of a camera mode (SPlayerCam GetMinYaw, GetMaxYaw, GetMinPitch, GetMaxPitch).</summary>
+/// <summary>The yaw and pitch window of a camera mode (SPlayerCam GetMinYaw to GetMaxPitch).</summary>
 public readonly record struct CameraWindow(int MinYaw, int MaxYaw, int MinPitch, int MaxPitch);
 
 /// <summary>
-/// The view windows of the 35 camera modes, which the limited-view states (ledge, pipe, zip line, back to wall)
-/// read through the controller's camera. The camera itself is local to each client; the simulation keeps the last
-/// mode the movement asked for and reads its window from this table.
+/// The view windows of the 35 camera modes. The limited-view states (ledge, pipe, zip line, back to wall) read them.
 /// </summary>
 public static class CameraWindows
 {

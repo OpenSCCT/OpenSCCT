@@ -6,11 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Movement;
 
-/// <summary>
-/// The movement part of SPlayerController.EnterStartState (spec/movement/walking.md, transition and resting states):
-/// a spy starts crouched unarmed (SA_WANTS_TO_CROUCH and SA_WALK_CR_0H, both forced, crouched walking camera), a merc
-/// standing with the rifle (SA_WALK_ST_2H forced, first-person camera, weapon loaded 2).
-/// </summary>
+/// <summary>The movement part of SPlayerController.EnterStartState (spec/movement/walking.md).</summary>
 public static class MovementStartState
 {
     [PortOf("uc:SBase.SPlayerController:EnterStartState", Spec = "spec/movement/walking.md#transition-and-resting-states")]
@@ -37,10 +33,7 @@ public static class MovementStartState
     }
 }
 
-/// <summary>
-/// An <see cref="IGameFlowPorts"/> that adds the movement part of the start state (<see cref="MovementStartState"/>)
-/// and passes every call on to another implementation (by default the local stand-in).
-/// </summary>
+/// <summary>An <see cref="IGameFlowPorts"/> that adds <see cref="MovementStartState"/> to another one.</summary>
 public sealed class MovementGameFlowPorts : IGameFlowPorts
 {
     public MovementGameFlowPorts(IGameFlowPorts? inner = null)

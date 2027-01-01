@@ -24,8 +24,8 @@ public enum PlaySide
 public enum PlayRules
 {
     /// <summary>
-    /// A network match made with untouched menu defaults: the map's SMapSettings entry for the mode (SteeE Story:
-    /// 10 min, 4 spy and 3 merc lives, 10 s respawn), launched by the host (spec/game/match-options.md rule 27).
+    /// A network match with the map's SMapSettings entry for the mode (spec/game/match-options.md rule 27). SteeE
+    /// Story: 10 min, 4 spy and 3 merc lives, 10 s respawn.
     /// </summary>
     MapSettings,
 
@@ -39,17 +39,13 @@ public enum PlayHostMode
     /// <summary>The dedicated server code on its own thread (<c>ListenServer</c>), as for online hosting.</summary>
     Thread,
 
-    /// <summary>
-    /// The same server ticked on the caller's thread just before the client each tick: deterministic order, and
-    /// server state can be read between ticks (smoke tests).
-    /// </summary>
+    /// <summary>The server ticks on the caller's thread before the client, so runs are deterministic.</summary>
     Inline,
 }
 
 /// <summary>
-/// A scripted route a server bot walks on <paramref name="Side"/> (<c>--svm-route</c>): its stops in order, floor
-/// points (<c>x,y,z</c>) or placed actors by map id, the player start it starts at (null for any of its side's) and
-/// where its report lines go (<see cref="OpenScct.Game.AI.RouteAi"/>).
+/// A scripted route for a server bot (<c>--svm-route</c>, <see cref="OpenScct.Game.AI.RouteAi"/>). Stops are floor
+/// points (<c>x,y,z</c>) or map ids. <paramref name="From"/> is its player start, null for any of its side's.
 /// </summary>
 public sealed record PlayRoute(IReadOnlyList<string> Stops, PlaySide Side, string? From, Action<string> Report)
 {
@@ -89,8 +85,7 @@ public sealed record PlaySettings
     public string PlayerName { get; init; } = "Player";
 
     /// <summary>
-    /// Replication passes per second of the listen server, 1 to 60 (<c>--svm-netrate=</c>); 0 (the default) takes the
-    /// Enhanced profile's rate, every tick (60).
+    /// Replication passes per second, 1 to 60 (<c>--svm-netrate=</c>). 0 uses the Enhanced profile's 60.
     /// </summary>
     public int NetRate { get; init; }
 
@@ -101,10 +96,7 @@ public sealed record PlaySettings
     /// <summary>Extra SVMap roots searched before the defaults.</summary>
     public string[] MapRoots { get; init; } = [];
 
-    /// <summary>
-    /// Server-side bots that fill the other slots (<c>--bots=3</c>: a 2v2 with the local player), 0 for none
-    /// (docs/AI.md).
-    /// </summary>
+    /// <summary>Server-side bots for the other slots (<c>--bots=3</c> gives a 2v2), 0 for none (docs/AI.md).</summary>
     public int Bots { get; init; }
 
     /// <summary>The host's customized bots, which <see cref="Bots"/> are drawn from side by side.</summary>
@@ -117,44 +109,33 @@ public sealed record PlaySettings
     public string Difficulty { get; init; } = "normal";
 
     /// <summary>
-    /// The player count the map's match-size rules lay the match out for (<c>--players=6</c>,
-    /// spec/additions/match-size-rules.md), 0 for this match's own: the bots and the local player.
+    /// The player count for the map's match-size rules (<c>--players=6</c>, spec/additions/match-size-rules.md). 0
+    /// counts the bots and the local player.
     /// </summary>
     public int MatchPlayers { get; init; }
 
-    /// <summary>
-    /// Terminals block players as the map says (null, the default, or true), or false to let players walk through them
-    /// in a match with bots (a fallback from when the terminal collision kept a walker short of the use spot).
-    /// </summary>
+    /// <summary>False lets players walk through terminals in a match with bots. Null or true follows the map.</summary>
     public bool? TerminalsBlockPlayers { get; init; }
 
-    /// <summary>
-    /// With <see cref="PlayHostMode.Inline"/>: the local player's link to the host goes through a simulated network with
-    /// these conditions (latency, jitter, loss) instead of the loopback, so tests can play through a bad link. Null for
-    /// the loopback.
-    /// </summary>
+    /// <summary>Simulated latency, jitter and loss (<see cref="PlayHostMode.Inline"/> only), or null.</summary>
     public OpenScct.Net.SimLinkProfile? SimLink { get; init; }
 
     /// <summary>
-    /// With <see cref="PlayRules.MapSettings"/>: the original's offline launch rules (a tutorial or a Visit a Map: no
-    /// time limit, unlimited lives, 5 s respawn; <see cref="MatchSetup.WithOfflineRules"/>) instead of the map's entry.
+    /// Uses the offline rules of a tutorial or Visit a Map instead of the map's entry: no time limit, unlimited lives,
+    /// 5 s respawn (<see cref="MatchSetup.WithOfflineRules"/>).
     /// </summary>
     public bool OfflineRules { get; init; }
 
     /// <summary>Visit a Map: unlimited ammunition, gadget charges and gas mask air, with instant gear changes.</summary>
     public bool UnlimitedGear { get; init; }
 
-    /// <summary>
-    /// The interactive offline launch of the test range always provides practice resources and unlimited time/lives.
-    /// Online rounds retain their host's rules; raw simulation fixtures can still request finite resources.
-    /// </summary>
+    /// <summary>An offline test range always gets practice resources, time and lives.</summary>
     public PlaySettings ForLocalLaunch() => string.Equals(Map, "TestRange", StringComparison.OrdinalIgnoreCase)
         ? this with { OfflineRules = true, UnlimitedGear = true }
         : this;
 
     /// <summary>
-    /// Where the local player first spawns instead of a PlayerStart (the map editor's Play From Camera,
-    /// spec/additions/test-start.md), or null. Later spawns use the map's starts.
+    /// Where the local player first spawns (spec/additions/test-start.md), or null for a PlayerStart.
     /// </summary>
     public (FVector Location, FRotator Rotation)? StartAt { get; init; }
 
@@ -165,8 +146,7 @@ public sealed record PlaySettings
     public int Team => Side == PlaySide.Spy ? 0 : 1;
 
     /// <summary>
-    /// The mode id of <see cref="Mode"/> (Story 5, DiskHunt 4, Deathmatch 6, MercDeathMatch 7; Extraction 1, Sabotage 2
-    /// and Neutralization 3 for maps built for them).
+    /// Story 5, DiskHunt 4, Deathmatch 6, MercDeathMatch 7, Extraction 1, Sabotage 2, Neutralization 3.
     /// </summary>
     public EGameMode GameMode => MapCatalog.ModeOfKey(Mode)
         ?? throw new ArgumentException($"Unknown mode '{Mode}' (Story, DiskHunt, Deathmatch, MercDeathMatch, Extraction, Sabotage, Neutralization).");
@@ -176,8 +156,8 @@ public sealed record PlaySettings
     {
         ArgumentNullException.ThrowIfNull(gameplay);
         string mode = ((byte)GameMode).ToString(CultureInfo.InvariantCulture);
-        // Named, not counted at the round start: the bots log in before the local player, and in Play Level the first
-        // login starts the match, so the roster would hold one player.
+        // Do not count players at the round start: the bots log in first, and in Play Level the first login starts the
+        // match.
         int count = MatchPlayers > 0 ? MatchPlayers : Bots + (Route is null ? 1 : 2);
         string players = "?SvmMatchPlayers=" + count.ToString(CultureInfo.InvariantCulture);
         if (UnlimitedGear) players += "?MaxPlayers=24";
@@ -191,10 +171,7 @@ public sealed record PlaySettings
         return Setup(gameplay).GameOptions(1) + "?SvmSidearms=0?SvmRifles=0?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + players;
     }
 
-    /// <summary>
-    /// The host's settings object the rules read (the disk counts of Disk Hunt), or null with the Play Level rules,
-    /// which start from an empty one.
-    /// </summary>
+    /// <summary>The host's settings the rules read (disk counts). Null with the Play Level rules.</summary>
     public USPersistentData? HostSettings(GameplayDoc gameplay)
     {
         ArgumentNullException.ThrowIfNull(gameplay);

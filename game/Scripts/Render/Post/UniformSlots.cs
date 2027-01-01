@@ -4,9 +4,8 @@ using Godot;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// A uniform list for <c>UniformSetCacheRD.GetCache</c> kept from frame to frame: the <see cref="RDUniform"/>
-/// objects and their array are made once and only their ids change. Making them in every render callback created
-/// a dozen finalizable wrappers a frame for the garbage collector.
+/// A uniform list for <c>UniformSetCacheRD.GetCache</c>, kept between frames so that only the ids change. Making it in
+/// every render callback would leave a dozen finalizable wrappers a frame.
 /// </summary>
 public sealed class UniformSlots
 {
@@ -31,7 +30,6 @@ public sealed class UniformSlots
         }
     }
 
-    /// <summary>The uniforms, for the uniform set cache.</summary>
     public Godot.Collections.Array<RDUniform> Array { get; }
 
     /// <summary>Slot <paramref name="binding"/> reads one id (an image or a buffer).</summary>

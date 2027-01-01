@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace OpenScct.Content;
 
 /// <summary>
-/// Compares strings ignoring ASCII case only, the way SVMap matches ids, tags and events (UE2 FName rules).
-/// Hash codes are stable across processes.
+/// Ignores ASCII case only, the way SVMap matches ids, tags and events (UE2 FName rules). Hash codes are stable across
+/// processes.
 /// </summary>
 public sealed class AsciiCaseComparer : IEqualityComparer<string>, IComparer<string>
 {

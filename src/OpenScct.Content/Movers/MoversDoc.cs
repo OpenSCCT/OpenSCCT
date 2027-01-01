@@ -6,8 +6,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Content;
 
 /// <summary>
-/// <c>sim/movers.json</c> (SVMap 1.2, optional; spec/svmap/1.2/movers.md): each mover's own time per leg and easing per
-/// key, as <see cref="MoverLegs"/> by actor id. A map without the file moves every mover with the game's timing.
+/// <c>sim/movers.json</c> (SVMap 1.2, optional; spec/svmap/1.2/movers.md): each mover's time and easing per key.
+/// Without the file the game's timing applies.
 /// </summary>
 public static class MoversDoc
 {
@@ -87,8 +87,10 @@ public static class MoversDoc
         return movers;
     }
 
-    /// <summary>The file's JSON for <paramref name="movers"/> (in the order given); <see cref="CanonicalJson"/> turns it
-    /// into file bytes. Keys after the last one with a setting are left out.</summary>
+    /// <summary>
+    /// The file's JSON for <paramref name="movers"/>, in the order given. Keys after the last one with a setting are
+    /// left out.
+    /// </summary>
     public static SvJsonObject ToJson(IEnumerable<(string Actor, MoverLegs Legs)> movers)
     {
         ArgumentNullException.ThrowIfNull(movers);

@@ -5,8 +5,8 @@ using OpenScct.Game.Objectives;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// What the scoreboard and the HUD tell every player about the match: the clock, the objectives left and the lives of
-/// each side. The bots weigh risks with it (docs/AI.md, "Match awareness"). Nothing here is known to one side only.
+/// Public match state from the scoreboard and HUD (docs/AI.md, "How much a spy risks" and "Mercs and the state of the
+/// match"). Nothing here is known to one side only.
 /// </summary>
 public sealed class AiMatchState
 {
@@ -17,29 +17,26 @@ public sealed class AiMatchState
 
     public AiMatchState(Level level) => _level = level ?? throw new System.ArgumentNullException(nameof(level));
 
-    /// <summary>Seconds left on the clock; infinity in a match without a time limit.</summary>
+    /// <summary>Seconds left on the clock. Infinity without a time limit.</summary>
     public float SecondsLeft { get; private set; } = float.PositiveInfinity;
 
-    /// <summary>The share of the clock that has run, 0 to 1 (0 without a time limit).</summary>
+    /// <summary>Share of the clock that has run, 0 to 1. 0 without a time limit.</summary>
     public float TimeUsed { get; private set; }
 
     public int ObjectivesNeeded { get; private set; }
 
     public int ObjectivesLeft { get; private set; }
 
-    /// <summary>
-    /// How far the spies are behind (above 0, to 1: they must take risks) or ahead of the clock (below 0, to -1: they
-    /// can take their time). The mercs win on time, so the same number read the other way is theirs.
-    /// </summary>
+    /// <summary>How far the spies are behind the clock (0 to 1) or ahead of it (0 to -1). Negated for mercs.</summary>
     public float SpyUrgency { get; private set; }
 
-    /// <summary>The spies need one more objective.</summary>
+    /// <summary>True when the spies need one more objective.</summary>
     public bool LastObjective => ObjectivesNeeded > 0 && ObjectivesLeft == 1;
 
-    /// <summary>How much <paramref name="team"/> must risk: above 0 it is losing on the clock, below 0 it is winning.</summary>
+    /// <summary>How much <paramref name="team"/> must risk. Above 0 it is losing on the clock.</summary>
     public float Urgency(int team) => team == 0 ? SpyUrgency : -SpyUrgency;
 
-    /// <summary>Reads the public state again, once a second.</summary>
+    /// <summary>Reads the public state. Call once a second.</summary>
     public void Refresh()
     {
         float now = _level.TimeSeconds;
@@ -58,7 +55,7 @@ public sealed class AiMatchState
         SpyUrgency = UrgencyOf(TimeUsed, SecondsLeft, ObjectivesNeeded, ObjectivesLeft);
     }
 
-    /// <summary>The spies' urgency from the public numbers alone.</summary>
+    /// <summary>The spies' urgency, from public numbers only.</summary>
     public static float UrgencyOf(float timeUsed, float secondsLeft, int needed, int left)
     {
         if (needed <= 0 || left <= 0 || float.IsPositiveInfinity(secondsLeft))
@@ -66,7 +63,7 @@ public sealed class AiMatchState
             return 0f;
         }
 
-        // About a minute and a half an objective is a comfortable pace at the end of a round.
+        // About 90 seconds per objective is a comfortable pace at the end of a round.
         if (secondsLeft < left * 30f)
         {
             return 1f;
@@ -78,6 +75,6 @@ public sealed class AiMatchState
         return SvmMath.Clamp(System.MathF.Max(behind, rush), -1f, 1f);
     }
 
-    /// <summary>The lives a player has left as the scoreboard shows them.</summary>
+    /// <summary>The lives a player has left, from the scoreboard.</summary>
     public static int LivesOf(Controller? player) => player?.PlayerReplicationInfo?.NumLives ?? 0;
 }

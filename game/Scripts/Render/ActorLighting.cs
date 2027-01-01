@@ -11,12 +11,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The original's lighting of actors (pawns, weapons, runtime props and static meshes without baked colours), by the
-/// shared <see cref="ActorLightRules"/> (which the bots' light field also reads):
-/// <c>display = texture x min(2, A + sum C attenuation(d) max(0, N.L))</c> over the four strongest lights.
-/// Ordinary point/spot attenuation is the original D3D reciprocal-linear fit to 2 S(d/R) over the actor's sphere;
-/// suns use 1.75, C is the light's FGetHSV colour x brightness / 255, A is zone ambient plus AmbientGlow. The light set is chosen on the CPU and handed to the template as
-/// instance uniforms (svm_ambient, svm_l0..3_pos/col/spot). docs/RENDERING.md#actor-lighting.
+/// Lights actors as the original does (<see cref="ActorLightRules"/>): <c>texture x min(2, A + sum C attenuation(d)
+/// max(0, N.L))</c> over the four strongest lights. C is the light's colour, A the zone ambient plus AmbientGlow. The
+/// lights are passed as instance uniforms. docs/RENDERING.md#actor-lighting.
 /// </summary>
 [PortOf("eng:Render.ActorLighting", Spec = "docs/RENDERING.md#actor-lighting")]
 public sealed class ActorLighting
@@ -25,8 +22,7 @@ public sealed class ActorLighting
     private static readonly StringName[] PosParams = [new("svm_l0_pos"), new("svm_l1_pos"), new("svm_l2_pos"), new("svm_l3_pos")];
     private static readonly StringName[] ColParams = [new("svm_l0_col"), new("svm_l1_col"), new("svm_l2_col"), new("svm_l3_col")];
     private static readonly StringName[] SpotParams = [new("svm_l0_spot"), new("svm_l1_spot"), new("svm_l2_spot"), new("svm_l3_spot")];
-    // This is the sole writer of the actor-light instance uniforms. Retain their values independently of the
-    // caller's mutable light set, and let freed/replaced geometry disappear without keeping its node alive.
+    // Only this class writes the actor-light uniforms, so it can keep their last values.
     private static readonly ConditionalWeakTable<GeometryInstance3D, AppliedLights> Applied = new();
     private sealed class AppliedLights
     {
@@ -59,10 +55,9 @@ public sealed class ActorLighting
         _source = lighting;
         foreach (LightEntry l in lighting.Lights)
         {
-            // Lights that reach actors: the ones the game keeps for run time, bApplyToInGameLighting or bDynamicLight
-            // (as WorldLights), with a light type, and not the runtime ESpotShadow projectors, which have their own
-            // path. A light not initially on (STriggerLight.bInitialyOn) starts off. Dynamic lights without the in-game
-            // flag were left out until AquaE's kiosk (SGamePlayObject2126, beside STriggerLight303) drew black.
+            // Lights with bApplyToInGameLighting or bDynamicLight reach actors. Dynamic ones without the in-game flag
+            // count too: AquaE's kiosk (SGamePlayObject2126) is black without STriggerLight303. ESpotShadow projectors
+            // have their own path. A light without STriggerLight.bInitialyOn starts off.
             if (ActorLightRules.LightsActors(l.ApplyInGame || (includeBaked && l.ApplyStatic), l.Dynamic, l.LightType, l.Effect))
             {
                 if (!_byName.TryGetValue(l.Name, out List<int>? sameName))
@@ -80,8 +75,8 @@ public sealed class ActorLighting
         }
 
         _hasMoved = new bool[_lights.Count];
-        // Small maps are cheaper to scan. The BVH is immutable; any light that moves joins the always-checked
-        // list, while its old index entry is harmless (duplicates are removed before scoring).
+        // Small maps are cheaper to scan. The BVH never changes. A light that moves joins the always-checked list, and
+        // its stale entry is harmless because duplicates are removed.
         if (_lights.Count >= 32)
         {
             var influences = new LightInfluence[_lights.Count];
@@ -103,13 +98,12 @@ public sealed class ActorLighting
     /// <summary>Map lights considered by the last selection, before switches, zones and exact scoring.</summary>
     public int LastMapCandidates { get; private set; }
 
-    /// <summary>Lights spawned during play that light actors now (see <see cref="SetSpawned"/>).</summary>
+    /// <summary>Spawned lights that light actors (see <see cref="SetSpawned"/>).</summary>
     public int SpawnedCount => _spawned.Count;
 
     /// <summary>
-    /// The dynamic lights spawned during play this frame (the effect lights: SFlashLight and kin, muzzle flashes, the
-    /// flare), each at the brightness it has now. They are ranked with the map's lights for every actor, as UE2's
-    /// dynamic lights reach actors as well as surfaces. Replaces the previous frame's set.
+    /// Replaces this frame's spawned lights (flash lights, muzzle flashes, the flare). They are ranked with the map's
+    /// lights.
     /// </summary>
     public void SetSpawned(IEnumerable<LightEntry> lights)
     {
@@ -185,9 +179,8 @@ public sealed class ActorLighting
     }
 
     /// <summary>
-    /// The light set of an actor whose bounding sphere is (<paramref name="center"/>, <paramref name="radius"/>) in
-    /// uu. <paramref name="ambient"/> is A in display units (zone ambient plus AmbientGlow / 255); <paramref name="zone"/>
-    /// the actor's zone index (-1 unknown).
+    /// The light set of an actor with the given bounding sphere (uu). <paramref name="ambient"/> is in display units.
+    /// <paramref name="zone"/> is -1 when unknown.
     /// </summary>
     public ActorLightSet Select(FVector center, float radius, Vector3 ambient, int zone = -1)
     {
@@ -197,8 +190,7 @@ public sealed class ActorLighting
         {
             _index.Query(center, radius, _candidates);
             _candidates.AddRange(_moved);
-            // Preserve exactly the full scan's insertion order before the original List.Sort, including its
-            // existing tie behavior. No new tie breaker or approximate top-four selection is introduced.
+            // Keep the full scan's insertion order: it decides ties in the sort below.
             _candidates.Sort();
             int previous = -1;
             foreach (int i in _candidates)
@@ -222,7 +214,7 @@ public sealed class ActorLighting
             Rank(l, center, radius, zone);
         }
 
-        // Suns always first, then by score, retaining the original sort and input order for equal scores.
+        // Suns first, then by score. Equal scores keep the order the original sort gives them.
         _ranked.Sort((a, b) =>
         {
             bool sa = a.Light.Effect == RenderK.LE_Sunlight;
@@ -283,10 +275,9 @@ public sealed class ActorLighting
     }
 
     /// <summary>
-    /// A light in the template's layout, its colour scaled by <paramref name="brightness"/> (light type modulation).
-    /// A point light's spot.w carries its effect for the actor term: -2 plain, -3 LE_QuadraticNonIncidence (D3D
-    /// attenuation 1 / (8 d^2 / R^2)), -4 LE_PointAmbient (the light's colour also set as its D3D ambient, which adds
-    /// C x attenuation whatever the normal).
+    /// Packs a light in the template's layout, its colour scaled by <paramref name="brightness"/>. A point light's
+    /// spot.w carries its effect for the actor term: -2 plain, -3 LE_QuadraticNonIncidence (attenuation 1 / (8 d^2 /
+    /// R^2)), -4 LE_PointAmbient (adds C x attenuation whatever the normal).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "RenderingModeNormal::SetLight effects 20 and 21, editor 0x10f29940 (bridge docs/LIGHTING_BALANCE.md)")]
     public static PackedLight PackWorld(LightEntry l, float brightness)
@@ -344,7 +335,7 @@ public sealed class ActorLighting
         if (CookedSphere(source) is { } sphere) mesh.SetMeta(SphereMeta, sphere);
     }
 
-    /// <summary>A static mesh export's cooked bounding sphere (<c>scctSphere</c>: centre and radius in the mesh's space, metres), or null without one.</summary>
+    /// <summary>A static mesh's cooked <c>scctSphere</c>: centre and radius in mesh space (m), or null.</summary>
     public static Vector4? CookedSphere(JsonElement source) =>
         source.TryGetProperty("extras", out JsonElement extras) &&
         extras.TryGetProperty("scctSphere", out JsonElement sphere) && sphere.GetArrayLength() == 4
@@ -370,10 +361,8 @@ public sealed class ActorLighting
     private static readonly StringName EchelonMeta = "svm_echelon_ignore";
 
     /// <summary>
-    /// The spot shadow lights an actor skips, as the template's Echelon code (<see cref="RenderMap.EchelonCode"/>).
-    /// An LE_ESpotShadow light lights an actor unless the light is static and the actor has bIgnoreEchelonLighting,
-    /// the light is dynamic and the actor has bIgnoreDynamicEchelonLighting, the light is in the actor's
-    /// IgnoredEchelonLights or the actor's GlassEffect is set.
+    /// The spot shadow lights an actor skips, as an Echelon code (<see cref="RenderMap.EchelonCode"/>): static or
+    /// dynamic ones by its bIgnore flags, those in IgnoredEchelonLights, and all with GlassEffect.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10a37310, called by the actor light gathering 0x10a37610 for LightEffect 22 only")]
     public static int EchelonCode(RenderMap map, GameplayActor actor)
@@ -414,10 +403,7 @@ public sealed class ActorLighting
         if (Applied.TryGetValue(node, out AppliedLights? applied)) applied.Ambient = updated;
     }
 
-    /// <summary>
-    /// The ambient and lights last written onto an instance by <see cref="Apply"/>, as its instance parameters hold
-    /// them, without asking the engine for them: false for an instance <see cref="Apply"/> has not written.
-    /// </summary>
+    /// <summary>What <see cref="Apply"/> last wrote to an instance, without asking the engine.</summary>
     internal static bool TryGetApplied(GeometryInstance3D node, out Vector4 ambient, out PackedLight[] lights)
     {
         if (Applied.TryGetValue(node, out AppliedLights? applied) && applied.Known)
@@ -469,8 +455,6 @@ public sealed class ActorLighting
     }
 }
 
-/// <summary>A light packed for the template. World lights carry radius/gain/inner cone; actor lights carry
-/// fitted linear attenuation/colour/constant attenuation. Both share position/direction and outer cone.</summary>
 public readonly record struct PackedLight(Vector4 Pos, Vector4 Col, Vector4 Spot);
 
 /// <summary>The ambient and up to four lights of one actor.</summary>

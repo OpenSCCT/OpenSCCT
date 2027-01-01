@@ -3,11 +3,9 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine natives that need the collision world, for the actor natives OpenScct.Core declares (SetCollision,
-/// SetStaticMesh, SetLocation, SetPhysics, a mover's encroaching move, FastTrace). A level gets them as the service
-/// <c>Level.GetService&lt;IActorNatives&gt;()</c>; the physics side installs it (OpenScct.Game's DeviceNatives over the
-/// OpenScct.Physics driver). Without the service the natives change only the actor's own fields: there is no collision
-/// world to update, nothing to encroach on and nothing that blocks a trace.
+/// Engine natives that need the collision world. OpenScct.Game's DeviceNatives installs them as a level service over
+/// the physics driver. Without the service the natives only change the actor's own fields, and nothing encroaches or
+/// blocks.
 /// </summary>
 public interface IActorNatives
 {
@@ -24,10 +22,9 @@ public interface IActorNatives
     bool SetLocation(Actor Actor, FVector NewLocation);
 
     /// <summary>
-    /// Moves an encroacher (a mover) by <paramref name="Delta"/>: actors it would overlap are pushed by the step, one
-    /// still overlapping is passed to the encroacher's EncroachingOn (true refuses the step, which then leaves
-    /// everything where it was), otherwise it gets EncroachedBy. Actors based on the encroacher ride with it.
-    /// Returns false when the step was refused.
+    /// Moves an encroacher (a mover) by <paramref name="Delta"/>. Actors in the way are pushed by the step. If one
+    /// still overlaps, EncroachingOn may refuse the step (true), which then moves nothing. Otherwise it gets
+    /// EncroachedBy. Actors based on the encroacher ride along. Returns false when the step was refused.
     /// </summary>
     bool MoveEncroacher(Actor Actor, FVector Delta, FRotator NewRotation);
 

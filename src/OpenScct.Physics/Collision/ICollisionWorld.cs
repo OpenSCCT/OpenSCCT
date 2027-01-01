@@ -5,22 +5,20 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Collision queries with UE2 semantics. A zero <c>Extent</c> traces a line; a non-zero one sweeps an axis-aligned
-/// box with those half sizes (pawns use (CollisionRadius, CollisionRadius, CollisionHeight)). Queries ignore the
-/// <c>SourceActor</c> itself, and with <see cref="ETraceFlags.TRACE_Blocking"/> only test what blocks it.
-/// Results are deterministic: the nearest hit wins and ties go to the lowest collider, then primitive index.
+/// Collision queries with UE2 semantics. A zero <c>Extent</c> traces a line, else a box with those half sizes is swept.
+/// <c>SourceActor</c> is ignored, and <see cref="ETraceFlags.TRACE_Blocking"/> only tests what blocks it.
+/// Deterministic: the nearest hit wins, and ties go to the lowest collider, then primitive index.
 /// </summary>
 public interface ICollisionWorld
 {
     /// <summary>
-    /// First hit of a line or box trace from <paramref name="Start"/> to <paramref name="End"/> (UE2
-    /// SingleLineCheck, with the result inverted: true means something was hit).
+    /// First hit of a line or box trace (UE2 SingleLineCheck). The result is inverted: true means something was hit.
     /// </summary>
     bool LineCheck(out FCheckResult Hit, Actor? SourceActor, FVector End, FVector Start, FVector Extent, ETraceFlags TraceFlags);
 
     /// <summary>
-    /// Every collider and actor the trace touches, one result each (its first contact), sorted by time; nothing
-    /// beyond the first world BSP hit. Fills <paramref name="Hits"/> (cleared first) and returns the count.
+    /// The first contact with every collider and actor on the trace, sorted by time, up to the first world BSP hit.
+    /// Clears and fills <paramref name="Hits"/> and returns the count.
     /// </summary>
     int MultiLineCheck(List<FCheckResult> Hits, Actor? SourceActor, FVector End, FVector Start, FVector Extent, ETraceFlags TraceFlags);
 

@@ -5,9 +5,8 @@ using OpenScct.Server.Online;
 namespace OpenScctGame.Voice;
 
 /// <summary>
-/// The stock special cases of voice routing (spec/game/voice-chat.md rules 8 to 14). The rules live with the online
-/// session (<see cref="SessionVoiceLinks"/>), which every online server's relay uses; this name is kept for the
-/// loopback voice smoke and <see cref="VoiceHosting"/>.
+/// The stock special cases of voice routing (spec/game/voice-chat.md rules 8 to 14), for the voice smoke and
+/// <see cref="VoiceHosting"/>. The rules themselves are in <see cref="SessionVoiceLinks"/>.
 /// </summary>
 public sealed class SBaseVoiceLinks : IVoiceLinkSource
 {

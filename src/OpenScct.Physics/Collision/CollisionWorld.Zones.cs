@@ -8,8 +8,8 @@ namespace OpenScct.Physics.Collision;
 public sealed partial class CollisionWorld : IZoneRegions
 {
     /// <summary>
-    /// UModel::PointRegion for actor zone tracking: the point's zone actor (zone 0 and unbound zones give the
-    /// LevelInfo) and its zone number. The leaf index is not kept (-1).
+    /// UModel::PointRegion for actor zone tracking. Zone 0 and unbound zones give the LevelInfo. The leaf index is not
+    /// kept (-1).
     /// </summary>
     [UcNative("UModel::PointRegion")]
     [PortOf("nat:UModel::PointRegion", Spec = "spec/devices/zone-info.md#rules")]
@@ -30,9 +30,8 @@ public sealed partial class CollisionWorld : IZoneRegions
     public int ZoneCount => _zones.Length;
 
     /// <summary>
-    /// Zone of a point: through the world BSP when the map has nodes (walk to a leaf, front when the plane
-    /// distance is not negative, and take that side's zone), else the first zone from 1 whose bounds hold the
-    /// point, else zone 0.
+    /// Zone of a point, through the world BSP when the map has nodes. Else the first zone from 1 whose bounds hold the
+    /// point, or zone 0.
     /// </summary>
     [UcNative("UModel::PointRegion")]
     [PortOf("nat:UModel::PointRegion", Spec = "spec/svmap/1.0/collision.md#zone-zones-stride-32")]

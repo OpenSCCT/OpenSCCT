@@ -12,8 +12,9 @@ namespace OpenScct.Net;
 public sealed record ConnectRoute(RouteKind Kind, string Address, float DelaySeconds = 0f);
 
 /// <summary>
-/// The ways to one server, tried at the same time: the first that answers carries the connection, and a better one takes
-/// over later. With <paramref name="HostKey"/> (<see cref="HostIdentity.Fingerprint"/>) only that server is accepted.
+/// The ways to one server, tried at the same time: the first that answers carries the connection, and a better one
+/// takes over later. With <paramref name="HostKey"/> (<see cref="HostIdentity.Fingerprint"/>) only that server is
+/// accepted.
 /// </summary>
 public sealed record ConnectPlan(IReadOnlyList<ConnectRoute> Routes, string? HostKey = null, string? Introducer = null, string? PunchToken = null)
 {
@@ -59,8 +60,8 @@ public sealed partial class LiteNetLibTransport
     private readonly NetDataWriter _request = new();
 
     /// <summary>
-    /// Starts a connection over every way of <paramref name="plan"/> and returns its address for <see cref="Connect(string)"/>,
-    /// which gives this connection for it, or a new one over the same ways once it has ended.
+    /// Starts a connection over every way of <paramref name="plan"/> and returns an address for
+    /// <see cref="Connect(string)"/>, which gives this connection, or a new one over the same ways once it has ended.
     /// </summary>
     public string Open(ConnectPlan plan)
     {

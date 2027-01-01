@@ -77,7 +77,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>To the place under a ledge where <paramref name="requester"/> waits for a boost.</summary>
+    /// <summary>Goes under the ledge where <paramref name="requester"/> waits for a boost.</summary>
     internal bool TryBoostAt(SBasePawn requester, AiWorld.BoostPlace place, float now)
     {
         var route = new NavFollower(_bot.World, spy: true);
@@ -167,8 +167,8 @@ public sealed partial class TeamAi
         float standingEye = graph.Profile.StandingHeight + pawn.DefaultObject.BaseEyeHeight;
         var nodes = new List<int>();
         var lower = new List<int>();
-        // A ping is a point in the world, often at eye height on a wall. The navigation query only
-        // returns floors within 120 uu of its centre, so also sample the floor below eye-level pings.
+        // A ping is often at eye height on a wall, and the query only returns floors within 120 uu of its centre. Also
+        // query around the floor below.
         graph.NodesNear(point, radius, nodes);
         graph.NodesNear(point - new FVector(0, 0, standingEye), radius, lower);
         var found = new HashSet<int>(nodes);

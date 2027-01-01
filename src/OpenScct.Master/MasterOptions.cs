@@ -9,8 +9,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// Settings of the master (the <c>Master</c> section of <c>svm-master.json</c>, overridable with environment
-/// variables such as <c>SVM_Master__InviteKeys__0</c>). See <c>svm-master.example.json</c> and docs/ONLINE.md.
+/// Settings of the master: the <c>Master</c> section of <c>svm-master.json</c>, overridable with environment variables
+/// such as <c>SVM_Master__InviteKeys__0</c>. See <c>svm-master.example.json</c> and docs/ONLINE.md.
 /// </summary>
 public sealed class MasterOptions
 {
@@ -45,8 +45,7 @@ public sealed class MasterOptions
     public bool Probe { get; set; } = true;
 
     /// <summary>
-    /// Invite keys: when any is set, every API call needs one in the <c>X-Svm-Key</c> header (a private master).
-    /// Empty runs a public list.
+    /// When any is set, every API call needs one in the <c>X-Svm-Key</c> header. Empty runs a public list.
     /// </summary>
     public List<string> InviteKeys { get; set; } = new();
 
@@ -84,9 +83,8 @@ public sealed class MasterOptions
     public int MaxRelaySessions { get; set; } = 256;
 
     /// <summary>
-    /// Most relay sessions the players behind one address may hold (IPv6: one /64), so that one address cannot take the
-    /// whole relay. A full lobby of relayed players behind one router (a campus, a mobile carrier) fits, with the
-    /// sessions of the connections they just lost.
+    /// Most relay sessions behind one address (IPv6: one /64), so nobody can take the whole relay. A full lobby behind
+    /// one router fits, including the sessions of connections it just lost.
     /// </summary>
     public int MaxRelaySessionsPerAddress { get; set; } = 96;
 
@@ -103,13 +101,13 @@ public sealed class MasterOptions
     public int RequestsPerMinute { get; set; } = 240;
 
     /// <summary>
-    /// Read the client address from <c>X-Forwarded-For</c> when the request comes from loopback (the TLS proxy on the
-    /// same machine). Leave false when Kestrel faces the internet itself.
+    /// Read the client address from <c>X-Forwarded-For</c> when the request comes from loopback (a TLS proxy). Set
+    /// false when Kestrel faces the internet itself.
     /// </summary>
     public bool TrustForwardedFor { get; set; } = true;
 
     /// <summary>
-    /// The https base address of this master for the sign-in pages (null: <c>https://</c> + <see cref="PublicHost"/>).
+    /// The https base address for the sign-in pages. Null: <c>https://</c> + <see cref="PublicHost"/>.
     /// </summary>
     public string? PublicUrl { get; set; }
 
@@ -123,15 +121,14 @@ public sealed class MasterOptions
     public string TicketKeyFile { get; set; } = "ticket-key.pem";
 
     /// <summary>
-    /// The folder relative <see cref="Database"/> and <see cref="TicketKeyFile"/> paths resolve against (svm-master
-    /// sets the config file's folder; null: the working folder).
+    /// The folder for relative <see cref="Database"/> and <see cref="TicketKeyFile"/> paths. svm-master sets the config
+    /// file's folder. Null: the working folder.
     /// </summary>
     public string? DataDirectory { get; set; }
 
     /// <summary>
-    /// The decomp progress report the /progress page polls every five minutes (default: <c>reports/progress.json</c>
-    /// on the scct-decomp main branch). Empty: serve only <c>project-progress.json</c> in <see cref="DataDirectory"/>
-    /// and the copy built in.
+    /// The decomp progress report the /progress page polls every five minutes. Empty serves only
+    /// <c>project-progress.json</c> in <see cref="DataDirectory"/> and the built-in copy.
     /// </summary>
     public string? ProgressReportUrl { get; set; } = Player.ProjectProgressReport.MainFeed;
 
@@ -307,8 +304,7 @@ public sealed class DiscordOptions
 }
 
 /// <summary>
-/// Where round demos are kept: a private S3 bucket the master signs short-lived upload and download links for (the
-/// files never pass through the master). The IAM user's keys need only s3:PutObject and s3:GetObject on demos/*.
+/// The private S3 bucket for round demos. The IAM user's keys need only s3:PutObject and s3:GetObject on demos/*.
 /// </summary>
 public sealed class DemoOptions
 {

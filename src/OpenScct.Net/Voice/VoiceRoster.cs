@@ -29,9 +29,8 @@ public readonly record struct VoiceRules(EVoiceChatMode Mode, bool InLobby, bool
 }
 
 /// <summary>
-/// One player as voice routing sees it. The first block comes from the player's controller and replication info; the
-/// special cases of the stock rules (grab talk, the binocular voice trace, hacked comms, downed chat) come from an
-/// <see cref="IVoiceLinkSource"/> once the gameplay that drives them is ported.
+/// One player as voice routing sees it. The first block comes from the player's controller and replication info, the
+/// special cases of the stock rules from an <see cref="IVoiceLinkSource"/>.
 /// </summary>
 public struct VoiceMember
 {
@@ -58,13 +57,15 @@ public struct VoiceMember
     /// <summary>On a merc whose binocular voice trace found a spy (ServerSetVoiceChatTarget): that spy's talker id.</summary>
     public ushort VoiceTarget;
 
-    /// <summary>Holding the Hack Comm key (bSpecialsChat) while not grabbing: hears the enemies his team tagged.</summary>
+    /// <summary>
+    /// Holding the Hack Comm key (bSpecialsChat) while not grabbing: hears the enemies their team tagged.
+    /// </summary>
     public bool HackCommKey;
 
     /// <summary>Tagged by a spy bullet or the merc laser (bSpyBulletOn): the tagging team (iTeamSpying), else -1.</summary>
     public int SpiedByTeam;
 
-    /// <summary>On a downed player: up to three enemies chatting with him (PCChattingWith), 0 for none.</summary>
+    /// <summary>On a downed player: up to three enemies chatting with them (PCChattingWith), 0 for none.</summary>
     public ushort DownedChat0;
 
     public ushort DownedChat1;
@@ -84,7 +85,7 @@ public struct VoiceMember
 
 /// <summary>
 /// The players and settings the server routes voice by, rebuilt from the game a few times a second
-/// (<see cref="IVoiceDirectory.Fill"/>). Reused between rebuilds, so it does not allocate in steady state.
+/// (<see cref="IVoiceDirectory.Fill"/>). Reused between rebuilds, so it does not allocate.
 /// </summary>
 public sealed class VoiceRoster
 {

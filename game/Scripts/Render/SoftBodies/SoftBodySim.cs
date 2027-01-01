@@ -10,11 +10,10 @@ namespace OpenScctGame.Render.SoftBodies;
 internal readonly record struct SoftBodyCollider(FVector Location, FVector Velocity, float Radius, float Height, bool Moving);
 
 /// <summary>
-/// One soft body's simulation (UESoftBody / UESBPatch in the game; strip doors use the same code), in the actor's
-/// local space, uu. Settings and the rest state come from the converter (scctpkg level.softbody_record), which reads
-/// the body the map saved. Purely cosmetic: each machine runs its own and nothing blocks on it (the primitive's
-/// point check always passes, 0x1099e980), so pawns walk through and push it aside.
-/// docs/RENDERING.md "Soft bodies".
+/// One soft body's simulation (UESoftBody and UESBPatch, strip doors too), in the actor's local space, uu. The
+/// converter reads its settings and rest state from the map (scctpkg level.softbody_record). Cosmetic only: each
+/// machine runs its own, and pawns walk through (the point check always passes, 0x1099e980). docs/RENDERING.md "Soft
+/// bodies".
 /// </summary>
 internal sealed class SoftBodySim
 {
@@ -88,7 +87,7 @@ internal sealed class SoftBodySim
 
     public bool IsFixed(int i) => _fixed[i];
 
-    /// <summary>The settings and rest state of an instance's softBody block, or null when it does not read.</summary>
+    /// <summary>Reads an instance's softBody block. Null when it is not valid.</summary>
     public static SoftBodySim? Read(JsonElement body)
     {
         float[] points = Floats(body, "points");
@@ -159,8 +158,8 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// UESoftBody::Update (0x1099a6f0): one step of <paramref name="dt"/> seconds against <paramref name="colliders"/>
-    /// (already in local space). Returns true when a moving collider touched the body (CollidedBy, the collSound).
+    /// UESoftBody::Update (0x1099a6f0): one step against <paramref name="colliders"/> in local space. True when a
+    /// moving collider touched the body (CollidedBy, the collSound).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "0x1099a6f0 and the UESBPatch vtable slots 0x94 to 0xbc it calls in order")]
     public bool Step(float dt, IReadOnlyList<SoftBodyCollider> colliders)
@@ -191,8 +190,8 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// ESoftBodyActor.SBBulletHit through UESBPatch (0x10b00c50): the momentum times hitDamping, held to
-    /// BulletHitFactor * 100 uu, pushes the hit particles (as a collider's push: divided by the smoothed step).
+    /// ESoftBodyActor.SBBulletHit through UESBPatch (0x10b00c50): pushes the hit particles by momentum x hitDamping, at
+    /// most BulletHitFactor * 100 uu, divided by the smoothed step.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "0x10b00c50: momentum * hitDamping, local, length cap BulletHitFactor * 100, then slot 0xc0 on each stored particle")]
     public void BulletHit(FVector localMomentum, ReadOnlySpan<int> particles)
@@ -212,8 +211,8 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// The particles a segment (local space) passes through: the corners of the first cell or strip quad it crosses,
-    /// and the crossing parameter along the segment. False when it misses.
+    /// Finds the first cell or strip quad a local segment crosses: its corners, and how far along the segment. False on
+    /// a miss.
     /// </summary>
     public bool LineCheck(FVector start, FVector end, IReadOnlyList<(int A, int B, int C)> triangles, Span<int> corners, out float time)
     {
@@ -288,7 +287,7 @@ internal sealed class SoftBodySim
         _windTimerV = Wrap((WindVPan * _dt) + _windTimerV);
     }
 
-    /// <summary>Slot 0x9c (0x1099b040): acceleration = gravity + (wind + hits) * nbU * nbV / Mass; the hits are spent.</summary>
+    /// <summary>Slot 0x9c (0x1099b040): acceleration = gravity + (wind + hits) * nbU * nbV / Mass.</summary>
     private void Forces()
     {
         float scale = Mass != 0f ? NbU * NbV / Mass : 0f;
@@ -305,8 +304,8 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// Slot 0xa0 (0x1099b130): Verlet with the smoothed step; the old position then moves EnergyFactor of the way to the
-    /// new one, which takes that share of the speed away (0, the class default, keeps all of it).
+    /// Slot 0xa0 (0x1099b130): Verlet with the smoothed step. EnergyFactor is the share of the speed taken away
+    /// (default 0).
     /// </summary>
     private void Integrate()
     {
@@ -327,9 +326,9 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// Slot 0xa8 (0x1099b630) for the actor colliders, with slot 0xac (0x1099b310) per particle: a particle inside a
-    /// collider's cylinder leaves by the nearest of its top, its bottom or its side, and takes the collider's velocity
-    /// over the smoothed step as a push. The map's bodies have no collision planes, spheres or boxes.
+    /// Slots 0xa8 (0x1099b630) and 0xac (0x1099b310): a particle inside a collider's cylinder leaves by the nearest of
+    /// top, bottom or side, and is pushed by the collider's velocity over the smoothed step. The maps' bodies have no
+    /// collision planes, spheres or boxes.
     /// </summary>
     private bool Collide(IReadOnlyList<SoftBodyCollider> colliders)
     {
@@ -386,8 +385,8 @@ internal sealed class SoftBodySim
     }
 
     /// <summary>
-    /// Slot 0xb4 (0x1099bd80), nbNormalizeIter passes over the links in order: each link back to its rest length,
-    /// split half and half between two free particles, all on the free one when the other is fixed.
+    /// Slot 0xb4 (0x1099bd80): nbNormalizeIter passes that bring each link back to its rest length, split evenly
+    /// between two free particles or all on the free one.
     /// </summary>
     private void SatisfyLinks()
     {

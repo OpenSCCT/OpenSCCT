@@ -6,9 +6,9 @@ namespace OpenScct.Core.Engine;
 public partial class Mover
 {
     /// <summary>
-    /// Opens when triggered at rest, holds StayOpenTime, closes (the SteeE shutters and merc doors). A trigger
-    /// while moving is dropped, except an occupied presence source can reverse closing. Presence holds the door
-    /// open until the last qualifying pawn leaves; other triggers while holding open restart the Open label.
+    /// Opens when triggered at rest, holds StayOpenTime, closes (the SteeE shutters and merc doors). A trigger while
+    /// moving is dropped, except that an occupied presence source can reverse closing. Presence holds the door open
+    /// until the last pawn leaves. Other triggers while open restart the hold.
     /// </summary>
     [Uc("Engine.Mover.TriggerOpenTimed")]
     public class TriggerOpenTimed : OpenTimedMover

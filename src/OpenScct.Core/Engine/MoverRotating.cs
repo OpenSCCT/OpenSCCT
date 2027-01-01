@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.MoverRotating: a Mover whose legs also turn it, written from spec/devices/mover-rotating.md. It packs the
-/// rotation the leg starts from for clients (SimOldRotPitch/Yaw/Roll) and keeps a RealRotation next to RealPosition
-/// for the client drift check. Every mover of the same Tag is put in one return group (Tag) without a leader.
+/// Engine.MoverRotating: a Mover whose legs also turn it (spec/devices/mover-rotating.md). Packs the start rotation for
+/// clients (SimOldRotPitch/Yaw/Roll). All movers of the same Tag form one return group without a leader.
 /// </summary>
 public partial class MoverRotating
 {
@@ -100,8 +99,8 @@ public partial class MoverRotating
     }
 
     /// <summary>
-    /// Mover.BeginPlay run a second time from here (the script calls Super.BeginPlay after its own copy of the
-    /// first half), then the pose of the current key, RealRotation, and the Tag as return group with no leader.
+    /// Runs Mover.BeginPlay a second time, because the script calls Super.BeginPlay after its own copy of the first
+    /// half. Then sets the current key's pose, RealRotation, and the Tag as return group with no leader.
     /// </summary>
     [Uc("Engine.MoverRotating.BeginPlay", Sha1 = "1b782c8258bb3a30b370cfef59f0c7e2dbd3f944")]
     [PortOf("uc:Engine.MoverRotating:BeginPlay", Spec = "spec/devices/mover-rotating.md#rules")]
@@ -150,8 +149,8 @@ public partial class MoverRotating
     }
 
     /// <summary>
-    /// Client start of a leg (Mover's native net receive), with the start rotation taken from the replicated
-    /// SimOldRotPitch/Yaw/Roll instead of the current rotation.
+    /// Client start of a leg, with the start rotation from the replicated SimOldRotPitch/Yaw/Roll instead of the
+    /// current one.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "AMoverRotating net receive not decoded: the SimOldRot fields exist only to carry the start rotation, so they are taken as OldRot")]
     public override void ClientStartInterpolation()

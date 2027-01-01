@@ -2,10 +2,7 @@ using System;
 
 namespace OpenScctGame.Audio;
 
-/// <summary>
-/// The UNIAudio rules as plain functions (spec/native/audio.md, "Playing one sound" and "Ambient sounds"): volume,
-/// radius and pitch of a source, the inverse distance gain, the priority, and the list picks. No Godot types.
-/// </summary>
+/// <summary>The UNIAudio rules as plain functions, without Godot types (spec/native/audio.md).</summary>
 public static class SoundRules
 {
     /// <summary>Rule 10: the call's volume times the Sound's gain (not for music), clamped to the source range.</summary>
@@ -16,9 +13,7 @@ public static class SoundRules
     }
 
     /// <summary>
-    /// An objective jingle (ours, for the objective volume): a Jingl sound of an Interface package's Objectifs group
-    /// (Jingl_objectifTaken, Jingl_AttacB, Jingl_DefA, Jingl_alarm_Def, Jingl_AsomDrop_Attac, Objectif_Jingle1, ...).
-    /// The group's alarm loops (Alarme, Alarme_Volume) are world sounds, not jingles.
+    /// A Jingl sound in an Interface package's Objectifs group. The alarm loops there are not jingles.
     /// </summary>
     public static bool IsObjectiveJingle(string? path) =>
         path is not null && path.StartsWith("Interface", StringComparison.OrdinalIgnoreCase) &&
@@ -33,10 +28,9 @@ public static class SoundRules
         radius == 0f ? AudioK.ZeroRadiusMinDistance : Math.Max(radius, AudioK.MinMinDistance);
 
     /// <summary>
-    /// Rule 17: the Doppler pitch factor DirectSound gives a 3D source from the listener's and the source's velocities
-    /// (uu/s) along the line between them: <c>(c - D vl) / (c - D vs)</c>, c the speed of sound in uu/s (343 m/s over
-    /// the 0.0127 m distance factor), D the Doppler factor 0.5, vl and vs the velocities' parts toward the listener
-    /// from the source. A source faster than 300 uu/s counts as still. Held within the pitch range.
+    /// Rule 17: DirectSound's Doppler pitch factor, <c>(c - D vl) / (c - D vs)</c>. c is 343 m/s in uu/s, D is 0.5, and
+    /// vl and vs are the speeds (uu/s) along the line from source to listener. A source faster than 300 uu/s counts as
+    /// still.
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated, "The textbook Doppler formula DirectSound 3D documents (real world at factor 1); dsound's own arithmetic is not read; the clamp to 0.5..2 is ours, for a listener that jumps (a camera cut)")]
     public static float DopplerPitch(OpenScct.Core.FVector listener, OpenScct.Core.FVector listenerVelocity,
@@ -78,10 +72,9 @@ public static class SoundRules
     }
 
     /// <summary>
-    /// The audio zoom of the scope and binoculars (SetAudioZoom): the volume factor of a 3D sound
-    /// <paramref name="forward"/> uu ahead of the view and <paramref name="sideways"/> uu off its axis, for a zoom
-    /// factor (0.33, 0.66, 1; 0 is off) and the view's FOV in degrees. Sounds on the aim line get louder (up to
-    /// 1 + 3 x zoom), sounds near the edge of the view or behind it quieter (down to 1 - 0.9 x zoom).
+    /// The audio zoom's volume factor for a 3D sound <paramref name="forward"/> uu ahead of the view and
+    /// <paramref name="sideways"/> uu off its axis. <paramref name="zoom"/> is 0 (off) to 1, <paramref name="fov"/> is
+    /// in degrees. On the aim line up to 1 + 3 x zoom, at the edge or behind down to 1 - 0.9 x zoom.
     /// </summary>
     public static float AudioZoomGain(float zoom, float fov, float forward, float sideways)
     {
@@ -128,20 +121,17 @@ public static class SoundRules
     }
 
     /// <summary>
-    /// Rule 22: the volume (before the Sound's gain) of a playing 2D ambient of a non-zone actor. Inside the radius it
-    /// is the actor's own volume; the start and takeover tests (<see cref="Ambient2DVolume"/>) have no such guard and
-    /// rise towards the actor.
+    /// Rule 22: the volume of a playing 2D ambient of a non-zone actor, before the Sound's gain. Full inside the
+    /// radius, unlike the start test (<see cref="Ambient2DVolume"/>), which keeps rising towards the actor.
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Decoded, "game Update 0x10b05bf3..0x10b05d26: FCOMP d against the source's radius at 0x10b05c98, the fall-off only when d > R")]
     public static float Ambient2DPlayingVolume(float volume, float distance, float radius, float rolloff = AudioK.Rolloff) =>
         radius > 0f && distance > radius ? volume / ((((distance - radius) / radius) * rolloff) + 1f) : volume;
 
     /// <summary>
-    /// Rule 18 (GetOcclusion, game 0x10b07100): the occlusion factor of a source behind something, from the distance
-    /// between the first surface seen from the listener and the first seen from the source (<paramref name="thickness"/>),
-    /// the two surfaces' OcclusionTypes (the one that lets less through counts), their zone numbers and the portal
-    /// distance between those zones (255 when unknown). Null when the second hit's zone is 0 (the original then leaves
-    /// the sound unoccluded).
+    /// Rule 18 (GetOcclusion, game 0x10b07100): the occlusion factor. <paramref name="thickness"/> is the distance
+    /// between the first surfaces seen from each end. Zone distance is 255 when unknown. Null when the source-side zone
+    /// is 0: the original leaves the sound unoccluded.
     /// </summary>
     public static float? Occlusion(float thickness, int typeNearListener, int typeNearSource, int zoneNearListener,
         int zoneNearSource, int zoneDistance)

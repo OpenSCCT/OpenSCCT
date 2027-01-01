@@ -7,8 +7,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// Levels and prestige (spec/additions/progression.md, an OpenSCCT addition): the cap, the XP curve and what a counted
-/// round is worth. Shared: the master awards with it, the game draws bars and badges with it.
+/// Levels and prestige (spec/additions/progression.md, an OpenSCCT addition). Shared: the master awards with it, the
+/// game draws bars and badges with it.
 /// </summary>
 public static class ProgressionK
 {
@@ -45,9 +45,9 @@ public static class ProgressionK
 }
 
 /// <summary>
-/// A player's rank: prestige (0 none, 1 to 10), level (1 to 55), the XP into this level and what the next one costs
-/// (0 at the cap). Packs into one int with the shown title for the PRI and the lobby (level 8 bits, prestige 8 bits,
-/// title bit + 1 in the top 16 bits; 0 means "no rank", as for guests).
+/// A player's rank: prestige (0 none, 1 to 10), level (1 to 55), the XP into this level and what the next one costs (0
+/// at the cap). Packs into one int for the PRI and the lobby: level 8 bits, prestige 8 bits, title bit + 1 in the top
+/// 16. 0 means "no rank", as for guests.
 /// </summary>
 public readonly record struct PlayerRank(int Prestige, int Level, int XpIntoLevel, int XpForNext, int TitleBit = -1)
 {
@@ -148,8 +148,8 @@ public static class Progression
         $"Reach level {ProgressionK.MaxLevel} at prestige {ProgressionK.MaxPrestige}.");
 
     /// <summary>
-    /// The cosmetics a rank gives: every "Own colour" item at the master prestige. That rank is the end of the road, so they
-    /// are never lost again.
+    /// The cosmetics a rank gives: every "Own colour" item at the master prestige. No prestige follows it, so they are
+    /// never lost again.
     /// </summary>
     public static IEnumerable<string> RankRewards(PlayerRank rank) =>
         rank.IsMaster ? CosmeticCatalog.All.Where(i => i.Own).Select(i => i.Id) : [];

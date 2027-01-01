@@ -9,16 +9,10 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Play;
 
-/// <summary>
-/// The player's own services on a level the game loads: the gear change's (spec/additions/gear-change.md) and the
-/// profile choices of the settings file (objective sounds, the mouse wheel).
-/// </summary>
+/// <summary>Adds gear changes (spec/additions/gear-change.md) and profile choices to a loaded level.</summary>
 public static class GearServices
 {
-    /// <summary>
-    /// Adds the saved gear, the HUD line for the server's answer and the profile choices. Only the local player reads
-    /// them (his kit, his controller's profile), so a server level loaded in this process is not affected.
-    /// </summary>
+    /// <summary>Adds the saved gear and profile choices. Only the local player reads them.</summary>
     public static void Install(Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
@@ -28,10 +22,7 @@ public static class GearServices
     }
 }
 
-/// <summary>
-/// The player's saved gear (<see cref="LoadoutSettings"/>) as the level's <see cref="ILoadoutSource"/>
-/// (spec/additions/gear-change.md): read each time the server asks this machine for its kit.
-/// </summary>
+/// <summary>The player's saved gear, read each time the server asks for it (spec/additions/gear-change.md).</summary>
 public sealed class SettingsLoadoutSource : ILoadoutSource
 {
     public ClassRef[] Gadgets(bool Spy) =>

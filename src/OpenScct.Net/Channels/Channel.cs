@@ -1,10 +1,9 @@
 namespace OpenScct.Net;
 
 /// <summary>
-/// One channel of a connection (UE2 UChannel). Bunches on a channel are either reliable (numbered per channel,
-/// resent until acknowledged and delivered in order) or unreliable (delivered as they arrive, never resent).
-/// A channel opens with its first reliable bunch and closes with a reliable close bunch; its index is reused
-/// only after the close is acknowledged.
+/// One channel of a connection (UE2 UChannel). Reliable bunches are numbered per channel, resent until acknowledged and
+/// delivered in order. Unreliable ones are delivered as they arrive. A channel's index is reused only after its
+/// reliable close is acknowledged.
 /// </summary>
 public abstract class Channel
 {

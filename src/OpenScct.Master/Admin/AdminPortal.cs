@@ -13,10 +13,9 @@ using static OpenScct.Master.Admin.AdminHtml;
 namespace OpenScct.Master.Admin;
 
 /// <summary>
-/// The admin portal (docs/ONLINE.md "Admin portal"): web pages under <c>/admin</c> for the master's admins
-/// (<see cref="MasterOptions.Admins"/>), signed in with Discord through the game's own callback or carried over from
-/// the admin's public website sign-in. Sessions live in the
-/// account database; every POST carries the session's CSRF token; every change is audited as "admin:&lt;name&gt;".
+/// The admin portal (docs/ONLINE.md "Admin portal"): web pages under <c>/admin</c> for
+/// <see cref="MasterOptions.Admins"/>. Every POST carries the session's CSRF token, and every change is audited as
+/// "admin:&lt;name&gt;".
 /// </summary>
 internal sealed partial class AdminPortal
 {
@@ -185,8 +184,8 @@ internal sealed partial class AdminPortal
     }
 
     /// <summary>
-    /// The signed-in admin of the request, or null (no session, session over, or not an admin). An admin who is signed
-    /// in to the public website gets a portal session from that sign-in instead of a second trip to Discord.
+    /// The signed-in admin of the request, or null. An admin signed in to the public website gets a portal session from
+    /// that.
     /// </summary>
     private AdminSessionRow? Admin(HttpContext context)
     {

@@ -40,8 +40,8 @@ internal sealed partial class PlayerPortal
     }
 
     /// <summary>
-    /// Filters and tracking parameters share the plain page's address. Search results, later list pages, account pages
-    /// and errors stay out of the index.
+    /// The canonical address drops filters and tracking parameters. Search results, later list pages, account pages and
+    /// errors stay out of the index.
     /// </summary>
     private PageMeta Meta(HttpContext c, string active, int status, string? description, string? path, bool index, string? image, string? structuredData)
     {

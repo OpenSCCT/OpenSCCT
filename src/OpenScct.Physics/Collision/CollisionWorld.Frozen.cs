@@ -10,8 +10,8 @@ public sealed partial class CollisionWorld
     /// <summary>How far past a query the nearby list of a frozen view reaches (uu), so the next queries can use it too.</summary>
     private const float NearMargin = 128f;
 
-    // A frozen view's moving colliders and actor cylinders near its last queries. Every query walks these lists, and a
-    // map has hundreds of them.
+    // A frozen view's moving colliders and actor cylinders near its last queries. A map has hundreds, and every query
+    // walks them.
     private bool _frozen;
     private int[] _nearColliders = [];
     private int _nearCount;
@@ -20,9 +20,8 @@ public sealed partial class CollisionWorld
     private FVector _nearMax;
 
     /// <summary>
-    /// A view of this world as it is now: the same geometry, bindings, transforms and enabled colliders, with buffers of
-    /// its own, so another thread can query it. Its answers are this world's. Nothing in the level may change while
-    /// the view is in use, which lets it skip what is not near a query.
+    /// A view of this world as it is now, with its own buffers, so another thread can query it. Nothing in the level
+    /// may change while it is in use, which lets it skip what is not near a query.
     /// </summary>
     public CollisionWorld FrozenCopy()
     {

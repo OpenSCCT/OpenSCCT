@@ -91,9 +91,9 @@ public static class MoveK
     public const float ForcedCorrectionError = 10000f;
 
     /// <summary>
-    /// Corrections in a row a client sets aside while it waits for a world change the server already applied
-    /// (OpenSCCT addition: <see cref="IMovePrediction.PredictionInputRevisionAt"/>). Past this it replays anyway, so a
-    /// change that never arrives cannot stop corrections.
+    /// Corrections in a row a client sets aside while it waits for a world change the server already applied (OpenSCCT:
+    /// <see cref="IMovePrediction.PredictionInputRevisionAt"/>). Past this it replays anyway, in case the change never
+    /// arrives.
     /// </summary>
     public const int MaxDeferredCorrections = 32;
 

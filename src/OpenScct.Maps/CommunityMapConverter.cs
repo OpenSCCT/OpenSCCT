@@ -29,8 +29,8 @@ public static class CommunityMapConverter
         if (Directory.EnumerateFileSystemEntries(stage).Any())
             throw new InvalidOperationException("The community map needs an empty staging folder.");
 
-        // Map generation needs just these two indices. The runtime reads the referenced waves and class data
-        // from the active Steam build. No writable links into that build or into Steam are required.
+        // Map generation needs just these two indexes. The runtime reads the waves and class data from the active Steam
+        // build, so nothing links into that build.
         foreach (string file in new[] { "shared/classes.json", "shared/audio/audio.json" })
         {
             string dest = Path.Combine(stage, file);

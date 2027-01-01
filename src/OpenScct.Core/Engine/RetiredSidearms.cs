@@ -4,9 +4,8 @@ using System.Collections.Generic;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// The carried merc pistols of releases up to 0.8.172. Nobody can carry one now. Their ids stay reserved, because
-/// saved settings, account records, cosmetic bits and the join ticket's kill counters refer to them.
-/// Never reorder or reuse them (spec/additions/retired-weapons.md).
+/// The merc pistols of releases up to 0.8.172. Nobody can carry one now. Saved settings, account records, cosmetic bits
+/// and join tickets still refer to the ids. Never reorder or reuse them (spec/additions/retired-weapons.md).
 /// </summary>
 public enum RetiredSidearmKind { Suppressed, Automatic, Magnum44, DesertEagle, Unsuppressed }
 

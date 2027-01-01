@@ -6,8 +6,8 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The replicated weapon fields of a merc. The layout, the retired guns' and pistols' part included, is that of
-/// 0.8.172: the protocol hash covers it (RetiredGunActors.cs, RetiredSidearmActors.cs).
+/// The replicated weapon fields of a merc. Keep the retired guns' and pistols' part: the protocol hash covers the
+/// layout (RetiredGunActors.cs, RetiredSidearmActors.cs).
 /// </summary>
 public static class MercWeaponNet
 {
@@ -55,8 +55,8 @@ public static class MercWeaponNet
     public static RepExtension PawnExtension()
     {
         var ext = new RepExtension();
-        // A single rifle's first-person actor is only relevant to its owner; observers use WeaponDummy.
-        // Sending the hidden rifle to other clients otherwise retries an unmappable reference every tick.
+        // A single rifle's first-person actor is only relevant to its owner. Observers use WeaponDummy. Sending the
+        // hidden rifle to others retries an unmappable reference every tick.
         ext.Properties.Add(new("PrimaryWeapon", nameof(SBasePawn.PrimaryWeapon), RepLeafKind.Object, PrimaryWeaponVisible));
         ext.Properties.Add(new("SidearmWeapon", nameof(SBasePawn.SidearmWeapon), RepLeafKind.Object));
         ext.Properties.Add(new("ActiveWeaponSlot", nameof(SBasePawn.ActiveWeaponSlot), RepLeafKind.Int));

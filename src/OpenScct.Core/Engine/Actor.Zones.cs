@@ -11,8 +11,6 @@ public abstract partial class Actor
     {
     }
 
-    /// <summary>
-    /// Dispatches ZoneChange. No SCCT state overrides it, so it goes to the class version directly.
-    /// </summary>
+    /// <summary>Dispatches ZoneChange. No SCCT state overrides it, so this calls the class version directly.</summary>
     public void eventZoneChange(ZoneInfo NewZone) => ZoneChange(NewZone);
 }

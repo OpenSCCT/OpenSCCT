@@ -4,7 +4,7 @@ namespace OpenScct.Game.AI;
 
 public static class MercSmokeTactics
 {
-    /// <summary>A short blind burst at a body actually seen where smoke has now appeared (on him or on the merc). Never reads live pawn state.</summary>
+    /// <summary>A short blind shot at a body seen just before smoke covered it. Never reads live pawn state.</summary>
     public static bool LastSeenShot(AiWorld world, FVector eye, AiContact contact, float now, out FVector point, float maxAge = 2.5f)
     {
         point = default;

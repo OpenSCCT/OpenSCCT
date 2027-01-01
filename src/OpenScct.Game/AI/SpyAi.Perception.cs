@@ -28,7 +28,7 @@ public sealed partial class SpyAi
 
         if (now >= _attentionUntil && now >= _nextAttention && AttentionContact(now) is { } contact)
         {
-            // A quick look at the place we heard or glimpsed, using the remembered estimate rather than the live pawn.
+            // Look briefly at the place heard or glimpsed, using the remembered estimate and not the live pawn.
             _attentionPoint = contact.Position;
             _attentionUntil = now + AttentionSeconds;
             _nextAttention = now + AttentionRepeatSeconds;
@@ -46,10 +46,7 @@ public sealed partial class SpyAi
     private float _backUntil = -1f;
     private float _nextBack = -1f;
 
-    /// <summary>
-    /// The camera turns freely while the hands are at a terminal or he sits in his hiding place: he swings it round,
-    /// first to the last place a merc was seen or heard, then along the ways in. On a walk he looks behind now and then.
-    /// </summary>
+    /// <summary>Looks around while the view is free: last known mercs first, then the ways in.</summary>
     private void WatchSurroundings(float now, ref AiPlan plan)
     {
         if (Difficulty.Stealth < 0.3f && Traits.Lean(AiTrait.Curiosity) <= 0f || now < _attentionUntil || Bot.Gadgets.Active != SpyGadgetAct.None || InMelee) return;
@@ -96,10 +93,7 @@ public sealed partial class SpyAi
         plan.Tolerance = 65536;
     }
 
-    /// <summary>
-    /// The time between two looks behind, against the usual: a stealthy spy looks more often, and a curious one far more
-    /// often than one who minds nothing.
-    /// </summary>
+    /// <summary>Factor on the time between two looks behind. Stealthy and curious spies look more often.</summary>
     internal float LookBackFactor
     {
         get
@@ -120,7 +114,7 @@ public sealed partial class SpyAi
         float bestScore = 0f;
         foreach (AiContact contact in Bot.Memory.Contacts)
         {
-            // A recognized threat already has a tactical response. Let it keep control of the view.
+            // The reaction to a recognised threat controls the view.
             if (contact.Visible && contact.Confirmed)
             {
                 return null;

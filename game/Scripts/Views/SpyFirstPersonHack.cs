@@ -6,10 +6,7 @@ using OpenScctGame.Render.Characters;
 
 namespace OpenScctGame.Views;
 
-/// <summary>
-/// The spy's arms and hacking unit in first person: the same pose as the third-person body (<see cref="RemoteHackPose"/>),
-/// raised before the eyes.
-/// </summary>
+/// <summary>The first-person hacking arms: the third-person pose (<see cref="RemoteHackPose"/>) at the eyes.</summary>
 internal sealed class SpyFirstPersonHack
 {
     // Metres from the eye: X forward, Y up, Z right.

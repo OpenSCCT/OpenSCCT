@@ -6,22 +6,21 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Replicates one actor over one connection (UE2 UActorChannel), following spec/native/net-replication.md rules
-/// 9 to 18 and 23 to 25.
+/// Replicates one actor over one connection (UE2 UActorChannel), by spec/native/net-replication.md rules 9 to 18 and 23
+/// to 25.
 /// <list type="bullet">
-/// <item>The first bunch is reliable (unreliable and closing the channel for one-shot actors) and carries
-/// the spawn information: a map actor (bStatic or bNoDelete) as its SVMap actor index, a dynamic one as its class,
-/// location and rotation. Later property bunches are unreliable.</item>
-/// <item>Properties are compared with the channel's shadow (<c>Recent</c>), which starts as the class defaults with
-/// config properties zeroed, so a property equal to its default is not sent in the first bunch.</item>
-/// <item>When the opening is first seen acknowledged, every property whose last send was unreliable is sent again;
-/// a lost unreliable packet re-dirties the properties it carried (property retirement).</item>
-/// <item>An object reference the receiver cannot resolve yet is sent as None and kept dirty until it can.</item>
-/// <item>A bunch that overflows takes the last value back; the rest waits for the next update.</item>
-/// <item>Role and RemoteRole are compared as they are and written into each other's slot: the role swap.</item>
+/// <item>The first bunch is reliable and says what to spawn: a map actor (bStatic or bNoDelete) by its SVMap actor
+/// index, a dynamic one by class, location and rotation. A one-shot actor's is unreliable and closes the channel. Later
+/// property bunches are unreliable.</item>
+/// <item>The shadow (<c>Recent</c>) starts as the class defaults with config properties zeroed, so a property equal to
+/// its default is not sent in the first bunch.</item>
+/// <item>Once the opening is acknowledged, every property last sent unreliably is sent again. A lost packet makes the
+/// properties it carried dirty again.</item>
+/// <item>A reference the receiver cannot resolve yet is sent as None and stays dirty until it can.</item>
+/// <item>A bunch that overflows takes the last value back. The rest waits for the next update.</item>
+/// <item>Role and RemoteRole are compared as they are and written into each other's slot.</item>
 /// </list>
-/// On a client the channel spawns or binds its actor and applies what arrives; closing it destroys a dynamic actor
-/// unless it was delivered as a one-shot spawn or torn off.
+/// On a client, closing the channel destroys a dynamic actor unless it was a one-shot spawn or torn off.
 /// </summary>
 [UcNative("UActorChannel::ReplicateActor", Exe = 0x109e1300, Editor = 0x11142700)]
 public sealed partial class ActorChannel : Channel
@@ -106,8 +105,8 @@ public sealed partial class ActorChannel : Channel
     public bool SentInitial => _sentInitial;
 
     /// <summary>
-    /// Server: the opening was acknowledged and what went out before that has not been repeated yet. The other side
-    /// dropped it if it overtook the opening, so even an actor without changes needs one more visit.
+    /// Server: the opening was acknowledged, but what went out before that has not been repeated. The client dropped it
+    /// if it overtook the opening, so even an unchanged actor needs one more visit.
     /// </summary>
     internal bool OwesOpening => OpenAcked && !_spawnAcked;
 
@@ -175,8 +174,8 @@ public sealed partial class ActorChannel : Channel
     }
 
     /// <summary>
-    /// Sends what changed since the last update, under the conditions of this connection. Deferred means part of
-    /// the update did not fit (overflow) or the bunch could not be sent.
+    /// Sends what changed since the last update, under this connection's conditions. Deferred means part of it did not
+    /// fit or the bunch could not be sent.
     /// </summary>
     internal ReplicateResult ReplicateActor(long passStamp)
     {
@@ -293,9 +292,9 @@ public sealed partial class ActorChannel : Channel
         {
             RepProperty p = props[i];
 
-            // Rule 13: the class's list (conditions met and value changed from Recent), plus every index in Dirty
-            // whatever its condition says now: a value lost in a dropped packet or sent unmapped goes again even
-            // when, as for Controller.Pawn behind bNetDirty, its condition no longer holds.
+            // Rule 13: the class's list, plus every index in Dirty whatever its condition says now. A value lost or
+            // sent unmapped must go again even when its condition no longer holds, as for Controller.Pawn behind
+            // bNetDirty.
             if (!_dirty[i])
             {
                 byte memo = _conditionMemo[p.ConditionSlot];
@@ -329,8 +328,8 @@ public sealed partial class ActorChannel : Channel
                 w.Rewind(mark);
                 if (count == 0 && !first)
                 {
-                    // Alone in an empty packet and still too long: it can never be sent. Left out until it changes, so
-                    // it does not hold up everything after it.
+                    // Too long even alone in an empty packet, so it can never be sent. Leave it out until it changes,
+                    // or it holds up everything after it.
                     driver.Guards.Count(NetGuard.LinkPropertyTooLong);
                     driver.Stats.LastPropertyTooLong = $"{info.Path}.{p.Name}";
                     Array.Copy(words, p.WordOffset, _recent, p.WordOffset, p.Words);
@@ -461,9 +460,8 @@ public sealed partial class ActorChannel : Channel
     // ---- receiving -----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Late datagrams may fill gaps only in explicitly sequenced extension protocols. False when the bunch holds
-    /// properties: they were skipped, and only the sender can repair that. Skipped unreliable calls are simply gone,
-    /// as they would be had the packet been lost.
+    /// Late datagrams may only fill gaps in explicitly sequenced extension protocols. False when the bunch holds
+    /// properties: they were skipped, and only the sender can repair that. Skipped unreliable calls are lost for good.
     /// </summary>
     internal bool ReceivedReorderedFunctions(FInBunch bunch)
     {
@@ -621,10 +619,9 @@ public sealed partial class ActorChannel : Channel
         World world = driver.World ?? throw new InvalidOperationException("The client driver has no World to spawn into.");
         Actor actor = info.Factory();
 
-        // This header denotes a dynamic authority instance. Authored maps may
-        // override a PC class's bStatic/bNoDelete defaults (the PS2 objectives
-        // do); those defaults must not reject the replacement's remote spawn.
-        // Persistent actors use the map-index branch above instead.
+        // This header means a dynamic authority instance. Authored maps may change a class's bStatic/bNoDelete defaults
+        // (the PS2 objectives do), and those defaults must not reject the spawn. Persistent actors use the map-index
+        // branch above.
         actor.bStatic = false;
         actor.bNoDelete = false;
 

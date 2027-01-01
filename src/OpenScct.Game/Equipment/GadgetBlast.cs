@@ -8,11 +8,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The blast of the frag grenade and the mines (spec/native/natives2-damage.md rules 4 and 5): every actor of the
-/// level in reach and in sight takes linear-falloff damage; pawns through their controller's PawnTakeDamage (with the
-/// spy hold rule), gameplay objects through TakeDamage; pawns out of reach but within the shake range shake.
-/// </summary>
+/// <summary>The blast of the frag grenade and the mines (spec/native/natives2-damage.md rules 4 and 5).</summary>
 public static class GadgetBlast
 {
     /// <summary>Spy hold: the pair counts when within 30 uu vertically.</summary>
@@ -35,7 +31,6 @@ public static class GadgetBlast
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 4: flags 0x20286")]
     public const ETraceFlags FragSightFlags = GadgetWorld.SightFlags | ETraceFlags.TRACE_Sight;
 
-    /// <summary>The parameters of one blast.</summary>
     public readonly record struct Blast(
         Actor Source,
         FVector ReachFrom,
@@ -54,17 +49,14 @@ public static class GadgetBlast
         bool bMine,
         Pawn? Detonator = null);
 
-    /// <summary>
-    /// Runs a blast over a copy of the level's actor list (in order). Mines (<see cref="Blast.bMine"/>) only hurt
-    /// gameplay objects and extinguishers among non-pawns; a frag hurts any actor.
-    /// </summary>
+    /// <summary>Runs a blast over a copy of the actor list. A mine spares actors a frag would hurt.</summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rules 4 and 5: reach, sight lines, falloff, damage types, spy hold, shake")]
     public static void Run(in Blast b)
     {
         if (b.Damage > 0) ResponsiveSmokeWorld.Blast(b.Source, b.ReachFrom, b.DamageRange);
         CombatDeathSource activity = b.Source is SMines mine ? mine.ActivityDeathSource :
             b.Source is SProjFrag frag ? new(CombatDeathCause.FragGrenade, Instigator: frag.ThrowerStatsOwner) : default;
-        // The blast belongs to its owner; the shooter/chain initiator stays in Detonator for spy-mine feats.
+        // The blast belongs to its owner. Whoever set it off stays in Detonator for the spies' mine feats.
         activity = activity with { Instigator = (b.Source as SMines)?.PcOwner?.PlayerReplicationInfo ??
             b.Instigator?.PlayerReplicationInfo ?? activity.Instigator };
         using var activityScope = CombatDeathContext.Push(activity);
@@ -83,10 +75,7 @@ public static class GadgetBlast
         }
     }
 
-    /// <summary>
-    /// While a blast runs: true for a mine, false for a frag, null otherwise. The kill count reads it to tell a
-    /// grenade kill from a mine kill, since both arrive with the same damage types (OpenSCCT's own, for achievements).
-    /// </summary>
+    /// <summary>True while a mine's blast runs, false for a frag, else null. Their damage types are the same.</summary>
     [System.ThreadStatic]
     private static bool? s_currentIsMine;
 
@@ -96,10 +85,7 @@ public static class GadgetBlast
         private set => s_currentIsMine = value;
     }
 
-    /// <summary>
-    /// While a mine blast runs: the spy who set the mine off (a merc mine a spy shot), else null. OpenSCCT's own, for
-    /// the spy's mine kill achievements; the kill itself stays the mine owner's.
-    /// </summary>
+    /// <summary>The spy who set off a merc mine by shooting it, while it blasts. Only achievements use it.</summary>
     [System.ThreadStatic]
     private static Pawn? s_currentDetonator;
 
@@ -115,8 +101,7 @@ public static class GadgetBlast
         var actors = new List<Actor>();
         foreach (Actor a in level.AllActors<Actor>())
         {
-            // The frag's copy of the list leaves out hidden actors (0x10ab4a8d: bHidden at +0x2e8); the mines walk the
-            // level's list as it is (0x10ac12e3), hidden actors included.
+            // The frag skips hidden actors (0x10ab4a8d: bHidden at +0x2e8). The mines do not (0x10ac12e3).
             if (!ReferenceEquals(a, b.Source) && !a.bDeleteMe && (b.bMine || !a.bHidden))
             {
                 actors.Add(a);
@@ -134,8 +119,8 @@ public static class GadgetBlast
 
             float d2f = FVector.DistSquared(a.Location, b.ReachFrom);
             float d2 = b.bIntRange ? SvmMath.Trunc(d2f) : d2f;
-            // A frag with Range 0 reaches everything (0x10ab4aea); a mine has no such case (0x10ac134a compares
-            // against MyRange squared only).
+            // A frag with Range 0 reaches everything (0x10ab4aea). A mine only compares against MyRange squared
+            // (0x10ac134a).
             bool inReach = (!b.bMine && b.Range == 0f) || d2 < range2;
             if (!inReach)
             {
@@ -191,10 +176,7 @@ public static class GadgetBlast
         }
     }
 
-    /// <summary>
-    /// The pawn sight test: a line to the pawn (the frag adds the sight bit), then 0.9 H above and below it; the last
-    /// line tried must hit nothing or the pawn.
-    /// </summary>
+    /// <summary>True when a line to the pawn, or one 0.9 H above or below it, hits nothing or the pawn.</summary>
     private static bool PawnInSight(in Blast b, SBasePawn pawn)
     {
         ETraceFlags first = b.bMine ? GadgetWorld.SightFlags : FragSightFlags;
@@ -218,12 +200,7 @@ public static class GadgetBlast
     private static bool Clear(Actor source, FVector from, FVector to, ETraceFlags flags, Actor target) =>
         !GadgetWorld.Line(source, to, from, flags, out FCheckResult hit) || ReferenceEquals(hit.Actor, target);
 
-    /// <summary>
-    /// The blast shake of a pawn out of reach but within the shake range (natives2-damage.md rule 1.3.4, the same law
-    /// in ProcessDamage, the frag and the mines): <c>ClientShake(50 S / d2, 2000 (S / d2), 500, true, true, true)</c>
-    /// with <c>S = ShakeRange^2</c> and integer division. The event goes to any controller; only a player controller
-    /// has ClientShake.
-    /// </summary>
+    /// <summary>Shakes a pawn out of reach but within the shake range (natives2-damage.md rule 1.3.4).</summary>
     [Provenance(ProvenanceKind.Decoded, "ProcessDamage 0x10a90055, Explode 0x10ab4b2e, SMineProx.Explosion 0x10ac18a5: the integer shake law")]
     public static void Shake(SBasePawn Victim, int DistSquared, int ShakeRange)
     {
@@ -237,10 +214,8 @@ public static class GadgetBlast
     }
 
     /// <summary>
-    /// PawnTakeDamage with the spy hold rule: a spy holding a target within 30 uu vertically shares the blast with
-    /// it; a held merc within 30 uu is skipped in its own turn. The frag and the proximity mine send to the target
-    /// first (<paramref name="bTargetFirst"/>), ProcessDamage to the spy first. A shared copy reaches whichever of the
-    /// two has a player controller, each tested on its own.
+    /// PawnTakeDamage with the spy hold rule: a spy shares the blast with a target they hold within 30 uu vertically.
+    /// The held merc is then skipped in its own turn.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Explode 0x10ab4e20 and SMineProx.Explosion 0x10ac1563 (target first), ProcessDamage 0x10a8ffb4 (spy first)")]
     public static void HurtPawn(SBasePawn Victim, int Damage, Pawn? Instigator, FVector HitLocation, FVector Momentum,

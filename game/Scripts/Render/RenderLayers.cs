@@ -3,7 +3,7 @@ namespace OpenScctGame.Render;
 /// <summary>Visibility layers of the Faithful views.</summary>
 public static class RenderLayers
 {
-    /// <summary>Unused geometry layers encode a per-camera fog slot; zero means no surface fog binding.</summary>
+    /// <summary>Unused geometry layers hold a per-camera fog slot. Zero means no surface fog.</summary>
     public const int FogViewShift = 8;
     public const uint FogViewMask = 127u << FogViewShift;
 
@@ -13,10 +13,7 @@ public static class RenderLayers
     /// <summary>Fixed merged BSP and static geometry, cached separately in map-light shadow maps.</summary>
     public const uint StaticWorld = 1u << 16;
 
-    /// <summary>
-    /// Fixed merged geometry the world pass on the RenderingDevice draws (Rd/RdWorldRenderer): as
-    /// <see cref="StaticWorld"/> for the shadow cameras; the main view draws it only while that pass is off.
-    /// </summary>
+    /// <summary>Merged geometry Rd/RdWorldRenderer draws. The main view draws it only while that is off.</summary>
     public const uint StaticWorldRd = 1u << 4;
 
     /// <summary>Sky zone geometry the world pass draws: as <see cref="Sky"/> for every other purpose.</summary>
@@ -31,34 +28,24 @@ public static class RenderLayers
     /// <summary>Colour-only effects: visible in the main view, excluded from custom depth cameras.</summary>
     public const uint Effects = 1u << 15;
 
-    /// <summary>
-    /// The sky zone's geometry, as in UE2's sky pass: drawn by the main view (FaithfulView adds the layer) or, for a sky
-    /// zone fogged solid, by the sky view. Its materials place it as the sky camera sees it (MaterialCompiler.GetSky).
-    /// </summary>
+    /// <summary>The sky zone's geometry. Its materials place it as the sky camera sees it.</summary>
     public const uint Sky = 1u << 1;
 
-    /// <summary>
-    /// The first-person view model (arms and gun at the eye): drawn by the main view only. It floats in front of the
-    /// camera, so the shadow cameras leave it out.
-    /// </summary>
+    /// <summary>The first-person arms and gun. Shadow cameras leave them out.</summary>
     public const uint FirstPerson = 1u << 2;
 
     /// <summary>Player body masks drawn only by the demo X-ray camera.</summary>
     public const uint DemoXRay = 1u << 3;
 
-    /// <summary>
-    /// The body of the pawn seen from its own eyes: hidden from the main view, still drawn by the flares' shadow
-    /// cameras, so the local merc casts his whole shadow (FlareLights).
-    /// </summary>
+    /// <summary>The body seen from its own eyes: hidden, but still in the flares' shadows (FlareLights).</summary>
     public const uint ShadowOnly = 1u << 17;
 
     /// <summary>
-    /// No geometry: set in the shadow cameras' cull masks so the world template knows it draws depth only and skips
-    /// its lighting (svm_world.gdshaderinc, SVM_SHADOW_PASS).
+    /// No geometry. In a camera's cull mask it makes the world template draw depth only (SVM_SHADOW_PASS).
     /// </summary>
     public const uint ShadowPass = 1u << 18;
 
-    /// <summary>The sky backdrop quad of a main view; the sky camera leaves it out so it never samples itself.</summary>
+    /// <summary>The sky backdrop quad. The sky camera leaves it out, or it would sample itself.</summary>
     public const uint Backdrop = 1u << 19;
 
     /// <summary>The geometry visible to the main camera.</summary>

@@ -12,21 +12,15 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The combat and equipment port's calls between machines (<see cref="ICombatNet"/>) over the network driver. Each
-/// <see cref="CombatCall"/> travels reliably as one hand-written function of SPlayerController,
-/// <see cref="FunctionName"/>, on the channel of the sending or receiving player's controller; the receiving machine
-/// hands it to its copy of that controller (<see cref="SPlayerController.ReceiveCombatCall"/>), which checks that an
-/// owner-to-server call only names actors that player owns.
-/// <para>
-/// Wire form: the function name, the target actor, then each field behind a bit saying whether it is set (as UE2
-/// writes parameters): Int1, Int2, Int3, Float1, Bool1, Vector1, Vector2 (exact floats, because the port also carries
-/// non-geometric values in vectors), Rotation (exact ints), Actor1, Actor2, DamageType, Name1. Actors go through the
-/// connection's object map (a dynamic actor without an acknowledged channel arrives as None). A call to the server
-/// then carries the server time at which the client showed other players when it made the call
-/// (<see cref="ClientSession.ViewTimeFixed"/>, behind a presence bit): a server with lag compensation traces the call's
-/// shots at that time (<see cref="LagCompensation"/>). It also carries the sending pawn's identity, captured when
-/// queued rather than when sent. Calls from a previous possession cannot affect a replacement pawn.
-/// </para>
+/// The combat and equipment port's calls between machines (<see cref="ICombatNet"/>). Each <see cref="CombatCall"/>
+/// travels reliably as one function of SPlayerController, <see cref="FunctionName"/>, on that controller's channel. The
+/// receiver hands it to its copy of the controller (<see cref="SPlayerController.ReceiveCombatCall"/>), which checks
+/// that an owner-to-server call only names actors that player owns.
+/// <para>Wire form: the function name, the target actor, then each field behind a presence bit: Int1, Int2, Int3,
+/// Float1, Bool1, Vector1, Vector2 (exact floats, because vectors also carry non-geometric values), Rotation (exact
+/// ints), Actor1, Actor2, DamageType, Name1. A call to the server then carries
+/// <see cref="ClientSession.ViewTimeFixed"/> behind a presence bit, for <see cref="LagCompensation"/>, and the sending
+/// pawn's identity when it was queued, so a call from a previous possession cannot affect a replacement pawn.</para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "One reliable net-layer function per call; the original sends each combat function on its own actor")]
 public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
@@ -67,8 +61,8 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
 
     float IOwnerCallWatch.Now => _driver.Time / 1_000_000f;
 
-    // The driver's time moves on with the clock when the machine stands still, while the world drops the ticks it
-    // missed. Everything the clients sent meanwhile is handled before the next Pump.
+    // The driver's time moves on while the machine stands still, but the world drops the ticks it missed. Everything
+    // the clients sent meanwhile is handled before the next Pump.
     private const long StallFloor = 50_000;
     private const long StallKept = 2_000_000;
     private long _pumpedAt = -1;
@@ -146,9 +140,9 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
             long viewTime = _driver.World?.Level.GetService<ClientSession>()?.ViewTimeFixed ?? -1;
             if (Call.Function == OrientableRotation)
             {
-                // The original angle report is unreliable. Our shared reliable equipment channel must not
-                // accumulate an idle 60 Hz stream ahead of movement, or the command fences stop progressing.
-                // Retain the newest pose and send it after movement, within the budget, at at most 20 Hz.
+                // The original angle report is unreliable. On our shared reliable channel an idle 60 Hz stream would
+                // get ahead of movement and stop the command fences. Keep the newest pose and send it after movement,
+                // within the budget, at most at 20 Hz.
                 _orientation = new Pending(Sender, connection, FunctionName, Call, viewTime, _driver.Time, Sender.Pawn);
                 return;
             }
@@ -176,9 +170,9 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
     private void Send(PlayerController pc, NetConnection connection, string function, in CombatCall call, long viewTime,
         Pawn? senderPawn = null)
     {
-        // A call naming an actor the other side does not have yet (a pawn spawned this tick, whose channel opening is
-        // not acknowledged) waits, in order, until it is: the original sends such a call on that actor's own channel,
-        // which carries the actor first.
+        // A call naming an actor the other side does not have yet (a pawn spawned this tick) waits, in order, until its
+        // channel opening is acknowledged. The original sends such a call on that actor's own channel, which carries
+        // the actor first.
         if (HasPendingFor(connection) || !Mapped(connection, call) || (function == FunctionName && !Mapped(connection, senderPawn)))
         {
             _pending.Add(new Pending(pc, connection, function, call, viewTime, _driver.Time, senderPawn));
@@ -196,8 +190,8 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
     public int Held => _inbound.Count;
 
     /// <summary>
-    /// Sends the waiting calls whose actors are now known and delivers the held calls whose pawn is now possessed
-    /// (call once a tick, before the driver flushes).
+    /// Sends the waiting calls whose actors are now known and delivers the held calls whose pawn is now possessed. Call
+    /// once a tick, before the driver flushes.
     /// </summary>
     public void Pump()
     {
@@ -230,9 +224,8 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
         for (int i = 0; i < _pending.Count;)
         {
             Pending p = _pending[i];
-            // Cold client map/model loading can take longer than the ordinary RPC timeout.
-            // The first kit must survive until this pawn's channel is acknowledged; stop
-            // retaining it as soon as the controller moves to a different pawn.
+            // Cold map loading on a client can outlast the ordinary RPC timeout. Keep the first kit until this pawn's
+            // channel is acknowledged, or until the controller moves to another pawn.
             bool initialKit = p.Call.Function == new Name("UpdateInventory") &&
                 p.Call.Target is SBasePawn { Health: > 0, bDeleteMe: false } pawn &&
                 ReferenceEquals(p.Controller.Pawn, pawn);
@@ -281,8 +274,8 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
                 if (pawn.DesiredGlassEffect == 0 && pawn.GlassEffect == 0 && flicker == 0f) continue;
                 float fade = pawn.SlopeGlassEffect == 0f ? 0f : MathF.Max(0f,
                     (pawn.DesiredGlassEffect - (now * pawn.SlopeGlassEffect + pawn.BGlassEffect)) / pawn.SlopeGlassEffect);
-                // Relative durations survive different server/client clocks. Use the same reliable stream as
-                // later transitions, and avoid playing activation sounds again for a newly relevant pawn.
+                // Relative durations survive different clocks. Use the same reliable stream as later transitions, and
+                // do not play activation sounds again for a newly relevant pawn.
                 ClientCall(viewer, new CombatCall(new Name("InitialCloakState"))
                 {
                     Target = pawn, Int1 = pawn.GlassEffect, Int2 = pawn.DesiredGlassEffect, Float1 = fade,
@@ -372,8 +365,8 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
         if (function == FunctionName)
         {
             if (Flag(bunch.Writer, viewTime >= 0)) bunch.Writer.WriteUInt64((ulong)viewTime);
-            // Controller channels survive respawn. Bind even targetless self-damage, blast and grab calls to
-            // the pawn that made them; a delayed packet must never act on the controller's replacement pawn.
+            // Controller channels survive respawn. Bind even targetless calls (self-damage, blast, grab) to the pawn
+            // that made them, so a delayed packet never acts on its replacement.
             if (Flag(bunch.Writer, senderPawn is not null)) connection.WriteObject(bunch.Writer, senderPawn, out _);
         }
 
@@ -415,12 +408,11 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
             viewTime = judging.JudgeViewTime(connection, viewTime, arrived * NetTimeline.Fraction, out lead);
         }
 
-        // Native state/action RPCs wait for their input command's reliable fence. Equipment calls share that
-        // controller channel, so executing them during packet decode can overtake the state immediately before
-        // them (CamNet's wait state, for example). Keep the decoded call and its original possession until that
-        // same fence; the bit reader is borrowed and cannot outlive this receive callback.
-        // Kit grants depend on the current possession, not a movement command. In particular, an
-        // editor or mirror placement can reset movement before the first input command arrives.
+        // State and action RPCs wait for their input command's reliable fence. Equipment calls share that channel, so
+        // running them during packet decode can overtake the state before them (CamNet's wait state). Keep the decoded
+        // call and its possession until that fence, because the bit reader does not outlive this callback. Kit grants
+        // depend on the possession, not on a movement command: a mirror placement can reset movement before the first
+        // input arrives.
         if (call.Function != SpawnInventory && call.Function != SpawnWeapon &&
             pc.XLevel.GetService<NetCombatBridge>() is { } ordered &&
             ordered._driver.Classes.Find(pc.GetType())?.Layout.FindFunction(FunctionName) is { } function)
@@ -510,10 +502,9 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
     }
 
     /// <summary>
-    /// Hands a received call to the controller. On a client, a call aimed at the player's own pawn (an autonomous
-    /// proxy here) that arrives before the controller's Pawn does is held, with every later call, until the
-    /// controller possesses that pawn: the original sends such a call on the pawn's own channel, behind the pawn's
-    /// Controller, so it never runs on a pawn its player does not yet own.
+    /// Hands a received call to the controller. On a client, a call aimed at the player's own pawn before the
+    /// controller possesses it is held, with every later call. The original sends it on the pawn's own channel, behind
+    /// the pawn's Controller, so it never runs on a pawn its player does not yet own.
     /// </summary>
     private void Deliver(SPlayerController pc, in CombatCall call, bool fromOwner)
     {

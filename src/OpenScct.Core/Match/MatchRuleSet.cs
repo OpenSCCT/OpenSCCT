@@ -3,10 +3,7 @@ using System.Collections.Generic;
 
 namespace OpenScct.Core.Match;
 
-/// <summary>
-/// A player-count range (spec/additions/match-size-rules.md): the actor is in the match with <see cref="Min"/> to
-/// <see cref="Max"/> players, 0 meaning no limit at that end.
-/// </summary>
+/// <summary>A player-count range (spec/additions/match-size-rules.md). 0 means no limit at that end.</summary>
 public readonly record struct PlayerRange(int Min, int Max)
 {
     /// <summary>No limit at either end.</summary>
@@ -72,8 +69,8 @@ public readonly record struct Hold(HoldKind Kind, int Key)
 }
 
 /// <summary>
-/// One actor's rule. <see cref="Outside"/> and <see cref="Inside"/> are what the author stored, null for the default:
-/// outside its range a mover closes (key 0) and any other actor is left out; inside it works as built.
+/// One actor's rule. Null <see cref="Outside"/> and <see cref="Inside"/> are the defaults: outside its range a mover
+/// closes (key 0) and any other actor is left out, inside it works as built.
 /// </summary>
 public sealed record MatchRule(string Actor, PlayerRange Players, Hold? Outside = null, Hold? Inside = null)
 {
@@ -96,8 +93,8 @@ public sealed record WinTargets(string Mission, IReadOnlyList<int> BySize)
 }
 
 /// <summary>
-/// A map's player-count rules and win targets (SVMap 1.2 <c>sim/match.json</c>, spec/svmap/1.2/match.md). Actor and
-/// mission ids match ignoring ASCII case; enumeration keeps document order.
+/// A map's player-count rules and win targets (SVMap 1.2 <c>sim/match.json</c>, spec/svmap/1.2/match.md). Ids match
+/// ignoring ASCII case. Enumeration keeps document order.
 /// </summary>
 public sealed class MatchRuleSet
 {

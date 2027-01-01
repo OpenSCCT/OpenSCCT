@@ -9,9 +9,9 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The wire form of a pawn snapshot (docs/NETCODE.md, "Snapshot deltas"). A snapshot is whole, or holds the changes
-/// against an earlier one the viewer acknowledged. Both forms carry the same quantised values: a field is left out only
-/// when the viewer's copy of the baseline holds exactly what a whole snapshot would bring.
+/// The wire form of a pawn snapshot (docs/NETCODE.md, "Snapshot deltas"): whole, or the changes against an earlier one
+/// the viewer acknowledged. A field is left out only when the viewer's copy of the baseline holds exactly the quantised
+/// value a whole snapshot would bring.
 /// </summary>
 public sealed partial class PawnStateReplication
 {
@@ -112,8 +112,8 @@ public sealed partial class PawnStateReplication
     {
         uint active = 0;
         for (int i = 0; i < f.Pose.Length; i++)
-            // The walk and run channels share the locomotion cycle even while one has zero weight. Retain their
-            // phase for crossfades and traversal handoffs; other invisible channels need only their descriptors.
+            // The walk and run channels share the locomotion cycle even while one has zero weight. Keep their phase for
+            // crossfades and traversal handoffs. Other invisible channels need only their descriptors.
             if (!f.Pose[i].Sequence.IsNone && (i is 0 or 4 or 5 || f.Pose[i].Alpha > 0f)) active |= 1u << i;
         for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
         {
@@ -338,7 +338,10 @@ public sealed partial class PawnStateReplication
 
     private static int ShownHealth(int health, byte view) => view != OpponentView ? health : health > 0 ? 100 : 0;
 
-    /// <summary>Which camera of the network an enemy looks through shows on its lamp and beam. The rest of what he uses does not.</summary>
+    /// <summary>
+    /// Which camera of the network an enemy looks through shows on its lamp and beam. The rest of what they use does
+    /// not.
+    /// </summary>
     private static uint ShownUse(Frame f, byte view) => view != OpponentView || f.UsedObject is SCamNetwork ? f.UsedCode : 0;
     private static uint ShownInteraction(Frame f, byte view) => view != OpponentView ? f.InteractionCode : 0;
 
@@ -587,8 +590,8 @@ public sealed partial class PawnStateReplication
             {
                 result.Changed |= 1u << (offset - 1);
                 result.Attributes |= attributes;
-                // Burst input processing often holds several adjacent host ticks at the same phase. Preserve the
-                // samples while encoding that hold, or their common linear step, once rather than four full floats.
+                // Burst input often holds several adjacent host ticks at the same phase. Encode that hold, or their
+                // common linear step, once rather than as four full floats.
                 float stepped = nearer - Sim.DeltaTime * (nearer < 0 ? c.TweenRate : rate);
                 uint phase = Math.Abs(p.Frame - c.Frame) < 0.00005f ? 0u :
                     Math.Abs(p.Frame - nearer) < 0.00005f ? 1u :

@@ -4,9 +4,9 @@ using System.Threading;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Tells the server once a second that this player is still loading (docs/ONLINE.md, "Travel"). The load itself holds
-/// the thread that runs the connection, for more than a minute on a slow PC's first load. It has a thread of its own,
-/// since a load can also keep every thread of the pool busy. Nothing is sent once <see cref="Dispose"/> has returned.
+/// Tells the server once a second that this player is still loading (docs/ONLINE.md, "Travel"), because the load holds
+/// the thread that runs the connection. Has a thread of its own, because a load can also keep the whole thread pool
+/// busy. Nothing is sent once <see cref="Dispose"/> has returned.
 /// </summary>
 internal sealed class LoadingBeats : IDisposable
 {

@@ -6,18 +6,15 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Hacking from a distance (docs/REMOTE-HACKING.md). The spy walks to the terminal as always and stops on the way as soon as
-/// a place will do: near enough for full speed, or farther off in the dark while a merc is about the terminal.
-/// </summary>
+/// <summary>Hacking from a distance (docs/REMOTE-HACKING.md), from the first place that will do.</summary>
 public sealed partial class SpyAi
 {
     private float _remoteLookAt = -1f;
 
-    /// <summary>The spy has the unit up.</summary>
+    /// <summary>True while the spy uses the hacking unit.</summary>
     private bool HackingRemotely => Pawn is SPawnAttaque { RemoteHackTarget: not null };
 
-    /// <summary>The way to the terminal ends here: it can be hacked from this place.</summary>
+    /// <summary>True when the terminal can be hacked from this place, which ends the walk.</summary>
     private bool RemotePlace(SComputerObjectiveTrigger terminal, float now)
     {
         if (!RemoteHacking.On(Pc) || now < _remoteLookAt || Follower.ActiveLink >= 0 || !RemoteHacking.CanHoldUnit(Pc) ||
@@ -30,7 +27,7 @@ public sealed partial class SpyAi
         float d = (terminal.Location - Pawn.Location).Size();
         bool dark = World.LightOn(Pawn, AiSight.Eye(Pawn)) < SpyAiK.DimLight;
         float reach = RemoteHacking.Zones[MercBelievedAt(terminal.Location, 700f) && dark ? 1 : 0];
-        // A lit place is only good enough when there is not much way left to a better one.
+        // A lit place has to be closer: within 60 % of the range.
         if (d > (dark ? reach : reach * 0.6f) - 20f)
         {
             return false;
@@ -40,7 +37,7 @@ public sealed partial class SpyAi
         return RemoteHacking.Sees(Pawn, view, terminal);
     }
 
-    /// <summary>Looks at the terminal in hand, crouched, for as long as it is hacked from a distance.</summary>
+    /// <summary>Looks at the terminal, crouched, while hacking it from a distance.</summary>
     private void AimUnit(ref AiPlan plan)
     {
         if (_target is not null && RemoteHacking.On(Pc))
@@ -50,7 +47,7 @@ public sealed partial class SpyAi
         }
     }
 
-    /// <summary>Puts the unit away: the spy has something else to do.</summary>
+    /// <summary>Puts the unit away for another goal.</summary>
     private void DropUnit()
     {
         if (HackingRemotely)

@@ -8,13 +8,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Laser detector beams (SLaserBeam, owned by an SLaserTrigger; the mine laser). Each beam is the class mesh
-/// (SGameplayObjects LasDetectBeam, 1 uu along X) from the render pack, unlit, stretched to the beam's length
-/// (DrawScale3D.X) and pointed from the start to the end. Every beam has a vision-only node of the map with its own
-/// vision material (svm_laser.gdshader): the beam's HeatIntensity in thermal (36), a dark grey non-glowing surface in
-/// EMF (38). A beam the map does not hide in normal vision (SLaserTrigger.bHideLaserInNormalVision false, so the
-/// beam's bHideInNormalVision is false) also draws in the other modes (normal, night, motion) as the red additive
-/// LaserBeamShader streak. docs/RENDERING.md#vision-modes, spec/devices/laser-trigger.md#drawing.
+/// Laser detector beams, stretched along X. Each has a vision-only node (svm_laser.gdshader). One with
+/// bHideInNormalVision false also draws a red streak in the other modes. docs/RENDERING.md#vision-modes,
+/// spec/devices/laser-trigger.md#drawing.
 /// </summary>
 [PortOf("eng:Render.LaserBeams", Spec = "docs/RENDERING.md#vision-modes")]
 public sealed class Lasers
@@ -51,16 +47,11 @@ public sealed class Lasers
 
     public int Count => _beams.Count;
 
-    /// <summary>The ids of the beams placed now.</summary>
     public IEnumerable<string> Ids => _beams.Keys;
 
-    /// <summary>Places (or moves) the vision-only beam <paramref name="id"/> from <paramref name="start"/> to <paramref name="end"/> (uu).</summary>
     public void Set(string id, FVector start, FVector end) => Set(id, start, end, hideInNormalVision: true, heat: Vision.X);
 
-    /// <summary>
-    /// Places (or moves) the beam <paramref name="id"/> from <paramref name="start"/> to <paramref name="end"/> (uu), with
-    /// the beam actor's bHideInNormalVision and HeatIntensity.
-    /// </summary>
+    /// <summary>Places or moves a beam from <paramref name="start"/> to <paramref name="end"/> (uu).</summary>
     public void Set(string id, FVector start, FVector end, bool hideInNormalVision, float heat)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -112,7 +103,6 @@ public sealed class Lasers
         normal.Visible = !_map.VisionOnlyShown;
     }
 
-    /// <summary>Removes the beam <paramref name="id"/>.</summary>
     public void Remove(string id)
     {
         if (_beams.Remove(id, out MeshInstance3D? node))

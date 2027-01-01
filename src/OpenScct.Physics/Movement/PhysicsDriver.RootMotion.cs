@@ -8,10 +8,8 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// PHYS_RootMotion (ASBasePawn::physRootMotion): once per game time step, the mesh's root delta moves the pawn,
-    /// with collision off, or through the additional physics mode (None: two collision moves; Walking: physWalking
-    /// with the delta as a velocity; Falling: physFallingInRootMotion; OnPipe and the other GE modes). Velocity is the
-    /// displacement over the elapsed game time.
+    /// PHYS_RootMotion (ASBasePawn::physRootMotion): once per game time step, the mesh's root delta moves the pawn with
+    /// collision off, or through the additional physics mode. Velocity is the displacement over the elapsed game time.
     /// </summary>
     [UcNative("ASBasePawn::physRootMotion", Exe = 0x10acac40, Editor = 0x112128c0)]
     [PortOf("eng:ASBasePawn::physRootMotion", Spec = "spec/native/physics-rootmotion-repositioning.md#physrootmotiondt")]
@@ -129,9 +127,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::physFallingInRootMotion: the out-of-world test, the authority's drop-attack trigger with the
-    /// root-motion bounds (the first trigger ends the call), the root delta as a vertical then a horizontal move, and a
-    /// hit raises NotifyHitWall (Normal.Z up to 0.707) or MyNotifyLanded. The apex is raised.
+    /// ASBasePawn::physFallingInRootMotion. The first drop-attack trigger ends the call (authority only). The root
+    /// delta is a vertical, then a horizontal move. A hit raises NotifyHitWall (Normal.Z up to 0.707) or
+    /// MyNotifyLanded.
     /// </summary>
     [UcNative("ASBasePawn::physFallingInRootMotion", Exe = 0x10ad38d0, Editor = 0x1120c440)]
     [PortOf("eng:ASBasePawn::physFallingInRootMotion", Spec = "spec/native/physics-rootmotion-repositioning.md#physfallinginrootmotiondt-iterations-r")]
@@ -192,9 +190,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::EndRootMotion, when the root-motion clip ends (Role at least AutonomousProxy): vSpeedAfterRM becomes
-    /// the velocity, then the pawn takes its final yaw and is placed without collision at the start of the move plus
-    /// vMoveAfterRM (or back at the start with bReverseRM).
+    /// ASBasePawn::EndRootMotion, when the root-motion clip ends (Role at least AutonomousProxy). Velocity becomes
+    /// vSpeedAfterRM. The pawn is placed without collision at the start of the move plus vMoveAfterRM, or back at the
+    /// start with bReverseRM.
     /// </summary>
     [UcNative("ASBasePawn::EndRootMotion", Exe = 0x10ad65e0, Editor = 0x111fd160)]
     [PortOf("eng:ASBasePawn::EndRootMotion", Spec = "spec/native/physics-rootmotion-repositioning.md#endrootmotion-virtual-called-when-the-root-motion-clip-ends")]
@@ -242,9 +240,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::bServerTestRootMotion, the server's check of a client root-motion action: the ledge pull-up (113)
-    /// needs TestTopLedge(false) to return 1, else the client gets ClientStopRM(113) and the action is refused. An
-    /// accepted action stores the end move and yaw and enters PHYS_RootMotion.
+    /// ASBasePawn::bServerTestRootMotion, the server's check of a client root-motion action. The ledge pull-up (113)
+    /// needs TestTopLedge(false) to return 1, else the client gets ClientStopRM(113). An accepted action enters
+    /// PHYS_RootMotion.
     /// </summary>
     [UcNative("ASBasePawn::bServerTestRootMotion", Editor = 0x11215580)]
     [PortOf("eng:ASBasePawn::bServerTestRootMotion", Spec = "spec/native/physics-rootmotion-repositioning.md#bservertestrootmotionaction-vmove-yaw-server")]
@@ -270,10 +268,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// PHYS_Repositionnal (ASBasePawn::physRepositionning): a straight line to vVandammePos at fPhysReposLinearSpeed
-    /// (Z ignored within 5 uu or with bUseAdditionnalPhysicsForRepos), turning toward vWallJumpDir by 3000 per call;
-    /// through the world with bCollideWorld off, or walking with collision. TopSynchro on arrival (within 1 uu with the
-    /// yaw reached). Acceleration is cleared.
+    /// PHYS_Repositionnal (ASBasePawn::physRepositionning): a straight line to vVandammePos at fPhysReposLinearSpeed,
+    /// turning toward vWallJumpDir by 3000 per call. Goes through the world with bCollideWorld off. TopSynchro on
+    /// arrival (within 1 uu with the yaw reached). Clears Acceleration.
     /// </summary>
     [UcNative("ASBasePawn::physRepositionning", Exe = 0x10ad2220, Editor = 0x111fc7a0)]
     [PortOf("eng:ASBasePawn::physRepositionning", Spec = "spec/native/physics-rootmotion-repositioning.md#physrepositionningdt")]
@@ -343,8 +340,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::EndPhysRepositionning (setPhysics leaving repositioning on the authority): snaps the pawn through
-    /// the world to vVandammePos with the vWallJumpDir yaw and stops it, unless bNoReposAtEnd (cleared once).
+    /// ASBasePawn::EndPhysRepositionning, when the authority leaves repositioning: snaps the pawn through the world to
+    /// vVandammePos with the vWallJumpDir yaw, unless bNoReposAtEnd (cleared once).
     /// </summary>
     [UcNative("ASBasePawn::EndPhysRepositionning", Editor = 0x111fcbc0)]
     [PortOf("eng:ASBasePawn::EndPhysRepositionning", Spec = "spec/native/physics-rootmotion-repositioning.md#endphysrepositionning-setphysics-leaving-mode-11-authority")]
@@ -377,9 +374,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// PHYS_Vandamme (ASBasePawn::physVandamme): a straight line to vVandammePos at 87 uu/s, facing turned (3000 per
-    /// call) to the forward axis with its vWallJumpDir part removed. Velocity is the displacement times dt, as in the
-    /// original.
+    /// PHYS_Vandamme (ASBasePawn::physVandamme): a straight line to vVandammePos at 87 uu/s, turning by 3000 per call
+    /// to the forward axis without its vWallJumpDir part. As in the original, Velocity is the displacement times dt,
+    /// not over dt.
     /// </summary>
     [UcNative("ASBasePawn::physVandamme", Exe = 0x10ac8d20, Editor = 0x111fb380)]
     [PortOf("eng:ASBasePawn::physVandamme", Spec = "spec/native/physics-rootmotion-repositioning.md#physvandammedt-iterations")]

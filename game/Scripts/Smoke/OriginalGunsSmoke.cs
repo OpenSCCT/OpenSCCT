@@ -12,8 +12,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The three original merc guns in a round, granted the way a player gets them. The first saved loadout still names a
-/// removed gun, which gives the original rifle. Each gun is drawn
+/// The three original merc guns in a round: ammo, laser, scope, fire and reload, without a sidearm. The first saved
+/// loadout names a removed gun, which must give the original rifle.
 /// </summary>
 public sealed class OriginalGunsSmoke : SmokeTest
 {

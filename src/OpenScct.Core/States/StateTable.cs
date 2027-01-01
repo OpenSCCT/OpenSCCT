@@ -4,13 +4,10 @@ using System.Collections.Generic;
 namespace OpenScct.Core;
 
 /// <summary>
-/// The states visible to one actor class: its own declarations plus everything inherited from the parent class
-/// (a redefinition replaces the inherited state of the same name). Immutable after construction.
-/// <para>
-/// A class that declares states exposes its table as
+/// The states of one actor class: its own and the inherited ones. A redefinition replaces the state of the same name.
+/// Immutable. A class that declares states exposes
 /// <c>public static new readonly StateTable ClassStates = new(Parent.ClassStates, StateA.Instance, ...)</c>
 /// and returns it from <c>GetStateTable()</c>.
-/// </para>
 /// </summary>
 public sealed class StateTable
 {

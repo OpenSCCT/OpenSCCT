@@ -11,10 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=create-light</c>: the Create a session page in the "In the light" look (docs/MENUS.md) with its maps, its
-/// longest settings and Match Configuration, from 800 x 600 to 4K. It checks what fits, that the arrow keys reach everything, Tab,
-/// the choices, what stays after leaving the page and what is refused. Then it creates a real session with a password on
-/// this PC. With SVM_PLAY_SHOTS and a window it saves every page.
+/// <c>--svm-smoke=create-light</c>: the light Create a session page (docs/MENUS.md) from 800 x 600 to 4K: fit, keys,
+/// choices and refusals. Then creates a real session with a password on this PC. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class CreateLightSmoke : SmokeTest
 {

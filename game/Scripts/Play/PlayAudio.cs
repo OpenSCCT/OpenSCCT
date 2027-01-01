@@ -18,15 +18,10 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The play scene's sound: a <see cref="SoundSystem"/> with the map's audio (the shared library and the map's
-/// table), bound to the client's world once its map is loaded (actor locations, ambient loops, zones, surfaces),
-/// fed with the client world's events through a <see cref="PlayAudioRouter"/> (installed as the world's event
-/// sink before the HUD wraps it), and listening from the play camera every frame. The server's sounds reach the
-/// client's world as ClientHearSound calls (<see cref="NetHearSound"/>), the interface sounds as ClientPlaySound.
-/// <para>
-/// <c>SVM_AUDIO_MUTE=1</c> turns the Master bus 80 dB down (the mix still runs to the output and is metered),
-/// <c>SVM_AUDIO_LOG=1</c> prints the voices and the bus peaks every 10 s.
-/// </para>
+/// The play scene's sound: a <see cref="SoundSystem"/> with the map's audio, fed with the client world's events by a
+/// <see cref="PlayAudioRouter"/> and listening from the play camera.
+/// <para><c>SVM_AUDIO_MUTE=1</c> turns the Master bus 80 dB down. <c>SVM_AUDIO_LOG=1</c> prints voices and bus peaks
+/// every 10 s.</para>
 /// </summary>
 public sealed partial class PlayAudio : Node
 {
@@ -58,9 +53,8 @@ public sealed partial class PlayAudio : Node
     public string? Problem { get; private set; }
 
     /// <summary>
-    /// Adds the sound of <paramref name="session"/> to <paramref name="parent"/>, listening from <paramref name="view"/>
-    /// (the camera's location and rotation in UE space, null while there is none). Returns null, with a printed
-    /// reason, when the map has no converted audio.
+    /// Adds the sound of <paramref name="session"/> to <paramref name="parent"/>, listening from
+    /// <paramref name="view"/> (UE space). Prints a reason and returns null when the map has no converted audio.
     /// </summary>
     public static PlayAudio? Attach(Node parent, PlaySession session, Func<(FVector Location, FRotator Rotation)?> view,
         DemoPlayer? demo = null)
@@ -92,8 +86,8 @@ public sealed partial class PlayAudio : Node
         audio.SetProcess(false);
         audio.Sound.SetProcess(false);
 
-        // The router becomes the world's sink now, before the HUD wraps whatever sink is there; it also takes the
-        // sounds of the calls received before a step (ClientHearSound, ClientPlaySound) and of the input commands.
+        // The router becomes the world's sink before the HUD wraps it. It also takes sounds from calls received before
+        // a step (ClientHearSound, ClientPlaySound) and from input commands.
         audio.Router = PlayAudioRouter.Install(session.Client, audio.Sound);
         if (audio.Library.Map is null)
         {
@@ -148,10 +142,7 @@ public sealed partial class PlayAudio : Node
         }
     }
 
-    /// <summary>
-    /// A gadget page's sound (the heart sensor's heartbeat and scan ping): 2D with no actor, as the HUD natives play
-    /// it on the player's own machine (AudioK.HudSoundRadius).
-    /// </summary>
+    /// <summary>A gadget page's sound (heartbeat, scan ping): 2D with no actor, as the HUD natives play it.</summary>
     public void PlayHudSound(AssetRef sound)
     {
         if (!sound.IsNone)

@@ -22,9 +22,8 @@ internal struct LocalTri
 }
 
 /// <summary>
-/// World-space triangles and hulls with one BVH each. The static set holds every collider that never moves; each
-/// dynamic collider (movers, glass, gameplay objects, attached collision) has its own set that keeps its
-/// local-space source, so a new transform rewrites the world data in place and refits the BVH.
+/// World-space triangles and hulls with one BVH each. All static colliders share one set. Each dynamic collider has its
+/// own and keeps its local-space source, so a new transform rewrites the world data in place and refits the BVH.
 /// </summary>
 internal sealed class PrimitiveSet
 {
@@ -48,8 +47,8 @@ internal sealed class PrimitiveSet
     public bool IsEmpty => Tris.Length == 0 && Hulls.Length == 0;
 
     /// <summary>
-    /// A copy whose world data and BVHs move on their own (one moving collider in another world). The local source
-    /// is never written after the build, so the copies share it.
+    /// A copy for another world, with its own world data and BVHs. The local source is never written, so copies share
+    /// it.
     /// </summary>
     public PrimitiveSet CopyForWorld() => new()
     {
@@ -71,8 +70,8 @@ internal sealed class PrimitiveSet
     private FVector[]?[]? _worldCorners;
 
     /// <summary>
-    /// The corners of hull <paramref name="hull"/> in the world. Hulls that never move keep them after the first call.
-    /// The worlds that share a set may fill the same entry at once; each writes the same corners.
+    /// The corners of hull <paramref name="hull"/> in the world. Cached for hulls that never move. Worlds on several
+    /// threads may fill the same entry at once, which is safe because each writes the same corners.
     /// </summary>
     public ReadOnlySpan<FVector> WorldCorners(int hull)
     {

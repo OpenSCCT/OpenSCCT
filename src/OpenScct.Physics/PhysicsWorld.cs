@@ -31,12 +31,10 @@ public sealed class PhysicsWorld
     public IReadOnlyList<(GERecord GE, string Mover)> GEsOnMovers { get; private set; } = [];
 
     /// <summary>
-    /// Ties every GE that lies on a mover to that mover, so it travels with it (<see cref="GEIndex.Attach"/>). A map
-    /// in the original's format stores its GEs in world space with nothing that names an actor, so the tie is read
-    /// from where the map's actors stand when it loads: a GE belongs to a mover when both its ends and its middle are
-    /// within a small box of the mover's collision, and nothing else (the level, a static mesh, another mover) comes
-    /// as near to any of the three. A ledge on a wall beside a door, or a floor edge level with a lift, stays where it
-    /// is. GEs a map already attaches (<c>attachedTo</c>) are left alone.
+    /// Ties every GE that lies on a mover to it, so it travels along (<see cref="GEIndex.Attach"/>). The original's
+    /// maps store GEs in world space without naming an actor, so this goes by position at load: both ends and the
+    /// middle must be near the mover's collision, with nothing else as near. A ledge on a wall beside a door stays
+    /// where it is. GEs the map already attaches are left alone.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original keeps every GE in the level's static partition (spec/native/physics-ge-queries.md rule 1) and none moves")]
     private void AttachGEsToMovers(MapLoadResult loaded)

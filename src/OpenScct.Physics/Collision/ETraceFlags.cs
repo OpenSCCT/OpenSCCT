@@ -4,9 +4,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Trace flags (UE2.5 ETraceFlags) with the bit meanings of this build, decoded from the checks that read them
-/// (spec/native/collision-traces.md). The physics natives pass the masks in <see cref="K.Flags"/>. One channel bit at
-/// the top is an SVM addition for the bullet pass-through the original keeps on the hit.
+/// Trace flags (UE2.5 ETraceFlags) with the meanings decoded for this build (spec/native/collision-traces.md).
+/// <see cref="K.Flags"/> has the natives' masks. The top bit is ours, for the bullet pass-through the original keeps on
+/// the hit.
 /// </summary>
 [Flags]
 [Provenance(ProvenanceKind.Decoded, "Readers of the flags: SingleLineCheck 0x110be450, ShouldTrace 0x110ac870 / 0x110dc370 (editor)")]

@@ -58,8 +58,8 @@ public enum CosmeticKind : byte
 }
 
 /// <summary>
-/// One cosmetic. <see cref="Id"/> and <see cref="Bit"/> are stored (accounts, tickets, saved looks) and never change
-/// or get reused; new items take new bits. A free item has no bit (-1): everyone may wear it.
+/// One cosmetic. <see cref="Id"/> and <see cref="Bit"/> are stored in accounts, tickets and saved looks: never change
+/// or reuse them. New items take new bits. A free item has bit -1.
 /// </summary>
 public sealed record CosmeticItem(
     string Id,
@@ -85,8 +85,7 @@ public sealed record CosmeticItem(
     public (float R, float G, float B) Colour => (((Rgb >> 16) & 0xFF) / 255f, ((Rgb >> 8) & 0xFF) / 255f, (Rgb & 0xFF) / 255f);
 
     /// <summary>
-    /// The texture a camo item replaces <paramref name="retailTexture"/> with (content builder output, no extension):
-    /// <c>cosmetic_&lt;pattern&gt;_&lt;retail texture&gt;</c>.
+    /// The texture a camo item replaces <paramref name="retailTexture"/> with (content builder output, no extension).
     /// </summary>
     public string TextureFor(string retailTexture) => "cosmetic_" + Pattern + "_" + retailTexture;
 }
@@ -95,8 +94,8 @@ public sealed record CosmeticItem(
 public sealed record CamoPattern(string Id, string Name, string Shape, IReadOnlyList<uint> Colours);
 
 /// <summary>
-/// Every cosmetic (OpenSCCT's own, not retail). The master unlocks them through achievements; the default look of
-/// each slot is the retail one and is not an item.
+/// Every cosmetic. OpenSCCT's own, not retail. The master unlocks them through achievements. A slot's retail look is
+/// not an item.
 /// </summary>
 public static class CosmeticCatalog
 {
@@ -147,8 +146,8 @@ public static class CosmeticCatalog
     public static IReadOnlyList<CosmeticItem> All { get; }
 
     /// <summary>
-    /// The balaclavas a merc can wear instead of the retail one with three holes. They are free. Their places here are
-    /// their look codes, so new ones go at the end.
+    /// The balaclavas a merc can wear instead of the retail one. They are free. Their places here are their look codes,
+    /// so add new ones at the end.
     /// </summary>
     public static IReadOnlyList<CosmeticItem> Balaclavas { get; } =
     [
@@ -183,8 +182,8 @@ public static class CosmeticCatalog
     }
 
     /// <summary>
-    /// The byte of the packed look a slot stands in. The balaclava's codes are ones the pistol never gives (they belong to
-    /// the first spy suits), so versions before it find no item there and draw the retail face.
+    /// The byte of the packed look a slot stands in. The balaclava shares the pistol's and uses codes the pistol never
+    /// gives (they belong to the first spy suits), so older versions find no item there and draw the retail face.
     /// </summary>
     internal static int LookByte(CosmeticSlot slot) => slot == CosmeticSlot.Headwear ? (int)CosmeticSlot.Pistol : (int)slot;
 
@@ -212,7 +211,7 @@ public static class CosmeticCatalog
         : [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
 
     /// <summary>
-    /// A slot of the carried pistols or the added guns, which left the game after 0.8.172. Its items, bits and saved
+    /// A slot of the carried pistols or the added guns, which no game since 0.8.173 has. Its items, bits and saved
     /// choices stay reserved.
     /// </summary>
     public static bool IsRetired(CosmeticSlot slot) => slot is >= CosmeticSlot.Suppressed and <= CosmeticSlot.Famas;
@@ -261,8 +260,8 @@ public static class CosmeticCatalog
     public static string DescribeAll(IEnumerable<string> ids) =>
         string.Join(", ", ids.Select(Find).Where(i => i is not null).Select(i => Describe(i!)));
 
-    // Retail goggle glow is a yellow green, about hue 71, and the merc torch orange about hue 30 (RenderK.TorchHue 21 of 255);
-    // the game turns the retail colour by the difference (PawnCosmetics.HueTurn).
+    // Retail goggle glow is a yellow green, about hue 71. The merc torch is orange, about hue 30 (RenderK.TorchHue 21
+    // of 255). The game turns the retail colour by the difference (PawnCosmetics.HueTurn).
     private static readonly (string Id, string Name, float Hue)[] s_spyHues =
     [
         ("blue", "Blue", 215f), ("red", "Red", 0f), ("amber", "Amber", 40f), ("violet", "Violet", 275f), ("cyan", "Cyan", 185f),
@@ -488,9 +487,9 @@ public static class CosmeticCatalog
         foreach (CosmeticItem i in items)
         {
             s_byBit[i.Bit] = i;
-            // Released slots store the global entitlement bit + 1. New slots number items locally
-            // so the same two replicated 64-bit words still hold every weapon's selection. Items of a released slot
-            // whose bit no longer fits take the slot's free codes from 255 down: older games know no item there.
+            // Released slots store the global entitlement bit + 1. New slots number their items locally, so two
+            // replicated 64-bit words hold every weapon's selection. Items of a released slot whose bit no longer fits
+            // take its free codes from 255 down: older games know no item there.
             int slot = (int)i.Slot;
             byte code = checked((byte)(slot > (int)CosmeticSlot.Unsuppressed ? ++slotCounts[slot]
                 : i.Bit < byte.MaxValue ? i.Bit + 1 : byte.MaxValue - slotCounts[slot]++));
@@ -507,9 +506,8 @@ public static class CosmeticCatalog
     private static string PatternName(List<CamoPattern> patterns, string id) => patterns.First(p => p.Id == id).Name;
 
     /// <summary>
-    /// The pattern a suit item draws: the spy's Breaker and Chaff suits (too like Smoke Screen and Night Ops) and the
-    /// merc's Frag and Digital suits (too like Voltage and Gadgeteer) became Inferno and Galaxy, keeping their ids, bits
-    /// and achievements; every other suit draws its own id's pattern.
+    /// The pattern a suit item draws. The spy's Breaker and Chaff and the merc's Frag and Digital draw Inferno and
+    /// Galaxy but keep their ids, bits and achievements. Every other suit draws its own id's pattern.
     /// </summary>
     private static string SuitPattern(CosmeticSide side, string camo) => (side, camo) switch
     {

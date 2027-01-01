@@ -12,13 +12,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=range-sim</c>: TestRange played without any game content, the check CI runs on a TestRange it
-/// generates with <c>tools/testmap/generate.py --no-classes</c> (no install there: no character meshes, HUD package,
-/// sounds or key layout files). Launched as <c>--svm-play=TestRange --side=spy --rules=playlevel --bots=3</c> runs it
-/// (host thread, wall clock). The player walks forward and back with the layout's keys (KeyPilot: Godot input events,
-/// PlayInput, the client, the loopback, the server), and the local pawn must move; the three bots must be on the
-/// client and at least two of them must move 300 uu. What is drawn is not checked (the TestRange smokes with content
-/// do that): this covers the generator, the SVMap loader, collision, the bots' navigation and the netcode.
+/// <c>--svm-smoke=range-sim</c>: TestRange without any game content, as CI runs it on a map from
+/// <c>tools/testmap/generate.py --no-classes</c>. The player must move by key, and at least two of three bots must move
+/// 300 uu. Covers the generator, the loader, collision, navigation and netcode, but not drawing.
 /// </summary>
 public sealed class RangeSimSmoke : SmokeTest
 {

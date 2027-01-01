@@ -6,11 +6,10 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The device port's replicated functions (<see cref="IDeviceNet"/>) through the network driver: the call becomes
-/// the replicated function it names on the device's channel, its fields filling the parameters as
+/// The device port's replicated functions (<see cref="IDeviceNet"/>) through the network driver, filled as
 /// <see cref="NetGameHost.Fill"/> does. A broadcast function (SMessageTrigger.DisplayMessage,
 /// SNotifyNoise.ChangeStateToAll) reaches every client with an open channel for the device and also runs on a listen
-/// server; a function that is not replicated, or whose condition does not hold here, runs here.
+/// server. A function that is not replicated, or whose condition does not hold, runs here.
 /// </summary>
 public sealed class NetDeviceBridge : IDeviceNet
 {

@@ -6,10 +6,9 @@ using Microsoft.Win32.SafeHandles;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Waits between real-time ticks without burning a core. On Windows it sleeps on a high-resolution waitable timer until
-/// shortly before the deadline and spins only for the last <see cref="SpinMicros"/>. Elsewhere, or when the timer
-/// cannot be made (Windows before 10 1803), it keeps the old wait: 1 ms sleeps, then yields for the last 2 ms.
-/// Owned by one loop thread.
+/// Waits between real-time ticks without burning a core. On Windows it sleeps on a high-resolution waitable timer and
+/// spins only for the last <see cref="SpinMicros"/>. Elsewhere, or before Windows 10 1803, it uses 1 ms sleeps and
+/// yields for the last 2 ms. Owned by one loop thread.
 /// </summary>
 internal sealed class HighResolutionWait : IDisposable
 {

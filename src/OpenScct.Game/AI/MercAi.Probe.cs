@@ -6,48 +6,46 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>How a merc feels for a spy he does not see but takes to be right there (play choices).</summary>
+/// <summary>Tuning for how a merc tests for an unseen spy believed to be right there.</summary>
 [Provenance(ProvenanceKind.Estimated, "Bot play choice: OpenSCCT's own numbers for probing for a spy in his suit")]
 public static class ProbeK
 {
-    /// <summary>He suspects somebody at a place for this long (s), and tries this often at most.</summary>
+    /// <summary>How long a suspicion about a place lasts (s). At most <see cref="Tries"/> tries in that time.</summary>
     public const float SuspectSeconds = 7f;
 
     public const int Tries = 3;
 
-    /// <summary>The time from one try to the next (s).</summary>
+    /// <summary>Shortest and longest time between two tries (s).</summary>
     public const float GapLeast = 1.6f, GapMost = 4f;
 
-    /// <summary>A swing at a place this near (uu), somebody heard this near, and a burst no farther than this.</summary>
+    /// <summary>Farthest place to strike at, farthest noise to act on, and farthest burst (uu).</summary>
     public const float StrikeRange = 125f, HeardRange = 450f, BurstRange = 1100f;
 
-    /// <summary>He strikes where he takes the spy to be, or this far beside it at most (uu).</summary>
+    /// <summary>Largest offset of a strike from where the spy is believed to be (uu).</summary>
     public const float Scatter = 70f;
 
-    /// <summary>He goes for a spy he has just walked into this much more readily.</summary>
+    /// <summary>Added willingness to strike at a spy the merc just bumped into.</summary>
     public const float FeltWill = 0.35f;
 
-    /// <summary>How often a chance of a burst is taken, of the merc's will to shoot blind.</summary>
+    /// <summary>Share of the merc's blind fire willingness that applies to such a burst.</summary>
     public const float BurstShare = 0.4f;
 
-    /// <summary>One burst (s).</summary>
+    /// <summary>Length of one burst (s).</summary>
     public const float BurstSeconds = 0.6f;
 
-    /// <summary>A floor this much higher or lower is out of his reach (uu).</summary>
+    /// <summary>A floor this much higher or lower is out of reach (uu).</summary>
     public const float LevelReach = 90f;
 
-    /// <summary>He stares at a shimmer he cannot make out this long (s), then lets this place be for so long.</summary>
+    /// <summary>Time to stare at an unclear shimmer, then how long (s) and how far (uu) to ignore it.</summary>
     public const float StareSeconds = 5f, ShrugSeconds = 20f, ShrugRadius = 120f;
 
-    /// <summary>The aim error at a shimmer, against a body.</summary>
+    /// <summary>Factor on the aim error at a shimmer.</summary>
     public const float ShimmerSpread = 1.5f;
 }
 
 /// <summary>
-/// A spy may stand in his suit where the merc sees nobody: he bumped into something, a step sounded right there, a spy was
-/// gone from one moment to the next, or the air shimmers. Now and then he strikes at the place, spends a short burst on it or
-/// runs the laser over it, each by what he likes. All of it goes to places he remembers, felt or heard, never to where
-/// the spy is.
+/// Strikes, fires or sweeps the laser where a cloaked spy may be. Uses only places the merc remembers, felt or heard,
+/// never the spy's real position.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -63,17 +61,17 @@ public sealed partial class MercAi
     private FVector _shrugAt;
     private float _shrugUntil = -100f;
 
-    /// <summary>Swings and bursts at a place where he only took a spy to be, and charges at one (diagnostics).</summary>
+    /// <summary>Strikes and bursts at a suspected place, and charges at one (diagnostics).</summary>
     public int ProbeStrikes { get; private set; }
 
     public int ProbeBursts { get; private set; }
 
     public int PlaceCharges { get; private set; }
 
-    /// <summary>Where he strikes or fires on a suspicion (tests), or null.</summary>
+    /// <summary>Where the merc strikes or fires on a suspicion, or null (tests).</summary>
     internal FVector? ProbePoint => _probing == ProbeAct.None ? null : _probeAt;
 
-    /// <summary>A stream of its own: the other choices of a seeded match keep theirs.</summary>
+    /// <summary>A separate random stream, so probing does not shift the other choices of a seeded match.</summary>
     private SimRandom ProbeRandom => _probeRandom ??= World.Level.World.CreateRandom(1000 + Bot.Index, 84);
 
     private void DropProbe()
@@ -82,14 +80,14 @@ public sealed partial class MercAi
         _probing = ProbeAct.None;
     }
 
-    /// <summary>An oddity he has looked at for long enough and takes for nothing, until it moves or he learns more.</summary>
+    /// <summary>True for a shimmer the merc has dismissed, until it moves or there is more to go on.</summary>
     private bool Shrugged(AiContact c, float now) => c.Shimmers && now < _shrugUntil && (c.Position - _shrugAt).SizeSquared() < ProbeK.ShrugRadius * ProbeK.ShrugRadius;
 
-    /// <summary>The merc can walk to <paramref name="place"/> and lay hands on whoever is there.</summary>
+    /// <summary>True when the merc can walk to <paramref name="place"/> and touch whoever is there.</summary>
     private bool InReach(FVector place) => MathF.Abs(place.Z - Pawn.Location.Z) < ProbeK.LevelReach &&
         (place - Pawn.Location).SizeSquared() < AiK.MercChargeReach * AiK.MercChargeReach;
 
-    /// <summary>He has reason to think that a spy he does not see is at <paramref name="at"/>.</summary>
+    /// <summary>Records that an unseen spy may be at <paramref name="at"/>.</summary>
     private void Suspect(AiContact c, FVector at, float now, bool felt = false)
     {
         bool same = ReferenceEquals(c, _suspect) && now < _suspectUntil;
@@ -104,7 +102,7 @@ public sealed partial class MercAi
         _probeNext = now + Bot.ReactionTime + (felt ? 0f : ProbeRandom.RandRange(.3f, 1.2f));
     }
 
-    /// <summary>As if he had just walked into somebody at <paramref name="at"/> (tests).</summary>
+    /// <summary>Acts as if the merc had just bumped into somebody at <paramref name="at"/> (tests).</summary>
     internal void SuspectForTest(AiContact c, FVector at, float now)
     {
         _feltAt = now;
@@ -112,7 +110,7 @@ public sealed partial class MercAi
         Suspect(c, at, now, felt: true);
     }
 
-    /// <summary>What tells of somebody there without showing him.</summary>
+    /// <summary>Looks for signs of somebody who cannot be seen.</summary>
     private void LookForSuspects(float now)
     {
         if (now - _probeHeard < 0.25f && now >= _probeHeard) return;
@@ -124,13 +122,13 @@ public sealed partial class MercAi
             float away = (c.Position - eye).Size();
             if (c.Shimmers)
             {
-                // The air shimmers where he has just walked into something solid: that is a spy.
+                // A shimmer where the merc just bumped into something is a spy.
                 if (now - _feltAt < MercAiK.FeltAgainSeconds && NavFollower.Horizontal(c.Position - _feltSpot) < MercAiK.FeltAgainRadius) c.Spot = MathF.Max(1.3f, c.Spot);
                 if (away < ProbeK.BurstRange) Suspect(c, c.Position, now);
                 return;
             }
 
-            // Heard right there, in a lit place in plain view, with nobody in it.
+            // A noise in a lit place in plain view with nobody there.
             if (c.Source == AiContactSource.Heard && now - c.Time < 1f && c.Confidence >= 0.45f && away < ProbeK.HeardRange &&
                 AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle) && World.LineOpen(eye, c.Position) && !World.SmokeBetween(eye, c.Position) &&
                 World.LightAround(c.Position - new FVector(0f, 0f, AiK.SpyCrouchHeight)) > ThroughK.LitPlace)
@@ -143,7 +141,7 @@ public sealed partial class MercAi
 
     private bool ProbesWithLaser(float now) => _probeLaser && now < _suspectUntil && _suspect is not null && Goal is GInvestigate or GGuard;
 
-    /// <summary>A swing or a short burst at the place he suspects. True while it has the merc.</summary>
+    /// <summary>Strikes or fires a short burst at a suspected place. True while it controls the merc.</summary>
     private bool Probe(float now, ref AiPlan plan)
     {
         if (Goal is not (GGuard or GInvestigate or GAlarm or GRespond or GErrand) || _target is not null || OpeningWay || _trapApproach || ErrandAtWork ||
@@ -165,7 +163,7 @@ public sealed partial class MercAi
             if (now < _probeNext || _probesLeft <= 0) return false;
             float away = (_suspectAt - merc.Location).Size();
             bool strike = away < ProbeK.StrikeRange && MathF.Abs(_suspectAt.Z - merc.Location.Z) < ProbeK.LevelReach;
-            // Not there yet: the walk to the place goes on, and what he does there keeps.
+            // Not there yet: keep walking and decide on arrival.
             float will = strike ? (Difficulty.MeleeUse <= 0f ? 0f : (Difficulty.MeleeUse * FightMelee * .6f) + (_suspectFelt ? ProbeK.FeltWill : 0f))
                 : BlindWill * ProbeK.BurstShare * (1f + (.5f * Press));
             _probeNext = now + (ProbeRandom.RandRange(ProbeK.GapLeast, ProbeK.GapMost) * Bot.Personality.Tempo);
@@ -190,7 +188,7 @@ public sealed partial class MercAi
 
         if (_probing == ProbeAct.Strike)
         {
-            // Turned to it, one press: the spin when it is ready, else the elbow. Whom it hits is the game's business.
+            // Press once when facing it: the spin when ready, else the elbow. The game decides whom it hits.
             if (error > 25f || now - _useAt < 0.25f) return true;
             _probing = ProbeAct.None;
             if (!SwingAllowed(now, merc)) return false;
@@ -217,15 +215,12 @@ public sealed partial class MercAi
     private bool BurstReaches(FVector place) => Pawn.MyWeapon is SWeaponDefense { ClipAmmo: > 0 } gun && World.LineOpen(AiSight.Eye(Pawn), place) &&
         !World.SmokeBetween(AiSight.Eye(Pawn), place) && !TeammateInTheWay(place) && ThroughShot.Reaches(World, Pawn, gun.GetFireStart(), place, _throughHits);
 
-    /// <summary>The Use key alone would swing now, by the controller's own rules, and hit no mate.</summary>
+    /// <summary>True when Use alone would strike now by the controller's rules and hit no teammate.</summary>
     private bool SwingAllowed(float now, SPAWNDEFENSE merc) => Difficulty.MeleeUse > 0f && merc.MyWeapon is { } rifle &&
         Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) && !(Pc.IManager?.HasUsableInteractions() ?? false) &&
         (SpinReady(now, merc, rifle, Pc.GameReplicationInfo) || ElbowReady(rifle, Pc.GameReplicationInfo)) && !MateNear(merc);
 
-    /// <summary>
-    /// He saw the spy vanish close by, on his own floor: he runs him down where he takes him to be, or strikes there. From
-    /// farther off, and at one on a ledge, he shoots.
-    /// </summary>
+    /// <summary>Charges or strikes where a spy vanished close by. Shoots from farther away.</summary>
     private bool GoesAtPlace(FVector place, float now, ref AiPlan plan)
     {
         if (!_goesAtPlace || Pawn is not SPAWNDEFENSE merc || merc.bIsCrouched || now - _useAt < 0.25f || !InReach(place) ||

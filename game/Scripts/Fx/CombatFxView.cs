@@ -18,27 +18,19 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// What a shot looks like on this machine: the muzzle flashes (the Shocker's SMuzzleSticky, the third-person rifle's
-/// ClientFireMuzzle, the first-person rifle's SpawnSFX), the rifle tracers (SFireTrace actors), the impact marks of
-/// the level's <see cref="ImpactTable"/> (spec/equipment/impact-manager.md) and their spark bursts. It reads the
-/// client world after each tick and never writes to it; marks and the local merc's shots are read from the state
-/// (the table's slots, the weapon's muzzle effect count) since a call received or a key pressed between two ticks
-/// raises its view events outside the tick.
-/// <para>
-/// With the converted effects (shared/fx, the content step <c>fx</c>, docs/EFFECTS.md) each is drawn with the
-/// original's assets: the muzzle flash meshes of SEffectStatic (SMuzzleGenerique, sMuzzleCanon, SMuzzleSticky) for
-/// their 0.1 s, the SDouilleEmitter shell casing, the impact classes' decal textures and their spark emitters
-/// (SSparkBeton, SMetalSpark, SSparkShocker...) run as particles. The gameplay emitters, thrown gadgets and flash
-/// lights are <see cref="Effects"/>. Without the converted effects the stand-ins remain: a soft flash, a streak, a
-/// dark spot and a generic spark burst with the original's timing, colour and place.
-/// </para>
+/// Draws shots: muzzle flashes, rifle tracers (SFireTrace), and the impact marks and sparks of
+/// <see cref="ImpactTable"/> (spec/equipment/impact-manager.md). Without the converted effects (docs/EFFECTS.md) it
+/// draws simple stand-ins. <see cref="Effects"/> draws gameplay emitters, thrown gadgets and flash lights.
 /// </summary>
+/// <remarks>
+/// Only reads the client world, after each tick. Marks and the local merc's shots come from state (table slots, the
+/// weapon's muzzle effect count), because their events can be raised between ticks.
+/// </remarks>
 public partial class CombatFxView : Node3D
 {
     /// <summary>The right hand bone the pistol and the third-person rifle hang from.</summary>
     public static readonly Name BoneRightHand = new("B R Hand");
 
-    /// <summary>The muzzle bone of the first-person rifle.</summary>
     public static readonly Name BoneFx = new("FX");
 
     private static readonly Name SpawnSFX = new("SpawnSFX");
@@ -81,10 +73,9 @@ public partial class CombatFxView : Node3D
     /// <summary>The gameplay effects (particles of the effect classes, thrown gadgets, flash lights).</summary>
     public EffectViews? Effects => _effects;
 
-    /// <summary>Muzzle flash meshes of the original drawn so far.</summary>
+    /// <summary>Original muzzle flash meshes drawn so far.</summary>
     public int MuzzleMeshes { get; private set; }
 
-    /// <summary>Shell casing emitters started so far.</summary>
     public int Casings { get; private set; }
 
     /// <summary>The last impact mark was drawn with its class's converted decal texture.</summary>
@@ -93,22 +84,17 @@ public partial class CombatFxView : Node3D
     /// <summary>The last impact's surface decal was eligible to be drawn.</summary>
     public bool LastMarkDecalShown { get; private set; }
 
-    /// <summary>Muzzle flashes shown so far.</summary>
     public int MuzzleFlashes { get; private set; }
 
     /// <summary>Muzzle flashes by kind (SMuzzleSticky, ClientFireMuzzle, SpawnSFX).</summary>
     public Dictionary<string, int> FlashesByKind { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Tracers shown so far.</summary>
     public int Tracers { get; private set; }
 
-    /// <summary>Impact marks shown so far.</summary>
     public int Marks { get; private set; }
 
-    /// <summary>Spark bursts shown so far.</summary>
     public int Sparks { get; private set; }
 
-    /// <summary>Marks on screen now.</summary>
     public int LiveMarks
     {
         get
@@ -126,7 +112,6 @@ public partial class CombatFxView : Node3D
         }
     }
 
-    /// <summary>Flashes alight now.</summary>
     public int LiveFlashes => _flashes.Count;
 
     /// <summary>Where the last flash was drawn (Godot space), for checks.</summary>
@@ -135,7 +120,7 @@ public partial class CombatFxView : Node3D
     /// <summary>Where the last mark was drawn (UE space), for checks.</summary>
     public FVector LastMarkAt { get; private set; }
 
-    /// <summary>After a client tick: takes its view events and marks, and schedules tracer discovery after posing.</summary>
+    /// <summary>Takes the tick's view events and marks. Tracers are found later, after posing.</summary>
     public void OnTick(PlaySession session) => OnTick(session, demoPlayback: false, null);
 
     /// <summary>Advances replay effects even when the seek runs several ticks between draws.</summary>
@@ -153,8 +138,7 @@ public partial class CombatFxView : Node3D
         ArgumentNullException.ThrowIfNull(session);
         EnsureLoaded();
         Level level = session.Client.World.Level;
-        // The pistol's and the third-person rifle's flashes are raised inside the tick (their muzzle counts); they
-        // are placed at draw time, once the pawn's pose for this tick is drawn.
+        // These flashes are raised inside the tick and placed at draw time, once the pawn is posed for this tick.
         foreach (SimEvent e in session.Client.World.Events.Current)
         {
             if (e.Kind == SimEventKind.Notify && (e.What == CombatFx.MuzzleSticky || e.What == CombatFx.ThirdPersonMuzzle))
@@ -183,8 +167,7 @@ public partial class CombatFxView : Node3D
 
     internal int DisabledCameraCount => _disabledCameras.Count;
 
-    // SpawnSFX also runs before World.Step clears the event buffer. Its monotonic local count survives that
-    // boundary, unlike the notify, and does not depend on whether practice rules consume ammunition.
+    // SpawnSFX also runs before World.Step clears the event buffer. Its local count survives that, unlike the notify.
     internal void TrackRifleFlashes(SWeaponDefense? rifle)
     {
         if (rifle is null) return;
@@ -349,7 +332,6 @@ public partial class CombatFxView : Node3D
         Vector3 forward;
         if (firstPerson)
         {
-            // The local merc's first-person rifle.
             cameraRotation.GetAxes(out FVector x, out FVector y, out FVector z);
             FVector muzzle = cameraLocation + (x * 60f) + (y * 9f) - (z * 9f);
             at = UeSpace.ToGodot(muzzle);
@@ -426,10 +408,8 @@ public partial class CombatFxView : Node3D
     }
 
     /// <summary>
-    /// The original's muzzle meshes for one shot, under <paramref name="node"/> (a 0.1 s flash): the Shocker's
-    /// SMuzzleSticky (draw scale 0.8 to 1.3, a random roll); the rifle's SMuzzleGenerique (draw scale 1.5 to 3.5, a
-    /// random roll; the first-person one also stretched 3.5 to 5.5 along the barrel) with sMuzzleCanon, and its
-    /// SDouilleEmitter casing. True when a mesh was drawn.
+    /// Adds the original's muzzle meshes for one shot under <paramref name="node"/>, with the rifle's casing and the
+    /// shotgun's spray. Returns false when no mesh was drawn.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SMuzzleFlash / SMuzzleSticky.PostBeginPlay, SWeaponDefense.SpawnSFX, SWeaponDefenseDummy.ClientFireMuzzle")]
     [Provenance(ProvenanceKind.Estimated, "Without a casing socket, the casing starts at the drawn muzzle")]
@@ -500,9 +480,8 @@ public partial class CombatFxView : Node3D
     }
 
     /// <summary>
-    /// SShotGunEmitter.PostBeginPlay: the shooter's velocity along his own axes (each part cut to a whole number) is
-    /// added to the start velocity of all three sub-emitters, so the spray keeps up with a running merc. The start
-    /// velocity is in the emitter's own axes, so the shift is added before the particle is turned.
+    /// Adds the shooter's velocity to the spray, so it keeps up with a running merc. The start velocity is in the
+    /// emitter's own axes, so this happens before the particle is turned.
     /// </summary>
     [PortOf("uc:SBase.SShotGunEmitter:PostBeginPlay", Spec = "spec/equipment/merc-guns.md")]
     private static void AddShooterVelocity(ParticleSystemSim spray, Pawn shooter)
@@ -722,10 +701,7 @@ public partial class CombatFxView : Node3D
 
     // ---- materials -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The decal of an impact class: its ImpactMaterial texture, alpha-blended (SBulletImpact: frame buffer alpha
-    /// blend), or null without the converted effects.
-    /// </summary>
+    /// <summary>The impact class's ImpactMaterial texture, alpha-blended. Null without the converted effects.</summary>
     [Provenance(ProvenanceKind.Decoded, "SImpactEffect* ImpactMaterial (sfx.Impacts.decal_*, Burn_sticky); SBulletImpact FrameBufferBlendingOp PB_AlphaBlend")]
     private EffectMaterial? DecalFor(string type)
     {
@@ -826,11 +802,7 @@ public partial class CombatFxView : Node3D
         WarmMaterials();
     }
 
-    /// <summary>
-    /// Makes the shaders of the flash, tracer, mark and decal materials now, at load: a material's shader is made the
-    /// first time it is used, which stopped the frame of a match's first shot. Materials with the same features share
-    /// one shader, so one of each kind is enough.
-    /// </summary>
+    /// <summary>Makes one shader of each kind at load, so the first shot does not stall.</summary>
     private void WarmMaterials()
     {
         static void Warm(Material? material)
@@ -890,9 +862,7 @@ public partial class CombatFxView : Node3D
     }
 
     /// <summary>
-    /// The muzzle actors' own lights on the world while they live (0.1 s): each is a steady LE_PointAmbient dynamic
-    /// light, brightness 255, LightRadius 1 (50 uu); the rifle spawns two (SMuzzleGenerique and sMuzzleCanon), the
-    /// Shocker one (SMuzzleSticky).
+    /// The muzzle actors' own lights while they live (0.1 s): steady LE_PointAmbient, LightRadius 1 (50 uu).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SMuzzleGenerique, sMuzzleCanon, SMuzzleSticky defaults: LT_Steady, LE_PointAmbient, bDynamicLight, LightBrightness 255, LightRadius 1, hue 40 / 148, saturation 190 / 127")]
     private static LightEntry[] MuzzleLights(Name kind, FVector at)

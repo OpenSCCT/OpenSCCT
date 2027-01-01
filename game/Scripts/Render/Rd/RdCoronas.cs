@@ -4,9 +4,8 @@ using Godot;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// Light coronas in the own frame (the options' Fast renderer): the camera-facing quads the Coronas node shows this frame, drawn
-/// after the scene with the original's blend (ONE, INVSRCCOLOR: the quad adds to what the frame leaves of white) and
-/// svm_corona.gdshaderinc's visibility rule, tested once a corona at its centre against the frame's depth.
+/// Light coronas in the own frame (the Fast renderer): this frame's camera-facing quads, drawn after the scene with
+/// ONE, INVSRCCOLOR. Visibility is tested once per corona at its centre, by svm_corona.gdshaderinc's rule.
 /// </summary>
 internal sealed class RdCoronas
 {

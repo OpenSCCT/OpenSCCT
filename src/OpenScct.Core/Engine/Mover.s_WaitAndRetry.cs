@@ -8,8 +8,7 @@ public partial class Mover
     private const int s_WaitAndRetry_Begin = 1;
 
     /// <summary>
-    /// Wait-and-retry on encroach: go back the way it came, wait 1 s, then retry the interrupted leg from the
-    /// remembered state's Close (it was closing) or Open label. Nothing blocks the way back.
+    /// Wait-and-retry on encroach: goes back, waits 1 s, then retries the interrupted leg. Nothing blocks the way back.
     /// </summary>
     [Uc("Engine.Mover.s_WaitAndRetry")]
     public class s_WaitAndRetry : MoverState, IEncroachingOn

@@ -6,7 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Things a player does without thinking: a fresh clip in a quiet moment, and a shot at a spy camera he notices.</summary>
+/// <summary>Small habits: reloading in a quiet moment and shooting a spy camera the merc notices.</summary>
 public sealed partial class MercAi
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: nobody about for this long before a half full clip is changed")]
@@ -28,7 +28,7 @@ public sealed partial class MercAi
 
     public int CamShots { get; private set; }
 
-    /// <summary>A part empty clip is changed when nothing goes on: the better the merc, the fuller the clip he still changes.</summary>
+    /// <summary>Reloads a partly used clip when nothing is going on. Better mercs do it with a fuller clip.</summary>
     private void TacticalReload(float now, ref AiPlan plan)
     {
         bool quiet = Goal is GGuard or GErrand && _alert is null && _bomb is null && !_trapApproach && !Pc.bBinocularVision && now - Bot.HurtAt > 6f;
@@ -48,10 +48,7 @@ public sealed partial class MercAi
         EarlyReloads++;
     }
 
-    /// <summary>
-    /// A spy's sticky camera in plain view with nothing better to shoot at: single shots at it. Whether he notices it is
-    /// rolled once a camera. True while that has the keys.
-    /// </summary>
+    /// <summary>Fires single shots at a visible sticky camera. Noticing it is rolled once per camera.</summary>
     private bool ShootStickyCam(float now, ref AiPlan plan)
     {
         if (_target is not null || _alert is not null || _bomb is not null || Goal is not (GGuard or GInvestigate or GErrand) || _trapApproach || OpeningWay ||
@@ -116,10 +113,7 @@ public sealed partial class MercAi
         _stickyLastSeen = now;
     }
 
-    /// <summary>
-    /// Stand and fire one shot at a thing a hand's width across, once the aim has been on it for the reaction time.
-    /// True on the tick of the shot.
-    /// </summary>
+    /// <summary>Fires one aimed shot at a small target. True on the tick of the shot.</summary>
     private bool ShootSmall(FVector at, float now, ref AiPlan plan)
     {
         plan.MoveYaw = null;

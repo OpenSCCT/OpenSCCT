@@ -7,27 +7,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// A spy bot. Goals, scored every decision period:
-/// <list type="bullet">
-/// <item><b>Hack</b>: the terminal with the cheapest route (light and known mercs make a route dearer, by the
-/// difficulty's stealth), not claimed by a teammate; it sneaks there crouched (silent: crouched steps play no sound)
-/// or runs when no merc is about, uses the terminal (stand still, hold Use until the menu opens, release) and waits
-/// while the terminal states hack.</item>
-/// <item><b>Evade</b>: when a merc it sees faces it and it is lit, or it was hurt: run to the darkest nearby spot out
-/// of the merc's line of sight, with a quick-launched smoke grenade at the feet when the merc is close.</item>
-/// <item><b>Hide</b>: a merc in sight that does not face it while it stands in the dark: crouch, freeze and watch.</item>
-/// <item><b>Shock</b>: a merc closing in, facing the spy at mid range, or guarding the target terminal: draw the
-/// shocker (a tap of the fire-mode key), wait for the armed stance, aim, fire, holster.</item>
-/// <item><b>Grab</b>: a merc alone, turned away and in reach (in the dark, guarding the target or in the way): creep
-/// up behind him, press Use (the grab), then Use again (the neck break; Fire knocks out when there is no room).</item>
-/// <item><b>Drop</b>: a merc standing under a drop of the spy's graph: walk to the edge and step off onto his head
-/// (the drop attack knocks him down).</item>
-/// </list>
-/// Rolls (the roll key while running) dodge a merc that is shooting or watching, and speed up a run on a long straight
-/// stretch with no merc about. A drawn shocker is holstered whenever no shock is under way.
-/// Night vision goes on in the dark and off in the light, thermal when smoke is near.
-/// </summary>
+/// <summary>A spy bot. docs/AI.md, "Behaviour" lists its goals with their conditions and keys.</summary>
 public sealed partial class SpyAi : AiBrain
 {
     public const int GIdle = 0;
@@ -106,7 +86,7 @@ public sealed partial class SpyAi : AiBrain
     private Pawn? _exposedBy;
     private float _holsterTapAt = -100f;
 
-    // Grab and drop (melee). One decision for each opportunity: a merc met, until he is lost for a while.
+    // Grab and drop. One decision per opportunity: a merc met, until they are out of sight for a while.
     private readonly List<(Pawn Merc, bool Ok, float Since, float Seen)> _chances = new();
     private float? _nextChance;
     private float _grabNearest;
@@ -155,39 +135,39 @@ public sealed partial class SpyAi : AiBrain
 
     protected override bool Spy => true;
 
-    /// <summary>Terminals this spy saw taken while it hacked them.</summary>
+    /// <summary>Terminals taken while this spy was hacking them.</summary>
     public int Hacked { get; private set; }
 
     /// <summary>Use requests sent (Use held until the menu opened).</summary>
     public int Requests { get; private set; }
 
-    /// <summary>Smokes the gadget layer threw (SpyGadgets.cs plays the smoke now).</summary>
+    /// <summary>Smoke grenades thrown by <see cref="SpyGadgets"/>.</summary>
     public int SmokesThrown => Bot.Gadgets.Smokes;
 
     public int ShocksFired { get; private set; }
 
-    /// <summary>The terminal the spy is going for, if any (SpyGadgets reads it).</summary>
+    /// <summary>The terminal the spy is going for, or null.</summary>
     public SComputerObjectiveTrigger? Target => _target;
     internal bool ApproachingHack => Goal == GHack && _hack is HackPhase.Walk or HackPhase.Settle;
     internal bool HackUseSpot(SComputerObjectiveTrigger terminal, out FVector floor) => UseSpot(terminal, out floor, out _);
 
-    /// <summary>At the terminal: settling, asking or hacking (no gadget then).</summary>
+    /// <summary>True at the terminal: settling, asking or hacking. Gadgets wait.</summary>
     public bool AtTerminal => Goal == GHack && _hack != HackPhase.Walk || Goal == GObjective && (_objectiveUseAt >= 0f || InOtherObjectiveState()) || AtErrand;
 
-    /// <summary>In a melee move (a grab or a drop under way): no gadget then.</summary>
+    /// <summary>True during a grab or a drop. Gadgets wait.</summary>
     public bool InMelee => (Goal == GGrab && _grabTarget is not null) || (Goal == GDrop && _dropTarget is not null) || InGrabStates();
 
-    /// <summary>Shots that left the merc sticky-shocked.</summary>
+    /// <summary>Shots that shocked a merc.</summary>
     public int ShockHits { get; private set; }
 
-    /// <summary>Use presses at a merc's back, grabs that held, and neck breaks asked for.</summary>
+    /// <summary>Use presses at a merc's back, grabs that held, and neck breaks requested.</summary>
     public int GrabPresses { get; private set; }
 
     public int Grabs { get; private set; }
 
     public int NeckBreaks { get; private set; }
 
-    /// <summary>Steps off a ledge onto a merc, and the drop attacks that landed.</summary>
+    /// <summary>Steps off a ledge onto a merc, and drop attacks that landed.</summary>
     public int DropTries { get; private set; }
 
     public int DropAttacks { get; private set; }
@@ -215,11 +195,11 @@ public sealed partial class SpyAi : AiBrain
 
     public override void Reset()
     {
-        // The bot resets its brain at a death, again for the new pawn, and after every team goal. Only a death counts.
+        // The brain is also reset for the new pawn and after every team goal. Only count a death.
         SBasePawn? pawn = Bot.Pawn;
         if (_lifePawn is { } lived && (lived.Health <= 0 || lived.bDeleteMe || pawn is not null && !ReferenceEquals(pawn, lived)))
         {
-            // He died on this one: the next life has a look at another first, when one is about as good.
+            // The spy died on this objective. The next life tries another one first when it is about as good.
             LastLifeTarget = Goal == GObjective ? _otherObjective : _target ?? (Actor?)_otherObjective;
             _lifePawn = null;
         }
@@ -265,7 +245,7 @@ public sealed partial class SpyAi : AiBrain
         WeighMatch();
         bool hurt = now - Bot.HurtAt < 1.5f;
         if (Goal == GObjective && InOtherObjectiveState()) return GObjective;
-        // A frag at his feet comes before everything else he could be doing with his hands free.
+        // A frag nearby comes before everything else while the hands are free.
         _fromFrag = !InGrabStates() && RunsFromFrag(now);
         if (_fromFrag)
         {
@@ -280,8 +260,8 @@ public sealed partial class SpyAi : AiBrain
             return GEvade;
         }
 
-        // A shock, a grab or a drop under way is finished (each has its own time limit). A shock is broken off when he is
-        // hit from beyond its sure range: a duel at a distance is lost.
+        // Finish a shock, grab or drop that has started. Each has its own time limit. Break off a shock when hit from
+        // beyond its sure range.
         if (Goal == GShock && _shockPhase != ShockPhase.None && now - _shockStart < SpyAiK.ShockGiveUpSeconds && !ShotOutOfShock())
         {
             return GShock;
@@ -297,12 +277,11 @@ public sealed partial class SpyAi : AiBrain
             return GDrop;
         }
 
-        // The other spy is at an objective, or shot at: the merc in sight is held up with a shock, even in the middle of
-        // creeping up on him.
+        // Hold up the merc in sight for the other spy, even while creeping up to a grab.
         if (!hurt && ShockForMate(now)) return GShock;
 
-        // So is the walk up to a grab or a drop: Grab and Drop end it when the merc turns, is lost or gets away. Only a
-        // hit, or another merc with his eyes on the spy, breaks it off.
+        // Keep the walk up to a grab or a drop too. Grab and Drop end it when the merc turns, is lost or gets away.
+        // Only a hit or another merc's view breaks it off here.
         if (!hurt && (Goal == GGrab && _grabTarget is not null && !CaughtByAnother(_grabTarget) ||
             Goal == GDrop && _dropTarget is not null && !CaughtByAnother(_dropTarget)))
         {
@@ -323,7 +302,8 @@ public sealed partial class SpyAi : AiBrain
         bool hasTerminal = Pawn.CarriedFlag is null && (NextTerminal(now) is not null || _terminalPending);
         if (hasTerminal)
         {
-            // The guard is out of action (shocked, blinded, down): the moment to hack. A hack by the other spy draws them off.
+            // The guard is out of action (shocked, blinded, down) or drawn off by the other spy's hack: a good moment
+            // to hack.
             bool window = now - _shockedAt < SpyAiK.StunHackWindow || _target is { } wanted && WindowAt(wanted, now);
             options[n++] = new AiOption(GHack, KeepsAway(now) ? 0.2f : 0.6f + (window ? 0.6f : MateHacks() ? 0.15f : 0f) + ObjectiveLean);
         }
@@ -331,12 +311,12 @@ public sealed partial class SpyAi : AiBrain
         if (FindOtherObjective(now) is { } other)
             options[n++] = new AiOption(GObjective, (hasTerminal ? .65f : .8f) + (WindowAt(other, now) ? 0.5f : 0f) + ObjectiveLean);
 
-        // Back from a hack left in time: out of sight until the merc has looked and gone, or shows his back.
+        // After leaving a hack in time stay out of sight until the merc has gone or turned away.
         if (KeepsAway(now)) options[n++] = new AiOption(GEvade, 0.62f);
         else if (Plays.IsHelper(Bot, now)) options[n++] = new AiOption(GDivert, 1f);
 
-        // A merc that faced the spy a moment ago is still a threat when the spy has turned its back to run: the
-        // exposure is remembered for a few seconds while that merc is believed to have a line to the spy.
+        // A merc who faced the spy a moment ago stays a threat after the spy turns to run. Remember the exposure for a
+        // few seconds while that merc is believed to have a line.
         if (exposure > 0.25f && threat is not null)
         {
             _exposedAt = now;
@@ -357,14 +337,14 @@ public sealed partial class SpyAi : AiBrain
         }
         else if ((HuntedAt(now) || !AtTerminal && MercComing(now)) && Pawn.CarriedFlag is null)
         {
-            // Out of the merc's line is not away from him: he comes to look. A flag is carried on, at a run.
+            // Out of the merc's line is not safe, because they will come to look. Keep carrying a flag, at a run.
             options[n++] = new AiOption(GEvade, SpyAiK.HuntedEvade);
         }
 
         Resting = WantsRest(now) && Difficulty.Stealth > 0.3f;
         if (Resting) options[n++] = new AiOption(GEvade, SpyAiK.RestScore);
 
-        // Melee: a grab from behind, or a drop onto a merc's head. Each opportunity is decided once.
+        // A grab from behind, or a drop onto a merc's head. Each opportunity is decided once.
         MeetChances(now);
         if (!hurt && Bot.Gadgets.Active == SpyGadgetAct.None)
         {
@@ -381,17 +361,17 @@ public sealed partial class SpyAi : AiBrain
             }
         }
 
-        // Freeze in the dark while a merc goes by, a few seconds at a time (then the plan goes on round it).
+        // Freeze in the dark while a merc goes by, for a few seconds at a time.
         if (threat is not null && !threatFacing && threatDistance < 1100f && myLight < 0.25f &&
             (Goal == GHide ? now - GoalSince < (5f + (3f * Care)) * Traits.Factor(AiTrait.Patience) : now > _hideCooldownUntil))
         {
             options[n++] = new AiOption(GHide, 0.75f - (0.5f * Rush));
         }
 
-        // The shocker (it stuns, it does not kill): a merc closing in, one facing the spy at mid range, or one guarding
-        // the terminal the spy wants.
+        // The shocker stuns: for a merc closing in, one facing the spy at mid range, or one guarding the target
+        // terminal.
         float shock = ShockChoice(now, exposure, hurt);
-        // Under fire from beyond the shocker's sure range the spy breaks the line rather than stand still to draw.
+        // Under fire from beyond the shocker's sure range break the line instead of standing to draw.
         if (hurt && threatDistance > SpyAiK.ShockUnderFireRange)
         {
             shock = 0f;
@@ -433,10 +413,8 @@ public sealed partial class SpyAi : AiBrain
     }
 
     /// <summary>
-    /// The shock's score, or 0. A merc in sight with an open line, not shocked already, and the spy with the gun and the
-    /// energy for a shot (15): within 550 uu and facing the spy (closing in), within 350 (in its face), facing the spy
-    /// at mid range while the spy is exposed, or guarding the target terminal. Looked at with the difficulty's gadget
-    /// use once a second or so.
+    /// Score of a shock, or 0. Needs the gun, energy for a shot (15) and an unshocked merc in open view within
+    /// <see cref="SpyAiK.ShockRange"/>. Rolled against gadget use every <see cref="SpyAiK.ShockRollSeconds"/>.
     /// </summary>
     private float ShockChoice(float now, float exposure, bool hurt)
     {
@@ -503,21 +481,21 @@ public sealed partial class SpyAi : AiBrain
         return _shockCandidate is null ? 0f : ((0.45f + Difficulty.GadgetUse * 0.5f + best) * Bot.Personality.Aggression) + HuntLean;
     }
 
-    /// <summary>The spy has his gun, the energy for a shot and his hands free.</summary>
+    /// <summary>True when the spy has the gun, the energy for a shot and free hands.</summary>
     private bool CanShock(float now) =>
         !ShockerOff && now >= _shockCooldownUntil && Bot.Gadgets.Active == SpyGadgetAct.None && Pawn.MyWeapon is SWeaponAttaque &&
         Pawn is SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy, Physics: EPhysics.PHYS_Walking, HandItem: null };
 
-    /// <summary>A merc the shocker can stun: alive, on its feet, not shocked now nor by this spy in the last seconds.</summary>
+    /// <summary>True when the shocker can stun this merc: alive, standing and not shocked recently.</summary>
     private bool Shockable(SBasePawn m, float now) =>
         m is SPAWNDEFENSE && m.Health > 0 && !m.bDeleteMe && !m.bStickyShocking && !m.bLyingOnGround && !m.bSleeping && !FallingDown(m) &&
         !(ReferenceEquals(m, _shockedPawn) && now - _shockedAt < SpyAiK.ReshockSeconds);
 
-    /// <summary>A pawn going down (knocked out, gassed): its fall shows on screen.</summary>
+    /// <summary>True when a pawn is going down (knocked out, gassed), which shows on screen.</summary>
     private static bool FallingDown(Pawn m) =>
         m.Controller is SPlayerController pc && pc.GetStateName().ToString().StartsWith("s_FallDown", StringComparison.Ordinal);
 
-    /// <summary>True when <paramref name="m"/> faces <paramref name="point"/> (cosine above <paramref name="cos"/>).</summary>
+    /// <summary>True when a pawn faces a point (cosine above <paramref name="cos"/>).</summary>
     private static bool Faces(Pawn m, FVector point, float cos)
     {
         FVector to = point - m.Location;
@@ -535,9 +513,8 @@ public sealed partial class SpyAi : AiBrain
     }
 
     /// <summary>
-    /// The grab's score, or 0: a merc in sight on the spy's floor within 1400 uu, turned away from the spy, on his
-    /// feet, alone (no other merc known within 1200 uu of him), not shocked in the last 5.5 s (the server refuses a
-    /// grab within 5 s of a shock), and worth it: the spy in the dark, the merc guarding the target or in the way.
+    /// Score of a grab, or 0. Needs a merc within 1400 uu who is turned away, with no other known within 1200 uu. Not
+    /// within 5.5 s of a shock, because the server refuses a grab for 5 s.
     /// </summary>
     private float GrabChoice(float now, float myLight)
     {
@@ -551,7 +528,7 @@ public sealed partial class SpyAi : AiBrain
         float bestScore = 0f;
         foreach (AiContact c in Bot.Memory.Contacts)
         {
-            // Seen now, or seen for sure a moment ago (the spy looked away on its walk).
+            // In view, or clearly seen a moment ago before the spy looked away.
             bool known = now - c.PoseTime < SpyAiK.GrabMemorySeconds && c.Confidence > 0.8f;
             if (!known || c.Pose is not { OnFeet: true } pose || c.Pawn is not SPAWNDEFENSE m ||
                 (ReferenceEquals(m, _shockedPawn) && now - _shockedAt < SpyAiK.GrabAfterShockSeconds))
@@ -566,15 +543,16 @@ public sealed partial class SpyAi : AiBrain
                 continue;
             }
 
-            // Normal and better take a back within reach at once. Anything farther is the choice made for this merc.
+            // From Normal up a spy always takes a back within reach. Anything farther depends on the decision for this
+            // merc.
             bool inReach = c.BodyVisible && to.SizeSquared() < Pc.fGrabDistance * Pc.fGrabDistance;
             if (!TakesChance(m) && !(inReach && Difficulty.MeleeUse >= SpyAiK.OpportunisticGrabSkill))
             {
                 continue;
             }
 
-            // Turned away: the spy in the rear half of his view, well behind him when close.
-            // A blinded one may be walked round.
+            // Turned away: the spy is in the rear half of the merc's view, and well behind when close. A blinded merc
+            // may be walked around.
             bool blind = d < SpyAiK.BlindGrabRange && Bot.Gadgets.BlindFor(m, now) > SpyAiK.BlindGrabSeconds;
             if (!blind && d > 1f && (to | pose.Rotation.Vector()) / d > (d < 500f ? -0.3f : 0f) || !Alone(m, pose.Position, now))
             {
@@ -605,12 +583,12 @@ public sealed partial class SpyAi : AiBrain
 
     private bool GameReplicationInfoGrabOff() => Pc.GameReplicationInfo is { bAvlb_SPY_Grab: false };
 
-    /// <summary>A merc walking on his feet (the grab and the drop want him there).</summary>
+    /// <summary>True for a merc who walks on the floor, as the grab and the drop require.</summary>
     private static bool OnFeet(SBasePawn m) =>
         m.Health > 0 && !m.bDeleteMe && !m.bStickyShocking && !m.bLyingOnGround && !m.bSleeping && !FallingDown(m) &&
         m.Physics == EPhysics.PHYS_Walking;
 
-    /// <summary>No other merc the spy knows of within 1200 uu of <paramref name="m"/>.</summary>
+    /// <summary>True when the spy knows of no other merc within 1200 uu of <paramref name="m"/>.</summary>
     private bool Alone(Pawn m, FVector at, float now)
     {
         foreach (AiContact c in Bot.Memory.Contacts)
@@ -625,9 +603,8 @@ public sealed partial class SpyAi : AiBrain
     }
 
     /// <summary>
-    /// The drop's score, or 0: a merc in sight standing below the spy (120 to 650 uu down, within 1000 uu across) on the
-    /// landing of a drop edge of the spy's graph near the spy, not facing it, not wearing the shocker's sticky skin (a
-    /// drop on him blasts the spy). Searched at most twice a second. What was found stands until the next search.
+    /// Score of a drop, or 0. Needs a merc 120 to 650 uu below and within 1000 uu across, not facing the spy. Sticky
+    /// skin would blast the spy. Searched at most twice a second.
     /// </summary>
     private float DropChoice(float now)
     {
@@ -673,22 +650,19 @@ public sealed partial class SpyAi : AiBrain
         return _dropCandidate is null ? 0f : _dropFound = 0.8f + Difficulty.MeleeUse * 0.5f - bestCost / 3000f - (0.3f * Care) + HuntLean;
     }
 
-    /// <summary>What the host's traits add to going for the objectives, and to going for the mercs.</summary>
+    /// <summary>What the host's traits add to going for objectives, and to going for mercs.</summary>
     internal float ObjectiveLean => 0.25f * Traits.Lean(AiTrait.Objective);
 
     internal float HuntLean => 0.25f * Traits.Lean(AiTrait.Hunting);
 
-    /// <summary>Another merc than <paramref name="target"/> has the spy in his eyes.</summary>
+    /// <summary>True when a merc other than <paramref name="target"/> has the spy in view.</summary>
     internal bool CaughtByAnother(Pawn target) =>
         Exposure(World.Now, out Pawn? threat, out _, out bool facing) > 0.35f && facing && !ReferenceEquals(threat, target);
 
-    /// <summary>
-    /// Decides for each merc met whether this spy goes for him, once: a merc lost for a while, or watched for long, is a
-    /// new opportunity.
-    /// </summary>
+    /// <summary>Decides once per merc met whether to attack. One lost or watched for long counts anew.</summary>
     private void MeetChances(float now)
     {
-        // Rolled ahead: one draw at the first decision and one for each merc met.
+        // Roll ahead: one draw at the first decision and one per merc met.
         _nextChance ??= Bot.Random.FRand();
         for (int i = _chances.Count - 1; i >= 0; i--)
         {
@@ -755,10 +729,7 @@ public sealed partial class SpyAi : AiBrain
         return cost < float.MaxValue;
     }
 
-    /// <summary>
-    /// How exposed the spy is: a merc it sees (confirmed) that faces it, by distance, with the light on the spy as
-    /// that merc sees it. Every input is what the spy's own screen shows (the merc's body and torch).
-    /// </summary>
+    /// <summary>How exposed the spy is to a visible merc, by distance, facing and light.</summary>
     private float Exposure(float now, out Pawn? threat, out float distance, out bool facing)
     {
         threat = null;
@@ -767,7 +738,7 @@ public sealed partial class SpyAi : AiBrain
         float best = 0f;
         foreach (AiContact c in Bot.Memory.Contacts)
         {
-            // A merc frozen by a shock (its sparks show), blinded or down cannot shoot. One without EMF hardly sees a suit that keeps still.
+            // A merc who is shocked, blinded or down cannot shoot. One without EMF hardly sees a suit that stays still.
             if (!c.Visible || !c.Confirmed || c.Pawn is SBasePawn { bStickyShocking: true } || DisabledFor(c.Pawn, now) > 0.5f ||
                 SuitHidesFrom(c.BelievedEye) && !WatchedInEmf())
             {
@@ -813,7 +784,7 @@ public sealed partial class SpyAi : AiBrain
         if (to == GDivert) BeginDivert();
         if (from == GDivert) Plays.GiveUp(Bot);
 
-        // A drawn gun left by a shock is holstered by Act's holster check.
+        // Act's holster check puts away a gun left drawn by a shock.
         if (from == GShock && _shockPhase != ShockPhase.None)
         {
             EndShock(now, SpyAiK.ShockAbortCooldown);
@@ -836,14 +807,15 @@ public sealed partial class SpyAi : AiBrain
             _hideCooldownUntil = now + 8f;
         }
 
-        // Chased off an objective (evading, or hit on the way): not straight back to the same one.
+        // Chased off an objective: do not go straight back to it.
         if (from is GHack or GObjective && (from == GHack ? _target : (Actor?)_otherObjective) is { } left && (to == GEvade || now - Bot.HurtAt < 1.5f))
         {
             _flushedFrom = left;
             _flushedUntil = now + 30f;
         }
 
-        // The claim goes with a change of objective, not with a detour: Hack and Objective claim theirs each tick.
+        // Give up the claim only when the objective changes, not on a detour. Hack and Objective renew theirs every
+        // tick.
         if (to is GHack or GObjective or GIdle)
         {
             World.Teams[0].Release(Bot);
@@ -907,7 +879,7 @@ public sealed partial class SpyAi : AiBrain
 
         if (!InMelee && !AtTerminal && Goal != GShock)
         {
-            // Nobody stops to shoot at a camera with a merc after him: an alarm is the smaller evil.
+            // Do not stop to shoot a camera while hunted. An alarm is less bad.
             if (Bot.Gadgets.Active != SpyGadgetAct.None)
             {
                 if (!Fleeing(now)) Security.WaitForChaff(Bot, now, ref plan);
@@ -927,21 +899,20 @@ public sealed partial class SpyAi : AiBrain
         WatchSurroundings(now, ref plan);
     }
 
-    /// <summary>Running from a merc, just hit, or in no state to be seen again with a merc about.</summary>
+    /// <summary>True when running from a merc, just hit, or too hurt to be seen again with a merc near.</summary>
     private bool Fleeing(float now) => Goal == GEvade || now - Bot.HurtAt < SpyAiK.FleeSeconds ||
         Pawn.Health <= SpyAiK.BadlyHurt && (_exposure > 0.1f || MercsAbout(now));
 
     /// <summary>
-    /// A gun out with no shock under way (a goal changed mid-shock, a team goal took over, a roll with the fire-mode key)
-    /// is holstered: one tick of the fire-mode key in the armed stance (a fresh press holsters, spy-shocker.md rule 5),
-    /// then at least a second before the next try, so the key is seen released in between.
+    /// Holsters a drawn gun: one tick of the fire-mode key in the armed stance (spy-shocker.md rule 5), then a pause,
+    /// because only a fresh press counts.
     /// </summary>
     private void Holster(float now, ref AiPlan plan)
     {
-        // A gadget sequence (heartbeat sweep, aimed throw, cam) owns the fire-mode key and the drawn gun.
+        // A gadget in use (heartbeat sweep, aimed throw, cam) owns the fire-mode key and the drawn gun.
         if (Pawn.WeaponLoaded is not (1 or 2 or 7) || Pawn.bWeaponTransit || (Goal == GShock && _shockPhase != ShockPhase.None) ||
             Bot.Gadgets.Active != SpyGadgetAct.None || BreakingBoards ||
-            // The key is lost while he stands up or crouches with the gun out.
+            // The key has no effect while standing up or crouching with the gun out.
             Pc.IsInState(NAME_s_PlayerWalkingWeapon_T_CrToSt) || Pc.IsInState(NAME_s_PlayerWalkingWeapon_T_StToCr) ||
             Pc.IsInState(NAME_s_PlayerWalkingMario_T_0HTo2H) || Pc.IsInState(NAME_s_PlayerWalkingMario_T_2HToOH) ||
             now - _holsterTapAt < SpyAiK.HolsterRetrySeconds)
@@ -953,10 +924,7 @@ public sealed partial class SpyAi : AiBrain
         plan.Keys.bFireMode = 1;
     }
 
-    /// <summary>
-    /// Hanging from a ledge right above a merc on his feet (not wearing sticky skin): let go onto his head (back on the
-    /// stick, which OnLedge reads), when the melee roll allows it.
-    /// </summary>
+    /// <summary>Lets go of a ledge onto a merc right below. Pulls back, which OnLedge reads.</summary>
     private bool LetGoOntoMerc(float now, ref AiPlan plan)
     {
         if (Pawn.Physics != EPhysics.PHYS_Ledge)
@@ -990,13 +958,13 @@ public sealed partial class SpyAi : AiBrain
         return false;
     }
 
-    /// <summary>Nothing to do (every terminal given up for now): walk to a nearby spot, so a stuck spy moves on.</summary>
+    /// <summary>Walks to a nearby spot when there is nothing to do, so that a stuck spy moves on.</summary>
     private void Wander(float now, ref AiPlan plan)
     {
         plan.Crouched = true;
         if (now - _wanderAt > 6f || (Feet - _wander).Size() < 40f)
         {
-            // The sweep that says where it can walk is under way: picked next tick.
+            // The sweep is still running. Choose next tick.
             if (ReachableAround(700f, SpyAiK.HideSpotCost) is not { } nodes)
             {
                 return;
@@ -1013,7 +981,7 @@ public sealed partial class SpyAi : AiBrain
             Follower.Clear();
         }
 
-        // Nothing chosen: he walks off the spot, not to the middle of the map.
+        // No place chosen yet. The zero vector would lead to the middle of the map.
         if (_wander.IsZero()) return;
         if (!MoveTo(_wander, now, ref plan, sneak: ShouldSneak(now)) && now - _lastFailAt > 1.2f)
         {
@@ -1030,7 +998,7 @@ public sealed partial class SpyAi : AiBrain
     private bool MercsAbout(float now)
     {
         FVector eye = AiSight.Eye(Pawn);
-        // In a hurry only a near one makes him creep.
+        // In a hurry only creep when a merc is near.
         float range = 1400f * (1f - (0.4f * Rush) + (0.2f * Care));
         foreach (AiContact c in Bot.Memory.Contacts)
         {
@@ -1044,7 +1012,7 @@ public sealed partial class SpyAi : AiBrain
         return false;
     }
 
-    // A Merc's normal freeze is 3.5 seconds. The input timer truncates the absolute end to a whole second.
+    // A merc's freeze lasts 3.5 s, but the input timer cuts its end to a whole second. Count on 2.5 s.
     internal float ConfirmedShockTimeLeft(Pawn enemy, float now) => ReferenceEquals(enemy, _shockedPawn)
         ? MathF.Max(0f, 2.5f - (now - _shockedAt)) : 0f;
 
@@ -1078,27 +1046,27 @@ public sealed partial class SpyAi : AiBrain
         bool Threatens(FVector eye, FVector at) => (eye - at).SizeSquared() < 1800f * 1800f && World.LineOpen(eye, at);
     }
 
-    /// <summary><see cref="NextTerminal"/> gave no new terminal only because the sweep its choice reads is still under way.</summary>
+    /// <summary>True when <see cref="NextTerminal"/> found none only because its sweep still runs.</summary>
     private bool _terminalPending;
 
-    /// <summary>The last choice made found a terminal (true before the first).</summary>
+    /// <summary>True when the last finished choice found a terminal. True before the first.</summary>
     private bool _terminalFound = true;
 
     private SComputerObjectiveTrigger? NextTerminal(float now)
     {
         _terminalPending = false;
         if (World.Terminals.Count == 0) return null;
-        // Asked for twice in a tick (what to do, then where to walk): the new choice holds for both.
+        // Asked for twice in a tick (what to do, then where to walk). Give the same answer.
         if (now == _rechosenAt && _rechosen is not null) return _rechosen;
         SComputerObjectiveTrigger? kept = null;
         if (_target is { bActive: true } current && !World.IsTaken(current) && !current.bLocked &&
             !(_givenUp.TryGetValue(current, out float gaveUp) && now - gaveUp < 25f))
         {
-            // The terminal in hand is kept while nothing speaks against it. Chased off it, a merc believed beside
-            // it or the mate hacking it: the choice is made again (every 2 s at most), and may come out the same.
+            // Keep the present terminal unless the spy was chased off it, a merc is believed beside it or the other spy
+            // hacks it. Then choose again at most every 2 s. The result may be the same.
             bool contested = (ReferenceEquals(current, _flushedFrom) && now < _flushedUntil) ||
                 (current.bTriggering && _hack == HackPhase.Walk) || MercBelievedAt(current.Location, 700f) ||
-                // A person of the team goes for it, and this spy is not there yet.
+                // A person on the team is going for it and this spy is not there yet.
                 World.IsHumanTarget(current, 0) && (current.Location - Pawn.Location).SizeSquared() > 600f * 600f;
             if (!contested || now < _retargetAt)
             {
@@ -1108,12 +1076,12 @@ public sealed partial class SpyAi : AiBrain
             kept = current;
         }
 
-        // The choice reads the sweep of the whole graph. While that is under way the terminal in hand stays, or
-        // the spy waits for the choice (TerminalPending keeps it at the hack goal meanwhile).
+        // The choice needs the sweep of the whole graph. Until it is done keep the present terminal, or wait
+        // (TerminalPending keeps the hack goal).
         if (WholeGraphCosts() is not { } reachable)
         {
-            // Pending only where the last choice found one: with none to be had the spy does not go back and
-            // forth between waiting for a terminal and having nothing to do.
+            // Wait only when the last choice found one. Otherwise the spy would switch between waiting for a terminal
+            // and having nothing to do.
             _terminalPending = _terminalFound;
             return kept;
         }
@@ -1136,7 +1104,7 @@ public sealed partial class SpyAi : AiBrain
             if (!UseSpot(t, out FVector useFloor, out _)) continue;
             int node = Follower.Graph.NearestNode(useFloor);
             if (node < 0 || !float.IsFinite(reachable[node])) continue;
-            // Prefer reachable routes, including ladders, over a short straight line through a wall.
+            // Use walking distance: a short straight line may go through a wall.
             float score = reachable[node] * Appeal(t);
             score += DangerAbout(t.Location, now) - ProgressWorth(t);
 
@@ -1145,14 +1113,14 @@ public sealed partial class SpyAi : AiBrain
                 score += 4000f * (0.3f + Difficulty.Teamwork);
             }
 
-            // The terminal it was just chased off: a merc who flushed the spy is likely still there.
-            // The more of it is done, the sooner it is worth another try.
+            // A merc who chased the spy off is probably still there. The more of the hack is done, the sooner it is
+            // worth another try.
             if (ReferenceEquals(t, _flushedFrom) && now < _flushedUntil)
             {
                 score += SpyAiK.FlushedCost * (1f - HackDone(t));
             }
 
-            // The one in hand needs a clearly better rival, so the route is not swapped for a few units.
+            // Only change for a clearly better one, so the route is not swapped over a few units.
             if (ReferenceEquals(t, _target))
             {
                 score -= 400f;
@@ -1175,20 +1143,20 @@ public sealed partial class SpyAi : AiBrain
         return best;
     }
 
-    /// <summary>How much farther than it is an objective seems to this spy in this life: 1 to 1.8, and the one of his last life 0.4 more.</summary>
+    /// <summary>Factor on an objective's distance for taste: 1 to 1.8, plus 0.4 for the last life's.</summary>
     private float Appeal(Actor objective) => 1f + (SpyAiK.ObjectiveTaste * Bot.Taste.Of(((int)objective.Location.X * 31) ^ (int)objective.Location.Y)) +
         (ReferenceEquals(objective, LastLifeTarget) ? SpyAiK.LastLifeTargetCost : 0f);
 
     /// <summary>The objective the spy is after (diagnostics).</summary>
     public Actor? Objective => _target ?? (Actor?)_otherObjective;
 
-    /// <summary>What the spy is on his way to now: a terminal, a flag, a place to put something. Null on any other errand.</summary>
+    /// <summary>What the spy is heading for now, or null on any other goal.</summary>
     internal Actor? Wanted => Goal switch { GHack => _target, GObjective => _otherObjective, _ => null };
 
-    /// <summary>What the spy was after when he last died.</summary>
+    /// <summary>The spy's objective at the last death.</summary>
     internal Actor? LastLifeTarget { get; private set; }
 
-    /// <summary>The pawn of this life, once he has decided something.</summary>
+    /// <summary>This life's pawn, once it has made a decision.</summary>
     private SBasePawn? _lifePawn;
 
     private Actor? _flushedFrom;
@@ -1197,7 +1165,7 @@ public sealed partial class SpyAi : AiBrain
     private SComputerObjectiveTrigger? _rechosen;
     private float _rechosenAt = -100f;
 
-    /// <summary>A merc the spy believes (confidence over 0.5) within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    /// <summary>True when a merc is believed (over 0.5) within <paramref name="range"/> of a place.</summary>
     private bool MercBelievedAt(FVector at, float range)
     {
         foreach (AiContact c in Bot.Memory.Contacts)
@@ -1213,7 +1181,7 @@ public sealed partial class SpyAi : AiBrain
 
     private void Hack(float now, ref AiPlan plan)
     {
-        // An alarm has locked the terminal before the hack began: there is nothing to stand in front of it for.
+        // An alarm locked the terminal before the hack began. Do not wait in front of it.
         if (_hack is not (HackPhase.Walk or HackPhase.Hacking) && _target is { } locked && (locked.bLocked || !locked.bActive))
         {
             EnterHack(HackPhase.Walk, now);
@@ -1242,11 +1210,11 @@ public sealed partial class SpyAi : AiBrain
                     Follower.Clear();
                 }
 
-                // Claimed for as long as it is walked to (a detour to evade or shock does not drop it), so the
-                // mate takes another terminal.
+                // Keep the claim for the whole walk, detours included, so the teammate takes another terminal.
                 World.Teams[0].Claim(t, Bot);
 
-                // Standing still on purpose is not being stuck: a gadget in use, a door waited for, a freeze in the dark.
+                // Standing still on purpose is not being stuck: using a gadget, waiting for a door, freezing in the
+                // dark.
                 if (Bot.Gadgets.Active != SpyGadgetAct.None || OpeningWay || Bot.Evasion.Last == SpyEvasionAct.Freeze)
                 {
                     _progressAt = now;
@@ -1272,7 +1240,7 @@ public sealed partial class SpyAi : AiBrain
                 SideRoute(floor, hurry: false, now);
                 if (!MoveTo(floor, now, ref plan, sneak, Caution, WayCost(Caution, floor)))
                 {
-                    // No way from here: wiggle free a couple of times before the terminal is given up.
+                    // No way from here. Wiggle free a few times before giving up the terminal.
                     if (Follower.Failed && now - _lastFailAt > 1.2f)
                     {
                         _lastFailAt = now;
@@ -1324,7 +1292,7 @@ public sealed partial class SpyAi : AiBrain
                     return;
                 }
 
-                // The gun out (the holster check puts it away): the Use key would not reach the terminal.
+                // With the gun out Use does not reach the terminal. The holster check puts it away.
                 if (now - _hackAt < 0.4f || Pawn.WeaponLoaded != 0 || !Pawn.Velocity.IsZero() || NavFollower.YawError(Pc.Rotation.Yaw & 0xFFFF, _useYaw) > 600)
                 {
                     if (now - _hackAt > 3f)
@@ -1347,7 +1315,7 @@ public sealed partial class SpyAi : AiBrain
                 AimUnit(ref plan);
                 if (HackingRemotely)
                 {
-                    // The unit is up. The key is let go.
+                    // The unit is in use. Let go of the key.
                     EnterHack(HackPhase.Asked, now);
                     return;
                 }
@@ -1372,7 +1340,7 @@ public sealed partial class SpyAi : AiBrain
 
                 if (_target.bTriggering || InTerminalStates())
                 {
-                    // How well he judges the time he has: a weak player is off by half.
+                    // How well the spy judges the time left. A weak player is off by up to 60 %.
                     _hackJudgement = 1f + ((1f - Difficulty.Stealth) * Bot.Random.RandRange(-0.6f, 0.6f));
                     EnterHack(HackPhase.Hacking, now);
                 }
@@ -1384,7 +1352,7 @@ public sealed partial class SpyAi : AiBrain
                     }
                     else
                     {
-                        // Back to the spot (the menu or a bump may have moved the spy) and ask again.
+                        // Back to the spot, because the menu or a bump may have moved the spy, and ask again.
                         EnterHack(HackPhase.Walk, now);
                         Follower.Clear();
                     }
@@ -1393,7 +1361,7 @@ public sealed partial class SpyAi : AiBrain
                 return;
 
             case HackPhase.Hacking:
-                // The terminal states own the pawn while they walk it to the spot and hack: no input.
+                // The terminal states move the pawn to the spot and hack. Give no input.
                 plan.Yaw = null;
                 plan.Crouched = null;
                 AimUnit(ref plan);
@@ -1419,8 +1387,8 @@ public sealed partial class SpyAi : AiBrain
                     Follower.Clear();
                 }
 
-                // The walk to the use spot that never arrives (a terminal collider that keeps the pawn short of the
-                // spot, docs/AI.md): the terminal is left for later.
+                // The walk to the use spot never ends where a terminal's collider keeps the pawn short of it
+                // (docs/AI.md). Leave the terminal for later.
                 if (Pc.IsInState(NAME_s_Computer_GoTo) && now - _hackAt > 8f)
                 {
                     GiveUp(now);
@@ -1473,7 +1441,7 @@ public sealed partial class SpyAi : AiBrain
         _shockTries = 0;
         _shots = 0;
 
-        // A merc closing in: the quick draw (a tap), not the evasion's silent long press.
+        // A merc is closing in: use the quick draw (a tap), not the silent long press.
         if (_shockUrgent)
         {
             Bot.Evasion.QuickDrawUntil = now + SpyAiK.DrawWaitSeconds;
@@ -1487,23 +1455,21 @@ public sealed partial class SpyAi : AiBrain
         _shockCooldownUntil = now + cooldown;
     }
 
-    /// <summary>Drawn, armed and out of the draw: a Fire press reaches the pistol (spy-shocker.md rules 7 and 8).</summary>
+    /// <summary>True when the gun is armed and a Fire press reaches it (spy-shocker.md rules 7 and 8).</summary>
     private bool ReadyToFire() =>
         Pawn.WeaponLoaded == 2 && !Pawn.bWeaponTransit && !Pc.IsInState(NAME_s_PlayerWalkingMario_T_0HTo2H) &&
         !Pc.IsInState(NAME_s_PlayerWalkingMario_T_2HToOH);
 
     /// <summary>
-    /// The shock, through the keys: a tap of the fire-mode key draws (released inside 0.5 s: with the laser; the
-    /// evasion may hold it past 0.5 s for the silent draw); Fire only once the armed stance is reached (the draw
-    /// transition ignores Fire and the pistol refuses a shot in transit); one more shot on a miss; the holster check
-    /// puts the gun away after.
+    /// The shock. A tap of the fire-mode key draws with the laser, and a hold past 0.5 s draws silently. Fire is
+    /// ignored before the armed stance, so it waits for that. One more shot on a miss.
     /// </summary>
     private void Shock(float now, ref AiPlan plan)
     {
         SBasePawn? target = _shockTarget;
         if (_shockPhase == ShockPhase.None)
         {
-            // Done: keep still a moment while the holster check puts the gun away.
+            // Done. Keep still while the holster check puts the gun away.
             plan.Crouched = null;
             return;
         }
@@ -1543,7 +1509,7 @@ public sealed partial class SpyAi : AiBrain
 
                 if (now - _shockAt > SpyAiK.DrawWaitSeconds)
                 {
-                    // No draw (another state took the press): once more, then give up.
+                    // The draw did not start, because another state took the press. Try once more, then give up.
                     if (++_shockTries >= 2)
                     {
                         EndShock(now, SpyAiK.ShockAbortCooldown);
@@ -1578,7 +1544,7 @@ public sealed partial class SpyAi : AiBrain
                     return;
                 }
 
-                // Seen through glass or a grate the shot would only hit the cover: the shock is called off.
+                // Glass or a grate would stop the shot. Call the shock off.
                 if (BodyShotBlocked(contact, aimPoint))
                 {
                     EndShock(now, SpyAiK.ShockAbortCooldown);
@@ -1627,11 +1593,9 @@ public sealed partial class SpyAi : AiBrain
     // ---- grab ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The grab (spy-grab.md rules 1 to 4 and 13): creep to a spot behind the merc on the side the grab test favours
-    /// (his yaw + iGrabAreaShift), walk the last steps straight at him so the spy faces him, press Use when the controller's own
-    /// test passes (within 160 uu, he in front within 41 degrees, his shifted facing within 60 degrees of the spy's);
-    /// held, release Use and press it again (the neck break); after a few presses with no room for it, Fire (the
-    /// knock-out). The 15 s hold chokes him anyway.
+    /// The grab (spy-grab.md rules 1 to 4 and 13). Creeps behind the merc on the side the grab test favours (the merc's
+    /// yaw + iGrabAreaShift), then walks at them and presses Use when the controller's own test passes. In the hold it
+    /// breaks the neck with Use, or knocks out with Fire when there is no room.
     /// </summary>
     private void Grab(float now, ref AiPlan plan)
     {
@@ -1653,14 +1617,14 @@ public sealed partial class SpyAi : AiBrain
         FVector toSpy = Pawn.Location - pose.Position;
         float d = NavFollower.Horizontal(toSpy);
 
-        // A patient walk is not given up while it gains on him.
+        // Keep walking while the distance shrinks.
         if (d < _grabNearest - 25f)
         {
             _grabNearest = d;
             _grabNearestAt = now;
         }
 
-        // He turned round, or got away: no grab (the shocker or the evasion takes over).
+        // The merc turned around or got away. The shocker or the evasion takes over.
         if (d > 1f && d < 800f && (toSpy | pose.Rotation.Vector()) / d > 0.3f && Bot.Gadgets.BlindFor(m, now) <= 0f || d > SpyAiK.GrabNoticeRange * 1.2f)
         {
             EndGrab(now, SpyAiK.GrabFailCooldown);
@@ -1703,14 +1667,14 @@ public sealed partial class SpyAi : AiBrain
             return;
         }
 
-        // The last steps: straight at him, standing at the walk (silent: walking steps play no sound), so the pawn
-        // turns to face him. Standing, as the grab from a crouch first has to stand the spy up.
+        // Walk the last steps standing and straight at the merc, so the pawn turns to face them. Walking steps make no
+        // sound, and a grab from a crouch first has to stand up.
         plan.Crouched = false;
         int yaw = NavFollower.YawTo(Pawn.Location, pose.Position);
         plan.Yaw = yaw;
         plan.Tolerance = 3000;
         plan.Keys = default;
-        // The holstered spy's body follows movement, not his free-look camera. Turn even if already close enough.
+        // A holstered spy's body follows movement, not the view. Turn even when already close enough.
         bool bodyTurning = NavFollower.YawError(Pawn.Rotation.Yaw & 0xffff, yaw) > plan.Tolerance;
         plan.Keys.BT_Up = (byte)(d > SpyAiK.GrabStopDistance || bodyTurning ? 1 : 0);
         plan.Keys.FastSpeed = false;
@@ -1749,7 +1713,7 @@ public sealed partial class SpyAi : AiBrain
 
         if (!Pc.IsInState(NAME_s_GrabbingPlayer))
         {
-            // Getting into the hold (or letting go): Use released so the next press is a fresh one.
+            // Entering or leaving the hold. Release Use so that the next press is a fresh one.
             _grabAt = now;
             return;
         }
@@ -1768,7 +1732,7 @@ public sealed partial class SpyAi : AiBrain
             }
             else if (since - SpyAiK.GrabHoldWait < Sim.DeltaTime * 1.5f)
             {
-                // No room to drop him for the neck break: knock him out (Fire).
+                // No room for the neck break: knock the merc out.
                 plan.Keys.Press(AiCommand.Fire);
             }
 
@@ -1792,7 +1756,7 @@ public sealed partial class SpyAi : AiBrain
         Follower.Clear();
     }
 
-    /// <summary>The spy's grab states, from the request to the release.</summary>
+    /// <summary>True in the spy's grab states, from the request to the release.</summary>
     private bool InGrabStates()
     {
         string s = Pc.GetStateName().ToString();
@@ -1805,9 +1769,8 @@ public sealed partial class SpyAi : AiBrain
     private static readonly Name NAME_s_DropAttack_Landing = new("s_DropAttack_Landing");
 
     /// <summary>
-    /// The drop attack (drop-attack.md rules 1 and 3): walk to the top of the drop edge whose landing is under the
-    /// merc, stand, walk off toward him (not run, as the follower's drops), steer at him while falling; landing on
-    /// him knocks him down.
+    /// The drop attack (drop-attack.md rules 1 and 3): walks off the drop edge above the merc, not at a run, and steers
+    /// at them while falling.
     /// </summary>
     private void Drop(float now, ref AiPlan plan)
     {
@@ -1829,7 +1792,7 @@ public sealed partial class SpyAi : AiBrain
         switch (_drop)
         {
             case DropPhase.Walk:
-                // He walked off the landing, or would blast the spy: no drop.
+                // The merc left the landing, or would blast the spy: no drop.
                 if (!pose.OnFeet || pose.StickySkinned || now - contact.PoseTime > 1f ||
                     NavFollower.Horizontal(pose.Feet - _dropLand) > SpyAiK.DropLandingReach + 40f)
                 {
@@ -1853,7 +1816,7 @@ public sealed partial class SpyAi : AiBrain
                 return;
 
             case DropPhase.Step:
-                // Standing (a slow crouched walk off an edge catches the ledge), walking at him.
+                // Stand, because a crouched walk off an edge catches the ledge. Walk toward the merc.
                 plan.Crouched = false;
                 plan.Yaw = NavFollower.YawTo(Pawn.Location, contact.Position);
                 plan.Tolerance = 2500;
@@ -1892,7 +1855,7 @@ public sealed partial class SpyAi : AiBrain
                     return;
                 }
 
-                // Air steering toward his head.
+                // Steer toward the merc's head.
                 plan.Yaw = NavFollower.YawTo(Pawn.Location, contact.Position);
                 plan.Tolerance = 4000;
                 plan.Keys = default;
@@ -1912,10 +1875,8 @@ public sealed partial class SpyAi : AiBrain
     // ---- roll ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The roll key (roll.md: walking, unarmed, moving at 65 uu/s or more, 0.5 s between rolls; a standing run gives
-    /// the dive at about 600 uu/s for a second, which the keys do not steer): evading, or running for a terminal
-    /// while a merc sees the spy or it was just hurt, a roll is a dodge; running with no merc about, a faster stretch.
-    /// Only along a straight, open stretch of the route at least as long as the roll, with the view and the body on it.
+    /// Rolls to dodge, or to run faster with no merc near (roll.md: at 65 uu/s or more, 0.5 s between rolls). The dive
+    /// covers about 600 uu and cannot be steered, so only on a straight stretch at least that long.
     /// </summary>
     private void Roll(float now, ref AiPlan plan)
     {
@@ -1956,10 +1917,7 @@ public sealed partial class SpyAi : AiBrain
         Rolls++;
     }
 
-    /// <summary>
-    /// The length of the route ahead that is one straight walk on one level (within about 11 degrees of the
-    /// direction to the next waypoint, no drops, crawls or links), with a clear line along it.
-    /// </summary>
+    /// <summary>Length of the straight, level walk ahead on the route, with a clear line along it.</summary>
     private float StraightAhead()
     {
         IReadOnlyList<NavStep> path = Follower.Path;
@@ -2019,7 +1977,8 @@ public sealed partial class SpyAi : AiBrain
         int mode = AiSight.RendMapOf(Pc);
         bool smoke = World.InSmoke(Pawn.Location, 400f);
         float light = World.LightAround(Feet);
-        // What the match's rules leave him: thermal also shows a body in the dark, night vision nothing in smoke.
+        // Use what the match's rules allow. Thermal also shows a body in the dark, but night vision shows nothing in
+        // smoke.
         bool thermal = Pc.GameReplicationInfo is not { bAvlb_SPY_ThermalVision: false };
         bool night = Pc.GameReplicationInfo is not { bAvlb_SPY_NightVision: false };
         int want = smoke && thermal ? SGoggle.REN_ThermalVision
@@ -2044,59 +2003,59 @@ public sealed partial class SpyAi : AiBrain
     }
 }
 
-/// <summary>Constants of the spy bots' shock, grab, drop and roll (play choices unless decoded).</summary>
+/// <summary>Constants of the spy bots (play choices unless marked decoded).</summary>
 public static class SpyAiK
 {
-    /// <summary>What the last objective adds to the risk taken, and what the last life takes from it.</summary>
+    /// <summary>Risk added by the last objective, and removed by the last life.</summary>
     public const float LastObjectiveNerve = 0.2f;
 
     public const float LastLifeCare = 0.5f;
 
-    /// <summary>With less than this on the clock the last life is no reason for caution (s).</summary>
+    /// <summary>With less time left than this the last life is no reason for caution (s).</summary>
     public const float LastRushSeconds = 60f;
 
-    /// <summary>A merc seen to go down is out of action for this long, short of the 7 s he lies.</summary>
+    /// <summary>How long a merc seen going down counts as out of action (s). Shorter than the 7 s down.</summary>
     public const float DownSeconds = 5f;
 
-    /// <summary>Mercs within this of an objective decide whether it is open (uu).</summary>
+    /// <summary>Mercs within this distance of an objective decide whether it is open (uu).</summary>
     public const float WindowRange = 1200f;
 
-    /// <summary>What is known of the danger is read again for a route after this long (s).</summary>
+    /// <summary>How old the known danger may be before a route reads it again (s).</summary>
     public const float DangerFreshSeconds = 0.5f;
 
-    /// <summary>A merc who faces the spy from this near notices him in the dark (uu).</summary>
+    /// <summary>Distance at which a merc who faces the spy notices them even in the dark (uu).</summary>
     public const float TouchNotice = 350f;
 
-    /// <summary>Half light: a merc nearer than <see cref="SoonNoticed"/> who faces the spy will make him out soon.</summary>
+    /// <summary>Half light, in which a merc nearer than <see cref="SoonNoticed"/> soon notices the spy.</summary>
     public const float DimLight = 0.12f;
 
     public const float SoonNoticed = 1100f;
 
-    /// <summary>A merc about to arrive sooner than this ends a hack that is not nearly done (s).</summary>
+    /// <summary>A merc arriving sooner than this ends a hack that is not nearly done (s).</summary>
     public const float LeaveHackSeconds = 1.6f;
 
-    /// <summary>What a stealthy spy adds to it: what is hacked is kept, and the way out of sight takes time as well (s).</summary>
+    /// <summary>Added for a fully stealthy spy, because getting out of sight takes time (s).</summary>
     public const float LeaveHackEarlier = 1.8f;
 
-    /// <summary>A merc with his back to the spy is given this long to turn round (s).</summary>
+    /// <summary>Time a merc with their back to the spy is assumed to need to turn around (s).</summary>
     public const float TurnSeconds = 2.5f;
 
-    /// <summary>A merc known of this short a time ago may be on his way to the terminal (s).</summary>
+    /// <summary>A merc sensed this recently may be on the way to the terminal (s).</summary>
     public const float ComingSeconds = 2.5f;
 
-    /// <summary>The time a merc with the spy in sight needs to shoot him down: a base and a part for full health (s).</summary>
+    /// <summary>Time a merc with the spy in sight needs to kill them: a base, and a part for full health (s).</summary>
     public const float KillSeconds = 0.8f;
 
     public const float KillHealthSeconds = 1.8f;
 
-    /// <summary>A merc shoots at a hacker from this near once he has a line (uu), and gets there at this pace (uu/s).</summary>
+    /// <summary>Distance at which a merc shoots a hacker (uu), and the pace assumed to get there (uu/s).</summary>
     public const float ShootRange = 600f;
 
     public const float MercPace = 380f;
 
     public const float SeenHackingRange = 2500f;
 
-    /// <summary>How long a spy who left a hack keeps away while a merc is about it, hunted or not (s).</summary>
+    /// <summary>How long a spy who left a hack stays away while a merc is about it, hunted or not (s).</summary>
     public const float AwayHuntedSeconds = 5f;
 
     public const float AwaySeconds = 8f;
@@ -2105,82 +2064,82 @@ public static class SpyAiK
 
     public const float AwayRange = 900f;
 
-    /// <summary>With less health than this he does not wait for the merc by the terminal, nor draw one.</summary>
+    /// <summary>Least health for waiting for the merc at the terminal, or for drawing one away.</summary>
     public const int AmbushHealth = 50;
 
     public const float AmbushRange = 450f;
 
-    /// <summary>A terminal almost hacked is worth this much of a detour (uu).</summary>
+    /// <summary>Detour worth taking for a terminal that is almost hacked (uu).</summary>
     public const float ProgressWorth = 1200f;
 
-    /// <summary>What an objective he was chased off seems farther for half a minute (uu).</summary>
+    /// <summary>Extra distance counted for half a minute for an objective the spy was chased off (uu).</summary>
     public const float FlushedCost = 3000f;
 
-    /// <summary>A hide spot he stands on is weighed again after this long (s).</summary>
+    /// <summary>How long until the present hiding spot is judged again (s).</summary>
     public const float HideStaySeconds = 2.5f;
 
-    /// <summary>The next look for a place when this one is in a merc's line (s).</summary>
+    /// <summary>Time until the next search when the spot is in a merc's line (s).</summary>
     public const float HideLookSeconds = 0.3f;
 
-    /// <summary>How often a spy looks for a switch that brings a wall down (s), and how much going there is worth.</summary>
+    /// <summary>How often a spy looks for a switch that brings down a wall (s), and the score of going there.</summary>
     public const float WallLookSeconds = 3f, WallScore = 0.95f;
 
-    /// <summary>How long after the last hit a fully stealthy spy still counts as hunted (s, times the stealth).</summary>
+    /// <summary>How long a fully stealthy spy counts as hunted after the last hit (s, times stealth).</summary>
     public const float HuntSeconds = 8f;
 
-    /// <summary>The same after the last look of a merc who had noticed him.</summary>
+    /// <summary>The same after the last look from a merc who had noticed the spy.</summary>
     public const float HuntSeenSeconds = 4f;
 
-    /// <summary>A spy without any stealth would feel a merc's eyes this much later than his reaction time (s).</summary>
+    /// <summary>Added to the reaction time before a spy without stealth senses being watched (s).</summary>
     public const float EyesFeltLate = 1.5f;
 
-    /// <summary>A person playing merc has him in view: this near (uu), and within about seven degrees of the middle of the screen.</summary>
+    /// <summary>A person sees the spy within this distance (uu) and seven degrees of the screen's middle.</summary>
     public const float EyesRange = 2000f, EyesCos = 0.9925f;
 
-    /// <summary>The score of keeping away while hunted, out of the merc's line: above any objective without a window.</summary>
+    /// <summary>Score of keeping away while hunted. Above any objective that is still guarded.</summary>
     public const float HuntedEvade = 1f;
 
-    /// <summary>A merc believed this near while hunted: the spot he ran to is left for a farther one (uu).</summary>
+    /// <summary>A merc believed this close while hunted makes the spy leave the spot for a farther one (uu).</summary>
     public const float HuntedCloseRange = 1000f;
 
-    /// <summary>What a spot this near to where he stands costs then: it is where the merc looks first.</summary>
+    /// <summary>Radius around the present place that counts against a new spot (uu).</summary>
     public const float HuntedSamePlace = 300f;
 
-    /// <summary>A merc this near and coming on flushes him out of his spot (uu).</summary>
+    /// <summary>Distance at which an approaching merc drives the spy out of the spot (uu).</summary>
     public const float HuntedPressRange = 600f;
 
-    /// <summary>A frag is noticed this near, with a line to it (uu): it rings on the floor, wherever he looks.</summary>
+    /// <summary>Distance at which a frag is noticed on an open line, in any direction (uu).</summary>
     public const float FragNoticeRange = 900f;
 
-    /// <summary>The share of the frags even the least careful spy runs from.</summary>
+    /// <summary>Share of the frags that even the least careful spy runs from.</summary>
     public const float FragHeed = 0.35f;
 
-    /// <summary>How long a frag may still roll on at its present speed (s).</summary>
+    /// <summary>How long a frag is assumed to keep rolling at its present speed (s).</summary>
     public const float FragLead = 0.35f;
 
     /// <summary>Added to the blast radius when judging a floor (uu).</summary>
     public const float FragMargin = 60f;
 
-    /// <summary>Half the width that has to be covered beside a hide spot, so that he need not stand to the inch (uu).</summary>
+    /// <summary>Half the width that must be covered beside a hiding spot (uu).</summary>
     public const float CoverWidth = 45f;
 
-    /// <summary>Running for cover and not getting on for this long (s): something is in the way there.</summary>
+    /// <summary>No progress toward cover for this long means something is in the way (s).</summary>
     public const float HuntedStuckSeconds = 0.7f;
 
-    /// <summary>The walk to cover under fire that weighs as much as a whole step of light (uu).</summary>
+    /// <summary>Walk to cover under fire that weighs as much as a full step of light (uu).</summary>
     public const float HuntedWalk = 450f;
 
     public const float HideAbove = 40f;
     [Provenance(ProvenanceKind.Estimated, "AI tuning: how far a spy looks for a hiding place (uu)")]
     public const float HideRange = 900f;
 
-    /// <summary>With a merc after him a spy looks further for a place (uu).</summary>
+    /// <summary>Search radius for a hiding place while hunted (uu).</summary>
     public const float HuntedHideRange = 1500f;
 
-    /// <summary>A merc covers this much of the straight way while the spy walks one unit of his.</summary>
+    /// <summary>Straight distance a merc covers while the spy walks one unit of the way.</summary>
     public const float MercFirst = 1.2f;
 
-    /// <summary>The way to a hiding place is followed back over this many nodes at most.</summary>
+    /// <summary>Most nodes checked on the way back from a hiding place.</summary>
     public const int WayBackSteps = 60;
 
     /// <summary>Cost of a way to a hiding place that leads right up to the threat.</summary>
@@ -2189,10 +2148,10 @@ public static class SpyAiK
     /// <summary>Cost of every third node of that way in the threat's view.</summary>
     public const float SeenOnTheWay = 0.12f;
 
-    /// <summary>A merc walking at the spy from this near makes him leave (uu, at full stealth).</summary>
+    /// <summary>Distance at which a merc walking toward the spy makes them leave (uu, at full stealth).</summary>
     public const float ComingRange = 800f;
 
-    /// <summary>In the suit: how near a merc on his way to the spy may come (uu), and how far beside him counts as past him (uu).</summary>
+    /// <summary>In the suit: how close a merc on this course may come, and how far aside is past (uu).</summary>
     public const float CloakBumpRange = 650f, CloakBumpWidth = 130f;
     [Provenance(ProvenanceKind.Estimated, "AI tuning: what a hiding place no merc can walk to is worth")]
     public const float SafeSpot = 0.9f;
@@ -2215,25 +2174,25 @@ public static class SpyAiK
 
     public const float StepAwayRange = 450f;
 
-    /// <summary>A spy hit this short a time ago, or as badly hurt as this, does not stop for a camera.</summary>
+    /// <summary>Time after a hit (s), and health, below which a spy does not stop for a camera.</summary>
     public const float FleeSeconds = 3f;
 
     public const int BadlyHurt = 35;
 
-    /// <summary>A spy's pace to a terminal, crouched and running mixed (uu/s).</summary>
+    /// <summary>A spy's average pace to a terminal, crouching and running mixed (uu/s).</summary>
     public const float SpyPace = 230f;
 
-    /// <summary>The suit: the least charge to put it on for a merc and for a camera (s of its use).</summary>
+    /// <summary>Least charge for putting on the suit for a merc, and for a camera (s of use).</summary>
     public const float CloakMinSeconds = 4f;
 
     public const float CloakCameraSeconds = 6f;
 
-    /// <summary>A merc within this with a line to the spy is let past in the suit (uu).</summary>
+    /// <summary>Distance within which a merc with a line to the spy is waited out in the suit (uu).</summary>
     public const float CloakPassRange = 900f;
 
     public const float CloakHackRange = 1600f;
 
-    /// <summary>A merc who looks at the spy from nearer than this saw him vanish (uu).</summary>
+    /// <summary>A merc looking at the spy from nearer than this would see them vanish (uu).</summary>
     public const float CloakSeenRange = 1500f;
 
     public const float CloakLookSeconds = 0.15f;
@@ -2244,37 +2203,33 @@ public static class SpyAiK
 
     public const float CloakRollSeconds = 6f;
 
-    /// <summary>He stands still in the suit for this long at most, and not again before this long is over.</summary>
+    /// <summary>Longest stand in the suit, and the pause before the next one (s).</summary>
     public const float CloakWaitSeconds = 5f;
 
     public const float CloakAgainSeconds = 20f;
 
-    /// <summary>The most an objective's distance is stretched by a spy's taste.</summary>
+    /// <summary>Most that taste adds to an objective's distance, as a share.</summary>
     public const float ObjectiveTaste = 0.8f;
 
-    /// <summary>Added to the stretch for the objective of the spy's last life.</summary>
+    /// <summary>Added for the objective of the spy's last life.</summary>
     public const float LastLifeTargetCost = 0.4f;
 
-    /// <summary>The most a step costs extra on ground the spy does not like, as a part of the step.</summary>
+    /// <summary>Most that disliked ground adds to a step, as a share of the step.</summary>
     public const float RouteTaste = 0.9f;
 
-    /// <summary>
-    /// What a step along the direct way costs extra, in steps, for a spy who goes round: another way is taken up to about
-    /// that much longer. The chance of it for the least and the most stealthy, the shortest way it is worth it on, and
-    /// the stretches at both ends that stay as they are (uu).
-    /// </summary>
+    /// <summary>Going around: cost of the direct way, chance (least, most), shortest way, direct ends (uu).</summary>
     public const float SideRouteCost = 1.6f, SideRouteLeast = 0.5f, SideRouteMost = 0.85f, SideRouteMin = 1800f, SideRouteStart = 400f, SideRouteEnd = 700f;
 
-    /// <summary>Within this of the goal a route is not bent by taste (uu).</summary>
+    /// <summary>Distance from the goal within which taste does not change the route (uu).</summary>
     public const float PlainApproach = 500f;
 
-    /// <summary>Seconds a spy goes on evading a merc that faced it after losing sight of him (it turned to run).</summary>
+    /// <summary>How long a spy keeps evading a merc after losing sight of them (s).</summary>
     public const float EvadeMemorySeconds = 4f;
 
-    /// <summary>With no merc about, the stealthier spies crouch only within this of their objective (uu).</summary>
+    /// <summary>With no merc near, stealthy spies crouch only within this distance of the objective (uu).</summary>
     public const float SneakApproach = 650f;
 
-    /// <summary>Shot at from farther than this, a spy breaks away instead of standing to draw the shocker (uu).</summary>
+    /// <summary>Hit from farther than this, a spy breaks away instead of drawing the shocker (uu).</summary>
     public const float ShockUnderFireRange = 550f;
 
     [Provenance(ProvenanceKind.Decoded, "spy-shocker.md: SStickyShocker EnergyNeeded 15")]
@@ -2301,16 +2256,16 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float ShockMissCooldown = 5f;
 
-    /// <summary>The draw tap: released well inside the 0.5 s hold (spy-shocker.md rule 1).</summary>
+    /// <summary>Length of the tap that draws. Well below the 0.5 s hold (spy-shocker.md rule 1).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice under the decoded 0.5 s hold; the capture's tap was 6 frames")]
     public const float TapSeconds = 0.08f;
 
-    /// <summary>Wait for a draw to start: the evasion's long press (0.55 s) plus the transition (0.3 s).</summary>
+    /// <summary>Longest wait for a draw: 0.55 s press plus 0.3 s transition, with a margin.</summary>
     [Provenance(ProvenanceKind.Estimated, "spy-shocker.md rule 15: hold 0.5 s + 18 frames of transition, with a margin")]
     public const float DrawWaitSeconds = 1.1f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the reaction time, at most this, before the first shot")]
-    /// <summary>A hide spot or a spot to wander to is at most this far by the graph's costs (the straight-line limits are 900 and 700 uu).</summary>
+    /// <summary>Highest path cost of a hiding spot or a spot to wander to.</summary>
     public const float HideSpotCost = 2500f;
 
     public const float MaxAimSettle = 0.4f;
@@ -2324,7 +2279,7 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the merc's chest above his Location")]
     public const float AimChestUp = 20f;
 
-    /// <summary>The window after a shock in which the hack scores higher (the merc is frozen, then shaken).</summary>
+    /// <summary>How long after a shock the hack scores higher (s). The merc is frozen, then shaken.</summary>
     [Provenance(ProvenanceKind.Decoded, "spy-shocker-owner-notes.md: freeze 3.5 s, electric 4.5 s")]
     public const float StunHackWindow = 4.5f;
 
@@ -2334,13 +2289,13 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the key seen released between two holster taps")]
     public const float HolsterRetrySeconds = 1f;
 
-    /// <summary>A merc not seen for this long is a new opportunity when he is met again.</summary>
+    /// <summary>A merc not seen for this long is a new opportunity (s).</summary>
     public const float ChanceLostSeconds = 8f;
 
-    /// <summary>A merc watched for this long is a new opportunity as well.</summary>
+    /// <summary>So is a merc watched for this long (s).</summary>
     public const float ChanceSeconds = 15f;
 
-    /// <summary>The chance that an opportunity is taken, times the melee use and the aggression.</summary>
+    /// <summary>Chance to take an opportunity, times melee use and aggression.</summary>
     public const float ChanceUse = 1.25f;
 
     [Provenance(ProvenanceKind.Decoded, "spy-grab.md rule 5: TimeShockForGrab < now - 5.0 (plus a margin)")]
@@ -2358,7 +2313,7 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Decoded, "spy-grab.md Data: iGrabAreaShift as Reloaded sets it (1200)")]
     public const int GrabAreaShift = OpenScct.Game.Combat.K.GrabAreaShiftReloaded;
 
-    /// <summary>The approach line within about 45 degrees of the merc's shifted facing before the last steps.</summary>
+    /// <summary>Cosine to the merc's shifted facing needed before the last steps (about 45 degrees).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice inside the decoded 0.5 facing test")]
     public const float GrabLineCos = 0.7f;
 
@@ -2380,7 +2335,7 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the walk to his back gains nothing for this long")]
     public const float GrabStallSeconds = 5f;
 
-    /// <summary>A blinded merc this near is walked round and grabbed, with this much of the blindness left.</summary>
+    /// <summary>Distance to go around and grab a blinded merc (uu), and the blindness needed (s).</summary>
     public const float BlindGrabRange = 600f;
 
     public const float BlindGrabSeconds = 1.5f;
@@ -2391,7 +2346,7 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float GrabDoneCooldown = 10f;
 
-    /// <summary>Use released this long in the hold before the neck-break press (the press edge).</summary>
+    /// <summary>Time Use stays released in the hold before the neck-break press (s).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float GrabHoldWait = 0.5f;
 
@@ -2425,14 +2380,14 @@ public static class SpyAiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float RollRunCooldown = 4f;
 
-    /// <summary>The straight route a roll needs: the dive clears 350 uu and travels about 600 (roll.md).</summary>
+    /// <summary>Clear straight route for a roll (uu). The dive travels about 600 (roll.md).</summary>
     [Provenance(ProvenanceKind.Estimated, "roll.md: 350 uu clearance, 603 uu/s for about 1 s")]
     public const float RollDodgeClear = 450f;
 
     [Provenance(ProvenanceKind.Estimated, "roll.md: 350 uu clearance, 603 uu/s for about 1 s")]
     public const float RollRunClear = 650f;
 
-    /// <summary>The floor a roll needs under its line, past where the route turns off: nothing stops the dive at an edge.</summary>
+    /// <summary>Floor needed under a roll's line (uu). Nothing stops the dive at an edge.</summary>
     [Provenance(ProvenanceKind.Estimated, "AI tuning: the dive's length and the slide after it")]
     public const float RollFloor = 850f;
 }

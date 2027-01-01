@@ -13,10 +13,9 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Renders the views the capture tool recorded in the original (tools/golden/capture_game.py) with the Faithful
-/// renderer: same camera location, rotation and horizontal FOV, same picture size, the spy at the recorded pawn
-/// placement. Writes local/golden/svm/&lt;Map&gt;/&lt;pose&gt;.png and render.json; tools/golden/score.py compares
-/// them. Also runs the display-space known-value check first. Needs a real renderer (not --headless).
+/// Renders the views recorded in the original (tools/golden/capture_game.py) with the same camera, size and spy pose.
+/// Writes local/golden/svm/&lt;Map&gt;/&lt;pose&gt;.png and render.json for tools/golden/score.py. Also runs the
+/// display-space check. Needs a real renderer.
 /// </summary>
 public sealed class GoldenSmoke : SmokeTest
 {

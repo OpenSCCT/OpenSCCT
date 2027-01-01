@@ -6,16 +6,15 @@ namespace OpenScct.Core.Uc;
 public readonly record struct UcLabelInfo(string Name, int Offset)
 {
     /// <summary>
-    /// The suggested entry Pc of the label for <see cref="ActorState"/> (offset + 1, so it is 1 or more and labels
-    /// keep their order with room between them for resume points).
+    /// The suggested entry Pc of the label. Offset + 1 keeps it at 1 or more and leaves room between labels for resume
+    /// points.
     /// </summary>
     public int Pc => Offset + 1;
 }
 
 /// <summary>
-/// One UnrealScript state of a class: its name, the state it extends, flags, ignored functions, labels and the
-/// functions it declares. Hand-written ports build their <see cref="ActorState"/> from it (see
-/// <see cref="UcActorState"/>).
+/// One UnrealScript state of a class. Hand-written ports build their <see cref="ActorState"/> from it
+/// (<see cref="UcActorState"/>).
 /// </summary>
 public sealed class UcStateInfo
 {
@@ -43,8 +42,8 @@ public sealed class UcStateInfo
     public string Name { get; }
 
     /// <summary>
-    /// The super state: a state of the same class for <c>extends</c>, or the parent class's state of the same name
-    /// when this one redefines it; null when the state has no super state.
+    /// The super state: the one named by <c>extends</c>, or the parent class's state of the same name that this one
+    /// redefines. Null when there is none.
     /// </summary>
     public string? Extends { get; }
 

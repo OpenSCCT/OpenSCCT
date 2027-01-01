@@ -6,10 +6,8 @@ using RD = Godot.RenderingDevice;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// The end of the own frame (the options' Fast renderer), as the original ends its frame (docs/PERFORMANCE-LOWEND-2026-11.md,
-/// "The original's frame, traced"): the glow chain on small 8-bit targets (bright pass 512 x 512, eight blur passes
-/// from 512 x 256 down to 32 x 32, the weighted sum of the four levels back at 512 x 512), then one full-screen pass
-/// that gates the scene and adds the glow into the target the canvas shows. The arithmetic is that of
+/// The end of the own frame (the Fast renderer): the glow chain on small 8-bit targets, then one pass that gates the
+/// scene and adds the glow. See docs/PERFORMANCE-LOWEND-2026-11.md, "The original's frame, traced". Same arithmetic as
 /// svm_glow_bright.glsl, svm_vision_blur.glsl, svm_glow.glsl and svm_display_normal.glsl. Render thread only.
 /// </summary>
 internal sealed class RdFramePost
@@ -99,8 +97,8 @@ internal sealed class RdFramePost
 
         """;
 
-    // The vision pass of PlayerController.RendMap (svm_display_post.glsl, stage 2), into the shown target in display
-    // values. p.a: x RendMap, y clean rectangles in use, zw the target's size.
+    // The vision pass of RendMap in display values (svm_display_post.glsl, stage 2). p.a: x RendMap, y clean rectangles
+    // in use, zw the target's size.
     private const string Vision = Head + """
         layout(set = 0, binding = 0) uniform sampler2D scene;
         layout(set = 0, binding = 1) uniform sampler2D noise_texture;
@@ -183,8 +181,8 @@ internal sealed class RdFramePost
 
         """;
 
-    // The EMF halo (svm_glow.glsl mode 3): the four blurred levels of the mask, kept only outside it. a: the level
-    // weights; b.x the mask's threshold.
+    // The EMF halo (svm_glow.glsl mode 3): the mask's four blurred levels, outside the mask. a: level weights. b.x: the
+    // threshold.
     private const string HaloComposite = Head + """
         layout(set = 0, binding = 0) uniform sampler2D level1;
         layout(set = 0, binding = 1) uniform sampler2D level2;
@@ -227,14 +225,13 @@ internal sealed class RdFramePost
     private Rid _visionPipeline, _maskPipeline, _haloPipeline, _applyPipeline;
     private Rid _visionBlock, _visionSet, _maskSet, _haloSet, _applySet, _sceneFb, _grey;
     private Rid _noise, _lut, _sonar;
-    // The two blur runs the vision passes read (RenderK.BlurTargets), in half floats as DisplaySpaceEffect keeps them:
-    // motion vision multiplies the blurred scene several times over, which shows an 8-bit level's rounding.
+    // The blur runs the vision passes read (RenderK.BlurTargets). Half floats, because motion vision multiplies the
+    // blurred scene and an 8-bit level's rounding would show.
     private readonly Rid[] _visionLevels = new Rid[4];
     private readonly Rid[] _visionLevelFbs = new Rid[4];
     private readonly Rid[] _visionBlurSets = new Rid[4];
     private readonly Vector2I[] _visionSizes = new Vector2I[4];
-    // The EMF halo's own chain (mask, eight blur levels, composite) at the frame's detail scale, as
-    // DisplaySpaceEffect sizes its glow targets: the normal view's glow chain keeps the original's fixed sizes.
+    // The EMF halo's own chain, at the frame's detail scale. The normal glow keeps the original's fixed sizes.
     private readonly Rid[] _haloLevels = new Rid[8];
     private readonly Rid[] _haloLevelFbs = new Rid[8];
     private readonly Rid[] _haloBlurSets = new Rid[8];
@@ -258,8 +255,8 @@ internal sealed class RdFramePost
     private Rid _filteredBrightSet;
     private Rid _filteredBrightSource;
 
-    /// <summary>Makes the shaders and the glow targets once, and the bindings of this scene and shown target.</summary>
-    /// <param name="noise">The grain, the thermal table and the sonar backdrop of the render pack (any may be invalid).</param>
+    /// <summary>Makes the shaders and glow targets once, and the bindings for this scene and shown target.</summary>
+    /// <param name="noise">The render pack's grain, thermal table and sonar backdrop. Any may be invalid.</param>
     public bool Ensure(RenderingDevice rd, Rid scene, Rid shown, Func<string, string, string, Rid> compile, Rid noise = default, Rid lut = default, Rid sonar = default)
     {
         if (!_made)
@@ -393,14 +390,12 @@ internal sealed class RdFramePost
         return true;
     }
 
-    /// <summary>The glow chain when <paramref name="glowCut"/> is not negative, then the final pass into the shown target.</summary>
     /// <summary>The glow to add to the gated scene (512 x 512), once <see cref="Ensure"/> has made it.</summary>
     public Rid Glow => _glow;
 
     /// <summary>
-    /// The end of a vision mode's frame (svm_display_post.glsl and DisplaySpaceEffect's order): EMF's halo darkens the
-    /// scene, thermal, motion and EMF blur the scene twice (the two levels they read), then the mode's pass writes the
-    /// shown target. <paramref name="values"/> are <see cref="VisionFloats"/> floats of the pass's block.
+    /// The end of a vision mode's frame, in DisplaySpaceEffect's order: EMF's halo, the two blur levels, then the
+    /// mode's pass (svm_display_post.glsl). <paramref name="values"/> holds <see cref="VisionFloats"/> floats.
     /// </summary>
     public void RunVision(RenderingDevice rd, int mode, int cleanRects, Vector2I size, ReadOnlySpan<float> values)
     {
@@ -466,7 +461,8 @@ internal sealed class RdFramePost
         _haloBright = _haloGlow = _haloBrightFb = _haloGlowFb = default;
     }
 
-    /// <param name="final">False: the canvas item that shows the scene gates it and adds the glow itself.</param>
+    /// <summary>The glow chain unless <paramref name="glowCut"/> is negative, then the final pass.</summary>
+    /// <param name="final">False when the canvas item that shows the scene does the final pass.</param>
     public void Run(RenderingDevice rd, bool gate, float glowCut, bool final = true)
     {
         bool glow = gate && glowCut >= 0f;

@@ -4,13 +4,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.Mover: an actor that follows legacy keys or a native OpenSCCT path under PHYS_MovingBrush, written from
-/// spec/devices/mover.md. Its InitialState decides how it answers triggers, bumps and standing pawns, and
-/// MoverEncroachType what it does when its motion runs into an actor. States are in the Mover.&lt;State&gt;.cs files.
+/// Engine.Mover: an actor that follows keys or a native OpenSCCT path under PHYS_MovingBrush (spec/devices/mover.md).
+/// InitialState decides how it answers triggers, bumps and standing pawns. MoverEncroachType decides what it does when
+/// it runs into an actor.
 /// <para>
-/// The moving-brush step (<see cref="physMovingBrush"/>) runs at the end of the mover's own tick. Its moves go
-/// through the level's <see cref="IActorNatives"/> service (encroachment against the collision world); without the
-/// service the mover moves freely.
+/// <see cref="physMovingBrush"/> runs at the end of the mover's own tick, through the level's
+/// <see cref="IActorNatives"/>. Without that service the mover moves freely.
 /// </para>
 /// </summary>
 public partial class Mover
@@ -18,8 +17,8 @@ public partial class Mover
     // ---- interpolation ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Starts a leg to <paramref name="NewKeyNum"/> lasting <paramref name="Seconds"/>; reverses the leg in progress
-    /// when it targets the key the leg left.
+    /// Starts a leg to <paramref name="NewKeyNum"/> lasting <paramref name="Seconds"/>, or reverses the current leg
+    /// when that is the key it left.
     /// </summary>
     [Uc("Engine.Mover.InterpolateTo", Sha1 = "2a90b15a36b833d207cc5ee7e445f791ac6480d0")]
     [PortOf("uc:Engine.Mover:InterpolateTo", Spec = "spec/devices/mover.md#interpolation")]
@@ -79,11 +78,10 @@ public partial class Mover
     }
 
     /// <summary>
-    /// The moving-brush step (native, game 0x10a21970): alpha advances by dt x PhysRate, the eased (MV_GlideByTime,
-    /// 3a^2 - 2a^3; or the map's own per-key easing, Mover.Legs.cs) or linear alpha places the mover between OldPos/OldRot and the target key, and the move is made
-    /// with encroachment checks. An accepted move stores the alpha; reaching 1 ends the leg (KeyFrameReached) and the
-    /// rest of the tick's time carries into the next leg. A refused move keeps the alpha, and when the step had
-    /// crossed 1 the loop tries again with the leftover time (a shorter step towards the key).
+    /// The moving-brush step (native, game 0x10a21970). Alpha advances by dt x PhysRate and places the mover, linear or
+    /// eased (MV_GlideByTime: 3a^2 - 2a^3, or the map's per-key easing). Reaching 1 ends the leg and carries the rest
+    /// of the tick into the next one. A refused move keeps the alpha. If the step had crossed 1, the loop tries again
+    /// with the leftover time.
     /// </summary>
     [UcNative("AActor::physMovingBrush", Exe = 0x10a21970)]
     [PortOf("nat:AActor::physMovingBrush", Spec = "spec/devices/mover.md#interpolation")]
@@ -176,10 +174,9 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Client: the native net receive of a mover whose SimInterpolate changed (rep-map-actors.md rule 3, decoded
-    /// editor 0x110b3020 and 0x110a70e0) starts the server's leg here: from SimOldPos and the current rotation, with
-    /// the alpha and rate packed in SimInterpolate.X and .Y (x 0.01) and the keys in .Z (high byte the key left, low
-    /// byte the target).
+    /// Client: starts the server's leg when SimInterpolate changed (rep-map-actors.md rule 3, decoded editor 0x110b3020
+    /// and 0x110a70e0). Starts from SimOldPos. SimInterpolate packs alpha in .X and rate in .Y (x 0.01), and the keys
+    /// in .Z (high byte the key left, low byte the target).
     /// </summary>
     [UcNative("AMover::PostNetReceive", Editor = 0x110b3020)]
     [PortOf("eng:AMover::PostNetReceive", Spec = "spec/net/rep-map-actors.md#rules")]
@@ -470,8 +467,8 @@ public partial class Mover
     // ---- triggering ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Picks the behaviour for the sender (a SpecialBehaviors entry or InitialState with the original times), takes
-    /// the instigator from the sender when none is given, then SubTrigger.
+    /// Picks the behaviour for the sender (a SpecialBehaviors entry, or InitialState with the original times), then
+    /// SubTrigger. The instigator defaults to the sender's.
     /// </summary>
     [Uc("Engine.Mover.Trigger", Sha1 = "faa937d3b714f62b4aa96f659b94b164861c57c8")]
     [PortOf("uc:Engine.Mover:Trigger", Spec = "spec/devices/mover.md#triggering")]
@@ -549,9 +546,8 @@ public partial class Mover
     public virtual void SubUnTrigger(Actor? Other, Pawn? EventInstigator) => base.UnTrigger(Other, EventInstigator);
 
     /// <summary>
-    /// True at rest. While moving, only when the sender forces it, or the sender's SpecialBehaviors entry or the
-    /// InitialState is a once-only state. As in the original loop, the InitialState test applies whenever the scan
-    /// reaches the end, even after an entry for the sender matched with another state.
+    /// True at rest. While moving, only when the sender forces it or the behaviour is a once-only state. As in the
+    /// original loop, the InitialState test also applies when an entry for the sender matched with another state.
     /// </summary>
     [Uc("Engine.Mover.IsTriggerable", Sha1 = "f0f378620fb12417ac8f89960f0bd8593cac89f3")]
     [PortOf("uc:Engine.Mover:IsTriggerable", Spec = "spec/devices/mover.md#triggering")]
@@ -600,7 +596,7 @@ public partial class Mover
     }
 
     /// <summary>
-    /// A use-triggered mover bumped by a bot opens; then the BumpType filter, BumpEvent and, for a player pawn,
+    /// A bot's bump opens a use-triggered mover. Then the BumpType filter, BumpEvent and, for a player pawn,
     /// PlayerBumpEvent.
     /// </summary>
     [Uc("Engine.Mover.Bump", Sha1 = "a259445b3878a872ad3b2f04514658c29f2303e1")]
@@ -665,9 +661,8 @@ public partial class Mover
     // ---- encroachment -------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The mover's step would leave it overlapping <paramref name="Other"/>: controllerless pawns and decorations
-    /// are destroyed by damage, debris is removed, encroach damage is dealt, then the MoverEncroachType decides.
-    /// True refuses the step.
+    /// The mover's step would overlap <paramref name="Other"/>. Destroys controllerless pawns, decorations and debris
+    /// and deals encroach damage, then MoverEncroachType decides. True refuses the step.
     /// </summary>
     [Uc("Engine.Mover.EncroachingOn", Sha1 = "850b9a1609fe003be01864fd567e456a71d33840")]
     [PortOf("uc:Engine.Mover:EncroachingOn", Spec = "spec/devices/mover.md#encroachment")]

@@ -113,9 +113,9 @@ public sealed record DemoReadLimits
 }
 
 /// <summary>
-/// The .scctdemo file (docs/DEMOS.md): magic and version, the header, the packets as a Brotli stream of
-/// (tick delta, length, bytes) frames, then the index and a trailer (index length, end magic) so a reader finds
-/// the index from the end. Little endian, strings UTF-8 with a 7-bit length.
+/// The .scctdemo file (docs/DEMOS.md): magic and version, the header, the packets as a Brotli stream of (tick delta,
+/// length, bytes) frames, the index, and a trailer (index length, end magic) that lets a reader find the index from the
+/// end. Little endian, strings UTF-8 with a 7-bit length.
 /// </summary>
 public static partial class DemoFile
 {
@@ -438,8 +438,7 @@ public static partial class DemoFile
 }
 
 /// <summary>
-/// Writes a demo while it records: the packets go through Brotli to the file as they come, the index is written
-/// by <see cref="Finish"/>. Until then the file has no index and readers refuse it.
+/// Writes a demo while it records. <see cref="Finish"/> writes the index. Readers refuse a file without one.
 /// </summary>
 public sealed partial class DemoWriter : IDemoSink, IDisposable
 {
@@ -615,8 +614,8 @@ public sealed partial class DemoRecording
     public DemoIndex Index { get; }
 
     /// <summary>
-    /// The first playable round, excluding the loading period recorded before players spawn. Playback must still
-    /// consume the earlier packets to reconstruct the world. Recordings started mid-round have no start marker.
+    /// First tick of the first playable round, without the loading before players spawn. Playback must still consume
+    /// the earlier packets to rebuild the world. Recordings started mid-round have no start marker.
     /// </summary>
     public uint PlaybackFirstTick
     {

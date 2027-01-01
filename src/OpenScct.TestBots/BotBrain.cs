@@ -58,7 +58,7 @@ public abstract class BotBrain
     /// <summary>A one-line description of what the brain is doing (diagnostics).</summary>
     public virtual string Status => GetType().Name;
 
-    /// <summary>The local player has no pawn (waiting, dead, spectating): forget the current plan.</summary>
+    /// <summary>Forgets the current plan when the player has no pawn (waiting, dead, spectating).</summary>
     public virtual void Reset()
     {
     }
@@ -75,7 +75,7 @@ public abstract class BotBrain
         return list;
     }
 
-    /// <summary>True when the terminal's objective is taken (its screen shows hacked, or its objective says so).</summary>
+    /// <summary>True when the terminal shows as hacked or its objective is taken.</summary>
     public static bool IsTaken(BotContext context, SComputerObjectiveTrigger terminal)
     {
         if (terminal.SkinState == SComputerObjectiveTrigger.SKIN_Hacked)

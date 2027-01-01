@@ -39,11 +39,11 @@ public sealed partial class SpyAi
     {
         if (objective.bDeleteMe || objective.bLocked ||
             _objectiveFailed.TryGetValue(objective, out float failed) && now - failed <= 25f) return false;
-        // An extraction case is triggering while it waits for its disk. Only the carrier can use it,
-        // and carrying a disk takes precedence over fetching another device or planting a bomb.
+        // An extraction case is in its triggering state while it waits for its disk, and only the carrier can use it.
+        // Delivering a carried disk comes before any other objective.
         if (Pawn.CarriedFlag is { } carried)
         {
-            // CheckDropZone delivers a PS2 vial. Asking it is not for him.
+            // Only CheckDropZone delivers a PS2 vial, so do not ask it here.
             if (carried.bPS2Objective) return objective is SFlagDropZone volume && ObjectiveHud.IsPs2DeliveryDestination(volume, Pawn);
             return objective is SFlagDropZone zone && carried.CheckDropZone(zone) && zone.InteractionObj is { bUsable: true };
         }
@@ -73,8 +73,8 @@ public sealed partial class SpyAi
             hit.bStartPenetrating || hit.Normal.Z < Follower.Graph.Profile.MinFloorNormalZ) return false;
         floor = new FVector(spot.X, spot.Y, hit.Location.Z - 2f);
         FVector center = floor + new FVector(0, 0, AiK.StandingHeight + 2f);
-        // The animation walks to this exact front point. A reachable sample behind the rack is insufficient,
-        // and crouching beside a raised pedestal can put the interaction below the top's line of sight.
+        // The animation walks to this exact front point. A reachable sample behind the rack is not enough, and
+        // crouching beside a raised pedestal can put the use spot below the top's line of sight.
         return entry.IsOnFrontSide(center) &&
             NavFollower.Horizontal(center - entry.Location) < entry.CollisionRadius + Pawn.CollisionRadius - 4f &&
             MathF.Abs(center.Z - entry.Location.Z) < entry.CollisionHeight + AiK.StandingHeight - 4f &&
@@ -87,7 +87,7 @@ public sealed partial class SpyAi
         SObjectiveTrigger? kept = null;
         if (_otherObjective is { } current && AvailableObjective(current, now))
         {
-            // As with a terminal: a merc believed beside it, or one who chased him off, makes the choice open again.
+            // A merc believed beside it, or one who chased the spy off, reopens the choice, as with a terminal.
             bool contested = ReferenceEquals(current, _flushedFrom) && now < _flushedUntil || MercBelievedAt(current.Location, 700f);
             if (!contested || _objectiveUseAt >= 0f || now < _objectiveRetargetAt) return current;
             kept = current;
@@ -103,9 +103,8 @@ public sealed partial class SpyAi
         var candidates = new List<SObjectiveTrigger>();
         foreach (SObjectiveTrigger candidate in World.Level.AllActors<SObjectiveTrigger>())
             if (AvailableObjective(candidate, now)) candidates.Add(candidate);
-        // The same objectives as the scan that found none it could reach: asked again less and less often (2, 4,
-        // then every 8 s). A map can hold an objective the spies' graph never reaches, and the scan ran every
-        // second of the round for it.
+        // The same objectives as in the last scan, which could not reach any. Wait longer before each new scan (2, 4,
+        // then 8 s), because a map can hold an objective the spies' graph never reaches.
         if (kept is not null && candidates.Count < 2) return kept;
         bool same = candidates.Count == _objectiveScanned.Count;
         for (int i = 0; same && i < candidates.Count; i++) same = ReferenceEquals(candidates[i], _objectiveScanned[i]);
@@ -121,7 +120,7 @@ public sealed partial class SpyAi
         NavGraph graph = Follower.Graph;
         if (WholeGraphCosts() is not { } costs)
         {
-            // The sweep is under way: scanned again on the next look.
+            // The sweep is still running. Scan again at the next look.
             _objectiveSearchAt = _objectiveRetargetAt = now;
             return kept;
         }
@@ -134,7 +133,7 @@ public sealed partial class SpyAi
         foreach (SObjectiveTrigger candidate in candidates)
         {
             if (!AvailableObjective(candidate, now)) continue;
-            // The mate's objective costs extra, as a claimed terminal does, so the two spies split.
+            // An objective the teammate claimed costs extra, so the two spies split up.
             float claimed = (World.Teams[0].IsClaimedByOther(candidate, Bot) ? 4000f * (0.3f + Difficulty.Teamwork) : 0f) +
                 DangerAbout(candidate.Location, now) + (ReferenceEquals(candidate, _flushedFrom) && now < _flushedUntil ? SpyAiK.FlushedCost : 0f) -
                 (ReferenceEquals(candidate, kept) ? 400f : 0f);
@@ -154,14 +153,14 @@ public sealed partial class SpyAi
             if (ObjectiveEntry(candidate) is not { } entry) continue;
             FVector useFloor = default;
             if (standing && !FlagUseFloor(entry, out useFloor)) continue;
-            // Use a reachable floor inside the real interaction cylinder. A nearest-node snap can choose
-            // the ground beneath a tower disk, or the wrong side of a cabin wall.
+            // Use a reachable floor inside the real interaction cylinder. The nearest node can be on the ground below a
+            // tower disk or on the wrong side of a cabin wall.
             var nodes = new List<int>();
             graph.NodesNear(standing ? useFloor : entry.Location,
                 standing ? graph.Profile.Spacing * 5f : Math.Max(100f, entry.CollisionRadius + Pawn.CollisionRadius), nodes);
             if (!standing)
             {
-                // A bomb spot hangs at chest height: the floor before it can be out of the first look's reach.
+                // A bomb spot hangs at chest height, so the floor before it can be out of reach of the first lookup.
                 graph.NodesNear(entry.Location - new FVector(0f, 0f, 150f), Math.Max(100f, entry.CollisionRadius + Pawn.CollisionRadius), _lowNodes);
                 foreach (int node in _lowNodes)
                     if (!nodes.Contains(node)) nodes.Add(node);
@@ -194,7 +193,7 @@ public sealed partial class SpyAi
         }
         if (_otherObjective is not null && ReferenceEquals(_otherObjective, kept))
         {
-            // The same again: the walk goes on where it went.
+            // The same objective again: keep the walk's goal.
             _objectiveFloor = keptFloor;
             _modemPlace = keptPlace;
         }
@@ -207,7 +206,7 @@ public sealed partial class SpyAi
         }
         else if (_ps2Pending)
         {
-            // The walls round a modem target are still being looked at: asked again next tick.
+            // The walls around a modem target are still being checked. Ask again next tick.
             _objectiveSearchAt = now;
         }
         else
@@ -218,7 +217,7 @@ public sealed partial class SpyAi
         return _otherObjective;
     }
 
-    /// <summary>In front of the entry by enough that a step short of the spot or past it is still in front.</summary>
+    /// <summary>True when a step short of the place or past it is still in front of the entry.</summary>
     private static bool WellInFront(SInteractObject entry, FVector at)
     {
         FVector to = at - entry.Location, front = entry.Rotation.Vector();
@@ -271,7 +270,7 @@ public sealed partial class SpyAi
         }
         if (_objectiveUseAt < 0f)
         {
-            // Sneaking as on the way to a terminal; a disk carrier who has just been seen or hit runs for the drop.
+            // Sneak as on the way to a terminal. A disk carrier who was just seen or hit runs for the drop.
             bool hunted = Pawn.CarriedFlag is not null && (now - _exposedAt < 8f || now - Bot.HurtAt < 8f);
             if (HoldForDiversion(target, now, ref plan)) return;
             bool sneak = !hunted && ShouldSneak(now, _objectiveFloor);
@@ -302,8 +301,8 @@ public sealed partial class SpyAi
         }
         if (!Pc.IsInState(NAME_s_MenuInteraction))
         {
-            // Walking consumes Use on its rising edge. Settle first, then retry a rejected press;
-            // holding from the final movement frame can otherwise leave the menu closed forever.
+            // Use acts on its rising edge. Stand still first, then retry a rejected press. Holding it from the last
+            // moving frame can leave the menu closed.
             float elapsed = now - _objectiveUseAt;
             if (elapsed > .4f && Pawn.Velocity.SizeSquared() < 4f)
                 plan.Keys.bUsing = (elapsed - .4f) % .6f < .15f ? (byte)1 : (byte)0;

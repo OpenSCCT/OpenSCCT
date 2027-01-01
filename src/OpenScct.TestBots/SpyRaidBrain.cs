@@ -5,9 +5,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.TestBots;
 
 /// <summary>
-/// A spy that walks, crouched, from one merc start to the next (the map's PlayerStarts of team 1 it can reach),
-/// stopping in the open 350 to 550 uu short of each and standing there for <see cref="BotK.RaidLoiterSeconds"/>,
-/// starting at its own offset. It never uses anything: it is the target of the eliminations script.
+/// The target in the eliminations script: a crouched spy that walks from merc start to merc start and stands in the
+/// open near each for <see cref="BotK.RaidLoiterSeconds"/>.
 /// </summary>
 public sealed class SpyRaidBrain : BotBrain
 {
@@ -28,7 +27,7 @@ public sealed class SpyRaidBrain : BotBrain
     /// <summary>Merc starts reached.</summary>
     public int Visits { get; private set; }
 
-    /// <summary>How far from a merc start the spy stops.</summary>
+    /// <summary>Nearest and farthest stop from a merc start (uu).</summary>
     public const float StopMin = 350f;
 
     public const float StopMax = 550f;
@@ -81,7 +80,7 @@ public sealed class SpyRaidBrain : BotBrain
                         continue;
                     }
 
-                    // Stop short of the start (the merc stands on it): a floor point on its level, out in the open.
+                    // Stop short of the start, where the merc stands: a floor point on its level, in the open.
                     int node = _grid.NearestNode(start.Location, 0f);
                     if (node >= 0 && Near(_grid, _grid.Nodes[node]) is { } stop &&
                         !float.IsPositiveInfinity(PathLength(_grid, context.Pawn, stop, scratch)))

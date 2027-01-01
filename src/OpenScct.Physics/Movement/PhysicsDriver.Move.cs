@@ -10,9 +10,8 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// Trace flags of an actor's own moves (ULevel::MoveActor): pawns, volumes and others with bCollideActors
-    /// (without pawns for bIgnorePawns), movers, the level and level geometry with bCollideWorld, plus the blocking
-    /// filter that stands for the native's IsBlockedBy pick.
+    /// Trace flags of an actor's own moves (ULevel::MoveActor): actors with bCollideActors, the world with
+    /// bCollideWorld, plus the blocking filter that stands for the native's IsBlockedBy pick.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "MoveActor mask (bCollideActors ? (bIgnorePawns ? 0x18 : 0x19) : 0) | (bCollideWorld ? 0x86 : 0)")]
     public static ETraceFlags MoveTraceFlags(Actor actor, bool bIgnorePawns = false)
@@ -57,8 +56,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Moves an actor by <paramref name="Delta"/> with collision (ULevel::MoveActor). See the full form.
-    /// <paramref name="Ignore"/> is skipped like the actor itself (an encroacher shoving what it moves into).
+    /// ULevel::MoveActor, see the full form. <paramref name="Ignore"/> is skipped like the actor itself (an encroacher
+    /// shoving what it moves into).
     /// </summary>
     public bool MoveActor(Actor Actor, FVector Delta, FRotator NewRotation, out FCheckResult Hit, bool bIgnorePawns = false,
         Actor? Ignore = null) =>
@@ -68,14 +67,11 @@ public sealed partial class PhysicsDriver
     public bool MoveActor(Actor Actor, FVector Delta) => MoveActor(Actor, Delta, Actor.Rotation, out _);
 
     /// <summary>
-    /// ULevel::MoveActor. A zero move only turns the actor; an actor that collides with nothing just moves. Otherwise
-    /// the cylinder box sweeps to the first blocking hit that is not a base relation and the move is cut there (unless
-    /// <paramref name="bNoFail"/>); encroachers (colliding movers with mesh or brush colliders) are checked at
-    /// the new pose instead and refuse the move when encroached. Mesh props still sweep their cylinder against the
-    /// world; only colliding movers use encroachment motion. Attached actors move along, including based pawns
-    /// when the moving actor is a mover.
-    /// Unless <paramref name="bTest"/> the blocking hit is bumped (the other actor first) and touches are updated.
-    /// Returns Hit.Time &gt; 0 (true for a partial move), false for a refused encroacher move.
+    /// ULevel::MoveActor. The cylinder box sweeps to the first blocking hit that is not a base relation, and the move
+    /// is cut there unless <paramref name="bNoFail"/>. Colliding movers with mesh or brush colliders are checked at the
+    /// new pose instead, which refuses the whole move when encroached. Attached actors move along. Unless
+    /// <paramref name="bTest"/>, the hit is bumped (the other actor first) and touches are updated. Returns true for a
+    /// partial move.
     /// </summary>
     [UcNative("ULevel::MoveActor", Exe = 0x10a1b780, Editor = 0x110bc870)]
     [PortOf("eng:ULevel::MoveActor", Spec = "spec/native/collision-movement.md#moveactoractor-delta-newrotation-hit-btest-bignorepawns-bignorebases-bnofail---bool")]
@@ -108,8 +104,8 @@ public sealed partial class PhysicsDriver
             return false;
         }
 
-        // MoveActor (editor 0x110bc870) bypasses the sweep only for a colliding static-mesh mover.
-        // Pickable mesh props such as disks keep their bound mesh, but must sweep their cylinder to hit the floor.
+        // MoveActor (editor 0x110bc870) bypasses the sweep only for a colliding static-mesh mover. Mesh props such as
+        // disks must sweep their cylinder to hit the floor.
         bool encroacher = actor.bIsAMover && actor.bCollideActors && Collision.HasColliders(actor);
         if (delta.IsZero())
         {
@@ -226,11 +222,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ULevel::FarMoveActor: a teleport. Unless <paramref name="bNoCheck"/>, an actor that collides with the world
-    /// gets FindSpot (which may nudge the destination; failure refuses the move), and unless
-    /// <paramref name="bTest"/> the destination is checked for encroachment. A good move sets bJustTeleported
-    /// (not for a test), leaves the base unless <paramref name="bAttachedMove"/> and moves the attached actors. The
-    /// location is set even for a test: the caller puts it back.
+    /// ULevel::FarMoveActor, a teleport. FindSpot may nudge the destination unless <paramref name="bNoCheck"/>, and
+    /// encroachment is checked unless <paramref name="bTest"/>. A good move sets bJustTeleported and leaves the base
+    /// unless <paramref name="bAttachedMove"/>. The location is set even for a test: the caller puts it back.
     /// </summary>
     [UcNative("ULevel::FarMoveActor", Editor = 0x110bed60)]
     [PortOf("eng:ULevel::FarMoveActor", Spec = "spec/native/collision-movement.md#farmoveactoractor-dest-btest-bnocheck-battachedmove---bool")]
@@ -296,8 +290,7 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SBasePawn.CanUnCrouch: a standing cylinder (the class default) fits with its feet where the crouched pawn's
-    /// feet are.
+    /// SBasePawn.CanUnCrouch: whether a standing cylinder fits with its feet where the crouched pawn's are.
     /// </summary>
     [UcNative("ASBasePawn::execCanUnCrouch", Exe = 0x10acc930, Editor = 0x11206900)]
     [PortOf("nat:SBase.SBasePawn.CanUnCrouch", Spec = "spec/movement/native-contracts.md#per-native-contracts")]
@@ -312,8 +305,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// A body of the pawn's radius and <paramref name="HalfHeight"/> meets something that blocks the pawn between
-    /// <paramref name="From"/> and <paramref name="To"/>, or where it stands when the two are the same (crawlspaces).
+    /// Whether a body of the pawn's radius and <paramref name="HalfHeight"/> is blocked between <paramref name="From"/>
+    /// and <paramref name="To"/>, or where it stands when they are the same (crawlspaces).
     /// </summary>
     public bool BodyBlocked(Pawn Pawn, FVector From, FVector To, float HalfHeight)
     {
@@ -342,8 +335,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Changes an actor's location without collision checks beyond the blocking test (UnrealScript SetLocation): fails,
-    /// leaving it where it was, when its box would overlap something that blocks it at the new spot.
+    /// UnrealScript SetLocation: fails and leaves the actor in place when its box would overlap something that blocks
+    /// it.
     /// </summary>
     [UcNative("AActor::execSetLocation", Exe = 0x10a26e10)]
     [PortOf("nat:Engine.Actor.SetLocation", Spec = "docs/PHYSICS.md#moveactor")]
@@ -369,9 +362,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Moves <paramref name="Location"/> to the nearest spot where the actor's box overlaps no blocking world geometry
-    /// (ULevel::FindSpot): up first, then out in eight directions, then both, in steps of 4 uu up to
-    /// <paramref name="MaxShift"/>. False (location unchanged) when no spot is found.
+    /// ULevel::FindSpot: moves <paramref name="Location"/> to the nearest spot where the actor's box fits. Tries up,
+    /// then eight directions, then both, in steps of 4 uu up to <paramref name="MaxShift"/>. False when there is none.
     /// </summary>
     [UcNative("ULevel::FindSpot", Editor = 0x110bea20)]
     [PortOf("eng:ULevel::FindSpot", Spec = "spec/native/collision-movement.md#open-questions")]
@@ -477,8 +469,8 @@ public sealed partial class PhysicsDriver
     // ---- touches ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// After a move: begin touching the non-blocking colliding actors the actor overlaps or swept through, then end
-    /// the touches it no longer overlaps (MoveActor touch pass).
+    /// The touch pass of MoveActor: begins touching what the actor overlaps or swept through, then ends the touches it
+    /// no longer overlaps.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Stock UE2 MoveActor touch and untouch order")]
     private void UpdateTouching(Actor actor, FVector start, bool swept = true)
@@ -523,9 +515,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The touch pass of CheckEncroachment for an encroacher at its new pose (a mover's step): touches it no longer
-    /// overlaps end, then every colliding actor it overlaps and does not block gets BeginTouch. This is how a mover
-    /// sets off a trigger with ClassProximityType Mover.
+    /// The touch pass of CheckEncroachment for an encroacher at its new pose. This is how a mover sets off a trigger
+    /// with ClassProximityType Mover.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "collision-movement.md CheckEncroachment (game 0x10a1c8d0): with bTouchNotify, EndTouch the touches no longer overlapping, then BeginTouch the overlapped actors that do not block the encroacher")]
     public void EncroachTouches(Actor Actor)
@@ -593,9 +584,9 @@ public sealed partial class PhysicsDriver
                 continue;
             }
 
-            // Swept through: the move enters the other's cylinder (the same primitive test as the move's own sweep,
-            // UPrimitive::LineCheck), so the touch pass and the end-of-move overlap test agree on the cylinder; a box
-            // round it touched and untouched a pawn walking through its corners on every move.
+            // Swept through: the same cylinder test as the move's own sweep (UPrimitive::LineCheck). It must agree with
+            // the end-of-move overlap test, or a pawn walking past a cylinder's corner touches and untouches it on
+            // every move.
             bool touch = cw.IsOverlapping(actor, other);
             if (!touch && sweepTest && !otherMesh)
             {

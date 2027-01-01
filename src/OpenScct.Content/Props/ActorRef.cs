@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace OpenScct.Content;
 
 /// <summary>
-/// A property value naming an actor of the same map (<c>{"$actor": id}</c>). The target is looked up on first use,
-/// so references may point forward in the actor list. Ids match ignoring ASCII case, as UE2 names do.
+/// A property value naming an actor of the same map (<c>{"$actor": id}</c>), ignoring ASCII case. Resolved on first
+/// use, so it may point forward in the actor list.
 /// </summary>
 public sealed class ActorRef
 {

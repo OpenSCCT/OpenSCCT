@@ -9,8 +9,8 @@ public partial class Mover
     private const int CloseTimedMover_Open = 97;
 
     /// <summary>
-    /// Mirror of OpenTimedMover for movers that start open: Close (only from key 1), hold, reopen. Shared code of
-    /// TriggerCloseTimed.
+    /// Shared code of TriggerCloseTimed: OpenTimedMover mirrored for movers that start open. Closes (only from key 1),
+    /// holds, then reopens.
     /// </summary>
     [Uc("Engine.Mover.CloseTimedMover")]
     public class CloseTimedMover : MoverState

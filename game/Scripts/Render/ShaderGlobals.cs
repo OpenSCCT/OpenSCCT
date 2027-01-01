@@ -5,15 +5,12 @@ using Godot;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The global shader parameters, set through here so their values can be read back: the engine keeps them for its own
-/// shaders only (RenderingServer.GlobalShaderParameterGet works in the editor alone), and the world pass drawn on the
-/// RenderingDevice (Rd/RdWorldRenderer) needs the same values. Every parameter gets a place in registration order, so a
-/// shader compiled earlier stays valid when later ones are added: a value parameter an offset in one std140 uniform
-/// block, a texture parameter a binding number.
+/// The global shader parameters, with readable values for Rd/RdWorldRenderer (the engine only reads them back in the
+/// editor). Places follow registration order, so a shader compiled earlier stays valid.
 /// </summary>
 public static class ShaderGlobals
 {
-    /// <summary>A registered parameter: its type and its place (block offset, or binding index for a texture).</summary>
+    /// <summary>A registered parameter. Place is its block offset, or the binding index of a texture.</summary>
     public readonly record struct Slot(StringName Name, RenderingServer.GlobalShaderParameterType Type, int Place, int Size);
 
     private static readonly Lock s_lock = new();
@@ -79,13 +76,13 @@ public static class ShaderGlobals
     {
         lock (s_lock)
         {
-            // Parameters are only ever added, so the count says whether the last copy still holds.
+            // Parameters are only ever added, so an equal count means the copy is current.
             if (s_slotArray.Length != s_slots.Count) s_slotArray = [.. s_slots];
             return s_slotArray;
         }
     }
 
-    /// <summary>The value last set (the default until then); false when the parameter was never registered here.</summary>
+    /// <summary>The value last set, or the default. False when the parameter was never registered here.</summary>
     public static bool TryGet(StringName name, out Variant value)
     {
         lock (s_lock) return s_values.TryGetValue(name, out value);
@@ -102,7 +99,7 @@ public static class ShaderGlobals
 
     public static bool IsTexture(RenderingServer.GlobalShaderParameterType type) => Std140(type).Size == 0;
 
-    /// <summary>std140 size and alignment of a value type; size 0 for textures (and types the world pass cannot carry).</summary>
+    /// <summary>std140 size and alignment. Size 0 for textures and types the world pass cannot carry.</summary>
     public static (int Size, int Align) Std140(RenderingServer.GlobalShaderParameterType type) => type switch
     {
         RenderingServer.GlobalShaderParameterType.Bool or RenderingServer.GlobalShaderParameterType.Int

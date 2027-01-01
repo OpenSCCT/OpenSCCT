@@ -3,8 +3,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Network constants taken from the original. Values from <c>System/Default.ini</c> are the shipped settings;
-/// values from the executable are the ones spec/native/net-*.md decoded.
+/// Network constants from the original: the shipped settings of <c>System/Default.ini</c>, and values
+/// spec/native/net-*.md decoded from the executable.
 /// </summary>
 public static class K
 {
@@ -17,9 +17,9 @@ public static class K
     public const int LanServerMaxTickRate = 35;
 
     /// <summary>
-    /// Replication rate of an Enhanced host (<see cref="NetProfile.Enhanced"/>): one network frame per world tick, so
-    /// clients get every simulated state instead of one in three (docs/NETCODE.md, "Send rate and budget: Stock and
-    /// Enhanced"). Also the tick cap its update frequency gate uses.
+    /// Replication rate of an Enhanced host (<see cref="NetProfile.Enhanced"/>): one network frame per world tick
+    /// instead of one in three (docs/NETCODE.md, "Send rate and budget: Stock and Enhanced"). Also the tick cap of its
+    /// update frequency gate.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Rewrite choice (rl:net.rates): the 60 Hz sim rate, Sim.Hz")]
     public const int EnhancedServerTickRate = OpenScct.Core.Sim.Hz;
@@ -36,16 +36,15 @@ public static class K
     public const int MaxClientRate = 20000;
 
     /// <summary>
-    /// Highest rate an Enhanced host sends one client, bytes per second. Twelve players on a full map use about a third
-    /// of it; the rest carries joins and round starts. The rate control finds what the client's link really takes.
+    /// Highest rate an Enhanced host sends one client, bytes per second. Twelve players on a full map use about a
+    /// third. The rest carries joins and round starts.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): measured about 31 KB/s per client with 12 players on FAC05")]
     public const int EnhancedMaxClientRate = 100_000;
 
     /// <summary>
-    /// Highest rate while a demo goes to a client in the lobby or on the results page
-    /// (<see cref="NetConnection.BulkTransfer"/>), bytes per second. Nobody is playing then, and the rate control still
-    /// keeps to what the link takes.
+    /// Highest rate while a demo goes to a client between rounds (<see cref="NetConnection.BulkTransfer"/>), bytes per
+    /// second.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: a 10 MB demo of a twelve-player match in about a minute")]
     public const int EnhancedBulkClientRate = 300_000;
@@ -135,9 +134,9 @@ public static class K
     public const int RELIABLE_BUFFER = 128;
 
     /// <summary>
-    /// Reliable bunches of one channel that may follow an unacknowledged one; more wait until it is acknowledged. Calls
-    /// are not held back by RELIABLE_BUFFER: a fight between twelve players sends each of them more than sixty at once,
-    /// so one lost packet used to end the connection.
+    /// Reliable bunches of one channel that may follow an unacknowledged one. More wait until it is acknowledged.
+    /// RELIABLE_BUFFER does not hold calls back: a fight between twelve players sends each of them more than sixty at
+    /// once, and one lost packet must not end the connection.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: below half of MAX_CHSEQUENCE, where the order becomes ambiguous")]
     public const int ReliableWindow = 448;
@@ -175,16 +174,16 @@ public static class K
     public const int BudgetCarryFrames = 2;
 
     /// <summary>
-    /// How many times the newest move goes out. The original resends each big move three times after the
-    /// reliable send (counter 4, sends below 4); the M0 test pawn resends every move this many times.
+    /// How many times the newest move goes out. The original resends each big move three times after the reliable send
+    /// (counter 4, sends below 4). The M0 test pawn resends every move this many times.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.u SPlayerController C_MaxBSMReSend 4")]
     public const int MoveResendCount = 4;
 }
 
 /// <summary>
-/// The SCCT adaptive net speed settings (<c>CONF*</c> keys of <c>[IpDrv.TcpNetDriver]</c>): per side (client,
-/// listen server, dedicated server) a step and, per network type, the rate bounds and lag thresholds.
+/// The SCCT adaptive net speed settings (<c>CONF*</c> keys of <c>[IpDrv.TcpNetDriver]</c>): per side a step, and per
+/// network type the rate bounds and lag thresholds.
 /// </summary>
 public sealed record NetSpeedRow(int StepUp, int InternetMin, int InternetMax, int LanMin, int LanMax, float LagToTakeAction,
     float MaxAllowedLag)

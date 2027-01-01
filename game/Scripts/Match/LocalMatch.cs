@@ -22,9 +22,8 @@ public sealed record LocalMatchSettings
 }
 
 /// <summary>
-/// A listen server match in the game process: the dedicated server code on its own thread
-/// (<see cref="ListenServer"/>), the local player and a number of bot clients, all over loopback. The clients
-/// tick on the caller's thread on the same 60 Hz schedule as the server, from the same clock.
+/// A listen server match in the game process: a <see cref="ListenServer"/> on its own thread, the local player and bot
+/// clients, all over loopback. The clients tick on the caller's thread at the server's 60 Hz, from the same clock.
 /// </summary>
 public sealed class LocalMatch : IDisposable
 {
@@ -143,8 +142,8 @@ public sealed class LocalMatch : IDisposable
     }
 
     /// <summary>
-    /// Stops the server thread, so <see cref="ListenServer.Host"/> may be read from this thread, then ticks the
-    /// clients once more so they receive what the server sent last. No further ticks run.
+    /// Stops the server thread, so <see cref="ListenServer.Host"/> may be read from this thread. Then ticks the clients
+    /// once more to receive the last packets.
     /// </summary>
     public void Stop()
     {

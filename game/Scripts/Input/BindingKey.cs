@@ -9,8 +9,8 @@ public enum BindingModifiers
     None = 0, Ctrl = 1, Shift = 2, Alt = 4,
 
     /// <summary>
-    /// Not a held key: the input pressed twice in quick succession (<c>Double+H</c>). It fires on the second press,
-    /// alongside the input's ordinary binding, and stays held until that press is released.
+    /// Two quick presses (<c>Double+H</c>), not a held key. Fires on the second press alongside the ordinary binding
+    /// and stays held until that press is released.
     /// </summary>
     Double = 8,
 }

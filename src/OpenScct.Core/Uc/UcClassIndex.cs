@@ -21,9 +21,8 @@ public sealed class UcPackageInfo
 }
 
 /// <summary>
-/// Lookup over the generated classes of several packages (for example Core, Engine and SBase): classes by path or
-/// name, class references, and coverage units by id or <c>[Uc]</c> path. Build one where it is needed; there is no
-/// global registry.
+/// Lookup over the generated classes of several packages: classes by path or name, and coverage units by id or
+/// <c>[Uc]</c> path. There is no global one.
 /// </summary>
 public sealed class UcClassIndex
 {
@@ -80,8 +79,8 @@ public sealed class UcClassIndex
     }
 
     /// <summary>
-    /// A function by its <c>[Uc]</c> path (<c>Pkg.Class[.State].Func</c>, or without the package) or by its
-    /// unit id (<c>uc:...</c>, <c>nat:...</c>).
+    /// A function by its <c>[Uc]</c> path (<c>Pkg.Class[.State].Func</c>, package optional) or by its unit id
+    /// (<c>uc:...</c>, <c>nat:...</c>).
     /// </summary>
     public UcFunctionInfo? FindFunction(string pathOrUnitId)
     {

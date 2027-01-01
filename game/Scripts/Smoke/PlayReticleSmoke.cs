@@ -14,18 +14,12 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-reticle</c>: the merc's reticle is drawn where his bullets and frags go
-/// (spec/hud/merc-reticle.md rule 3a, spec/equipment/merc-rifle.md rule 10, spec/equipment/grenade-throw.md). TestRange
-/// as the merc, launched as the launchers play it (host thread, wall clock, HUD). The server puts the merc in the
-/// shooting lane at a distance from the berm; the keys turn him with the mouse, crouch, strafe and fire single shots
-/// (left mouse), then select the frag (1) and throw it (right mouse held). For every shot the drawn reticle's centre
-/// dot of the frame the player clicked on (the HUD's own draw list) and the drawn camera of that frame are kept; the
-/// bullet's impact mark the client draws is then seen from that camera: the angle between the ray through the dot and
-/// the ray to the mark must stay inside the shot's spread (the dispersion of the moment, a square of side Accuracy x
-/// 1000 at 15000 uu), plus one page unit of the reticle's truncated placement. The frag's first bounce is the free
-/// flight of the client's frag (its first two frames and the zone's gravity) met with the berm's face; it is
-/// reported against the dot the same way and must pass inside the reticle's ring. With a window and
-/// <c>SVM_PLAY_SHOTS</c> it saves the window before and after every shot.
+/// <c>--svm-smoke=play-reticle</c>: the merc's bullets and frags go where the drawn reticle points
+/// (spec/hud/merc-reticle.md rule 3a, spec/equipment/merc-rifle.md rule 10, spec/equipment/grenade-throw.md).
+/// TestRange, from several distances and stances.
+/// The angle between the dot and the bullet's mark must stay inside the shot's spread (a square of side Accuracy x 1000
+/// at 15000 uu) plus the reticle's rounding. The frag's computed path must pass inside the ring. <c>SVM_PLAY_SHOTS</c>
+/// saves the window around every shot.
 /// </summary>
 public sealed class PlayReticleSmoke : SmokeTest
 {
@@ -66,8 +60,8 @@ public sealed class PlayReticleSmoke : SmokeTest
     private const float FragPathTolerance = 4f;
 
     /// <summary>
-    /// The original draws its centre dot a unit up and left of the aim point (sandbox capture), and the placement is
-    /// truncated to whole units: a shot may land this many page units off the dot beyond its spread.
+    /// How many page units a shot may land off the dot beyond its spread. The original draws the dot a unit up and left
+    /// of the aim point and truncates its place.
     /// </summary>
     private const float DotSlackUnits = 1.5f;
 
@@ -485,8 +479,7 @@ public sealed class PlayReticleSmoke : SmokeTest
     }
 
     /// <summary>
-    /// The angle (degrees) between the ray through the drawn dot and the ray to <paramref name="hit"/>, split into
-    /// the camera's right and up axes; with the same for the screen centre.
+    /// The angle (degrees, right and up) from the dot and the screen centre to <paramref name="hit"/>.
     /// </summary>
     private void Judge(string label, Snap s, FVector hit, bool isFrag)
     {
@@ -517,10 +510,7 @@ public sealed class PlayReticleSmoke : SmokeTest
         }
     }
 
-    /// <summary>
-    /// The camera's height over the floor against the original's (sandbox capture: the eye 144.0 over the floor
-    /// standing, 89.0 crouched, the camera on it), when the merc stands still.
-    /// </summary>
+    /// <summary>The standing merc's camera height against the original's (144.0 standing, 89.0 crouched).</summary>
     private void JudgeEye(Case c, Snap s)
     {
         if (c.Strafe)
@@ -589,10 +579,9 @@ public sealed class PlayReticleSmoke : SmokeTest
             return;
         }
 
-        // The original's throw from the frame before the release (sandbox capture, local/reticle/capture2.py): from
-        // the eye, 25.3 forward, 11.0 right and 12.9 down along the aim (the rifle's FX bone plus 40 along the aim),
-        // rounded to whole units; the aim cut to multiples of 256 (Reloaded's ThrowGren); then its falling physics,
-        // whose velocity loses 750 uu/s per second, ticked at 60 Hz. The drawn frag must follow that path.
+        // The original's throw (sandbox capture, local/reticle/capture2.py): from the eye 25.3 forward, 11.0 right and
+        // 12.9 down along the aim, rounded to whole units. The aim is cut to multiples of 256 (Reloaded's ThrowGren).
+        // Then it falls at 750 uu/s², ticked at 60 Hz. The drawn frag must follow that path.
         FRotator aim = _shotSnap.Aim;
         aim.GetAxes(out FVector ax, out FVector ay, out FVector az);
         FVector o = _shotSnap.EyeUe + (ax * OriginalFragForward) + (ay * OriginalFragRight) + (az * OriginalFragUp);

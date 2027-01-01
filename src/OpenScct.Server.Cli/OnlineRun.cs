@@ -11,9 +11,9 @@ using OpenScct.Server.Online;
 namespace OpenScct.Server.Cli;
 
 /// <summary>
-/// <c>svm-server --config svm-server.json</c>: a dedicated online server (docs/ONLINE.md): the lobby, the rotation,
-/// the master listing and the admin console on standard input (kick, ban, map, say, status, close and the rest of
-/// <see cref="OnlineServer.CommandHelp"/>). Stops on Ctrl+C, SIGTERM or <c>close</c>, telling players and the master.
+/// <c>svm-server --config svm-server.json</c>: a dedicated online server with an admin console on standard input
+/// (docs/ONLINE.md, <see cref="OnlineServer.CommandHelp"/>). Ctrl+C, SIGTERM and <c>close</c> tell the players and the
+/// master before it stops.
 /// </summary>
 internal static class OnlineRun
 {

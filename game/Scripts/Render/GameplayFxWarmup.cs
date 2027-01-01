@@ -31,7 +31,7 @@ public partial class GameplayFxWarmup : SubViewport
     private LightReach? _reach;
     private ulong _started;
     private static readonly string[] WarmupFrames = ["warmup.frame1", "warmup.frame2", "warmup.frame3"];
-    // LightReach needs six drawn frames; far more means its map is not drawing (LightReach.Warming).
+    // LightReach needs six drawn frames. Far more means its map is not drawing (LightReach.Warming).
     private const int MapWarmFrameCap = 120;
     public Node3D Samples { get; } = new() { Name = "Samples" };
 
@@ -67,8 +67,8 @@ public partial class GameplayFxWarmup : SubViewport
     }
 
     /// <summary>
-    /// Waits for the map's cell meshes to draw each of their material variants (<see cref="LightReach.Warm"/>) on the
-    /// gameplay view before finishing; those frames draw wrong light, so the caller covers the view until then.
+    /// Waits until the map's meshes have drawn each material variant (<see cref="LightReach.Warm"/>). Those frames draw
+    /// wrong light: cover the view until then.
     /// </summary>
     public void PreloadMap(RenderMap? map)
     {
@@ -91,7 +91,7 @@ public partial class GameplayFxWarmup : SubViewport
     public void PreloadResponsiveSmoke(Level level, RenderMap? map, Viewport target)
     {
         if (!SmokeRenderCache.UsesVolume(level)) return;
-        // Rules that arrive after the map was built switch its shaders here, so the surfaces below warm that variant.
+        // Rules that arrive after the map was built switch its shaders here. The surfaces below then warm that variant.
         bool switching = !Materials.ResponsiveSmokeShaders.Enabled;
         Materials.ResponsiveSmokeShaders.Use(true);
         // The map's cell meshes draw all six of their material variants again, in the new code (LightReach.Warm).
@@ -134,15 +134,14 @@ public partial class GameplayFxWarmup : SubViewport
         }
         ResponsiveSmokeRenderer.BindWarmupView(_smokeView.Slot,_camera,
             new(true,2+_smokeFrames/60f,[_smokeCloud!]));
-        // Three presented warm frames exercise reset and time-advancing flow, then drain the queued pipeline.
+        // Three frames cover reset and time-advancing flow. Then drain the queued pipeline.
         return _smokeFrames++ >= 3 && (ResponsiveSmokeRenderer.IsPrepared || ResponsiveSmokeRenderer.VolumeError is not null);
     }
 
     private void PreloadSmokeSurfaces()
     {
         if (_smokeMap is not { } map) return;
-        // Use actual map shader materials at finite depths inside the cloud: background-only warming would
-        // never execute the surface-depth reconstruction/refinement path. No material or live mesh is changed.
+        // Warm real map shaders at depths inside the cloud. An empty background never runs the surface-depth code.
         var pending = new Stack<Node>(); pending.Push(map.Root);
         var shaders = new HashSet<ulong>();
         while (pending.Count != 0 && shaders.Count < 4)
@@ -167,12 +166,10 @@ public partial class GameplayFxWarmup : SubViewport
         bool smokeReady = PrepareSmokeFrame();
         bool viewReady = _view is null || (_view.Effect.WarmupComplete &&
             _view.Remanence.WarmupComplete && _view.DoubleVision.WarmupComplete);
-        // A hidden/disabled target may never deliver a compositor callback. It can warm on its first real draw;
-        // don't strand loading forever on a window/renderer configuration that cannot draw this view yet.
+        // A hidden or disabled target may never get a compositor callback. Time out rather than load forever.
         bool viewTimedOut = Time.GetTicksMsec() - _started >= 5000;
-        // The map's cell meshes draw one variant a frame on the gameplay view (LightReach.Warm). Every drawn frame
-        // advances it, so the view's timeout does not cut it short (those frames draw wrong light: lifting the cover
-        // during them would show it); the frame cap only guards a map root that never enters the tree.
+        // The view's timeout must not cut LightReach.Warm short, or the player sees wrong light. The frame cap only
+        // guards against a map root that never enters the tree.
         bool mapWarming = _reach is { Warming: true };
         bool mapReady = !mapWarming || _frames >= MapWarmFrameCap;
         // The first warm frames draw (and compile) the samples: time each of them.

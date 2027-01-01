@@ -6,24 +6,17 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The stun combo players use: a merc frozen by the Shocker gets grenades while he cannot move, with the gun still out.
-/// Smoke goes first, a flash-bang or chaff follows, so he comes round coughing, blinded or jammed (docs/AI.md, "Spy
-/// gadgets").
-/// </summary>
+/// <summary>The stun combo: grenades at a merc frozen by the Shocker (docs/AI.md, "Spy gadgets").</summary>
 public sealed partial class SpyGadgets
 {
     private readonly List<SpyGadgetAct> _combo = new();
     private SBasePawn? _comboTarget;
     private float _comboThrowAt;
 
-    /// <summary>The grenades of the latest combo, in the order thrown.</summary>
+    /// <summary>The grenades of the latest combo, in throwing order.</summary>
     public IReadOnlyList<SpyGadgetAct> Combo => _combo;
 
-    /// <summary>
-    /// The Shocker has just frozen <paramref name="merc"/>: decides once whether grenades follow. True when they do, and
-    /// the drawn gun is this class's from then on.
-    /// </summary>
+    /// <summary>Decides once whether grenades follow a shock. If so this class owns the drawn gun.</summary>
     internal bool StartCombo(SBasePawn merc, float now)
     {
         if (_act != SpyGadgetAct.None || _bot.Difficulty.GadgetUse < SpyGadgetK.MinGadgetUse || _bot.TeamPlay.Goal != TeamGoal.None ||
@@ -38,7 +31,7 @@ public sealed partial class SpyGadgets
         return NextComboGrenade(spy, brain, merc, now);
     }
 
-    /// <summary>A grenade of the combo has left the gun: the next one, while the merc is still frozen.</summary>
+    /// <summary>Throws the next grenade after one has left the gun, while the merc is still frozen.</summary>
     private void ComboThrown(SBasePawn spy, SpyAi brain, SBasePawn merc, float now)
     {
         _combo.Add(_act);
@@ -54,7 +47,7 @@ public sealed partial class SpyGadgets
         SpyGadgetAct act = PickComboGrenade(spy, brain, merc, _combo.Count == 0, out int slot, out SGadget? grenade);
         if (act == SpyGadgetAct.None) return false;
 
-        // Chaff bounces: a little short of his feet. The others pop on his body.
+        // Chaff bounces, so aim a little short of the feet. The others pop on the body.
         FVector at = contact.Position;
         if (act == SpyGadgetAct.Chaff)
             at += ((spy.Location - at).SafeNormal() * 60f) - new FVector(0f, 0f, contact.Pose?.CollisionHeight ?? AiK.StandingHeight);
@@ -65,10 +58,7 @@ public sealed partial class SpyGadgets
         return true;
     }
 
-    /// <summary>
-    /// Smoke first, but not where the spy wants to go himself. After it a flash-bang for a merc who looks this way, or chaff: with both at hand either one. Each
-    /// kind goes once.
-    /// </summary>
+    /// <summary>Smoke first unless it covers the spy's own way, then a flash-bang or chaff. Each once.</summary>
     private SpyGadgetAct PickComboGrenade(SBasePawn spy, SpyAi brain, SBasePawn merc, bool first, out int slot, out SGadget? grenade)
     {
         float now = _bot.World.Now;
@@ -102,7 +92,7 @@ public sealed partial class SpyGadgets
         return SpyGadgetAct.Chaff;
     }
 
-    /// <summary>The moment between the hit, or the last grenade, and the next press. True while it lasts.</summary>
+    /// <summary>True during the short wait between the hit, or the last grenade, and the next press.</summary>
     private bool ComboWaits(float now, ref AiPlan plan)
     {
         if (_comboTarget is null || now >= _comboThrowAt) return false;

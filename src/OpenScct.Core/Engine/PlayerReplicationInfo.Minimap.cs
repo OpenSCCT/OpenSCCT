@@ -2,15 +2,14 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.PlayerReplicationInfo: the strategic map's positions (spec/hud/strategic-map.md). The page asks the server
-// for them every half second; the Minimap fields then replicate to every client.
+// The strategic map's positions (spec/hud/strategic-map.md). The page asks the server for them every half second. The
+// Minimap fields then replicate to every client.
 public partial class PlayerReplicationInfo
 {
     /// <summary>
-    /// Client to server (reliable): every player controller's PRI gets its pawn's location (whole units) and yaw. The
-    /// yaw is nudged by one when it did not change, so the fields are sent again, and -1 is kept for "no position".
-    /// A controller without a pawn or PRI sets the caller's own MinimapYaw to -1, as the original does (its other
-    /// PRIs keep their last position).
+    /// Client to server (reliable): every player controller's PRI gets its pawn's location (whole units) and yaw. An
+    /// unchanged yaw is nudged by one so the fields are sent again. -1 means no position. As in the original, a
+    /// controller without a pawn or PRI sets the caller's own MinimapYaw to -1, not its own.
     /// </summary>
     [Uc("Engine.PlayerReplicationInfo.UpdateMinimapParams", Sha1 = "cc23812b634e9b19e9b5f253c786295051711d91")]
     [PortOf("uc:Engine.PlayerReplicationInfo:UpdateMinimapParams", Spec = "spec/hud/strategic-map.md#rules")]

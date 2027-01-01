@@ -97,9 +97,8 @@ public partial class FpsBenchmark : Node
             if (_shots.Any(s => s.Width != _shots[0].Width || s.Height != _shots[0].Height))
                 throw new InvalidDataException("All benchmark cameras must have the same resolution");
             Directory.CreateDirectory(_output);
-            // SVM_BENCHMARK_FULLSCREEN=exclusive|borderless (a visible run, never with --svm-background): the window as a
-            // player has it, on the screen whose size is the cameras', since a hidden window and a fullscreen one do
-            // not present the same way.
+            // SVM_BENCHMARK_FULLSCREEN=exclusive|borderless measures the window as a player has it, because a hidden
+            // window presents differently. Never use it with --svm-background.
             string? fullscreen = Environment.GetEnvironmentVariable("SVM_BENCHMARK_FULLSCREEN");
             if (fullscreen is "exclusive" or "borderless")
             {

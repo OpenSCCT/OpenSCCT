@@ -10,8 +10,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// A UDP socket of the master on LiteNetLib, taking unconnected messages only (it never accepts connections).
-/// Events run on LiteNetLib's receive threads, so handlers take the registry's lock.
+/// A LiteNetLib UDP socket for unconnected messages only. Events run on receive threads, so handlers take the
+/// registry's lock.
 /// </summary>
 internal abstract class UdpService : IDisposable
 {
@@ -90,9 +90,8 @@ internal abstract class UdpService : IDisposable
 }
 
 /// <summary>
-/// The NAT punch introducer (LiteNetLib's NAT punch module). A host registers its game socket every few seconds
-/// with <c>h:&lt;host token&gt;</c>; a client sends <c>c:&lt;punch token&gt;</c> from the join answer, and the
-/// introducer tells both sides each other's internal and external endpoints so their punch packets meet.
+/// The NAT punch introducer. A host registers its game socket every few seconds with <c>h:&lt;host token&gt;</c>, a
+/// client sends <c>c:&lt;punch token&gt;</c> from the join answer, and both are told each other's endpoints.
 /// </summary>
 internal sealed class Introducer : UdpService, INatPunchListener
 {
@@ -159,9 +158,9 @@ internal sealed class Introducer : UdpService, INatPunchListener
 }
 
 /// <summary>
-/// The relay (frames in <see cref="RelayFrames"/>): hosts register their game socket with their host token, clients
-/// send datagrams tagged with the client token from their join answer, and the relay forwards each one to the other
-/// side with the session's id, within per-session rate limits. It never reads what it forwards.
+/// The relay (frames in <see cref="RelayFrames"/>). Hosts register with their host token, clients tag datagrams with
+/// their client token, and each one goes to the other side with the session's id. Rate limited per session. It never
+/// reads what it forwards.
 /// </summary>
 internal sealed class Relay : UdpService
 {
@@ -330,9 +329,9 @@ internal sealed class Relay : UdpService
 }
 
 /// <summary>
-/// Reachability probes: from a port no host ever sends to, so a NAT that only lets answers in drops them, the master
-/// sends <c>SVMP</c> to the host's public address and game port and to the mapping the introducer saw. An
-/// <c>SVMp</c> answer means anyone can reach the host directly (port forwarding, UPnP or a public address).
+/// Reachability probes: sends <c>SVMP</c> to the host's public address and to the mapping the introducer saw. An
+/// <c>SVMp</c> answer means anyone can reach the host directly. The probe must come from a port no host ever sends to,
+/// or a NAT that only lets answers in would pass it.
 /// </summary>
 internal sealed class Prober : UdpService
 {
@@ -350,8 +349,8 @@ internal sealed class Prober : UdpService
     private const int FirstRetrySeconds = 10;
 
     /// <summary>
-    /// Probes <paramref name="record"/> when it never was, its address or outside mapping changed, or the last probe is
-    /// old. A failed probe is repeated soon: a router's port forwarding (UPnP) often comes up just after the first.
+    /// Probes when it never did, when an address changed, or when the last probe is old. A failed probe is repeated
+    /// soon, since UPnP forwarding often comes up just after the first.
     /// </summary>
     public void MaybeProbe(ServerRecord record)
     {
@@ -376,8 +375,8 @@ internal sealed class Prober : UdpService
                 }
             }
 
-            // An earlier answer stands until this probe has gone unanswered, so a listed server does not lose its
-            // direct address for the length of every probe.
+            // Keep the earlier answer until this probe has gone unanswered, or a listed server loses its direct address
+            // during every probe.
             record.ProbedFor = probedFor;
             record.ProbedAt = now;
             record.ProbePending = true;

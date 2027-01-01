@@ -6,7 +6,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What the level's switches, sensors, relays and alarms do to its doors: one for all bots of a match.</summary>
+/// <summary>What the level's switches, sensors, relays and alarms do to its doors. One instance per match.</summary>
 public sealed class DoorEvents
 {
     private static readonly Name NameWaitingBefore = new("WaitingBeforeActivation");
@@ -34,7 +34,7 @@ public sealed class DoorEvents
     /// <summary>The touch sensors: <see cref="SPresenceTrigger"/> and <see cref="Trigger"/>.</summary>
     public IReadOnlyList<Actor> Sensors => _sensors;
 
-    /// <summary>Whether <paramref name="sensor"/> is on and fires for a pawn of <paramref name="walker"/>'s class.</summary>
+    /// <summary>True when <paramref name="sensor"/> is on and fires for a <paramref name="walker"/>.</summary>
     public static bool Notices(Actor sensor, UcClassInfo walker)
     {
         if (sensor.bDeleteMe || !sensor.bCollideActors) return false;
@@ -63,9 +63,8 @@ public sealed class DoorEvents
     }
 
     /// <summary>
-    /// Presses of one switch in a row that may be needed. Schermerhorn's two buttons share an alarm that moves the
-    /// grates only when it is raised anew: with it raised by the other button, the first press is ignored, the second
-    /// stands it down and the third moves the grates.
+    /// Most presses of one switch in a row that may be needed. Schermerhorn's two buttons share an alarm: after the
+    /// other button raised it, one press is ignored, the next resets it and the third moves the grates.
     /// </summary>
     public const int MostPresses = 3;
 
@@ -74,7 +73,7 @@ public sealed class DoorEvents
 
     public bool SwitchReachesDoor(SInterrupteur button, Mover door) => PressesToOpen(button, door) > 0;
 
-    /// <summary>How many presses from now move <paramref name="door"/> (an on and off switch may first have to be put back), or 0.</summary>
+    /// <summary>Presses needed from now to move <paramref name="door"/>, or 0.</summary>
     public int PressesToOpen(SInterrupteur button, Mover door)
     {
         bool active = button.TriggerInteraction is { bIsActive: true };
@@ -98,17 +97,17 @@ public sealed class DoorEvents
         return 0;
     }
 
-    /// <summary>Whether a touch of the sensor moves the door, directly or through relays (Aquarius's sensor doors).</summary>
+    /// <summary>True when touching the sensor moves the door, directly or through relays.</summary>
     public bool SensorReachesDoor(Actor sensor, Mover door) => door.Tag != Name.None && (sensor.Event == door.Tag ||
         EventReachesDoor(sensor.Event, true, sensor, door, new HashSet<(Name, bool)>(), new Dictionary<SAlarm, bool>()));
 
-    /// <summary>A door held open by its trigger moves on a trigger when it is at rest, and on an untrigger when it is held.</summary>
+    /// <summary>A door held open by its trigger moves on a trigger at rest and on an untrigger when held.</summary>
     private static bool Answers(Mover door, bool trigger) =>
         door.InitialState == NameTriggerControl ? trigger == (door.CurrentKey == 0) : trigger;
 
     /// <summary>
-    /// Follow only events the relay would emit on this activation. Exhausted groups, later sequence steps and
-    /// untrigger-only inputs must not make an unrelated button look like an escape. Cycles terminate here.
+    /// Follows only the events the relay would send now, or an unrelated button would look like a way out. Stops at
+    /// cycles.
     /// </summary>
     private bool EventReachesDoor(Name name, bool trigger, Actor? sender, Mover door, HashSet<(Name, bool)> visited,
         Dictionary<SAlarm, bool> raised)
@@ -123,7 +122,8 @@ public sealed class DoorEvents
             return true;
         }
 
-        // An alarm passes a trigger on only when that raises it, and an untrigger always (SAlarm.SetAlarmListening).
+        // An alarm passes a trigger on only when that raises it, and always passes an untrigger
+        // (SAlarm.SetAlarmListening).
         foreach (SAlarm alarm in _alarms)
         {
             if (alarm.bDeleteMe || alarm.Tag != name)
@@ -186,10 +186,7 @@ public sealed class DoorEvents
         return false;
     }
 
-    /// <summary>
-    /// Whether event <paramref name="name"/> comes to things tagged <paramref name="tag"/> in the end, through relays and
-    /// props that fire their own event as they move (Factory's digger). Says nothing of a relay's present state.
-    /// </summary>
+    /// <summary>True when event <paramref name="name"/> can reach <paramref name="tag"/> at all.</summary>
     public bool Reaches(Name name, Name tag)
     {
         if (tag == Name.None) return false;
@@ -217,7 +214,7 @@ public sealed class DoorEvents
     private static bool SendsTrigger(FSuperEvent entry) =>
         entry.Type is EEventType.EVT_Trigger or EEventType.EVT_TriggerUntrigger;
 
-    /// <summary>Whether a press already made will still move <paramref name="door"/>: a switch timer or a delayed relay.</summary>
+    /// <summary>True when a switch timer or a delayed relay will still move <paramref name="door"/>.</summary>
     public bool Pending(Mover door)
     {
         foreach (SInterrupteur button in _switches)

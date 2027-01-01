@@ -12,21 +12,18 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// A light's new colour: its hue turned by <paramref name="Radians"/>, or <paramref name="White"/> at the same luminance.
-/// The player's own colour has a <paramref name="Pale"/> (0 full colour, 1 white) and keeps the luminance too.
+/// A light's new colour: its hue turned by <paramref name="Radians"/>, or white. <paramref name="Pale"/> is for the
+/// player's own colour (0 full, 1 white). Luminance stays.
 /// </summary>
 public readonly record struct LightTurn(float Radians, bool White = false, float? Pale = null);
 
 /// <summary>
-/// OpenSCCT's own cosmetics on the drawn models: a pawn's look (replicated on its PlayerReplicationInfo) turned into
-/// camo textures, tints and light hues. Lights change colour only: brightness and size stay retail.
+/// OpenSCCT's own cosmetics on the drawn models. Lights change colour only: brightness and size stay retail.
 /// </summary>
 public static class PawnCosmetics
 {
     /// <summary>
-    /// The retail goggle glow's hue, degrees: a yellow green, not pure green. Measured on the converted textures,
-    /// weighted by saturation: the lens self-illumination (Shadw_agent under its SI mask) 75, the beam (goggle_green) 67.
-    /// At 120 every light colour came out about 50 degrees short (amber pink, cyan green, violet blue).
+    /// The retail goggle glow's hue, degrees: between the lens (75) and the beam (67), measured by saturation.
     /// </summary>
     public const float SpyRetailHue = 71f;
 
@@ -36,15 +33,13 @@ public static class PawnCosmetics
     /// <summary>The merc's face with its balaclava, as the mesh names the material.</summary>
     public const string MercFace = "SPersoTextures.DEF_01_A_Face";
 
-    /// <summary>The outfits of the map being drawn (set when a map is built; none between maps).</summary>
+    /// <summary>The drawn map's outfits. None between maps.</summary>
     public static MapOutfits Outfits { get; set; } = MapOutfits.None;
 
     /// <summary>
-    /// The look drawn on the pawn (retail when there is none). The local player's own pawn wears the Armoury's choice
-    /// while "hide mine" keeps it off the servers; other players' pawns are drawn retail while "hide others" is on.
-    /// A map outfit on the pawn's team then decides what is left (spec/additions/map-outfits.md): by default the map's
-    /// look wins on the body when the outfit dresses the body (a body texture or a model; a head texture alone leaves
-    /// the body camo), and the light hue and gun skins stay; "none" draws the team retail.
+    /// The look drawn on the pawn, by the local "hide mine" and "hide others" settings and the map's outfit. By default
+    /// a map outfit that dresses the body replaces the body look, and "none" draws the team retail
+    /// (spec/additions/map-outfits.md).
     /// </summary>
     public static CosmeticLook LookOf(Pawn? pawn)
     {
@@ -72,7 +67,7 @@ public static class PawnCosmetics
 
     public static CosmeticSide SideOf(Pawn pawn) => pawn is SPAWNDEFENSE ? CosmeticSide.Merc : CosmeticSide.Spy;
 
-    /// <summary>The look's gun item for the merc's current gun class, or the spy's pistol item.</summary>
+    /// <summary>The look's item for the merc's current gun class, or the spy's pistol.</summary>
     public static CosmeticItem? GunItem(Pawn pawn, SWeapon? carriedWeapon = null)
     {
         CosmeticLook look = LookOf(pawn);
@@ -133,7 +128,7 @@ public static class PawnCosmetics
         return Image.CreateFromData(size, size, false, Image.Format.Rgba8, rgba);
     }
 
-    /// <summary>Draws a body or gun item (camo or tint) on a model; null puts the retail look back.</summary>
+    /// <summary>Draws a body or gun item (camo or tint) on a model. Null restores the retail look.</summary>
     public static void ApplyItem(SkeletalModel model, CosmeticItem? item)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -142,7 +137,7 @@ public static class PawnCosmetics
         model.SetTint(rgb, strength);
     }
 
-    /// <summary>Draws a body or gun item on one mesh of a model only (a part made by SkeletalModel.SplitPart, or the rest).</summary>
+    /// <summary>Draws a body or gun item on one mesh of a model (see SkeletalModel.SplitPart).</summary>
     public static void ApplyItem(SkeletalModel model, MeshInstance3D mesh, CosmeticItem? item)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -151,7 +146,7 @@ public static class PawnCosmetics
         SkeletalModel.SetTint(mesh, rgb, strength);
     }
 
-    // The player's own colour goes over the neutral finish that is built anyway, so a new colour needs no new texture.
+    // The player's own colour goes over the neutral finish, so a new colour needs no new texture.
     internal const string OwnSuit = "own";
     internal static readonly string OwnSuitFinish = "tint_" + OwnColour.SuitBase.ToString("x6");
 
@@ -159,8 +154,8 @@ public static class PawnCosmetics
     internal const string OwnSuitOther = "tint_c85050";
 
     /// <summary>
-    /// Writes into a finish mask's green channel where a suit is painted at all. The mask itself leaves out the boots,
-    /// gloves and hood, which are painted too: they are where two finishes of the same suit differ.
+    /// Writes into the mask's green channel where a suit is painted. The mask leaves out the boots, gloves and hood,
+    /// which show as differences between two finishes.
     /// </summary>
     internal static void MarkPainted(Image mask, string finishPath, string otherPath)
     {
@@ -201,8 +196,7 @@ public static class PawnCosmetics
                 (float br, float bg, float bb) = s_suitBase;
                 return (OwnSuit, new Vector3(r / br, g / bg, b / bb), 1f);
             case CosmeticKind.Tint:
-                // Same saved item/bit, now a fitted panel finish. A global tint
-                // also recoloured lenses, gloves and equipment on the body atlas.
+                // A fitted panel finish. A global tint would also recolour lenses, gloves and gear.
                 return ("tint_" + item.Rgb.ToString("x6"), Vector3.One, 0f);
             default:
                 return (null, Vector3.One, 0f);

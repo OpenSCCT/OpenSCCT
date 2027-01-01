@@ -29,7 +29,7 @@ public enum DemoUploadResult
 public static class DemoUploads
 {
     /// <summary>
-    /// What a player's own game sends at, bytes a second: the lobby and the next round share the same home upload.
+    /// Bytes a second a player's own game uploads at: the lobby and the next round share the same home upload.
     /// </summary>
     public const int HostedBytesPerSecond = 256 * 1024;
 
@@ -49,8 +49,8 @@ public static class DemoUploads
     }
 
     /// <summary>
-    /// Uploads the finished demo of a round this player hosted, as the account <paramref name="client"/> is signed in with.
-    /// Everything the master needs is in the file.
+    /// Uploads the finished demo of a round this player hosted, as the account <paramref name="client"/> is signed in
+    /// with.
     /// </summary>
     public static async Task<(DemoUploadResult Result, string Message)> SendRoundAsync(MasterClient client, string path,
         int bytesPerSecond = HostedBytesPerSecond, CancellationToken cancellationToken = default)

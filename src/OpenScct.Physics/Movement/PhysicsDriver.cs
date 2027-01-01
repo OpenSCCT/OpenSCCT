@@ -10,11 +10,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Movement;
 
 /// <summary>
-/// The engine physics over a <see cref="CollisionWorld"/>: performPhysics and the mode switch, the SBasePawn modes
-/// (walking, falling, root motion, repositioning, Vandamme and the GE traversal modes) and their natives, as decoded
-/// in spec/native (docs/PHYSICS.md), plus the stock actor modes (falling, projectile, moving brush) for non-pawns.
-/// Set it on <see cref="Level.PhysicsDriver"/>. A <see cref="IPhysicsModeHandler"/> can replace any mode.
-/// Unported actor markers have no physics.
+/// The engine physics over a <see cref="CollisionWorld"/>, as decoded in spec/native (docs/PHYSICS.md): the SBasePawn
+/// modes, their natives, and the stock modes for other actors. Set it on <see cref="Level.PhysicsDriver"/>. A
+/// <see cref="IPhysicsModeHandler"/> can replace any mode. Unported actor markers have no physics.
 /// </summary>
 public sealed partial class PhysicsDriver : IActorPhysics
 {
@@ -36,8 +34,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
     public GEIndex GEs { get; }
 
     /// <summary>
-    /// The ledge arm test as Reloaded patches it (no auto feet ledge, wider waist window, deeper hang window in the
-    /// wall jump climb; spec/movement/ledge.md). On, as in the reference game; off gives the stock test.
+    /// The ledge arm test as Reloaded patches it (spec/movement/ledge.md): no auto feet ledge, a wider waist window and
+    /// a deeper hang window in the wall jump climb. Off gives the stock test.
     /// </summary>
     public bool ReloadedLedgeTest { get; set; } = true;
 
@@ -70,8 +68,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
     }
 
     /// <summary>
-    /// The highest Location.Z of the pawn's airborne phase: its SPlayerController's fZMaxFalling, or the driver's copy
-    /// for a pawn without one.
+    /// The highest Location.Z of the pawn's airborne phase: fZMaxFalling, or the driver's copy for a pawn without an
+    /// SPlayerController.
     /// </summary>
     public float ZMaxFalling(Pawn pawn)
     {
@@ -100,9 +98,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
     // ---- dispatch -----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// One tick of an actor's physics. Pawns (ASBasePawn::performPhysics): OldZ, the mode switch, bSimulateGravity
-    /// for walking and falling, the controller's MoveTimer, OldAcceleration and the AvgPhysicsTime filter. Other
-    /// actors: the mode switch. Then the KillZ fallback.
+    /// One tick of an actor's physics (ASBasePawn::performPhysics for pawns): the mode switch with its bookkeeping,
+    /// then the KillZ fallback.
     /// </summary>
     [UcNative("ASBasePawn::performPhysics", Exe = 0x10ace9f0, Editor = 0x11207b70)]
     [UcNative("AActor::performPhysics", Editor = 0x111803f0)]
@@ -152,7 +149,7 @@ public sealed partial class PhysicsDriver : IActorPhysics
 
     /// <summary>
     /// The mode switch (ASBasePawn::startNewPhysics). Returns at once below 0.0003 s or above 7 iterations. Only
-    /// walking, falling, FollowParent and flying see the iteration count; the traversal modes start at zero.
+    /// walking, falling, FollowParent and flying see the iteration count. Traversal modes start at zero.
     /// </summary>
     [UcNative("ASBasePawn::startNewPhysics", Exe = 0x10acaaf0, Editor = 0x112157c0)]
     [PortOf("eng:ASBasePawn::startNewPhysics", Spec = "spec/native/physics-dispatch.md#startnewphysicsdeltatime-iterations")]
@@ -233,12 +230,10 @@ public sealed partial class PhysicsDriver : IActorPhysics
     }
 
     /// <summary>
-    /// Changes an actor's physics mode (ASBasePawn::setPhysics over AActor::setPhysics). The same mode changes nothing
-    /// (a RootMotion call still sets bActionsSendByServerMove). Leaving repositioning on the authority snaps to its
-    /// target first; entering falling from another mode starts the fall apex at Location.Z. Walking, None and
-    /// Rotating take <paramref name="NewFloor"/> as the base (or look for one under the actor); every other mode
-    /// leaves the base; None and Rotating also stop the actor. Then bActionsSendByServerMove is set and
-    /// bKeepLocalVandammePos cleared.
+    /// Changes an actor's physics mode (ASBasePawn::setPhysics over AActor::setPhysics). The same mode changes nothing.
+    /// Entering falling starts the fall apex. Leaving repositioning on the authority snaps to its target first.
+    /// Walking, None and Rotating take <paramref name="NewFloor"/> or the actor below as base. Other modes leave the
+    /// base.
     /// </summary>
     [UcNative("ASBasePawn::setPhysics", Exe = 0x10ad29a0, Editor = 0x111fd020)]
     [UcNative("AActor::setPhysics", Editor = 0x1117bd30)]
@@ -275,8 +270,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
             SetZMaxFalling(pawn, pawn.Location.Z);
         }
 
-        // OpenSCCT: a pawn that leaves a mover for a fall keeps the mover's horizontal speed (PawnPhysicsState.AirCarry).
-        // It is kept apart from Velocity, which the air speed cap (417 uu/s) and the grab tests read as the pawn's own.
+        // OpenSCCT: a pawn that leaves a mover for a fall keeps its horizontal speed in PawnPhysicsState.AirCarry. Not
+        // in Velocity, which the air speed cap (417 uu/s) and the grab tests read as the pawn's own.
         if (pawn is not null)
         {
             FVector carry = default;
@@ -315,9 +310,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
             Actor.SetBase(null);
         }
 
-        // OpenSCCT: a pawn holding a GE that is attached to a mover stays based on the mover through the modes of
-        // the hold (the grab, the hang, the climb), and leaves it with the first other mode. A GE that does not move
-        // and ordinary movement keep the native base rules above.
+        // OpenSCCT: a pawn holding a GE that is attached to a mover stays based on the mover until it lets go. Other
+        // cases keep the native base rules above.
         if (pawn is not null && GetState(pawn) is { TraversalBase: not null } state)
         {
             if (state.TraversalBase is { bDeleteMe: false } carrier && HoldsGE(NewPhysics)) pawn.SetBase(carrier);
@@ -343,9 +337,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
     }
 
     /// <summary>
-    /// Bases an actor on what is just under it (AActor::findBase): a box trace of the collision cylinder 8 uu down with
-    /// the floor flags 0xdf, then SetBase when the hit actor (or none) differs from the current base. Floor is not
-    /// written here.
+    /// AActor::findBase: a box trace of the collision cylinder 8 uu down with the floor flags 0xdf, then SetBase when
+    /// the base changed. Does not write Floor.
     /// </summary>
     [UcNative("AActor::findBase", Exe = 0x10a2ae30, Editor = 0x1117a470)]
     [Provenance(ProvenanceKind.Decoded, "game 0x10a2ae30: extent (R, R, H), end Location - (0, 0, 8), flags 0xdf, SetBase(hit actor, hit normal, notify) on change")]
@@ -362,13 +355,10 @@ public sealed partial class PhysicsDriver : IActorPhysics
     }
 
     /// <summary>
-    /// SBasePawn.MyDoJump, on the controlling side only (a Controller whose RemoteRole is not AutonomousProxy), by
-    /// physics mode: fence, pipe or ladder (or while SA_LEDGEFALL plays) push off backward, Velocity = -200 x the
-    /// facing plus 50 up, then falling; zip line: falling with the velocity kept; falling with nJumpNumber 1: the
-    /// second jump, Velocity = 250 vWallJumpDir with Z 700 and nJumpNumber 2 (still falling); Vandamme: Velocity.Z 0,
-    /// nJumpNumber 0, falling; walking: Velocity.Z = JumpZ (plus the base's Velocity.Z when the base is not world
-    /// geometry), nJumpNumber 1, falling. Any other mode, the ledge hang among them, is left alone: the drop from a
-    /// ledge falls from rest through SA_LEDGEFALL's own mode change. setPhysics starts the fall apex.
+    /// SBasePawn.MyDoJump, on the controlling side only. Fence, pipe and ladder push off backward (-200 x the facing
+    /// plus 50 up). Zip line keeps its velocity. Falling with nJumpNumber 1 is the second jump (250 vWallJumpDir, Z
+    /// 700). Walking adds JumpZ and the base's Velocity.Z unless that is world geometry. Other modes are left alone:
+    /// the drop from a ledge falls through SA_LEDGEFALL's own mode change.
     /// </summary>
     [UcNative("ASBasePawn::MyDoJump", Exe = 0x10ae00b0, Editor = 0x111f9cf0)]
     [PortOf("nat:SBase.SBasePawn.MyDoJump", Spec = "spec/native/ANSWERS-fidelity.md#f2-mydojump")]
@@ -568,8 +558,8 @@ public sealed partial class PhysicsDriver : IActorPhysics
     }
 
     /// <summary>
-    /// The traversal hold move: toward <paramref name="target"/>, whole when within 500 dt (or 0.1), else 500 dt
-    /// along the direction. <paramref name="arrived"/> is true when the move was whole.
+    /// The traversal hold move: toward <paramref name="target"/> by at most 500 dt (or 0.1). <paramref name="arrived"/>
+    /// is true when that reached it.
     /// </summary>
     private static FVector Snap(FVector delta, float dt, out bool arrived)
     {

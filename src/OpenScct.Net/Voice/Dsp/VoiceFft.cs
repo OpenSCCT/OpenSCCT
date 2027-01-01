@@ -3,8 +3,8 @@ using System;
 namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
-/// A plain radix-2 complex FFT for the microphone clean-up (<see cref="VoiceDsp"/>). The twiddles come from the
-/// half-angle formula and complex powers in double precision, so no trigonometric library call is needed.
+/// A plain radix-2 complex FFT for the microphone clean-up (<see cref="VoiceDsp"/>). The twiddles need no trigonometric
+/// library call.
 /// </summary>
 internal sealed class VoiceFft
 {

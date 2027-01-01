@@ -7,9 +7,8 @@ using OpenScct.Core;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Builds <see cref="CollisionData"/> by hand, for tests, tools and native maps: world triangles (collider 0, a
-/// world BSP collided by its triangles), boxes and ramps made of them, and extra colliders with their own
-/// transform (box hulls, triangle meshes). The result passes <see cref="CollisionData.Validate"/>.
+/// Builds <see cref="CollisionData"/> by hand for tests, tools and native maps. World triangles go in collider 0, a
+/// world BSP. Extra colliders have their own transform. The result passes <see cref="CollisionData.Validate"/>.
 /// </summary>
 public sealed class CollisionDataBuilder
 {
@@ -83,8 +82,8 @@ public sealed class CollisionDataBuilder
     }
 
     /// <summary>
-    /// Adds a solid ramp rising along +X: its sloped top goes from height <paramref name="z0"/> at x0 to
-    /// <paramref name="z0"/> + <paramref name="rise"/> at x1, over y0..y1, down to <paramref name="z0"/>.
+    /// Adds a solid ramp rising along +X from <paramref name="z0"/> at x0 to <paramref name="z0"/> +
+    /// <paramref name="rise"/> at x1, over y0..y1.
     /// </summary>
     public void AddRamp(float x0, float x1, float y0, float y1, float z0, float rise, ushort material = 0)
     {
@@ -102,8 +101,8 @@ public sealed class CollisionDataBuilder
     }
 
     /// <summary>
-    /// Adds a collider made of one box hull (local min/max) with its own transform, owned by
-    /// <paramref name="actorId"/>. Returns its collider index.
+    /// Adds a collider made of one box hull (local min/max), owned by <paramref name="actorId"/>. Returns its collider
+    /// index.
     /// </summary>
     public int AddBoxHullCollider(ColliderKind kind, string? actorId, ColliderFlags flags, FVector localMin, FVector localMax,
         FVector location = default, FRotator rotation = default, ushort material = 0, bool writeCorners = true, FVector? scale = null)

@@ -103,9 +103,9 @@ internal sealed class SecureLink(int id, bool isServer, ushort localId)
 internal readonly record struct PendingHello(PathKey From, byte[] Core);
 
 /// <summary>
-/// The encrypted connections of one socket (spec/net/secure-transport.md): the handshake, the packets, and which
-/// path each link takes. It knows no sockets and no clock, so tests run it on simulated networks. Not locked itself:
-/// its owner holds one lock around every call.
+/// The encrypted connections of one socket (spec/net/secure-transport.md): the handshake, the packets, and which path
+/// each link takes. Knows no sockets and no clock, so tests run it on simulated networks. Not locked itself: its owner
+/// holds one lock around every call.
 /// </summary>
 internal sealed class SecureLinks
 {
@@ -396,7 +396,7 @@ internal sealed class SecureLinks
         {
             if (link.HelloKey is { } key && KeyOf(core).SequenceEqual(key))
             {
-                // Our answer got lost, or the client tries another way as well. Who proves himself there comes later.
+                // Our answer got lost, or the client tries another way as well. The proof of identity comes later.
                 _owner.Send(link.Find(from) ?? new NetPath(from, RouteKind.Direct), link.Answer);
                 return;
             }
@@ -634,7 +634,9 @@ internal sealed class SecureLinks
         return link.ForgedInSecond < MaxForgedPerSecond;
     }
 
-    /// <summary>Server: the client sent this over the path it uses. Ours follows, once the address proved to be his.</summary>
+    /// <summary>
+    /// Server: the client sent this over the path it uses. Ours follows, once the address proved to be the client's.
+    /// </summary>
     private void Chosen(SecureLink link, NetPath path, ulong counter, long now)
     {
         if (!link.IsServer || counter < link.ChosenAt)
@@ -653,7 +655,7 @@ internal sealed class SecureLinks
         }
         else
         {
-            // Someone on the way may have passed a genuine packet on from an address of his choice: ask there first.
+            // Someone on the way may have passed a genuine packet on from an address they chose: ask there first.
             if (link.Wanted != path)
             {
                 link.Wanted = path;
@@ -825,8 +827,8 @@ internal sealed class SecureLinks
     private static bool IsFresh(SecureLink link, NetPath path, long now) => path.FirstHello >= 0 && now - link.EstablishedAt < 10 * Second;
 
     /// <summary>
-    /// Often while a better path may turn up or the one in use is silent, once a second on the one in use, and every
-    /// 15 s on the others, so that a router keeps them open for the day the one in use breaks.
+    /// Often while a better path may turn up or the one in use is silent. Otherwise once a second on the one in use,
+    /// and every 15 s on the others to keep them open in the routers.
     /// </summary>
     private static long ProbeInterval(SecureLink link, NetPath path, long now)
     {
@@ -885,8 +887,8 @@ internal sealed class SecureLinks
     }
 
     /// <summary>
-    /// Why a client's link will not come about, or null while there is hope: every way is closed, or one end refused and
-    /// the others had their time.
+    /// Why a client's link will not come about, or null while there is hope: every way is closed, or one end refused
+    /// and the others had their time.
     /// </summary>
     public static string? FailureOf(SecureLink link, long now, out bool otherVersion)
     {

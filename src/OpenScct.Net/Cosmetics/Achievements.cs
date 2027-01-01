@@ -17,10 +17,7 @@ public enum AchievementCategory
     Map,
 }
 
-/// <summary>
-/// An account's totals as the achievements read them: the stats, the feats summed over all counted rounds, the base
-/// maps won per side, and the achievements already earned (for the ones that need others).
-/// </summary>
+/// <summary>An account's totals as the achievements read them. Feats are summed over all counted rounds.</summary>
 public sealed class AccountProgress
 {
     public AccountStats Stats { get; init; } = new();
@@ -38,9 +35,8 @@ public sealed class AccountProgress
 }
 
 /// <summary>
-/// One achievement: its id (kept in the database, never renamed), what the game shows, its group, its progress
-/// (current, target), the cosmetics it unlocks, and for one-round feats the test of that round (otherwise it is earned
-/// once the progress reaches the target).
+/// One achievement. Its id is kept in the database and never renamed. A one-round feat has a test of that round. The
+/// others are earned once the progress reaches the target.
 /// </summary>
 public sealed record Achievement(
     string Id,
@@ -52,8 +48,8 @@ public sealed record Achievement(
     Func<AccountProgress, ResultsReportRow, ResultsReport, bool>? Round = null)
 {
     /// <summary>
-    /// Only a carried pistol or an added gun could earn it, and those left the game after 0.8.172. The id, the records
-    /// and the rewards stay valid, and results from older servers still count. Lists of what can be earned leave it out.
+    /// Only a carried pistol or an added gun could earn it, and no game since 0.8.173 has those. The id, records and
+    /// rewards stay valid, and results from older servers still count. Lists of what can be earned leave it out.
     /// </summary>
     public bool Retired => Id.StartsWith("sidearm_", StringComparison.Ordinal) || Id.StartsWith("primary_", StringComparison.Ordinal);
 
@@ -70,8 +66,8 @@ public sealed record Achievement(
 }
 
 /// <summary>
-/// Every achievement, in the order the game lists them (shared: the master grants them, the game lists them even
-/// when its master is older). Thresholds are in the tables at the top.
+/// Every achievement, in the order the game lists them. Shared: the master grants them, and the game lists them even
+/// when its master is older.
 /// </summary>
 public static class Achievements
 {

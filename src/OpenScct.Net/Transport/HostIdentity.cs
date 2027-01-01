@@ -5,9 +5,9 @@ using System.Security.Cryptography;
 namespace OpenScct.Net;
 
 /// <summary>
-/// The key a server proves itself with (docs/spec: spec/net/secure-transport.md). Its fingerprint travels through the
-/// master, so a player who comes from the server list knows that nobody sits between him and the host. The key is
-/// kept in a file, so a server keeps its fingerprint over restarts.
+/// The key a server proves itself with (spec/net/secure-transport.md). Its fingerprint travels through the master, so a
+/// player from the server list knows that nobody sits between them and the host. Kept in a file, so the fingerprint
+/// survives restarts.
 /// </summary>
 public sealed class HostIdentity
 {

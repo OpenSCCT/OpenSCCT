@@ -4,14 +4,9 @@ namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
 /// Automatic gain (FEATURES rl:voice.gain, <c>voice_auto_gain</c>): moves the microphone towards a comfortable speech
-/// level, in the manner of speexdsp's AGC.
-/// <list type="bullet">
-/// <item>Only speech moves the gain: a frame counts when its level is 12 dB over the tracked floor (the quietest
-/// recent level) and over -50 dBFS, so room noise is never pulled up to speech level.</item>
-/// <item>The gain falls fast (1 dB a frame) and rises slowly (0.1 dB a frame, 5 dB a second), between -20 dB and
-/// +30 dB; a frame that would clip lowers it at once.</item>
-/// <item>The gain ramps across each frame, so a change makes no click.</item>
-/// </list>
+/// level, in the manner of speexdsp's AGC. Only frames 12 dB over the tracked floor and over -50 dBFS move the gain, so
+/// room noise is never pulled up. It falls 1 dB a frame and rises 0.1 dB a frame, between -20 dB and +30 dB. A frame
+/// that would clip lowers it at once.
 /// </summary>
 internal sealed class VoiceAutoGain
 {

@@ -7,8 +7,7 @@ using System.Text.Json;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// One ban: any of the player's master account, install id, address or name, with a reason and an end (null: for
-/// good).
+/// One ban: any of the player's master account, install id, address or name, with a reason and an end (null: for good).
 /// </summary>
 public sealed record BanEntry
 {
@@ -17,7 +16,7 @@ public sealed record BanEntry
 
     public string? InstallId { get; init; }
 
-    /// <summary>The player's proven key (<see cref="PlayerKey"/>), or null when he had none.</summary>
+    /// <summary>The player's proven key (<see cref="PlayerKey"/>), or null when they had none.</summary>
     public string? PlayerKey { get; init; }
 
     public string? Address { get; init; }
@@ -36,9 +35,9 @@ public sealed record BanEntry
 }
 
 /// <summary>
-/// The server's bans, kept in a JSON file (FEATURES rl:ac.bans: bans by player id and address, no hardware
-/// fingerprints). A player is matched by his master account, his signed player key, his install id, his address or
-/// (guests) his name. The wall clock comes from the host process, as the simulation libraries never read it.
+/// The server's bans, kept in a JSON file (FEATURES rl:ac.bans, no hardware fingerprints). A player is matched by
+/// master account, signed player key, install id, address or, for guests, name. The wall clock comes from the host
+/// process.
 /// </summary>
 public sealed class BanList
 {
@@ -94,8 +93,8 @@ public sealed class BanList
 
     /// <summary>
     /// Bans a player for <paramref name="minutes"/> (0: for good) and saves the list. A signed-in player
-    /// (<paramref name="accountId"/>) is banned by account, install id and address; his name is kept as the label
-    /// only, as the account already covers it. A player with a proven key is banned by it too.
+    /// (<paramref name="accountId"/>) is banned by account, install id and address, with the name kept as a label only.
+    /// A player with a proven key is banned by it too.
     /// </summary>
     public BanEntry Add(string? installId, string? address, string? name, string reason, int minutes, long? accountId = null,
         string? playerKey = null)
@@ -121,7 +120,7 @@ public sealed class BanList
 
     /// <summary>
     /// Removes bans matching an account id, player key (or its first 12 or more characters, as the console shows it),
-    /// install id, address, name or label; returns how many.
+    /// install id, address, name or label. Returns how many.
     /// </summary>
     public int Remove(string what)
     {

@@ -4,22 +4,17 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// The non-zero-extent sweep of UStaticMesh::LineCheck against one collision triangle (spec/native/ANSWERS-fidelity.md,
-/// F1). The swept shape is not the trace's box: it is a vertical cylinder of radius Extent.X and half height
-/// Extent.Z, in world space, tested on a fixed set of one-sided separating axes:
+/// The box sweep of UStaticMesh::LineCheck against one triangle (spec/native/ANSWERS-fidelity.md, F1). The swept shape
+/// is not the box but a vertical cylinder of radius Extent.X and half height Extent.Z, tested on one-sided axes:
 /// <list type="number">
-/// <item>the triangle's bounds on X, Y and Z, each on the side the start lies (the start above the bounds centre
-/// tests the bounds' max face);</item>
+/// <item>the triangle's bounds on X, Y and Z, each on the side of the start;</item>
 /// <item>the triangle's plane, both ways;</item>
-/// <item>for every edge that is not vertical: edge x Z, edge x X and Y x edge, each turned away from the third
+/// <item>for every edge that is not vertical: edge x Z, edge x X and Y x edge, turned away from the third
 /// corner;</item>
-/// <item>for every corner: the horizontal direction from the corner to the start, when it points away from both
-/// edges at that corner.</item>
+/// <item>for every corner: the horizontal direction to the start, when it points away from both edges there.</item>
 /// </list>
-/// The cylinder's reach on an axis n is H for |n.Z| of 1 (0.99999), else |n.Z| H + R |n.XY|. The entry time is the
-/// latest approach over all axes; a sweep that starts touching or inside the triangle is not blocked, so a pawn
-/// can always move out. A cylinder misses a triangle corner that the box's corner would reach: a falling pawn
-/// passes a mesh's corner the box would catch.
+/// The cylinder's reach on an axis n is H for |n.Z| of 1 (0.99999), else |n.Z| H + R |n.XY|. The latest approach over
+/// all axes is the entry time. A sweep that starts touching or inside is not blocked, so a pawn can always move out.
 /// </summary>
 internal static class StaticMeshSweep
 {
@@ -50,9 +45,9 @@ internal static class StaticMeshSweep
     }
 
     /// <summary>
-    /// Sweeps the cylinder (radius <c>e.X</c>, half height <c>e.Z</c>) centred at <paramref name="s"/> along
-    /// <paramref name="d"/> against the triangle. True with the raw entry time (in (0, <paramref name="limit"/>)) and
-    /// the normal of the axis that set it; the caller applies the mesh pull-back.
+    /// Sweeps the cylinder (radius <c>e.X</c>, half height <c>e.Z</c>) from <paramref name="s"/> along
+    /// <paramref name="d"/>. True with the raw entry time in (0, <paramref name="limit"/>) and the normal of the axis
+    /// that set it. The caller applies the mesh pull-back.
     /// </summary>
     [UcNative("UStaticMesh::LineCheck box triangle test", Editor = 0x111b5d80)]
     [PortOf("eng:UStaticMesh::LineCheck", Spec = "spec/native/ANSWERS-fidelity.md#f1-static-mesh-sweeps")]
@@ -145,10 +140,9 @@ internal static class StaticMeshSweep
     }
 
     /// <summary>
-    /// One axis (editor 0x111b5ae0): the plane <c>n . x = w</c> with the triangle behind it. Approaching, the entry
-    /// time raises the minimum; leaving, the exit time lowers the maximum; parallel and clear of the cylinder's
-    /// reach at both ends, the sweep misses. A start that touches the plane within the reach while approaching
-    /// counts as entering at time 0. False once the interval is empty.
+    /// One axis (editor 0x111b5ae0): the plane <c>n . x = w</c> with the triangle behind it. Approaching raises the
+    /// minimum time, leaving lowers the maximum. A start that touches the plane within the reach while approaching
+    /// enters at time 0. False once the interval is empty.
     /// </summary>
     private static bool Axis(FVector n, float w, FVector s, FVector d, float r, float h, ref float minT, ref float maxT,
         ref FVector hitN, ref bool hit)
@@ -191,14 +185,9 @@ internal static class StaticMeshSweep
 
     /// <summary>
     /// UStaticMesh::PointCheck against one triangle (FCylinderPointCheck, editor 0x111b6520; walk 0x111b6680; test
-    /// 0x111b4d60). The check runs in the mesh's own frame: the point is taken into it, and the box
-    /// <paramref name="e"/> becomes the axis-aligned bounds of the rotated box there, whose X and Z half sizes are the
-    /// cylinder's radius and half height (a yawed mesh therefore sees a wider cylinder than a sweep does). The walk
-    /// first drops the point when it lies outside a tree node's box grown by those bounds on each axis; the
-    /// triangle then overlaps when the point is within the cylinder's reach of its plane and no edge axis (edge x
-    /// Z, edge x X, Y x edge, pushed out by the reach) and no corner (outside the radius and beyond both edges)
-    /// separates them. The test has no axis of its own along the mesh's X, Y and Z: only the node box covers
-    /// them.
+    /// 0x111b4d60). It runs in the mesh's own frame with the bounds of the rotated box as radius and half height, so a
+    /// yawed mesh sees a wider cylinder than a sweep does. The mesh's X, Y and Z axes are only covered by the tree
+    /// node's box, which the walk tests first.
     /// </summary>
     [UcNative("UStaticMesh::PointCheck", Editor = 0x111b80c0)]
     [PortOf("eng:UStaticMesh::PointCheck", Spec = "spec/native/ANSWERS-fidelity.md#f1-static-mesh-sweeps")]
@@ -245,9 +234,8 @@ internal static class StaticMeshSweep
     }
 
     /// <summary>
-    /// True when the world-space cylinder the sweeps move (radius <paramref name="r"/>, half height
-    /// <paramref name="h"/>) at <paramref name="p"/> overlaps the triangle on the sweep's axes. Not a native: a
-    /// check of the shape the movement collides with, for tests and diagnostics.
+    /// Whether the cylinder the sweeps move overlaps the triangle on the sweep's axes. Not a native: for tests and
+    /// diagnostics.
     /// </summary>
     public static bool OverlapsSweptCylinder(in TriPrim t, FVector p, float r, float h)
     {
@@ -311,10 +299,9 @@ internal static class StaticMeshSweep
     }
 
     /// <summary>
-    /// The zero-extent test of UStaticMesh::LineCheck against one collision triangle (the line walk editor
-    /// 0x111b6c50): the segment must cross the triangle's plane (one end at least 0.001 in front and one 0.001
-    /// behind), the crossing point lie inside the three edges, and 0 &lt;= t &lt; 1. Both faces are hit; the
-    /// normal is the triangle's own (outward) plane normal whichever side the line came from.
+    /// The zero-extent test of UStaticMesh::LineCheck (line walk, editor 0x111b6c50). The segment must cross the plane,
+    /// with one end at least 0.001 in front and one 0.001 behind, inside the three edges, at 0 &lt;= t &lt; 1. Both
+    /// faces are hit, always with the triangle's own normal.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UStaticMesh::LineCheck zero-extent walk editor 0x111b6c50: plane span 0.001, edge planes (strict there, inclusive here), no facing test (spec/native/ANSWERS-moveset.md W2)")]
     public static bool LineTriangle(in TriPrim t, FVector s, FVector d, float limit, out float time, out FVector normal)
@@ -348,9 +335,8 @@ internal static class StaticMeshSweep
     }
 
     /// <summary>
-    /// The point lies on the inner side of the edge a to b (in the triangle's plane). The native test is strict; a
-    /// point exactly on an edge (a shared diagonal, in practice only in synthetic geometry) then misses both
-    /// triangles depending on rounding, so here it counts as inside.
+    /// Whether the point lies on the inner side of the edge a to b. The native test is strict, so rounding can make a
+    /// point on a shared diagonal miss both triangles. Here it counts as inside.
     /// </summary>
     private static bool InsideEdge(FVector n, FVector a, FVector b, FVector p)
     {

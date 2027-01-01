@@ -4,10 +4,7 @@ using Godot;
 
 namespace OpenScctGame.Audio;
 
-/// <summary>
-/// Turns the player's own menu music file into a looping stream. Reading and decoding run on a worker thread, so a large
-/// file costs the menus no frame. Nothing here throws: a file that cannot play gives a problem text.
-/// </summary>
+/// <summary>Loads the player's music file as a loop on a worker thread. A bad file gives a problem text.</summary>
 public static class OwnMenuMusic
 {
     /// <summary>A loaded file: the stream, or null and why.</summary>

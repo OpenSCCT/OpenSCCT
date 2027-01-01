@@ -13,10 +13,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=lobby-light</c>: the Lobby Room in the "In the light" look (docs/MENUS.md) as a guest, as the host with
-/// bots, full with a missing map, with a player's actions and while watching, from 800 x 600 to 4K and back. It checks what
-/// fits, that the arrow keys reach everything, Tab, the page's keys, the sides, the chat, moderation, the match rules and
-/// where the focus goes. With SVM_PLAY_SHOTS and a window it saves every page. <c>create-light</c> opens it for a real session.
+/// <c>--svm-smoke=lobby-light</c>: the light Lobby Room (docs/MENUS.md) as guest, host and spectator, from 800 x 600 to
+/// 4K: fit, keys, focus, sides, chat, moderation and match rules. Saves every page with SVM_PLAY_SHOTS.
+/// <c>create-light</c> opens it for a real session.
 /// </summary>
 public sealed class LobbyLightSmoke : SmokeTest
 {

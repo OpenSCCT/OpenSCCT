@@ -7,29 +7,28 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// Asking for a two-man climb and waiting for the partner, and answering what the others ask for (docs/AI.md, "What they
-// ask for").
+// Asking for a two-man climb and waiting for the partner, and answering requests (docs/AI.md, "What they ask for").
 public sealed partial class TeamAi
 {
     // ---- answering ------------------------------------------------------------------------------------------------
 
-    /// <summary>What a help is worth more to him when he was asked for it.</summary>
+    /// <summary>Factor on a help's worth when somebody asked for it.</summary>
     private const float CalledWorth = 1.3f;
 
     private SBasePawn? _calledBy;
     private float _calledUntil = -100f;
 
-    /// <summary>How far he goes for a mate who asked (uu).</summary>
+    /// <summary>How far the bot goes for a teammate who asked (uu).</summary>
     internal float AskedRange => HelpRange * AiRequestK.AskedRange;
 
-    /// <summary>Nothing keeps him from helping: on his feet, no enemy near, no work no wound can wait for, no other help under way.</summary>
+    /// <summary>True when no enemy, urgent work or other help keeps the bot from helping.</summary>
     internal bool FreeToHelp(float now) =>
         !_bot.Held && !_bot.Stopped && _bot.Route is null && Goal == TeamGoal.None && OrderRequester is null &&
         _bot.Pawn is { Health: > 0, bDeleteMe: false, bSleeping: false, bLyingOnGround: false, bStickyShocking: false, CarriedFlag: null } pawn &&
         ReferenceEquals(_bot.Controller.Pawn, pawn) && now - _gaveUpAt >= TeamAiK.GoalCooldown * 3f && now - _bot.HurtAt > TeamAiK.HoldQuietSeconds &&
         !EnemyClose(pawn) && !WorkFirst(pawn, now) && _bot.Brain is not (SpyAi { Hunted: true } or MercAi { Goal: MercAi.GEngage });
 
-    /// <summary>He is the one who sees to <paramref name="mate"/>: he goes at once, and farther than unasked.</summary>
+    /// <summary>Takes on helping <paramref name="mate"/>, at once and farther than unasked.</summary>
     internal void Answer(TeamGoal goal, SBasePawn mate, float now)
     {
         _calledBy = mate;
@@ -42,11 +41,11 @@ public sealed partial class TeamAi
     private bool HealedByOther(SBasePawn mate, float now) =>
         _bot.World.Teams[_bot.Team & 1].Requests.TakenByOther(AiRequest.Heal, mate, _bot, now);
 
-    /// <summary>A mate whose back pack holds what the bot has run out of, a person within reach, or null.</summary>
+    /// <summary>A person within reach whose back pack holds what the bot has used up, or null.</summary>
     internal SBasePawn? PersonWithRefill(SBasePawn pawn) =>
         _bot.World.PersonNear(_bot.Team, pawn.Location, AiRequestK.MateRange) is { } person && PackHoldsMine(pawn, person) ? person : null;
 
-    /// <summary>A bot of his side is on its way to heal him.</summary>
+    /// <summary>True when a bot of this side is on its way to heal the bot.</summary>
     internal bool HealerComes(SBasePawn pawn)
     {
         foreach (AiController mate in _bot.World.Bots)
@@ -74,7 +73,7 @@ public sealed partial class TeamAi
     private float _standingSince;
     private readonly Dictionary<FVector, float> _placeRest = new();
 
-    /// <summary>The ledge he waits at for a partner, or null.</summary>
+    /// <summary>The ledge where the bot waits for a partner, or null.</summary>
     internal FVector? BoostWantedAt => Goal == TeamGoal.AskBoost && _askArrived >= 0f ? _askPlace?.Ledge : null;
 
     private void ForgetRequests()
@@ -89,10 +88,7 @@ public sealed partial class TeamAi
         _nextBoostLook = 0f;
     }
 
-    /// <summary>
-    /// A ledge on his way that takes two, with somebody there to do it with: he goes there. True when he has just made up
-    /// his mind to.
-    /// </summary>
+    /// <summary>Starts for a two-man ledge on the way when somebody is near. True on deciding so.</summary>
     private bool LookForBoost(SBasePawn pawn, float now)
     {
         if (pawn is not SPawnAttaque || now < _nextBoostLook || _bot.Teamwork < AiRequestK.AnswerTeamwork || pawn.Physics != EPhysics.PHYS_Walking ||
@@ -109,7 +105,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>He makes for <paramref name="place"/> to ask for a boost there.</summary>
+    /// <summary>Starts for <paramref name="place"/> to ask for a boost there.</summary>
     internal void BeginAsk(AiWorld.BoostPlace place, SObjectiveTrigger? goal, float now)
     {
         Goal = TeamGoal.AskBoost;
@@ -127,7 +123,7 @@ public sealed partial class TeamAi
         _follower?.Clear();
     }
 
-    /// <summary>A little out from the wall, in the open from the ledge's own floor point: the partner has the wall.</summary>
+    /// <summary>A place out from the wall before the ledge, which leaves the wall to the partner.</summary>
     private FVector WaitingSpot(AiWorld.BoostPlace place)
     {
         NavGraph graph = _bot.World.SpyNav;
@@ -138,9 +134,8 @@ public sealed partial class TeamAi
     }
 
     /// <summary>
-    /// To the ledge, a word to the others, and there for a while facing it. A mate who crouches ready is climbed on (that
-    /// goal takes over by itself). For a person who comes and only stands there the bot gives the boost. With nobody coming
-    /// it goes on alone.
+    /// Goes to the ledge, asks, and waits there. When a person only stands there, the bot gives the boost. When nobody
+    /// comes, it goes on alone.
     /// </summary>
     private bool AskBoost(SBasePawn pawn, float now, ref AiPlan plan)
     {
@@ -148,7 +143,8 @@ public sealed partial class TeamAi
         AiWorld world = _bot.World;
         if (_askArrived < 0f)
         {
-            // First under the ledge: the game's own search says whether the move works here, before anybody is called for it.
+            // Go under the ledge first. The game's own search tells whether the move works here, before anybody is
+            // called.
             FVector to = _askChecked ? _askSpot : world.SpyNav.Node(place.Floor).Floor;
             float off = NavFollower.Horizontal(NavFollower.Feet(pawn) - to);
             if (off > (_askChecked ? 40f : 60f))
@@ -168,7 +164,7 @@ public sealed partial class TeamAi
 
             _askArrived = now;
             _follower?.Clear();
-            // Somebody of his side who hears it is about: else there is nothing to wait for.
+            // Only wait when somebody on the team is near enough to hear.
             _bot.Request(AiRequest.Boost, _askFor ?? (object)world, place.Ledge, _askFor, AiMark.Boost);
         }
 
@@ -187,7 +183,7 @@ public sealed partial class TeamAi
         if (waited > AiRequestK.BoostWaitSeconds + (AiRequestK.BoostWaitTeamwork * SvmMath.Min(1f, _bot.Teamwork)) && !coming &&
             (person is null || !Near(person, 500f) || waited > 45f) || waited > 60f) return EndAsk(now);
 
-        // He came and stands there: he wants up first, or does not know what to press.
+        // A person came and only stands there. They want to go up first or do not know the key.
         if (person is not null && Near(person, TeamAiK.OfferRadius) && person.Physics == EPhysics.PHYS_Walking && !person.bReadyForShortLadder &&
             person.Velocity.SizeSquared() < 25f * 25f)
         {
@@ -204,7 +200,7 @@ public sealed partial class TeamAi
                 _since = now;
                 _orderArrived = _readySince = -1f;
                 _pressedCoop = false;
-                // Beside him along the wall when he stands at it, else on the ledge's own spot.
+                // Stand beside a person who is at the wall, else on the ledge's own spot.
                 bool his = BoostSpot(person, out FVector at, out _) && (at - person.Location).SizeSquared() < 130f * 130f;
                 _boostLedge = his ? null : place.Ledge;
                 _orderFloor = world.SpyNav.Node(place.Floor).Floor;
@@ -218,13 +214,13 @@ public sealed partial class TeamAi
             _standing = null;
         }
 
-        // Waiting: back to the spot when he was pushed off it, else still, with his eyes on the ledge.
+        // Waiting: go back to the spot after being pushed away, else stand still and look at the ledge.
         if (NavFollower.Horizontal(NavFollower.Feet(pawn) - _askSpot) > 90f) return MoveTo(pawn, _askSpot, now, ref plan) || waited < 60f;
         LookAt(pawn, place.Ledge, ref plan);
         int yaw = plan.Yaw ?? 0;
         if (NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance && waited < 1.5f)
         {
-            // A spy's body follows his steps, not his view.
+            // A spy's body follows its steps, not its view.
             plan.Tolerance = 2500;
             plan.Keys.BT_Up = 1;
             plan.Keys.FastSpeed = false;
@@ -248,7 +244,7 @@ public sealed partial class TeamAi
         return false;
     }
 
-    /// <summary>The game would let a helper boost here, onto this ledge.</summary>
+    /// <summary>True when the game would let a helper boost here onto this ledge.</summary>
     private static bool BoostWorks(SBasePawn pawn, AiWorld.BoostPlace place) =>
         MovementNatives.Driver(pawn) is { } driver && driver.CheckIfCanStartSHL(pawn, true, out FVector loc, out _, out _, out _) &&
         NavFollower.Horizontal(loc - place.Ledge) < 200f;

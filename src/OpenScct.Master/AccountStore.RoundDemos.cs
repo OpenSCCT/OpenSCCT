@@ -8,8 +8,8 @@ internal sealed record RoundDemoRow(
     string RoundId, long AccountId, string Key, long Size, string Sha256, int DurationSeconds, string GameVersion, string NetVersion,
     string ContentHash, string State, long Created, long Expires);
 
-// Demos of player-hosted rounds (schema v14, docs/ONLINE.md "Demos"). The master stores no match for such a round, so
-// the round's id, which only its players know, is what finds the demo.
+// Demos of player-hosted rounds (docs/ONLINE.md "Demos"). The master stores no match for them, so they are found by the
+// round's id, which only its players know.
 internal sealed partial class AccountStore
 {
     private const string RoundDemoColumns =

@@ -15,14 +15,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-fx</c>: the gameplay effects a player sees, from the real keys (Godot input events read by
-/// <see cref="PlayInput"/>, over loopback to the listen server on its thread, as the launchers run). Each step presses
-/// the keys and then checks what is drawn: the thrown gadget's mesh in the camera's view, the effect class's particles
-/// (converted sub-emitters of shared/fx), the casing, muzzle and spark emitters of a shot, the impact decal. Two legs
-/// (SVM_FX_LEGS picks some): the spy (quick smoke, quick chaff, an aimed smoke with its trail, a Shocker shot, the sticky
-/// cam and its gas) and the merc (a frag with its trail, explosion and flash, rifle shots at a wall, a proximity mine).
-/// The walk to a wall before the steps is setup (the scripted pilot, as play-combat). With a window and SVM_PLAY_SHOTS
-/// naming a folder (under local/), each step and timed moments of each effect are saved there.
+/// <c>--svm-smoke=play-fx</c>: the effects a player sees from the real keys: grenades, the Shocker, the sticky cam, the
+/// rifle and a mine. Each step checks what is drawn (mesh, particles, casings, decals). SVM_FX_LEGS picks the spy or
+/// merc leg. SVM_PLAY_SHOTS saves each step.
 /// </summary>
 public sealed class PlayFxSmoke : SmokeTest
 {
@@ -31,9 +26,8 @@ public sealed class PlayFxSmoke : SmokeTest
     private const int TeardownFrames = 4;
 
     /// <summary>
-    /// A quick-launched smoke or chaff grenade pops at its first hit, the floor under the spy's hand
-    /// (spec/equipment/grenade-throw.md rule 10a): client ticks from the grenade showing up to its effect, with room
-    /// for the replication delay. Its 3 s fuse would be 180.
+    /// Client ticks from a quick-launched grenade showing up to its effect, with room for replication. It pops at its
+    /// first hit (spec/equipment/grenade-throw.md rule 10a). The 3 s fuse would be 180.
     /// </summary>
     private const int QuickPopTicks = 45;
 
@@ -230,9 +224,8 @@ public sealed class PlayFxSmoke : SmokeTest
             s.Pawn?.SelectedGadget is SGadFragGrenade ? s.Detail("selected") : null);
         leg.Add("throw a frag (hold and release right mouse)", 900, s =>
         {
-            // The merc stands with his back to the wall he just put the mine on. The release only throws when the
-            // muzzle check (CheckIfCanFire, merc-rifle.md rule 3) finds nothing 38 to 56 uu behind the rifle's FX bone,
-            // which is 15 uu behind his eye (grenade-throw.md rule 4a): he walks clear of the wall first.
+            // The merc stands close to the wall, and a throw needs 38 to 56 uu clear behind the rifle's FX bone
+            // (CheckIfCanFire, merc-rifle.md rule 3). Walk clear of the wall first.
             s.FaceAway();
             if (s.PressedAt < 0 && !s.ClearBehind(100f))
             {
@@ -400,8 +393,8 @@ public sealed class PlayFxSmoke : SmokeTest
                 return SmokeResult.Fail($"step '{name}' had no result after {timeout} ticks ({_state.Describe()}) | done: {string.Join("; ", _results)}");
             }
 
-            // One step action a simulation tick: the steps count their key holds in frames, and at a few hundred frames a
-            // second a three-frame tap could press and release between two ticks, unseen by the game.
+            // Run one step action per simulation tick. At a high frame rate, a three-frame tap could fall between two
+            // ticks.
             if (session.TicksRun == _lastActTick)
             {
                 return null;
@@ -682,8 +675,8 @@ public sealed class PlayFxSmoke : SmokeTest
         }
 
         /// <summary>
-        /// Presses <paramref name="ik"/> once the pawn walks again and faces where it turns to (a large mouse turn starts
-        /// the merc's fast turn, which takes no gadget keys), and releases it <paramref name="frames"/> frames later.
+        /// Presses <paramref name="ik"/> once the pawn walks and has finished turning, for <paramref name="frames"/>
+        /// frames. A large turn starts the merc's fast turn, which takes no gadget keys.
         /// </summary>
         public void HoldWhenWalking(string ik, int frames)
         {

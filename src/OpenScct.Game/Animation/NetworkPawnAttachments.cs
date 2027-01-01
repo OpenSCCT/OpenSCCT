@@ -3,7 +3,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Animation;
 
-/// <summary>Attachment selection at the pawn's displayed time, including a weapon frozen in hand during a knockout.</summary>
+/// <summary>What a pawn holds at its displayed time, including a weapon frozen in hand during a knockout.</summary>
 public readonly record struct NetworkPawnAttachments(byte ActiveSlot, bool? WeaponInHand)
 {
     public static NetworkPawnAttachments Capture(SBasePawn pawn) => new((byte)pawn.ActiveWeaponSlot,

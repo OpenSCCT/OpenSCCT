@@ -56,15 +56,10 @@ public sealed class ImpactMark
     /// <summary>True when the surface was already not drawn when the mark was added: the decal found nothing.</summary>
     public bool SurfaceGone { get; internal set; }
 
-    /// <summary>The hit cannot receive a decal, even if its actor reference is no longer available on the client.</summary>
+    /// <summary>The hit cannot receive a decal, even if the client does not know its actor.</summary>
     public bool DecalSuppressed { get; internal set; }
 
-    /// <summary>
-    /// The decal is drawn: a projector is drawn as part of the surfaces it was attached to, so a decal on a gameplay
-    /// actor goes while that actor is not drawn (a broken vase), and one whose actor was already gone shows nothing.
-    /// Pawns receive the impact's sparks but no decal: the projector does not attach to skeletal meshes.
-    /// Shocker impacts also keep only their sparks, matching the original's observed lack of a wall scorch.
-    /// </summary>
+    /// <summary>Whether the decal is drawn. It goes when the actor it is on goes.</summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 projectors attach to the colliding static-mesh actors and BSP in their frustum when shown and are drawn with them; not decoded for this build")]
     public bool DecalShown => !DecalSuppressed && !SurfaceGone && (Surface is null || IsDrawn(Surface));
 
@@ -73,8 +68,7 @@ public sealed class ImpactMark
 }
 
 /// <summary>
-/// The level's impact marks (Engine.SImpactManager, spec/equipment/impact-manager.md): a ring of 50 slots, each a
-/// decal, an effect and a timer; the views draw the live ones. One per machine, made on first use.
+/// The level's impact marks (Engine.SImpactManager, spec/equipment/impact-manager.md), one table per machine.
 /// </summary>
 public sealed class ImpactTable
 {
@@ -123,7 +117,6 @@ public sealed class ImpactTable
         return d;
     }
 
-    /// <summary>The live marks.</summary>
     public int LiveCount
     {
         get
@@ -141,10 +134,7 @@ public sealed class ImpactTable
         }
     }
 
-    /// <summary>
-    /// SImpactManager.Timer (rule 4): every second, marks whose whole-second timer has passed are hidden and freed.
-    /// Run from <see cref="Add"/> and <see cref="Update"/>, at the 1 s cadence of the original's looping timer.
-    /// </summary>
+    /// <summary>SImpactManager.Timer (rule 4): every second, frees the marks whose time has passed.</summary>
     [Uc("Engine.SImpactManager.Timer")]
     [PortOf("uc:Engine.SImpactManager:Timer", Spec = "spec/equipment/impact-manager.md#rules")]
     public void Update(float now)
@@ -169,10 +159,7 @@ public sealed class ImpactTable
         }
     }
 
-    /// <summary>
-    /// SImpactManager.AddImpact on this machine (rule 3): the first free slot, else the oldest; the type's sound,
-    /// spark, decal and mesh; the decal 10 uu out along the rotation. Returns the slot used.
-    /// </summary>
+    /// <summary>SImpactManager.AddImpact on this machine (rule 3). Takes a free slot, else the oldest.</summary>
     [Uc("Engine.SImpactManager.AddImpact")]
     [PortOf("uc:Engine.SImpactManager:AddImpact", Spec = "spec/equipment/impact-manager.md#rules")]
     public ImpactMark Add(ImpactEffectDefaults type, FVector Loc, FRotator Rot, float now, Actor? Surface = null, bool SuppressDecal = false)
@@ -213,9 +200,8 @@ public sealed class ImpactTable
         m.SurfaceLocation = m.Surface?.Location ?? default;
         m.SurfaceRotation = m.Surface?.Rotation ?? default;
         m.SurfaceGone = m.Surface is not null && !ImpactMark.IsDrawn(m.Surface);
-        // The original Shocker adds 10 uu at the hit and the manager adds another 10: its projector is at
-        // SBulletImpact's 20 uu limit. Do not pull that scorch back onto the wall as a visible flat quad.
-        // The native clipping explanation is inferred; the original's lack of a visible scorch is observed.
+        // The original Shocker adds 10 uu at the hit and the manager adds another 10, which is SBulletImpact's 20 uu
+        // limit. The original shows no scorch on the wall. That the limit clips it is inferred.
         m.DecalSuppressed = SuppressDecal || Surface is Pawn || type.Type == Shocker || type.Type == ShockerMetal;
         Added++;
         return m;
@@ -226,7 +212,7 @@ public sealed class ImpactTable
 public sealed record ImpactEffectDefaults(Name Type, AssetRef SndBullet, ClassRef SparkEmitter, AssetRef ImpactMaterial, EDrawType DrawType,
     AssetRef StaticMesh, float DrawScale, bool bUnlit)
 {
-    /// <summary>Reads the defaults of the impact class named <paramref name="type"/> (SImpactEffectBeton or SBase.SImpactEffectBeton).</summary>
+    /// <summary>Reads the defaults of an impact class, named with or without its package.</summary>
     public static ImpactEffectDefaults Read(Name type)
     {
         string path = type.ToString();
@@ -239,9 +225,8 @@ public sealed record ImpactEffectDefaults(Name Type, AssetRef SndBullet, ClassRe
 }
 
 /// <summary>
-/// The impact manager's calls (spec/equipment/impact-manager.md): the server's traces add an impact, which goes to
-/// every player's machine and runs on this one unless it is a dedicated server; each machine fills its own
-/// <see cref="ImpactTable"/> and raises the spark and the sound for the views.
+/// The impact manager's calls (spec/equipment/impact-manager.md). The server sends each impact to every player's
+/// machine, which fills its own <see cref="ImpactTable"/>.
 /// </summary>
 public static class ImpactManager
 {
@@ -251,10 +236,8 @@ public static class ImpactManager
     public static readonly Name ImpactAdded = new("ImpactAdded");
 
     /// <summary>
-    /// Level.ImpactManager.AddImpact from a server trace (rule 3): broadcast to every client (sent to each remote
-    /// player, the machines that have the always-relevant manager), and run here on a listen server or standalone.
-    /// <paramref name="Predicted"/>: the player whose client already drew this impact (fire prediction), left out.
-    /// <paramref name="Surface"/>: the actor the trace hit, which carries the decal (sent along with the call).
+    /// Level.ImpactManager.AddImpact from a server trace (rule 3). Leaves out <paramref name="Predicted"/>, whose
+    /// client already drew the impact. <paramref name="Surface"/> carries the decal.
     /// </summary>
     [Uc("Engine.SImpactManager.AddImpact")]
     [PortOf("uc:Engine.SImpactManager:AddImpact", Spec = "spec/equipment/impact-manager.md#network")]
@@ -271,7 +254,7 @@ public static class ImpactManager
         var call = new CombatCall(CNAME_AddImpact)
         {
             Name1 = Type, Vector1 = Loc, Rotation = Rot, Actor1 = Surface is LevelInfo ? null : Surface,
-            // A destroyed pawn may arrive as null; keep that hit from becoming a floating world decal.
+            // A destroyed pawn may arrive as null. Without this its hit would become a floating decal.
             Bool1 = Surface is Pawn,
         };
         foreach (SPlayerController pc in level.AllActors<SPlayerController>())
@@ -288,7 +271,7 @@ public static class ImpactManager
         }
     }
 
-    /// <summary>The receiving side (and the listen server's own run): the table, then Effects() for the views.</summary>
+    /// <summary>The receiving side, and the listen server's own run: the table, then Effects() for the views.</summary>
     [Uc("Engine.SImpactEffectBase.Effects")]
     [PortOf("uc:Engine.SImpactEffectBase:Effects", Spec = "spec/equipment/impact-manager.md#rules")]
     [PortOf("uc:Engine.SImpactEffectBase:Timer", Spec = "spec/equipment/impact-manager.md#rules")]

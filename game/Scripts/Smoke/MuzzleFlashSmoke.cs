@@ -13,11 +13,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=muzzle-flash</c>: every merc gun fired in first person from the keys, then in the hands of a merc bot
-/// that stands across the spy's view, whose shots reach this machine only as the replicated muzzle count. With a window
-/// it compares the picture of the flash with the one just before the shot, so a flash that is spawned but not drawn
-/// fails: the gun must brighten the picture around its muzzle.
-/// SVM_PLAY_SHOTS names the folder the pictures go to. docs/EFFECTS.md, spec/equipment/merc-rifle.md rules 22 and 24.
+/// <c>--svm-smoke=muzzle-flash</c>: the flash of every merc gun in first person, and of a merc bot seen by the spy
+/// (docs/EFFECTS.md, spec/equipment/merc-rifle.md rules 22 and 24). With a window the picture around the muzzle must
+/// brighten, so a flash spawned but not drawn fails. SVM_PLAY_SHOTS saves the pictures.
 /// </summary>
 public sealed class MuzzleFlashSmoke : SmokeTest
 {
@@ -295,7 +293,7 @@ public sealed class MuzzleFlashSmoke : SmokeTest
         return SmokeResult.Running;
     }
 
-    /// <summary>The server's side of the third-person leg: holds the merc bot across the spy's view and fires his gun when asked.</summary>
+    /// <summary>The server's side of the third-person leg: holds the merc bot in view and fires on request.</summary>
     private sealed class ServerSide
     {
         private string? _given;

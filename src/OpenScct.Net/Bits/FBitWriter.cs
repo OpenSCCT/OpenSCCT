@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Bit stream writer (UE2 FBitWriter). Bits are stored least significant first within each byte, like UE2.
-/// The capacity is fixed; a write that does not fit sets <see cref="IsError"/> and writes nothing, after which
-/// every further write is ignored (UE2 ArIsError).
+/// Bit stream writer (UE2 FBitWriter), least significant bit first within each byte. The capacity is fixed: a write
+/// that does not fit sets <see cref="IsError"/>, and it and every later write is ignored.
 /// </summary>
 public sealed class FBitWriter
 {
@@ -54,8 +53,8 @@ public sealed class FBitWriter
     }
 
     /// <summary>
-    /// Takes back everything written after bit <paramref name="numBits"/> and clears the error flag, so a value that
-    /// did not fit can be withdrawn (UE2 ReplicateActor takes the last property back when a bunch overflows).
+    /// Takes back everything after bit <paramref name="numBits"/> and clears the error flag. UE2 ReplicateActor
+    /// withdraws the last property this way when a bunch overflows.
     /// </summary>
     public void Rewind(int numBits)
     {
@@ -80,9 +79,9 @@ public sealed class FBitWriter
     }
 
     /// <summary>
-    /// The UE2 compressed vector (FVector::SerializeCompressed as used by UStructProperty::NetSerializeItem): the
-    /// components are already rounded to whole units; one shared bit count (1 to 20, sent as 0..19) then each
-    /// component biased by 2^bits. Components beyond 20 bits are clamped.
+    /// The UE2 compressed vector (FVector::SerializeCompressed), from components already rounded to whole units: one
+    /// shared bit count (1 to 20, sent as 0..19), then each component biased by 2^bits. Components beyond 20 bits are
+    /// clamped.
     /// </summary>
     [UcNative("UStructProperty::NetSerializeItem", Exe = 0x109567e0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/net-replication.md rule 17: vectors rounded, up to 20 bits per component")]
@@ -176,9 +175,8 @@ public sealed class FBitWriter
     }
 
     /// <summary>
-    /// Writes <paramref name="value"/> in the range [0, <paramref name="valueMax"/>) with the UE2 SerializeInt
-    /// rule: bits go out low first while the value read so far plus the next bit could still be below the
-    /// maximum, so a maximum that is not a power of two can save the top bit.
+    /// Writes <paramref name="value"/> in [0, <paramref name="valueMax"/>) with the UE2 SerializeInt rule: low bits
+    /// first, and a bit is left out when setting it would reach the maximum.
     /// </summary>
     [UcNative("FBitWriter::WriteInt")]
     [Provenance(ProvenanceKind.Estimated, "Stock UE2 FBitWriter::WriteInt semantics, with equivalent chunked bit writes")]
@@ -199,14 +197,13 @@ public sealed class FBitWriter
         if (valueMax <= 1) return 0;
         int bits = System.Numerics.BitOperations.Log2(valueMax);
         uint top = 1u << bits;
-        // Every bit below the top is unconditional. Only the final bit depends on the value
-        // accumulated so far; a power-of-two maximum never needs that extra bit.
+        // Every bit below the top is always sent. The last one is only sent when the value so far leaves room for it.
         return bits + ((value & (top - 1)) < valueMax - top ? 1 : 0);
     }
 
     /// <summary>
-    /// Writes a wrapping sequence number (UE2 WriteIntWrapped). <paramref name="valueMax"/> must be a power of
-    /// two; only the low log2(valueMax) bits of <paramref name="value"/> are sent. Read it back with ReadInt.
+    /// Writes a wrapping sequence number (UE2 WriteIntWrapped): the low log2(<paramref name="valueMax"/>) bits. The
+    /// maximum must be a power of two. Read it back with ReadInt.
     /// </summary>
     [UcNative("FBitWriter::WriteIntWrapped")]
     public void WriteIntWrapped(uint value, uint valueMax)
@@ -337,8 +334,8 @@ public sealed class FBitWriter
         WriteBits(NetQuantize.QuantizeFloat(value, min, max, bits), bits);
 
     /// <summary>
-    /// Writes a vector already quantised to ints (see <see cref="NetQuantize.QuantizeVector"/>): a shared bit
-    /// count (enough for the largest component plus a sign) followed by each component biased to unsigned.
+    /// Writes a vector already quantised to ints (<see cref="NetQuantize.QuantizeVector"/>): a shared bit count, then
+    /// each component biased to unsigned.
     /// </summary>
     public void WritePackedVector(int qx, int qy, int qz, int maxBitsPerComponent = NetQuantize.DefaultVectorBits)
     {
@@ -374,9 +371,8 @@ public sealed class FBitWriter
     }
 
     /// <summary>
-    /// Compressed rotator with 16 bits per axis: each axis is sent as a "non-zero" bit and, when set, its low 16
-    /// bits. Same layout as the UE2 compressed rotator, which sends the high byte instead (see
-    /// <see cref="WriteCompressedRotatorByte"/>).
+    /// Compressed rotator with 16 bits per axis: a "non-zero" bit, then the low 16 bits when set. UE2 sends the high
+    /// byte instead (<see cref="WriteCompressedRotatorByte"/>).
     /// </summary>
     public void WriteCompressedRotator(FRotator value)
     {

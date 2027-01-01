@@ -108,8 +108,8 @@ public sealed class UpdateService
                     ? await _github.GetReleaseByTagAsync(_names.StoreTag, cancel).ConfigureAwait(false)
                     : null);
             latest = latest with { Store = files };
-            // Linux bundles need not accompany every Windows release. Select the newest release that
-            // actually publishes this platform's build or launcher, including manifests in game-files.
+            // Not every Windows release has a Linux bundle. Take the newest release that has this platform's build or
+            // launcher.
             if (_layout.Platform.IsLinux)
             {
                 latest = ReleasePicker.Latest(feed.Releases, includePrereleases, _layout.Platform, files);
@@ -119,8 +119,7 @@ public sealed class UpdateService
         SemVersion? installed = _store.Current();
         bool game = latest is not null && (ReleasePicker.FilesAsset(latest, _layout.Platform, _names) is not null || ReleasePicker.GameAsset(latest, _layout.Platform, _names) is not null)
             && (installed is null || latest.Version > installed);
-        // The launcher updates itself only to a newer launcher: a game release usually carries the same one again.
-        // Only game releases carry it.
+        // A game release usually carries the same launcher again, so only a newer one counts.
         SemVersion? latestLauncher = latest is null || !IsGame ? null : ReleasePicker.LauncherVersion(latest, _layout.Platform);
         bool launcher = latestLauncher is not null && launcherVersion is not null && latestLauncher > launcherVersion;
         return new UpdateCheck(feed, latest, installed, game, launcher) { LatestLauncher = latestLauncher };
@@ -146,9 +145,8 @@ public sealed class UpdateService
     public bool GameRunning => _games.Running().Count > 0;
 
     /// <summary>
-    /// Downloads, verifies and installs the game build of <paramref name="release"/>, then switches to it. With the
-    /// release's file list only the files the player does not already have are downloaded; the whole zip is the
-    /// fallback for a release without one, or when a file's asset can no longer be found.
+    /// Downloads, verifies and installs the game build of <paramref name="release"/>, then switches to it. Uses the
+    /// release's file list, or the whole zip when there is no list or a file's asset is gone.
     /// </summary>
     public async Task<InstallOutcome> InstallAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {
@@ -166,8 +164,8 @@ public sealed class UpdateService
             {
                 ReleaseAsset asset = ReleasePicker.GameAsset(release, _layout.Platform, _names)
                     ?? throw new UpdateRejectedException($"Release {release.Version} has no game build ({ReleasePicker.GameAssetName(release.Version, _layout.Platform, _names)}).");
-                // Room for the ZIP and the folder it unpacks to, before anything is downloaded: the file list's size
-                // when there is one, else at least the ZIP's own size again.
+                // Room for the ZIP and the folder it unpacks to. Without a file list, assume at least the ZIP's own
+                // size again.
                 DiskSpace.Ensure(_layout.Root, asset.Size + (_listedBuildSize ?? asset.Size), FreeSpaceProbe);
                 PhaseChanged?.Invoke(UpdatePhase.Downloading);
                 string zip = await DownloadVerifiedAsync(release, asset, progress, cancel).ConfigureAwait(false);
@@ -212,8 +210,8 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// The update through the file list. False when the release has none, or a file's asset is gone and the zip
-    /// can stand in; a file list that is there but wrong is an error.
+    /// The update through the file list. False when there is none, or when a file's asset is gone and the zip can stand
+    /// in. A damaged file list is an error.
     /// </summary>
     private async Task<bool> TryInstallChangedFilesAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {
@@ -263,9 +261,8 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// Deletes the versions nothing needs any more, such as one an older launcher kept or one a game still used at the
-    /// last update. A current version still in a folder of its own moves to the fixed one. Call on start, before any
-    /// install.
+    /// Deletes the versions nothing needs any more and moves the current one to its fixed folder. Call on start, before
+    /// any install.
     /// </summary>
     public void RemoveOldVersions()
     {

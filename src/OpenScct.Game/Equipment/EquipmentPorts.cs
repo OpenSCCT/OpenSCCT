@@ -11,15 +11,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The combat and equipment answers to the calls other areas make through their seams: the game flow's inventory,
-/// vision, poison and death calls, the devices' gadget lookups and refills, and the movement port's weapon, laser,
-/// Use-key and quick-gadget calls. Each decorator handles its calls and passes the rest on.
+/// Answers other areas' calls into combat and equipment. Each decorator passes on what it does not handle.
 /// </summary>
 public static class CombatEquipment
 {
     /// <summary>
-    /// Installs the decorators on a level: the game-flow ports and device hooks are wrapped (created when missing),
-    /// and the movement layer's hooks too when it is installed.
+    /// Installs the decorators. Missing game-flow and device hooks are created, movement hooks only wrapped.
     /// </summary>
     public static void Install(Level Level)
     {
@@ -44,7 +41,7 @@ public sealed class EquipmentGameFlowPorts : IGameFlowPorts
 
     public IGameFlowPorts Inner { get; }
 
-    /// <summary>SGameInfo.AddDefaultInventory's call: UpdateInventory then AddDefaultGadgets (loadouts.md rule 1).</summary>
+    /// <summary>SGameInfo.AddDefaultInventory: UpdateInventory, then AddDefaultGadgets (loadouts.md rule 1).</summary>
     public void AddDefaultInventory(SBasePawn Pawn, EGameMode Mode)
     {
         Loadouts.UpdateInventory(Pawn, Mode);
@@ -100,10 +97,7 @@ public sealed class EquipmentGameFlowPorts : IGameFlowPorts
         Inner.HearVoiceChatter(Game, Listener, Speaker, Mute);
 }
 
-/// <summary>
-/// The devices' calls into the equipment port (gadget lookup and refills), the HUD (markers, map hints) and the game
-/// rules (team messages); each is then passed on.
-/// </summary>
+/// <summary>The devices' calls into the gadgets, the HUD and the game rules. Each call is then passed on.</summary>
 public sealed class EquipmentDeviceHooks : IDeviceHooks
 {
     private readonly Level? _level;
@@ -139,7 +133,6 @@ public sealed class EquipmentDeviceHooks : IDeviceHooks
         Inner?.AddGPOOnHud(Controller, Location);
     }
 
-    /// <summary>SPlayerController.RemoveGPOFromHud.</summary>
     public void RemoveGPOFromHud(SPlayerController Controller, FVector Location)
     {
         Controller.RemoveGPOFromHud(Location);
@@ -153,10 +146,7 @@ public sealed class EquipmentDeviceHooks : IDeviceHooks
         Inner?.AddTutoMapMessage(Controller, Message);
     }
 
-    /// <summary>
-    /// SGameInfo(Level.Game).BroadcastTeamLocalizedMessage(Team, MessageClass, Switch, None, None, OptionalObject):
-    /// on the server only (a client has no game info), each player of the side gets it as ReceiveLocalizedMessage.
-    /// </summary>
+    /// <summary>SGameInfo.BroadcastTeamLocalizedMessage. Does nothing on a client, which has no game info.</summary>
     public void BroadcastTeamLocalizedMessage(int Team, ClassRef MessageClass, int Switch, Actor? OptionalObject)
     {
         (_level?.Info.Game as SGameInfo)?.BroadcastTeamLocalizedMessage((byte)Team, MessageClass, Switch, null, null, OptionalObject);
@@ -166,7 +156,7 @@ public sealed class EquipmentDeviceHooks : IDeviceHooks
     public USPlayerProfile? GetPlayerProfile() => Inner?.GetPlayerProfile();
 }
 
-/// <summary>The movement port's calls into the weapons, gadgets and melee; the camera and footprints are passed on.</summary>
+/// <summary>The movement port's calls into weapons, gadgets and melee. Passes the others on.</summary>
 public sealed class EquipmentMovementHooks : IMovementHooks
 {
     public EquipmentMovementHooks(IMovementHooks? inner = null)
@@ -238,10 +228,8 @@ public sealed class EquipmentMovementHooks : IMovementHooks
     public void FootPrint(SBasePawn Pawn, bool bTrueIfLeftFoot) => Inner.FootPrint(Pawn, bTrueIfLeftFoot);
 
     /// <summary>
-    /// The holstered end of the quick launch sequence (grenade-throw.md rule 6): with the query pending it is cleared,
-    /// the launch date taken (the 2 s cooldown starts here) and the quick throw clip played. The clip's script notify
-    /// NotifyQuickLaunch at 0.4 s then throws (SBasePawn.NotifyQuickLaunch, registered with the gadget notifies). An
-    /// animation set without the converted clip (the built-in table) cannot fire it, so the notify runs at once there.
+    /// The holstered end of the quick launch (grenade-throw.md rule 6), where the 2 s cooldown starts. The built-in
+    /// animation table cannot fire NotifyQuickLaunch, so there it runs at once.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/grenade-throw.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.PlayerTick quick launch branch: bQuickGadgetQuery cleared, fDateLaunchedLastQuickGadget = now, ChangeEnumAction(SA_QUICK_THROW); the throw is ThroStAlMix's AnimNotify_Script NotifyQuickLaunch at 0.4 (converted SPerso.PRO)")]

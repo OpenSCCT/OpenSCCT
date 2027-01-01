@@ -4,9 +4,9 @@ using System.Threading;
 namespace OpenScct.Net.Voice;
 
 /// <summary>
-/// Voice between a listen server and a player in the same process (the host's own player, whose game traffic goes over
-/// loopback inside the listen server). Two lock-free single-producer single-consumer queues, so the host thread and the
-/// player's thread never wait for each other; a full queue drops datagrams as a socket would.
+/// Voice between a listen server and the host's own player in the same process. Two lock-free single-producer
+/// single-consumer queues, so the two threads never wait for each other. A full queue drops datagrams as a socket
+/// would.
 /// </summary>
 public sealed class VoiceLocalLink
 {
@@ -17,8 +17,8 @@ public sealed class VoiceLocalLink
     private int _talker;
 
     /// <summary>
-    /// The local player's id (its PlayerReplicationInfo.PlayerID), set by the player's side once its controller
-    /// replicated. The server routes nothing from or to the link while it is 0.
+    /// The local player's id (PlayerReplicationInfo.PlayerID), set by the player's side once its controller replicated.
+    /// The server routes nothing from or to the link while it is 0.
     /// </summary>
     public ushort Talker
     {

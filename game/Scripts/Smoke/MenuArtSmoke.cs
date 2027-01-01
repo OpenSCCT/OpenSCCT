@@ -8,10 +8,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=menu-art</c>: a preview of the menus' look, not a check. Opens the main menu from 800 x 600
-/// through ultrawide and 4K, both offline and with isolated preview data, then changelog/announcement details,
-/// Create Session, Join with IP and every options tab, and saves
-/// each with <c>SVM_PLAY_SHOTS</c> (windowed runs only; start them with --svm-background so the window stays off-screen).
+/// <c>--svm-smoke=menu-art</c>: a preview of the menus' look, not a check. Saves the main menu, changelog, Create
+/// Session, Join with IP and every options tab with <c>SVM_PLAY_SHOTS</c>. Windowed only: use --svm-background to keep
+/// the window off-screen.
 /// </summary>
 public sealed class MenuArtSmoke : SmokeTest
 {

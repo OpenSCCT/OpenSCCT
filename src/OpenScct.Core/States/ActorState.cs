@@ -5,18 +5,15 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Core;
 
 /// <summary>
-/// One UnrealScript state (UE2 UState). Each state is a C# class with a single shared instance; all per-actor data
-/// lives in the actor (fields plus its <see cref="LatentFrame"/>).
-/// <para>The pattern, which a generator can emit mechanically:</para>
+/// One UnrealScript state (UE2 UState), as a class with a single shared instance. All per-actor data lives in the
+/// actor and its <see cref="LatentFrame"/>.
 /// <list type="bullet">
-/// <item><c>state B extends A</c>: class B derives from class A, and passes A's instance as <c>super</c>.</item>
-/// <item>A subclass redefining a parent class's state derives from the parent's state class, with the parent's
-/// instance as <c>super</c> (UnrealScript does the same implicitly).</item>
-/// <item>A state function overriding an Actor event overrides the matching virtual here (<c>self</c> first).
-/// Functions declared by Actor subclasses use a nested interface on the declaring class, see the README.</item>
+/// <item><c>state B extends A</c>: class B derives from class A and passes A's instance as <c>super</c>.</item>
+/// <item>A subclass that redefines its parent class's state does the same with the parent's state.</item>
+/// <item>A function that overrides an Actor event overrides the virtual here. Functions declared by Actor subclasses
+/// use a nested interface on the declaring class, see the README.</item>
 /// <item><c>ignores F</c> is an override of F with an empty body.</item>
-/// <item><c>Global.F()</c> calls the actor's own virtual F (the class-level version).</item>
-/// <item>BeginState and EndState are ordinary overrides.</item>
+/// <item><c>Global.F()</c> calls the actor's own virtual F.</item>
 /// <item>Latent state code is <see cref="Code"/>: a switch on <see cref="LatentFrame.Pc"/>, see the README.</item>
 /// </list>
 /// </summary>
@@ -140,8 +137,7 @@ public abstract class ActorState
         return false;
     }
 
-    // Label ids are resolved by searching up the super chain, so two different label names in one chain must not
-    // share an id.
+    // Label ids are resolved up the super chain, so two label names in one chain must not share an id.
     private void CheckLabelIds()
     {
         var seen = new Dictionary<int, Name>();
@@ -161,9 +157,9 @@ public abstract class ActorState
     }
 
     /// <summary>
-    /// Runs this state's latent code from <paramref name="frame"/>.Pc. Run until a latent call or a jump, then
-    /// return: set Pc to the resume point and call the latent function (Sleep...), or call GotoLabel/GotoState, or
-    /// set Pc to <see cref="LatentFrame.NoCode"/> to stop. The runner calls again while nothing is waiting.
+    /// Runs latent code from <paramref name="frame"/>.Pc until a latent call or a jump, then returns. Before a latent
+    /// call set Pc to the resume point. <see cref="LatentFrame.NoCode"/> stops the code. The runner calls again while
+    /// nothing is waiting.
     /// </summary>
     public virtual void Code(Actor self, ref LatentFrame frame) => frame.Pc = LatentFrame.NoCode;
 

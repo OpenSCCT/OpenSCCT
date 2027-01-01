@@ -513,9 +513,7 @@ public static partial class K
     public const float KickQ = 25f;
 
     /// <summary>
-    /// The sensitivity the scope kick is worked out with (rl:fix.sniper_kick): Reloaded and Enhanced give every player
-    /// the same kick, where the stock kick grew with the mouse sensitivity (up to 10x between the slider's ends). The
-    /// profile's default (MouseSensitivity 40, read as 4) keeps the stock kick of a default player.
+    /// The fixed mouse sensitivity behind the scope kick (rl:fix.sniper_kick), the profile's default.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "rl:fix.sniper_kick: kick no longer tied to sensitivity; the fixed value Reloaded uses is not decoded, the profile default 40 / 10 is used")]
     public const float KickSensitivity = 4f;
@@ -560,8 +558,7 @@ public static partial class K
 public readonly record struct ClipData(int Frames, float Fps)
 {
     /// <summary>
-    /// How long a one-shot plays before its AnimEnd at <paramref name="Rate"/>: the end is at (N - 1) / N of the clip
-    /// (spec/native/anim.md rule 2: a clip ends at AnimLast = 1 - 1 / N, advancing at Rate x Fps / N per second).
+    /// Seconds a one-shot plays before its AnimEnd. A clip ends at 1 - 1 / N (spec/native/anim.md rule 2).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/anim.md rule 2: AnimLast 1 - 1/N, AnimRate Rate x Fps / N")]
     public float Seconds(float Rate) => Frames <= 1 || Rate <= 0f ? 0f : (Frames - 1) / (Fps * Rate);

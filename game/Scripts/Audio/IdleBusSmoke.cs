@@ -7,10 +7,8 @@ using OpenScctGame.Smoke;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// A bus that falls silent and is used again gives only the new sound. Godot does not clear the buffer of an idle bus:
-/// an effect that asks to run on silence is then fed its own output, block after block. The room reverb and the
-/// headphone stage both have more than unit gain round that loop. They grew without limit, unheard, until the next
-/// sound opened the bus and let it all out as a screech.
+/// A bus that falls silent and is used again must give only the new sound. Godot does not clear an idle bus's buffer,
+/// so an effect that runs on silence is fed its own output and grows into a screech.
 /// </summary>
 public sealed class IdleBusSmoke : SmokeTest
 {

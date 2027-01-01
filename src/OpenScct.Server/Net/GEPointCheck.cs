@@ -9,12 +9,10 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The server's check of a traversal point a client proposes (ZipP1, ZipP2, NewZipP1, NewZipP2 of a ledge, pipe,
-/// ladder, fence, hand over hand or zip line). The points travel as vectors and arrive rounded to whole units
-/// (spec/net/model.md rule 11), so the server's copy of the line would sit up to 0.87 uu off the client's and its
-/// pawn drift from the client's along it. A proposed point within rounding of a point of one of the map's GEs is
-/// taken as that exact point. A pair that is no GE of the map is not used at all: the original takes any point, which
-/// lets a client hang in the air or be pulled across the map.
+/// The server's check of a traversal point a client proposes (ZipP1, ZipP2, NewZipP1, NewZipP2). Points arrive rounded
+/// to whole units (spec/net/model.md rule 11), up to 0.87 uu off the client's line, and the server's pawn would drift
+/// from it. A point within rounding of a GE's point is taken as that exact point. A pair that is no GE of the map is
+/// refused: the original takes any point, which lets a client hang in the air or be pulled across the map.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "addition of the rewrite (spec/net/move-protocol.md rule 14): the original applies the rounded points without a check")]
 public static class GEPointCheck
@@ -26,8 +24,8 @@ public static class GEPointCheck
     public const float AxisReach = 0.501f;
 
     /// <summary>
-    /// How far a pawn can be from the GE it takes hold of: honest grabs stay within 160 uu, and a reposition to a pipe's or
-    /// a ladder's top within 110. The rest is room for a fast fall and a late correction.
+    /// How far a pawn can be from the GE it takes hold of. Honest grabs stay within 160 uu, and a reposition to a
+    /// pipe's or a ladder's top within 110. The rest is room for a fast fall and a late correction.
     /// </summary>
     public const float HoldReach = 400f;
 
@@ -35,10 +33,10 @@ public static class GEPointCheck
     public const float MovingReach = 1200f;
 
     /// <summary>
-    /// The two points of a GE a client proposed, or null when they are no GE of this map: the pawn then keeps the points it
-    /// has. A GE attached to a mover arrives as the client's copy of the mover had it, some ticks of travel from this
-    /// machine's: it becomes that GE's points on the server's copy (<see cref="PhysicsDriver.ClientGEPoints"/>). Any other
-    /// pair is checked point by point (<see cref="Exact"/>). A map without GEs has nothing to check against.
+    /// The two points of a GE a client proposed, or null when they are no GE of this map: the pawn then keeps its
+    /// points. A GE on a mover arrives as the client's copy of the mover had it and becomes that GE on the server's
+    /// copy (<see cref="PhysicsDriver.ClientGEPoints"/>). Any other pair is checked point by point
+    /// (<see cref="Exact"/>). A map without GEs has nothing to check against.
     /// </summary>
     public static (FVector P1, FVector P2)? TryPair(Pawn pawn, FVector p1, FVector p2, NetGuardStats? guards = null)
     {
@@ -50,7 +48,7 @@ public static class GEPointCheck
             if (Holds(ges[i], p1) && Holds(ges[i], p2)) return (Exact(pawn, p1), Exact(pawn, p2));
         }
 
-        // A mover that is far ahead of the client's copy (a fast one, or a client behind a stall) still carries the same line.
+        // A mover far ahead of the client's copy (a fast one, or a client behind a stall) still carries the same line.
         // The hold itself is checked against the pawn's distance.
         if (ges.HasMoving && ges.MovingMatch(p1, p2, null, pawn.Location, MovingReach) is { } moved)
             return ((p2 - p1) | (moved.P1 - moved.P0)) < 0f ? (moved.P1, moved.P0) : (moved.P0, moved.P1);

@@ -8,40 +8,40 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>The merc bots' use of thin cover (play choices unless said otherwise).</summary>
+/// <summary>Firing and looking through thin cover. These are bot choices unless a value says otherwise.</summary>
 public static class ThroughK
 {
-    /// <summary>Seconds after a spy was last in sight, or last heard or called out, in which a burst through his cover is worth it.</summary>
+    /// <summary>How long after the last sign a burst through cover is worthwhile (s), seen and heard.</summary>
     public const float SeenSeconds = 2.5f, HeardSeconds = 1.5f;
 
-    /// <summary>A heard or told place has to be this sure.</summary>
+    /// <summary>Lowest confidence of a heard or reported place.</summary>
     public const float HeardConfidence = 0.5f;
 
-    /// <summary>No blind bursts further than this (uu): the falloff and the aim error leave little of them.</summary>
+    /// <summary>Farthest blind burst (uu). Falloff and aim error leave little beyond it.</summary>
     public const float Range = 1800f;
 
-    /// <summary>A bullet flies on behind the spy: what stands within this (uu) of him counts too.</summary>
+    /// <summary>Bullets fly on, so what stands within this distance behind the spy counts too (uu).</summary>
     public const float BeyondRange = 700f;
 
-    /// <summary>An object with no more hit points than this breaks in a burst; the merc shoots on through it.</summary>
+    /// <summary>An object with at most this many hit points breaks in a burst, so the merc shoots through it.</summary>
     public const int BreakableHitPoints = 60;
 
-    /// <summary>Seconds one decision to shoot at a contact through cover, or not to, holds.</summary>
+    /// <summary>How long a decision to shoot through cover, or not to, holds (s).</summary>
     public const float RollSeconds = 4f;
 
-    /// <summary>Seconds between looks at whether EMF would show what the normal view does not.</summary>
+    /// <summary>Seconds between checks whether EMF would show more than the normal view.</summary>
     public const float EmfLookSeconds = 0.25f;
 
-    /// <summary>A contact older than this (s) is no reason for a look through its cover.</summary>
+    /// <summary>A contact older than this is no reason to look through cover (s).</summary>
     public const float EmfContactSeconds = 8f;
 
-    /// <summary>A spy heard this lately (s) in a place in plain view, and not to be seen there, may be in his suit.</summary>
+    /// <summary>A spy heard this recently in plain view, but not visible, may be cloaked (s).</summary>
     public const float HeardNearSeconds = 2f;
 
-    /// <summary>The light a place needs before nobody in it is strange.</summary>
+    /// <summary>Light at which an empty place where somebody was heard is suspicious.</summary>
     public const float LitPlace = 0.4f;
 
-    /// <summary>How often a merc who could shoot through cover does.</summary>
+    /// <summary>Chance that a merc shoots through cover when possible.</summary>
     public static float Willingness(AiSkill skill) => skill switch
     {
         AiSkill.Easy => 0.1f,
@@ -50,22 +50,14 @@ public static class ThroughK
         _ => 0.95f,
     };
 
-    /// <summary>The bursts he spends on it.</summary>
+    /// <summary>Bursts spent on it.</summary>
     public static int Bursts(AiSkill skill) => 1 + (int)skill;
 }
 
-/// <summary>
-/// What a bullet of the mercs meets on its way to a place out of sight, by the shot's own trace (docs/AI.md, "Seeing
-/// and shooting through cover").
-/// </summary>
+/// <summary>What a bullet meets on its way (docs/AI.md, "Seeing and shooting through cover").</summary>
 public static class ThroughShot
 {
-    /// <summary>
-    /// True when a burst from <paramref name="from"/> reaches <paramref name="target"/>: along the way only what the
-    /// shot passes (the trace leaves out bBulletGoTru actors; one fake ceiling) or breaks in a burst. Never where it
-    /// would hit something that blows up or an objective's device, up to <see cref="ThroughK.BeyondRange"/> behind the
-    /// target.
-    /// </summary>
+    /// <summary>True when a burst reaches the target through thin cover without hitting a device.</summary>
     public static bool Reaches(AiWorld world, Actor shooter, FVector from, FVector target, List<FCheckResult> hits)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -87,7 +79,7 @@ public static class ThroughShot
                 if (Forbidden(hit.Actor)) return false;
                 bool before = ((hit.Location - from) | dir) < distance - AiK.PawnRadius;
                 if (hit.Actor is SGamePlayObject o && Breaks(o)) continue;
-                // Whatever else stops it: a wall behind him is where the bullets should end.
+                // Anything behind the target should stop the bullets.
                 if (!before) return true;
                 if (ceilingPassed || hit.bFakeBackdrop || (ESurfaceType)hit.SurfaceType != ESurfaceType.SURFACE_FakeCeiling) return false;
                 ceilingPassed = true;
@@ -100,14 +92,14 @@ public static class ThroughShot
         }
     }
 
-    /// <summary>A mercs' burst clears <paramref name="o"/> out of the way, and it does no harm going.</summary>
+    /// <summary>True when a burst breaks <paramref name="o"/> without doing harm.</summary>
     public static bool Breaks(SGamePlayObject o)
     {
         ArgumentNullException.ThrowIfNull(o);
         return o.HitPoints <= ThroughK.BreakableHitPoints && !Blows(o) && NavOpenings.Opens(o) && NavOpenings.BrokenBy(o, spy: false);
     }
 
-    /// <summary>A shot from <paramref name="from"/> towards <paramref name="target"/> would hit something that is never shot at on a guess.</summary>
+    /// <summary>True when a shot would hit something in <see cref="Forbidden"/>.</summary>
     public static bool Harms(AiWorld world, Actor shooter, FVector from, FVector target, List<FCheckResult> hits)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -122,7 +114,7 @@ public static class ThroughShot
         return false;
     }
 
-    /// <summary>Never shot at on a guess: what blows up, and the objectives' own devices.</summary>
+    /// <summary>Never shot at on a guess: explosives and the objectives' own devices.</summary>
     public static bool Forbidden(Actor? actor) => actor is SObjectiveTrigger || actor is SGamePlayObject o && Blows(o);
 
     private static bool Blows(SGamePlayObject o)
@@ -148,23 +140,20 @@ public sealed partial class MercAi
     private FVector _emfSpot;
     private bool _emfAtSpot;
 
-    /// <summary>Bursts fired through cover at a spy out of sight (diagnostics).</summary>
+    /// <summary>Bursts fired through cover at a hidden spy (diagnostics).</summary>
     public int ThroughBursts { get; private set; }
 
-    /// <summary>EMF looks begun at a place behind something see-through (diagnostics).</summary>
+    /// <summary>EMF looks started at a place behind something see-through (diagnostics).</summary>
     public int ThroughSweeps { get; private set; }
 
-    /// <summary>
-    /// Thin cover between him and a spy: burst through it at a spy who was there a moment ago, or stand and look through it
-    /// in EMF. True while it has the merc.
-    /// </summary>
+    /// <summary>Thin cover between the merc and a spy: fires through it, or looks through it in EMF.</summary>
     private bool ThroughCover(float now, ref AiPlan plan)
     {
         if (Goal is not (GInvestigate or GRespond or GGuard or GAlarm) || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking) return false;
         if (_investigating is { Visible: false } c && ShootThrough(c, now, ref plan)) return true;
         if (_emfAtSpot && now < _emfUntil && Goal == GInvestigate && _investigating is { Visible: false })
         {
-            // The short look through the cover: he stands and keeps it in view.
+            // A short look through the cover: stand still and watch it.
             LookAt(_emfSpot, ref plan);
             return true;
         }
@@ -194,12 +183,12 @@ public sealed partial class MercAi
             _throughAt = now;
             FVector eye = AiSight.Eye(Pawn);
             FVector beyond = target + (target - eye).SafeNormal() * ThroughK.BeyondRange;
-            // In the open he can see the place, and nobody is there.
+            // On an open line the merc can see that nobody is there.
             bool worth = !World.LineOpen(eye, target) && !World.SmokeBetween(eye, target) && !TeammateInTheWay(beyond) &&
                 ThroughShot.Reaches(World, Pawn, gun.GetFireStart(), target, _throughHits);
             if (worth && !rolled)
             {
-                // Only a real chance is rolled for.
+                // Only roll when there is a real chance.
                 _throughRollUntil = now + ThroughK.RollSeconds;
                 _throughLeft = Bot.Random.FRand() < BlindWill ? ThroughK.Bursts(Difficulty.Skill) : 0;
                 if (_throughLeft == 0) return false;
@@ -224,10 +213,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>
-    /// Where <paramref name="c"/> was a moment ago, as the merc knows it: the body he last saw, or a place he heard or
-    /// was told (not while he sets up his mines, which noises do not draw him off). Never where the spy is now.
-    /// </summary>
+    /// <summary>Where <paramref name="c"/> was a moment ago, as the merc knows it. Never the real position.</summary>
     private bool RememberedPlace(AiContact c, float now, out FVector place)
     {
         place = default;
@@ -238,11 +224,7 @@ public sealed partial class MercAi
         return (place - Pawn.Location).SizeSquared() < ThroughK.Range * ThroughK.Range;
     }
 
-    /// <summary>
-    /// A reason to look through EMF on the way: the place the spy was at, or the one the search is at, is
-    /// behind something EMF sees through; or he was heard a moment ago in a lit place in plain view with nobody to be
-    /// seen in it.
-    /// </summary>
+    /// <summary>True when EMF is worth a look: behind see-through cover, or a noise with nobody in view.</summary>
     private bool EmfWouldShow(AiContact c, float now)
     {
         if (now - _emfLookAt < ThroughK.EmfLookSeconds) return false;
@@ -258,7 +240,7 @@ public sealed partial class MercAi
 
     private bool BehindSeeThrough(FVector eye, FVector place)
     {
-        // In view or not: he knows the place, and turns to it for the look.
+        // The merc turns to a known place for the look, in view or not.
         if ((place - eye).Size() > AiEmfView.FogStart || World.LineOpen(eye, place) || World.SmokeBetween(eye, place) ||
             World.EmfThrough(eye, place) <= 0f) return false;
         _emfSpot = place;

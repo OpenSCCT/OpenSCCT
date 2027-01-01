@@ -6,18 +6,11 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// The control variables SPlayerController.NativeComputeControlVariables writes each frame, from the input bytes
-/// and axes the input layer stored on the controller (spec/native/input.md rules 1 to 3).
+/// SPlayerController.NativeComputeControlVariables: turns the stored input bytes and axes into the controller's control
+/// variables each frame (spec/native/input.md rules 1 to 3).
 /// <para>
-/// A held direction key gives a stick value of 6000 times the speed mode (GetSpeedMode: 1.0 fast or merc, 0.4 slow
-/// spy), opposite keys cancel, and fNormePadMove is the sum of the two key axes times the speed mode, capped at 1.
-/// iMove: on a ledge or a fence the raw stick against 2100 gives left, right, forward and back; otherwise the stick
-/// up and down bits (16, 32) come from aForward against 3000 (walking, falling or the merc) or, for a spy climbing,
-/// from the normalised stick's direction on the screen (any speed mode), and left, right,
-/// forward and back from the move in the camera's flattened axes measured along the pawn's own axes, so the keys
-/// are camera relative: with the pawn facing the camera, the left key moves it to its right. The mouse axes go to
-/// fTurnValue and fLookUpValue times 0.75, with no clamp (<see cref="MovementK.LookScale"/>); fNormePadCam is the
-/// length of (aTurn, aLookUp) over 6000.
+/// The iMove direction bits are relative to the camera but measured along the pawn's axes. With the pawn facing the
+/// camera, the left key moves it to its right.
 /// </para>
 /// </summary>
 public static class ControlInput
@@ -39,12 +32,11 @@ public static class ControlInput
         float norm;
         if (pc.bPadStickMove)
         {
-            // The analog stick (rl:input.pad), as the console pad path feeds the same native: any direction, and a
-            // part push walks slower. Reloaded's diagonal fix does not apply (it is for keys only), and the move norm
-            // is the stick's own length.
+            // The analog stick (rl:input.pad), as the console pad path feeds the same native: any direction, and a part
+            // push walks slower. Reloaded's diagonal fix is for keys only.
             forward = Clamp1(pc.PadStickForward);
             strafe = Clamp1(pc.PadStickStrafe);
-            // Clamp merc stick magnitude before applying walk speed, so diagonals cannot exceed it.
+            // Clamp the merc's stick length before the walk speed applies, so diagonals cannot exceed it.
             float length = SvmMath.Sqrt(forward * forward + strafe * strafe);
             if (pc.Pawn is SPAWNDEFENSE && length > 1f)
             {
@@ -68,8 +60,8 @@ public static class ControlInput
         pc.fNormePadMove = norm > 1f ? 1f : norm;
         if (pc.bUsing != 0 && pc.fNormePadMove > MovementK.LedgeAssistNorm && !pc.bFastSpeed)
         {
-            // Reloaded's ledge assist: Use held in slow mode keeps the move "slow", so walking off an edge still
-            // grabs it when the stick is diagonal (MyFalling's fNormePadMove < 0.7 test).
+            // Reloaded's ledge assist: Use held in slow mode keeps the move slow enough for MyFalling's fNormePadMove <
+            // 0.7 test. Walking off an edge then grabs it even with a diagonal stick.
             pc.fNormePadMove = MovementK.LedgeAssistNorm;
         }
 
@@ -92,9 +84,7 @@ public static class ControlInput
     }
 
     /// <summary>
-    /// The input freeze (a sticky shock): with iDontUpdatePadInput set the stick, the mouse and the action bytes
-    /// read as zero, so the pawn neither walks nor turns (spec/native/input.md rule 2.2). fNormePadMove keeps its
-    /// value, as in the native.
+    /// The input freeze of a sticky shock (spec/native/input.md rule 2.2). fNormePadMove keeps its value.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: iDontUpdatePadInput zeroes aForward, aStrafe, aLookUp, aTurn, fLookUpValue, fTurnValue, fNormePadCam, fNormePadCamSmoothee, bPressedJump, bHoldBreath, bFireMode, bUsing, bUseGadget, bUnCrouchAndUnDraw, bUseBackToWall")]
     private static void Freeze(SPlayerController pc)
@@ -163,8 +153,8 @@ public static class ControlInput
         else
         {
             Camera.PlayerCalcView.UpdateStickyCamForInputProjection(pc);
-            // A spy climbing (ladder, pipe, zip line...): the stick (aStrafe, -aForward, 0.01) normalised, against the
-            // screen direction of the climb, so the speed mode does not matter.
+            // A climbing spy: the stick is normalised against the screen direction of the climb, so the speed mode does
+            // not matter.
             float up = ClimbStickUp(pc);
             if (up > MovementK.ClimbStickCos)
             {
@@ -210,10 +200,8 @@ public static class ControlInput
     }
 
     /// <summary>
-    /// The climbing modes' up test: the stick on the screen (aStrafe right, -aForward down, 0.01 out of the screen),
-    /// normalised, dotted with the screen direction of the climb. That direction is the projection of the pawn's
-    /// forward axis. Native integer truncation makes its projection weight zero except at an exactly vertical
-    /// camera; ordinary climbing therefore uses screen-up, including steep but nonvertical views.
+    /// How far the stick points up the climb on screen, -1 to 1. The native truncates its projection weight, so the
+    /// pawn's facing only counts with an exactly vertical camera.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: stick (aStrafe, -aForward, 0.01) normalised, dot with a normalised screen direction, +-0.45")]
     [Provenance(ProvenanceKind.Decoded, "editor 0x111f3967/0x111f3a99 call CRT truncation at 0x1123fb80; direction = -projectedPawnForward * weight + screenUp * (1 - abs(trunc(weight)))")]
@@ -224,9 +212,8 @@ public static class ControlInput
         FVector direction = new(0f, -1f, 0f);
         if (weight != 0f && pc.Pawn is { } pawn)
         {
-            // The native projects controllerLocation + cameraForward + pawnForward relative to the view centre.
-            // At vertical pitch the camera-forward term has no screen displacement; the common perspective
-            // factor cancels when this screen direction is normalized.
+            // The native projects controllerLocation + cameraForward + pawnForward. At vertical pitch the
+            // camera-forward term does not move on screen, and normalizing cancels the perspective factor.
             FVector facing = pawn.Rotation.Vector();
             FVector projected = new FVector(facing | right, -(facing | up), 0f).SafeNormal();
             direction = (-projected * weight + direction * (1f - SvmMath.Abs(SvmMath.Trunc(weight)))).SafeNormal();
@@ -240,11 +227,7 @@ public static class ControlInput
         return new FVector(v.X, v.Y, 0f).SafeNormal();
     }
 
-    /// <summary>
-    /// Reloaded's per-axis scale of a key diagonal: 1/sqrt(2) when a standing (not crouched) spy holds a forward or
-    /// back key and a side key, else 1. The original applies it only when its pad code gave no analog scale this
-    /// frame. Mercs also normalize diagonals so the walk-mode scale remains a speed limit.
-    /// </summary>
+    /// <summary>Reloaded's scale of a key diagonal: 1/sqrt(2) for a standing spy. OpenSCCT scales mercs too.</summary>
     private static float DiagonalScale(SPlayerController pc, float forward, float strafe) =>
         forward != 0f && strafe != 0f && pc.Pawn is (SPAWNDEFENSE or SPawnAttaque { bIsCrouched: false }) ? MovementK.DiagonalAxisScale : 1f;
 

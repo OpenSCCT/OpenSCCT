@@ -6,13 +6,11 @@ namespace OpenScct.Net.Voice.Dsp;
 /// <summary>
 /// The microphone clean-up before the transmit gate (docs/VOICE.md "Microphone clean-up"): echo cancellation
 /// (<see cref="VoiceEchoCanceller"/>), noise suppression (<see cref="VoiceNoiseSuppressor"/>), then automatic gain
-/// (<see cref="VoiceAutoGain"/>), each switched by its <see cref="VoiceSettings"/> key. All managed code, at 48 kHz on
-/// 20 ms frames.
-/// <para>The echo and noise stages work on <see cref="Block"/> sample blocks; with either on, a frame comes out
-/// <see cref="Block"/> to <see cref="Block"/> x 2 samples late (5 to 11 ms). Turning a stage on or off starts the
-/// stages afresh. The far end (<see cref="SubmitFarEnd"/>) is the voice mix as it is handed to the audio output; a
-/// backlog of more than 100 ms is trimmed so the echo stays inside the filter's reach.</para>
-/// <para>Single-threaded: one thread at a time (the voice thread, <see cref="VoiceDspThread"/>, or the caller's).</para>
+/// (<see cref="VoiceAutoGain"/>), each with its <see cref="VoiceSettings"/> key. 48 kHz, 20 ms frames.
+/// <para>With echo or noise on, a frame comes out <see cref="Block"/> to <see cref="Block"/> x 2 samples late (5 to 11
+/// ms). Turning a stage on or off restarts the stages. The far end (<see cref="SubmitFarEnd"/>) is the voice mix handed
+/// to the audio output. Its backlog is trimmed to 100 ms so the echo stays inside the filter's reach.</para>
+/// <para>Used by one thread at a time.</para>
 /// </summary>
 [PortOf("rl:voice.noise", Spec = "spec/reloaded/FEATURES.md#rlvoicenoise---noise-suppression")]
 [PortOf("rl:voice.gain", Spec = "spec/reloaded/FEATURES.md#rlvoicegain---gain-and-automatic-gain")]

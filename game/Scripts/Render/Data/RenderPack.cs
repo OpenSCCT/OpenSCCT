@@ -8,17 +8,15 @@ using OpenScctGame.Render.Materials;
 
 namespace OpenScctGame.Render.Data;
 
-/// <summary>The heat and EMF textures of a material (a HeatTextureModifier, SpecialVisionTextureModifier or EMFTextureModifier chain).</summary>
-/// <param name="HeatTexture">PNG URI in the pack, or null when the modifier names no plain texture (the game then draws the flat HeatIntensity).</param>
+/// <summary>The heat and EMF textures of a material's vision modifiers.</summary>
+/// <param name="HeatTexture">PNG URI in the pack, or null: the game then draws the flat HeatIntensity.</param>
 /// <param name="HeatType">0 HEATTEX_Cool (4 x lum x HeatIntensity), 1 HEATTEX_Heat (lum + HeatIntensity).</param>
 /// <param name="EmfTexture">PNG URI in the pack, or null.</param>
-/// <param name="EmfInvert">bInvertEMFTexture.</param>
 public sealed record VisionTextures(string? HeatTexture, int HeatType, string? EmfTexture, bool EmfInvert);
 
 /// <summary>
-/// The shared render pack (.content/shared/render, built by the content pipeline's renderpack step): the engine
-/// textures of the vision passes and lights, the vision modifiers of every texture package, and the class-default meshes
-/// of gameplay actors. Loaded once per folder and shared by every map. docs/RENDERING.md#render-pack.
+/// The shared render pack (.content/shared/render): vision and light textures, vision modifiers and the class-default
+/// meshes of gameplay actors. Loaded once per folder. docs/RENDERING.md#render-pack.
 /// </summary>
 public sealed class RenderPack
 {
@@ -64,7 +62,7 @@ public sealed class RenderPack
 
     public int GameplayMeshCount => _gameplayMeshes.Count;
 
-    /// <summary>The pack under a shared folder (.content/shared), loaded once; null when it was not built.</summary>
+    /// <summary>The pack under a shared folder, loaded once. Null when it was not built.</summary>
     public static RenderPack? Load(string sharedRoot)
     {
         ArgumentException.ThrowIfNullOrEmpty(sharedRoot);
@@ -180,10 +178,7 @@ public sealed class RenderPack
         return new VisionTextures(heat, heatType, emf, invert);
     }
 
-    /// <summary>
-    /// The vision textures of a map material: only when its source is a vision modifier itself (a mesh drawn with the
-    /// plain texture under a modifier does not get the modifier's heat).
-    /// </summary>
+    /// <summary>A map material's vision textures. Null unless its source is itself a vision modifier.</summary>
     public VisionTextures? VisionOf(string? materialPath) =>
         !string.IsNullOrEmpty(materialPath) && _modifiers.TryGetValue(materialPath, out VisionTextures? v) ? v : null;
 
@@ -191,10 +186,7 @@ public sealed class RenderPack
     public VisionTextures? VisionOfModifierName(string? name) =>
         !string.IsNullOrEmpty(name) && (_modifiers.TryGetValue(name, out VisionTextures? v) || _modifiersShort.TryGetValue(name, out v)) ? v : null;
 
-    /// <summary>
-    /// The vision textures of a character skin, whose converted material names the base material under its modifiers
-    /// (Package.Name or Package.Group.Name): the skin's heat and EMF modifiers.
-    /// </summary>
+    /// <summary>A character skin's vision textures, by the base material under its modifiers.</summary>
     public VisionTextures? VisionOfSkin(string? materialPath)
     {
         if (string.IsNullOrEmpty(materialPath))
@@ -209,8 +201,7 @@ public sealed class RenderPack
     }
 
     /// <summary>
-    /// The mip levels the game stores for a texture (Package.Group.Name or Package.Name), or null when the pack does not
-    /// know it. A texture of one level is drawn without mipmaps, as the original does.
+    /// The mip levels the game stores for a texture, or null. The original draws one level without mipmaps.
     /// </summary>
     public int? MipLevels(string? texturePath) =>
         texturePath is not null && (_mips.TryGetValue(texturePath, out int n) || _mips.TryGetValue(ShortPath(texturePath), out n)) ? n : null;
@@ -222,11 +213,11 @@ public sealed class RenderPack
     /// <summary>The PNG URI of a named texture (render.json), or null.</summary>
     public string? TextureUri(string objectPath) => _textures.GetValueOrDefault(objectPath);
 
-    /// <summary>A named texture as a Godot texture (raw values, with or without mips), or null.</summary>
+    /// <summary>A named texture with its raw values, or null.</summary>
     public Texture2D? Texture(string objectPath, bool mipmaps = false) =>
         TextureUri(objectPath) is { } uri ? Textures.Get(uri, mipmaps) : null;
 
-    /// <summary>A named texture's image (RGBA8, raw values) for the render thread, or null.</summary>
+    /// <summary>A named texture's RGBA8 image with its raw values, for the render thread, or null.</summary>
     public Image? Image(string objectPath)
     {
         lock (_images)

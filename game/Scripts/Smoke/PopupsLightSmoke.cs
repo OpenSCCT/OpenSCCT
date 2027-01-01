@@ -15,10 +15,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" windows over Create a session, the Lobby Room and the main menu, and the offline lobby, from 800×600
-/// to 5120×1440: the random map, the alternate rules, Customize bots and Bot profiles with their choices, questions and
-/// empty states. Then the keys and the mouse: what each window does, that the page behind takes nothing, and that the focus
-/// comes back.
+/// The light popups (random map, alternate rules, Customize bots, Bot profiles) and the offline lobby, from 800×600 to
+/// 5120×1440. Checks their keys and mouse, that the page behind takes no input, and that the focus comes back.
 /// </summary>
 public sealed partial class PopupsLightSmoke : SmokeTest
 {

@@ -8,9 +8,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// Two traps mercs set together or alone. With one on a fleeing spy's heels the other goes to the way out the spy is
-/// likely to take and waits there. After a search that found nothing a merc sometimes walks off for all to hear, then
-/// comes back quietly to where he sees the places he did not get to look at. Both go by what he saw, heard or was told.
+/// Two traps for spies: waiting at the way out while another merc chases, and leaving a search only to return quietly.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -41,20 +39,17 @@ public sealed partial class MercAi
     private readonly List<FVector> _unsearched = new();
     private readonly Dictionary<int, int> _exitCount = new();
 
-    /// <summary>Ways out he went to stand at, and feints begun (diagnostics).</summary>
+    /// <summary>Ways out the merc went to guard, and feints started (diagnostics).</summary>
     public int CutOffs { get; private set; }
 
     public int Feints { get; private set; }
 
-    /// <summary>Where he waits for the spy (tests).</summary>
+    /// <summary>Where the merc waits for the spy (tests).</summary>
     internal FVector ExitPost => _exitPost;
 
     // ---- cutting off -----------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The spy a mate is after and this merc can head off, or null. The plan holds until its time is over, the spy turns
-    /// up elsewhere, or the mate is gone.
-    /// </summary>
+    /// <summary>A spy a teammate is chasing that this merc can cut off, or null.</summary>
     private AiContact? CutOff(float now)
     {
         if (Goal == GCutOff && _runner is { Visible: false } held && now < _cutUntil && (held.Position - _runnerWas).Size() < ExitNear) return held;
@@ -85,7 +80,7 @@ public sealed partial class MercAi
         return null;
     }
 
-    /// <summary>A mate is nearer to the spy by a good stretch, and on him: a bot in a fight or a search, or a player close to the place.</summary>
+    /// <summary>True when a teammate is clearly closer and chasing.</summary>
     private bool MateChases(AiContact c, float mine)
     {
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
@@ -105,10 +100,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>
-    /// The way out of the area round <paramref name="c"/> most floors beyond lie behind, that he was heading for and the
-    /// mate is not standing in, and a floor beyond it that this merc reaches first.
-    /// </summary>
+    /// <summary>Finds the likely way out of the area, and a floor beyond it that this merc reaches first.</summary>
     private bool FindExit(AiContact c, float[] costs, float now)
     {
         NavGraph graph = Follower.Graph;
@@ -128,7 +120,7 @@ public sealed partial class MercAi
             expanded++;
             if (at.Cost > ExitNear)
             {
-                // The floor the way here left the area by.
+                // The floor where this path left the area.
                 int door = node;
                 while (_nearFrom.TryGetValue(door, out int before) && _nearCost[before] > ExitNear) door = before;
                 _exitCount[door] = _exitCount.GetValueOrDefault(door) + 1;
@@ -159,7 +151,7 @@ public sealed partial class MercAi
             FVector to = graph.Node(door).Floor - c.Position;
             to = new FVector(to.X, to.Y, 0f).SafeNormal();
             float score = ((float)count / beyond) + (0.5f * (to | heading)) - (0.6f * (to | chase)) - (0.08f * mine);
-            // The order of a dictionary is no order: the node number settles a tie.
+            // Dictionary order is not stable, so the node number breaks ties.
             if (score < bestScore || score == bestScore && door > best) continue;
             bestScore = score;
             best = door;
@@ -174,7 +166,7 @@ public sealed partial class MercAi
         foreach (int node in NodesAround(_exit, 550f))
         {
             FVector floor = graph.Node(node).Floor;
-            // Beyond the way out, off it, with the eyes on it.
+            // Beyond the way out and not in it, with a view of it.
             if (!_nearCost.TryGetValue(node, out float from) || from < ExitNear + 100f || (floor - _exit).Size() < 220f || !graph.Node(node).Standing ||
                 costs[node] >= nearest || ++tested > 60 || !World.LineOpen(floor + eye, _exit + new FVector(0f, 0f, 60f))) continue;
             nearest = costs[node];
@@ -220,10 +212,7 @@ public sealed partial class MercAi
 
     // ---- the feint -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// A search just ended with nobody found and places left that he could not see into: now and then, more often with
-    /// skill, he makes as if he gave up. True while the feint is on.
-    /// </summary>
+    /// <summary>True during a feint, in which the merc pretends to give up the search.</summary>
     private bool Feinting(float now)
     {
         if (_feintPhase > 0 && now - _feintAt < 14f) return true;
@@ -250,7 +239,7 @@ public sealed partial class MercAi
         switch (_feintPhase)
         {
             case 1:
-                // Off at a run, for all to hear.
+                // Leave at a run, to be heard.
                 if ((Feet - _feintSpot).Size() > 70f && MoveTo(_feintSpot, now, ref plan, sneak: false)) return;
                 Next(2);
                 _lookAt = now + 0.8f + (1.4f * Bot.Random.FRand());
@@ -267,7 +256,7 @@ public sealed partial class MercAi
                 Next(3);
                 return;
             case 3:
-                // Back again crouched, which makes no sound, once he is near enough to be heard.
+                // Return crouched, which is silent, once close enough to be heard.
                 if ((Feet - _feintSpot).Size() > 60f && MoveTo(_feintSpot, now, ref plan, sneak: false))
                 {
                     plan.Crouched = (Feet - _feintOrigin).Size() < 800f;
@@ -303,7 +292,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>A floor near the place that sees at least one of the spots he did not get to look at, the more the better.</summary>
+    /// <summary>A nearby floor with a view of the unchecked spots. The more it sees the better.</summary>
     private FVector? WatchOver()
     {
         int tested = 0;

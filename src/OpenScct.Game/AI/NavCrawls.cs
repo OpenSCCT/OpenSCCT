@@ -9,29 +9,29 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A way through one or more joined crawlspaces, from the floor before one mouth to the floor before another.</summary>
+/// <summary>A way through joined crawlspaces, from floor outside one opening to floor outside another.</summary>
 /// <param name="Link">The crawl's index in the graph's links.</param>
-/// <param name="Points">Floor points along the centre lines. The first and the last lie outside.</param>
+/// <param name="Points">Floor points along the centre lines. The first and last are outside.</param>
 public sealed record NavCrawlWay(int Link, FVector[] Points);
 
 /// <summary>
-/// Adds the ways through a level's crawlspaces (<see cref="CrawlSpace"/>) to the spies' graph in memory. The stored
-/// graphs know nothing of them: their floors are sampled with the crouched body, which does not fit in there.
+/// Adds the ways through crawlspaces to the spies' graph in memory. Stored graphs lack them, because a crouched body
+/// does not fit there.
 /// </summary>
 public static class NavCrawls
 {
-    /// <summary>How far outside a mouth the crawl starts or ends (uu), the first that has room for the crouched body.</summary>
+    /// <summary>Distances outside an opening at which a crawl may start or end (uu), tried in order.</summary>
     private static readonly float[] Outside = [40f, 56f, 72f];
 
-    /// <summary>Joined spaces may miss each other by this much (uu).</summary>
+    /// <summary>Largest gap between joined spaces (uu).</summary>
     private const float JoinSlack = 8f;
 
-    /// <summary>What getting down and up again costs a planner on top of the way (s).</summary>
+    /// <summary>Cost of getting down and up again (s).</summary>
     private const float StanceSeconds = 1.5f;
 
     private static readonly ConditionalWeakTable<NavGraph, NavGraph> Widened = new();
 
-    /// <summary>The side's graph with the crawls, or <paramref name="graph"/> itself without any (and for mercs, who cannot crawl).</summary>
+    /// <summary>The side's graph with the crawls added, or the graph itself when there are none.</summary>
     public static NavGraph Add(NavGraph graph, Level level, ICollisionWorld collision, bool spy, List<NavCrawlWay> ways)
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -81,7 +81,7 @@ public static class NavCrawls
 
     private sealed record Mouth(int Space, FVector Edge, FVector Out, int Node);
 
-    /// <summary>A mouth a crouched spy can stand before, with a node of the graph he can reach that spot from.</summary>
+    /// <summary>An opening with room for a crouched spy outside and a graph node to reach it from, or null.</summary>
     private static Mouth? Find(NavGraph graph, ICollisionWorld collision, CrawlSpace space, int side)
     {
         NavProfile p = graph.Profile;
@@ -99,7 +99,7 @@ public static class NavCrawls
             FVector middle = spot + new FVector(0f, 0f, p.CrouchHeight + p.StepUp * 0.25f + 2f);
             if (collision.PointCheck(out _, NavBuilder.CollisionProbe, middle, body, flags)) continue;
 
-            // The way out must be open: a space can also end at a wall with floor behind it.
+            // The way out must be open. A space can also end at a wall with floor behind it.
             float low = MathF.Max(spot.Z, edge.Z) + 4f, high = edge.Z + 2f * Crawling.HalfHeight - 2f;
             var slot = new FVector(p.Radius, p.Radius, (high - low) * 0.5f);
             if (collision.LineCheck(out _, NavBuilder.CollisionProbe, new FVector(spot.X, spot.Y, (low + high) * 0.5f),
@@ -126,7 +126,7 @@ public static class NavCrawls
         return null;
     }
 
-    /// <summary>The points of the shortest chain of joined spaces from one mouth to another, or null when none joins them.</summary>
+    /// <summary>Points of the shortest chain of joined spaces between two openings, or null.</summary>
     private static FVector[]? Between(IReadOnlyList<CrawlSpace> spaces, Mouth a, Mouth b)
     {
         if (a.Space == b.Space) return [a.Out, a.Edge, b.Edge, b.Out];
@@ -160,7 +160,7 @@ public static class NavCrawls
         return [.. points];
     }
 
-    /// <summary>Where the centre lines of two spaces meet or pass over into each other: a point on each. False when the spaces do not touch.</summary>
+    /// <summary>Finds where the centre lines of two spaces meet. False when they do not touch.</summary>
     private static bool Joint(CrawlSpace s, CrawlSpace t, out FVector onS, out FVector onT)
     {
         float hs = s.Length * 0.5f, ht = t.Length * 0.5f;

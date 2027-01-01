@@ -13,9 +13,8 @@ public partial class MusicTrigger
     protected internal override void PreBeginPlay() => SetDrawType(EDrawType.DT_None);
 
     /// <summary>
-    /// Plays the song when it is not the current music and this is a Trigger; otherwise stops it on an UnTrigger,
-    /// or on a Trigger when toggling. With bInstigatorOnly only the instigator's own machine reacts. Replicated to
-    /// every client from the authority (the "to all clients" function flag); here it runs where it is called.
+    /// Plays the song on a Trigger when it is not the current music. Stops it on an UnTrigger, or on a Trigger when
+    /// toggling. With bInstigatorOnly only the instigator's own machine reacts. The authority sends it to every client.
     /// </summary>
     [Uc("Engine.MusicTrigger.ClientPlayStopMusic", Sha1 = "10ca9275d261fc9d1d18e6308da92c3b5a8c630c")]
     [PortOf("uc:Engine.MusicTrigger:ClientPlayStopMusic", Spec = "spec/devices/sound-music.md#rules")]
@@ -26,8 +25,7 @@ public partial class MusicTrigger
         {
             XLevel.GetService<IMusicTriggerRelay>()?.Relay(this, bTrigger, EventInstigator);
         }
-        // A dedicated server has no listening viewport or meaningful current track. In
-        // particular, it must not evaluate bInstigatorOnly before sending the client call.
+        // A dedicated server has no current track. It must not evaluate bInstigatorOnly before sending the client call.
         if (Level.NetMode == ENetMode.NM_DedicatedServer) return;
         if (bInstigatorOnly && !ReferenceEquals(Level.LocalPlayerController?.Pawn, EventInstigator))
         {

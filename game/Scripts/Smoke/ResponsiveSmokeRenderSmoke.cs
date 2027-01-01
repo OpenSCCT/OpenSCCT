@@ -345,9 +345,8 @@ public sealed class ResponsiveSmokeRenderSmoke : SmokeTest
         }
         if (_phase is >= 41 and <= 46)
         {
-            // A two-unit solid slab lies wholly inside one 25-unit voxel. Rays run parallel to its faces,
-            // within 0.5 uu of the surface, so treating the entire cell as solid creates an obvious clear gap.
-            // Conversely, borrowing the wrong-side donor or blurring across the slab makes the clear cases dark.
+            // A two-unit slab lies inside one 25-unit voxel, and the rays run within 0.5 uu of its faces. Treating the
+            // whole cell as solid leaves a clear gap. Borrowing or blurring across the slab darkens the clear cases.
             float worst = 0;
             for (int offset = -2; offset <= 2; offset++)
             {
@@ -767,9 +766,8 @@ public sealed class ResponsiveSmokeRenderSmoke : SmokeTest
             var template = new ResponsiveSmokeField(emitter.Location,0);
             var cells = new byte[ResponsiveSmokeField.CellCount]; Array.Fill(cells,(byte)1);
             var activation = new ushort[cells.Length]; Array.Fill(activation,ResponsiveSmokeField.Unreached);
-            // Along the whole viewing ray, the nearest cell (12, y, 12) is free but unreached. Its diagonal
-            // neighbor has smoke, separated by two solid face neighbors. Trilinear interpolation cannot borrow
-            // that smoke through the blocked corner even though the donor itself is free and reached.
+            // Along the ray, the nearest cell (12, y, 12) is free but unreached. Its diagonal neighbor has smoke behind
+            // two solid face neighbors. Interpolation must not borrow that smoke through the blocked corner.
             for (int y = 0; y < 25; y++)
             {
                 cells[13+25*(y+25*12)] = 0;

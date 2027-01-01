@@ -17,8 +17,8 @@ internal enum CipherSuites : byte
 /// <summary>
 /// The key agreement of a connection: the NX pattern of the Noise framework over P-256, SHA-256 and the picked cipher
 /// (spec/net/secure-transport.md). Both sides use a new key for every connection. The server's lasting key travels
-/// encrypted and takes part in the agreement, so only its owner can finish it. Everything either side said is in the
-/// transcript hash, which the server's answer is sealed with: a changed byte makes the answer invalid.
+/// encrypted and takes part in the agreement, so only its owner can finish it. The server's answer is sealed with the
+/// transcript hash, so a changed byte makes it invalid.
 /// </summary>
 internal sealed class SecureHandshake : IDisposable
 {
@@ -57,8 +57,8 @@ internal sealed class SecureHandshake : IDisposable
     public sealed record Keys(PacketCipher Send, PacketCipher Receive, ushort RemoteLinkId, string HostFingerprint, CipherSuites Suite);
 
     /// <summary>
-    /// The server's side: takes the client's <paramref name="helloCore"/> and writes the answer. False when the hello
-    /// makes no sense (no cipher in common, a key that is no point of the curve).
+    /// The server's side: takes the client's <paramref name="helloCore"/> and writes the answer. False when they have
+    /// no cipher in common or the key is no point of the curve.
     /// </summary>
     public static bool TryAnswer(HostIdentity identity, ReadOnlySpan<byte> helloCore, ushort linkId, CipherSuites supported, Span<byte> answer,
         [NotNullWhen(true)] out Keys? keys)

@@ -2,10 +2,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Combat;
 
-/// <summary>
-/// The blasts a remote owner still has to answer with his flight. Two grenades can go off before the first answer has
-/// crossed the network, so each blast keeps its own window. One flight uses up the oldest.
-/// </summary>
+/// <summary>The blasts a remote owner still has to answer with a flight. One flight uses up the oldest.</summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 public struct PendingBlasts
 {

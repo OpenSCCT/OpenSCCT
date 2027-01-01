@@ -11,10 +11,7 @@ public sealed partial class ResponsiveSmokeWorld
 {
     private static int s_warmed;
 
-    /// <summary>
-    /// Prepare the optional field, collision and payload paths during an enabled match's loading phase. The
-    /// scratch world is isolated: warmup never adds actors, advances clocks or changes geometry in the real match.
-    /// </summary>
+    /// <summary>Warms up the smoke code in a scratch world while a match loads.</summary>
     public static void Warmup(Level level)
     {
         if (!IsEnabled(level) || Interlocked.CompareExchange(ref s_warmed, 1, 0) != 0) return;

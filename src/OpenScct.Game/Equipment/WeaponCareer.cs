@@ -5,7 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>Weapon progress owned by the authority for one player, retained across rounds.</summary>
+/// <summary>One player's weapon progress, kept by the server across rounds.</summary>
 public sealed class WeaponCareer
 {
     private readonly int[] _kills = new int[WeaponCareerCounters.Count];

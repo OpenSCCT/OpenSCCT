@@ -6,13 +6,13 @@ namespace OpenScct.Core.Engine;
 
 /// <summary>
 /// The URL option grammar (<c>?Key=Value?Key2=Value2</c>) and the UnrealScript string conversions it relies on.
-/// GameInfo and SMatchInfo carry identical copies of the four option helpers; both use this one implementation.
+/// GameInfo and SMatchInfo have identical copies of the option helpers. Both use this one.
 /// </summary>
 public static class UcOptions
 {
     /// <summary>
-    /// Takes the first <c>?Pair</c> off <paramref name="Options"/>: false unless the text starts with '?'; otherwise
-    /// <paramref name="Result"/> is the text up to the next '?' (or the end) and the pair is removed.
+    /// Takes the first <c>?Pair</c> off <paramref name="Options"/> into <paramref name="Result"/>. False unless the
+    /// text starts with '?'.
     /// </summary>
     public static bool GrabOption(ref string Options, ref string Result)
     {
@@ -81,8 +81,8 @@ public static class UcStrings
         string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// <c>int(string)</c>: the C runtime atoi. Leading white space, an optional sign, then digits up to the first
-    /// other character; 0 when there are none. Values beyond the int range clamp.
+    /// <c>int(string)</c>, the C runtime atoi: leading white space, an optional sign, then digits. 0 when there are
+    /// none. Values beyond the int range clamp.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 string to int conversion (appAtoi); overflow clamping follows strtol")]
     public static int Atoi(string? s)
@@ -126,8 +126,8 @@ public static class UcStrings
     }
 
     /// <summary>
-    /// <c>float(string)</c>: the C runtime atof. Leading white space, then the longest decimal number (sign,
-    /// digits, a point, an exponent); 0 when there is none.
+    /// <c>float(string)</c>, the C runtime atof: leading white space, then the longest decimal number. 0 when there is
+    /// none.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 string to float conversion (appAtof)")]
     public static float Atof(string? s)
@@ -197,8 +197,7 @@ public static class UcStrings
     }
 
     /// <summary>
-    /// <c>bool(string)</c>: "True" is true and "False" false (any case); any other text is true when its integer
-    /// value is not zero.
+    /// <c>bool(string)</c>: "True" or "False" in any case. Other text is true when its integer value is not zero.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 string to bool conversion (execStringToBool)")]
     public static bool ToBool(string? s)

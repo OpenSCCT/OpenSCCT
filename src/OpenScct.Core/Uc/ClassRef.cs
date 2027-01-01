@@ -3,9 +3,8 @@ using System;
 namespace OpenScct.Core.Uc;
 
 /// <summary>
-/// A reference to an UnrealScript class by its path, <c>Package.Class</c> (UnrealScript <c>class&lt;T&gt;</c>
-/// values). <c>default</c> is None. Resolve it with <see cref="UcClassIndex.Find(ClassRef)"/>. Paths compare
-/// ignoring ASCII case.
+/// An UnrealScript class by its path, <c>Package.Class</c> (<c>class&lt;T&gt;</c> values). <c>default</c> is None.
+/// Resolve it with <see cref="UcClassIndex.Find(ClassRef)"/>. Paths ignore ASCII case.
 /// </summary>
 public readonly struct ClassRef : IEquatable<ClassRef>
 {

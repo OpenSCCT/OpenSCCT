@@ -27,8 +27,8 @@ public static class DiscoveryPackets
     public const int HeaderBytes = 4 + 8;
 
     /// <summary>
-    /// A query is padded to this size and a shorter one is ignored, so an answer is never much bigger than the
-    /// question (a spoofed query cannot turn a server into an amplifier).
+    /// A query is padded to this size and a shorter one is ignored, so a spoofed query cannot turn a server into an
+    /// amplifier.
     /// </summary>
     public const int QueryBytes = 128;
 

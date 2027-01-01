@@ -31,9 +31,9 @@ public sealed class DetectorLaserSmoke : SmokeTest
             var map = MapBuilder.Build(folder);
             foreach (Node child in map.Root.GetChildren()) if (child is Node3D node) node.Visible = false;
             _view = new OffscreenView(context.Tree.Root, map, new Vector2I(640, 480));
-            // Raw red becomes a bright cyan EMF backdrop after inversion. Red=1 also excludes this fixture
-            // from the EMF glow mask, so a full-screen halo cannot wash out the thin non-glowing beam.
-            // Against the usual dark-blue clear, a discarded beam could resemble the correct dark beam.
+            // Raw red turns bright cyan in EMF. Red=1 also keeps this backdrop out of the EMF glow mask, so no halo
+            // washes out the thin beam. On the usual dark-blue clear, a missing beam could look like the correct dark
+            // one.
             map.Root.AddChild(new MeshInstance3D
             {
                 Name = "EmfContrastBackdrop",

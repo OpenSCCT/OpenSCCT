@@ -5,11 +5,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The aim and look-at bone control a skeletal mesh instance keeps (spec/native/aim-ik.md): the request the script
-/// natives AimAt and LookAt leave for the next animation update (a type, the view and original directions, the angle
-/// limits), and the angle pairs the update steps toward it at the instance's IK speed. The pose build turns the pairs
-/// into bone rotations (the upper body for AimAt AAFULL: yaw and pitch on bone 4, B Spine2). The fields keep the
-/// instance's layout order; the offsets are in the member comments.
+/// The aim bone control of a skeletal mesh instance (spec/native/aim-ik.md). AimAt leaves a request and the next
+/// animation update steps the angle pairs toward it. Fields follow the instance's layout, with offsets in their
+/// comments.
 /// </summary>
 public sealed class MeshAimIK
 {
@@ -63,10 +61,10 @@ public sealed class MeshAimIK
 
     public float FullPitch;
 
-    /// <summary>+0x340: the pending request (0 none; 6 AAFULL, 2 AAVERT, 4 AAHOH, 5 AABTW; 1 and 3 the look-ats).</summary>
+    /// <summary>+0x340: the request: 0 none, 6 AAFULL, 2 AAVERT, 4 AAHOH, 5 AABTW, 1 and 3 the look-ats.</summary>
     public int Request;
 
-    /// <summary>+0x344 to +0x350: the limits of the request, radians (min and max horizontal, min and max vertical).</summary>
+    /// <summary>+0x344 to +0x350: min and max horizontal, then min and max vertical limit, in radians.</summary>
     public float MinHori;
 
     public float MaxHori;
@@ -89,10 +87,7 @@ public sealed class MeshAimIK
     /// <summary>+0x33c: the time of the last update.</summary>
     public float DeltaTime;
 
-    /// <summary>
-    /// SBasePawn.AimAt (native 1409): stores the request on the mesh instance (USkeletalMeshInstance 0x110f9160) with
-    /// the type mapped AAFULL 6, AAVERT 2, AAHOH 4, AABTW 5 and the limits converted from degrees.
-    /// </summary>
+    /// <summary>SBasePawn.AimAt (native 1409): stores the request for the next update. Limits are in degrees.</summary>
     [UcNative("ASBasePawn::execAimAt", Exe = 0x10ac26d0, Editor = 0x111ff680)]
     [PortOf("nat:SBase.SBasePawn.AimAt", Spec = "spec/native/aim-ik.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "execAimAt 0x111ff680 -> 0x111fac60 (jump table 0x111facd0: 6, 2, 4, 5) -> 0x110f9160 (fields +0x340 to +0x368, degrees x 0.017453)")]
@@ -121,9 +116,8 @@ public sealed class MeshAimIK
     }
 
     /// <summary>
-    /// The IK step of UpdateAnimation (editor 0x110fbb90, called first with the update's time): the pair of the
-    /// request steps toward it, every other angle returns to 0, and the request is cleared. Types 6 (AAFULL) and 0
-    /// (none) are the ones the SBase script uses; the others are ported for the pairs AAFULL leaves alone.
+    /// The IK step of UpdateAnimation (editor 0x110fbb90). Every angle not requested returns to 0. The SBase script
+    /// only uses types 6 (AAFULL) and 0 (none).
     /// </summary>
     [UcNative("USkeletalMeshInstance::UpdateAnimation (IK step)", Editor = 0x110fbb90)]
     [PortOf("eng:USkeletalMeshInstance::UpdateAnimation", Spec = "spec/native/aim-ik.md#rules")]
@@ -175,7 +169,7 @@ public sealed class MeshAimIK
         Request = 0;
     }
 
-    /// <summary>Back to rest at once (a new pawn, a reset mesh).</summary>
+    /// <summary>Back to rest at once, for a new pawn or a reset mesh.</summary>
     public void Reset()
     {
         LookYaw = LookPitch = Vertical = Single2 = HohYaw = HohPitch = BtwYaw = BtwPitch = FullYaw = FullPitch = 0f;
@@ -184,7 +178,7 @@ public sealed class MeshAimIK
         Request = 0;
     }
 
-    // ---- drawing ahead (OpenSCCT's own; view data, the simulation never reads it) ---------------------------------
+    // ---- drawing ahead (OpenSCCT's own view data, never read by the simulation) ------------------------------------
 
     /// <summary>True when the last update stepped the AAFULL pair (a weapon aimed).</summary>
     public bool FullStepped { get; private set; }
@@ -198,12 +192,8 @@ public sealed class MeshAimIK
     private float _stepPitchTarget;
 
     /// <summary>
-    /// The AAFULL pair to draw for a view the simulation has not aimed at yet: the pair's target for
-    /// <paramref name="viewDir"/> from <paramref name="originalDir"/> (the drawn facing), less the part of the last step's
-    /// target the IK speed has not reached yet. The original builds each frame's pose from that frame's view, so the arm
-    /// keeps up with the mouse there; ours steps once a tick on the request of the tick before and is drawn between
-    /// ticks, two to three ticks behind the camera's look-ahead. A turn faster than the IK speed still trails as it does
-    /// in the original.
+    /// The AAFULL pair to draw for a view the simulation has not aimed at yet. Our ticks run two to three behind the
+    /// camera, so the arm would trail the mouse without this. The last step's lag is kept.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "frame-rate pose build of the original (UpdateAnimation per rendered frame) against our 60 Hz ticks; the target formula is 0x110fb890's")]
     public (float Yaw, float Pitch) DrawnFullPair(FVector viewDir, FVector originalDir)
@@ -219,7 +209,7 @@ public sealed class MeshAimIK
         return (Math.Clamp(yaw, FullAimShare * MinHori, FullAimShare * MaxHori), Math.Clamp(pitch, FullAimShare * MinVert, FullAimShare * MaxVert));
     }
 
-    /// <summary>0x110fb890's targets: share x asin(view z) and share x the signed horizontal angle from the original direction.</summary>
+    /// <summary>The targets of 0x110fb890: share x asin(view z) and share x the signed horizontal angle.</summary>
     private static (float Yaw, float Pitch) Targets(FVector viewDir, FVector originalDir, float share)
     {
         float pitchTarget = SvmMath.Asin(Math.Clamp(viewDir.Z, -1f, 1f)) * share;
@@ -237,9 +227,8 @@ public sealed class MeshAimIK
     private const float DegToRad = 0.017453f;
 
     /// <summary>
-    /// 0x110fb890: the targets are share x asin(view z) (pitch) and share x the signed angle between the view and the
-    /// original direction in the horizontal plane (yaw, negative when the view is to the right); both move at the
-    /// speed, the smaller change slowed so both arrive together, each by at most speed x dt, within share x the limits.
+    /// 0x110fb890: steps yaw and pitch toward their <see cref="Targets"/>. The smaller change is slowed so both arrive
+    /// together. Yaw is negative when the view is to the right.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "0x110fb890: asin of the clamped view Z, acos of the 2D normal dot, sign from (v.y a.x - a.y v.x) > 0, rate split by the ratio of the changes, clamps to share x +0x344..+0x350")]
     private void Step(float share, float speed, ref float yaw, ref float pitch)
@@ -280,7 +269,7 @@ public sealed class MeshAimIK
         pitch = Math.Clamp(pitch + dPitch, share * MinVert, share * MaxVert);
     }
 
-    /// <summary>0x110fb440: a pair returns to 0 at the return speed, the smaller one slowed so both arrive together.</summary>
+    /// <summary>0x110fb440: a pair returns to 0. The smaller angle is slowed so both arrive together.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x110fb440")]
     private void ReturnPair(ref float a, ref float b)
     {

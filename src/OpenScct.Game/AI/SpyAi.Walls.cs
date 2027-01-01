@@ -6,18 +6,15 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Walls that a switch brings down in front of an objective (Factory's digger, which breaks through to the Transformer
-/// Room): somebody who knows the map presses the switch (docs/AI.md, "Errands").
-/// </summary>
+/// <summary>Walls before an objective that a switch brings down, as Factory's digger (docs/AI.md, "Errands").</summary>
 public sealed partial class SpyAi
 {
     private float _wallLookAt = -100f;
 
-    /// <summary>The wall the errand under way is to bring down, or null.</summary>
+    /// <summary>The wall that the present errand will bring down, or null.</summary>
     private NavOpening? _wall;
 
-    /// <summary>Sets out to the switch of a wall that shuts an open terminal off. 0 with none, or while the walks are being measured.</summary>
+    /// <summary>Score of going to a wall's switch. 0 without one, or while the walks are being measured.</summary>
     private float LookForWall(float now)
     {
         if (now < _wallLookAt) return 0f;
@@ -32,7 +29,7 @@ public sealed partial class SpyAi
 
         if (WholeGraphCosts() is not { } costs) return 0f;
         _wallLookAt = now + SpyAiK.WallLookSeconds;
-        // With another objective to be had only a switch near the way is worth it.
+        // With another objective available, only a switch near the way is worth it.
         float reach = _terminalFound ? AiErrandK.SpyDeviceCost : float.MaxValue;
         foreach (SInterrupteur button in World.Devices.Switches)
         {
@@ -52,7 +49,7 @@ public sealed partial class SpyAi
     private protected override bool StillWorthPressing(SInterrupteur button) =>
         _wall is { } wall && World.DoorEvents.Reaches(button.Event, wall.Boards[0].Tag) ? wall.Closed : base.StillWorthPressing(button);
 
-    /// <summary>Some open terminal that cannot be walked to now can be once <paramref name="wall"/> is down.</summary>
+    /// <summary>True when bringing down <paramref name="wall"/> makes an open terminal reachable.</summary>
     private bool OpensATerminal(SGamePlayObject wall, float[] costs)
     {
         foreach (SComputerObjectiveTrigger t in World.Terminals)

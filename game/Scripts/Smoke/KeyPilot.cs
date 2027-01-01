@@ -8,9 +8,9 @@ using OpenScctGame.Play;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// One step of a <see cref="KeyPilot"/> timeline: for <see cref="Seconds"/>, the actions in <see cref="Hold"/> are held,
-/// those in <see cref="Tap"/> are tapped once at the start, and the mouse moves by <see cref="LookPerSecond"/> pixels per
-/// second (right and down positive, as the mouse reports it), in pixels of a 1280 x 720 window (scaled to the real one).
+/// One step of a <see cref="KeyPilot"/> timeline, <see cref="Seconds"/> long. <see cref="Hold"/> actions are held,
+/// <see cref="Tap"/> actions are tapped once at the start. <see cref="LookPerSecond"/> is in pixels of a 1280 x 720
+/// window, right and down positive.
 /// </summary>
 public sealed record KeyStep(string Label, double Seconds)
 {
@@ -22,10 +22,8 @@ public sealed record KeyStep(string Label, double Seconds)
 }
 
 /// <summary>
-/// Plays the local player through the real input path: it presses the keys the player's bindings give for named
-/// actions, as Godot input events (<see cref="Input.ParseInputEvent"/>), so they reach <see cref="PlayInput"/> exactly as
-/// a keyboard and mouse do, then the client controller, the loopback and the listen server. A test driver: it never
-/// writes the session's input or the simulation. See docs/TESTING-PLAY.md.
+/// Plays the local player through the real input path: presses the keys bound to named actions as Godot input events.
+/// Never writes the session's input or the simulation. See docs/TESTING-PLAY.md.
 /// </summary>
 public sealed class KeyPilot
 {
@@ -41,10 +39,7 @@ public sealed class KeyPilot
     /// <summary>The window size <see cref="KeyStep.LookPerSecond"/> is given for.</summary>
     public const float ReferenceWidth = 1280f;
 
-    /// <summary>
-    /// Rotation units per mouse count divided out of an aim error to get counts: the mouse's turn per count with a
-    /// look multiplier of 1.
-    /// </summary>
+    /// <summary>Rotation units per mouse count at a look multiplier of 1. An aim error over it gives counts.</summary>
     public static float UnitsPerCount => OpenScctGame.Play.Session.MouseLook.UnitsPerCount;
 
     public const float ReferenceHeight = 720f;
@@ -77,10 +72,7 @@ public sealed class KeyPilot
         _headless = DisplayServer.GetName() == "headless";
     }
 
-    /// <summary>
-    /// A pilot for the play scene's keyboard and mouse: turns its <see cref="PlayInput"/> on (headless runs leave it
-    /// off), seeds the InputMap from the bindings and adds the probe node. The root must be loaded.
-    /// </summary>
+    /// <summary>Makes a pilot for a loaded play scene and turns on its <see cref="PlayInput"/>.</summary>
     public static KeyPilot Attach(PlayRoot root)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -121,10 +113,9 @@ public sealed class KeyPilot
     public IReadOnlyList<string> Missing => _missing;
 
     /// <summary>
-    /// The IK key (prefix removed) the bindings use for <paramref name="action"/>: an input byte (<c>BT_Up</c>), an exec
-    /// command with or without its argument (<c>Jump</c>, <c>SelectGadget 1</c>), an alias the layout names
-    /// (<c>Crouch</c>), or a key itself (<c>IK_Escape</c>). The key with the fewest other actions wins. Null when no
-    /// key is bound to it.
+    /// The IK key (without prefix) bound to <paramref name="action"/>: an input byte (<c>BT_Up</c>), a command
+    /// (<c>Jump</c>, <c>SelectGadget 1</c>), an alias (<c>Crouch</c>) or a key itself (<c>IK_Escape</c>). The key with
+    /// the fewest other actions wins. Null when none.
     /// </summary>
     public string? KeyOf(string action)
     {
@@ -295,8 +286,8 @@ public sealed class KeyPilot
 
         _stepElapsed += dt;
         KeyStep step = _steps[_stepIndex];
-        // Timeline looks are in pixels of a 1280 x 720 window: the input mapping scales the turn by the viewport
-        // size (MouseLook), so the counts are scaled back and a look turns the same in any window.
+        // Timeline looks are in pixels of a 1280 x 720 window. MouseLook scales by the viewport size, so scale back to
+        // turn the same in any window.
         Vector2 size = _viewport.GetVisibleRect().Size;
         float sx = size.X >= 1f ? ReferenceWidth / size.X : 1f;
         float sy = size.Y >= 1f ? ReferenceHeight / size.Y : 1f;
@@ -351,9 +342,8 @@ public sealed class KeyPilot
     }
 
     /// <summary>
-    /// Step 0: send the marker key and see whether it reaches the scene, else deliver through the viewport. Step 1:
-    /// with a window, click to capture the pointer as a player does; without one (or when the capture does not take)
-    /// read input without the capture.
+    /// Step 0 sends a marker key. If it does not reach the scene, events go through the viewport. Step 1 clicks to
+    /// capture the pointer, or reads input without the capture when that fails.
     /// </summary>
     private void Setup()
     {

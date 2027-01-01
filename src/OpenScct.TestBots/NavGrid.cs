@@ -11,35 +11,29 @@ public sealed record NavGridSettings
     /// <summary>Grid spacing in uu.</summary>
     public float Spacing { get; init; } = 32f;
 
-    /// <summary>The walker's collision cylinder (the standing pawn: 35 x 87.5 uu).</summary>
+    /// <summary>The walker's collision cylinder (uu). The default is the standing pawn, 35 x 87.5.</summary>
     public float Radius { get; init; } = 35f;
 
     public float Height { get; init; } = 87.5f;
 
-    /// <summary>Highest step up a walk edge may take (MAXSTEPHEIGHT).</summary>
+    /// <summary>Highest step of a walk edge (uu, MAXSTEPHEIGHT).</summary>
     public float StepUp { get; init; } = 34f;
 
-    /// <summary>Longest drop a drop edge may take (below the fall damage height of the walker's side).</summary>
+    /// <summary>Longest drop of a drop edge (uu). Keep it below the side's fall damage height.</summary>
     public float MaxDrop { get; init; } = 420f;
 
-    /// <summary>Floors steeper than this normal Z are not walkable (MINFLOORZ).</summary>
+    /// <summary>Floors with a smaller normal Z are too steep to walk on (MINFLOORZ).</summary>
     public float MinFloorNormalZ { get; init; } = 0.7f;
 }
 
-/// <summary>
-/// A walk graph built from a map's collision at run time (nothing about a map is stored): floors found by tracing
-/// down each column of a grid, a node where the walker's cylinder fits, walk edges to neighbouring nodes a swept
-/// cylinder reaches with at most a step up, and one-way drop edges off ledges. Bots plan with A* over it and pull the
-/// path straight where the collision allows.
-/// </summary>
+/// <summary>A walk graph built at run time from a map's collision. Bots plan over it with A*.</summary>
 public sealed class NavGrid
 {
-    // What a walking pawn collides with, without other pawns and movers (doors open as they are reached).
+    // What a walking pawn collides with, without pawns and movers. Doors open when reached.
     private const ETraceFlags WorldFlags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
         ETraceFlags.TRACE_Volumes | ETraceFlags.TRACE_Others;
 
-    // The floor search sweeps a small box, as the walking pawn's own floor checks do (a zero-extent line misses some
-    // static mesh collision).
+    // Sweep a small box as a walking pawn's floor check does. A zero-extent line misses some static mesh collision.
     private static readonly FVector FloorProbe = new(4f, 4f, 2f);
 
     private readonly ICollisionWorld _world;
@@ -63,18 +57,15 @@ public sealed class NavGrid
 
     public NavGridSettings Settings { get; }
 
-    /// <summary>Walkable spots: the floor point under the walker's centre.</summary>
+    /// <summary>Walkable spots: the floor points under the walker's centre.</summary>
     public IReadOnlyList<FVector> Nodes => _nodes;
 
     public int EdgeCount => _edges.Count;
 
-    /// <summary>The extent of the walker's cylinder as a box.</summary>
+    /// <summary>The walker's cylinder as a box extent.</summary>
     public FVector Extent => new(Settings.Radius, Settings.Radius, Settings.Height);
 
-    /// <summary>
-    /// The box the grid tests with: the walker's cylinder from half a step above its feet to its head, so a stair
-    /// riser or a kerb under a step high (which walking steps over) does not block it.
-    /// </summary>
+    /// <summary>The box for movement tests. Starts half a step up, so stairs and kerbs do not block.</summary>
     public FVector Body => new(Settings.Radius, Settings.Radius, Settings.Height - Settings.StepUp * 0.25f);
 
     /// <summary>Height of the <see cref="Body"/> box's centre above the floor.</summary>
@@ -129,7 +120,7 @@ public sealed class NavGrid
                         }
                     }
 
-                    // Continue below this surface: step down out of the solid it belongs to.
+                    // Continue below this surface, out of the solid it belongs to.
                     z = floorZ - 2f;
                     for (int dig = 0; dig < 64 && z > bottom && _world.PointCheck(out _, null, new FVector(c.X, c.Y, z), new FVector(1f, 1f, 1f), WorldFlags); dig++)
                     {
@@ -158,8 +149,8 @@ public sealed class NavGrid
             int iy = (int)MathF.Round((a.Y - _min.Y) / s);
             foreach ((int dx, int dy) in dirs)
             {
-                // Up to three cells out: the farther ones only over a gap or an edge (no floor at this level in
-                // between), where the walker's box has to clear the edge before it can drop or reach the far side.
+                // Up to three cells out. The farther ones only across a gap or an edge, where the walker's box must
+                // clear the edge before it can drop or reach the far side.
                 for (int k = 1; k <= MaxReach; k++)
                 {
                     if (k > 1 && HasFloorNear(ix + dx * (k - 1), iy + dy * (k - 1), a.Z))
@@ -210,7 +201,7 @@ public sealed class NavGrid
             return;
         }
 
-        // Across at the higher of the two floors (a step up is taken before the move, as walking does).
+        // At the height of the higher floor, because walking steps up before it moves.
         float z = MathF.Max(a.Z, b.Z) + BodyLift;
         var from = new FVector(a.X, a.Y, z);
         var to = new FVector(b.X, b.Y, z);
@@ -219,7 +210,7 @@ public sealed class NavGrid
             return;
         }
 
-        // Down to the other floor: a drop must be clear all the way.
+        // A drop must be clear all the way down.
         var land = new FVector(b.X, b.Y, b.Z + BodyLift);
         if (dz < -Settings.StepUp && _world.LineCheck(out _, null, land, to, body, WorldFlags))
         {
@@ -231,7 +222,7 @@ public sealed class NavGrid
         _edgeCost.Add(horizontal + (dz < -Settings.StepUp ? -dz * 0.5f : 0f) + (k > 1 ? Settings.Spacing : 0f));
     }
 
-    /// <summary>Weakly connected component of every node (drop edges counted both ways), for diagnostics.</summary>
+    /// <summary>The weakly connected component of every node (drop edges count both ways), for diagnostics.</summary>
     public int[] Components(out int count)
     {
         var parent = new int[_nodes.Count];
@@ -282,7 +273,7 @@ public sealed class NavGrid
         return result;
     }
 
-    /// <summary>The node nearest <paramref name="p"/> (a floor within 200 uu below its feet, horizontally closest), or -1.</summary>
+    /// <summary>The nearest node with its floor at most 200 uu below the feet, or -1.</summary>
     public int NearestNode(FVector p, float footOffset)
     {
         float s = Settings.Spacing;
@@ -326,9 +317,8 @@ public sealed class NavGrid
     }
 
     /// <summary>
-    /// A* from node <paramref name="from"/> to node <paramref name="to"/>; fills <paramref name="path"/> with the floor
-    /// points (start excluded). Nodes in <paramref name="avoid"/> (where a walker got stuck) are not entered. False
-    /// when the target cannot be reached.
+    /// A* that fills <paramref name="path"/> with floor points, without the start. Nodes in <paramref name="avoid"/>
+    /// are not entered. False when the target cannot be reached.
     /// </summary>
     public bool FindPath(int from, int to, List<FVector> path, IReadOnlySet<int>? avoid = null)
     {
@@ -399,10 +389,7 @@ public sealed class NavGrid
         return MathF.Sqrt(d.X * d.X + d.Y * d.Y);
     }
 
-    /// <summary>
-    /// Pulls a path straight: from each kept point, the farthest later point on the same floor (within a step) that a
-    /// swept cylinder reaches is kept next.
-    /// </summary>
+    /// <summary>Straightens a path by skipping points that a swept cylinder can pass.</summary>
     public void Smooth(FVector start, List<FVector> path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -444,9 +431,8 @@ public sealed class NavGrid
     }
 
     /// <summary>
-    /// Whether a walker standing on <paramref name="fromFloor"/> can walk straight to <paramref name="toFloor"/>: the
-    /// swept body clears the geometry and there is ground all along. Points more than half a step apart in height
-    /// (stairs, drops) count as clear: the graph's own edge decides those.
+    /// True when a walker can go straight between two floor points. Points more than half a step apart in height count
+    /// as clear, because the graph's own edge decides those.
     /// </summary>
     public bool Clear(FVector fromFloor, FVector toFloor)
     {
@@ -474,7 +460,7 @@ public sealed class NavGrid
         return true;
     }
 
-    // Ground under the line every half spacing (no shortcut over a hole).
+    // Check for ground every half spacing, so that no shortcut crosses a hole.
     private bool GroundAlong(FVector from, FVector to, float floorZ)
     {
         FVector d = to - from;

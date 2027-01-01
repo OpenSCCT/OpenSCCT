@@ -7,18 +7,15 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// How the merc bots divide the objectives that are left, as a team of players does: each defender gets a group of
-/// objectives that lie together (his sector), which he mines and patrols. A human merc keeps the objective he stays
-/// near and the bots share out the rest; with more defenders than groups the extra ones roam over all of them. A bot
-/// keeps its sector across refreshes unless the objectives or the team change. Only public facts are read: the
-/// objectives the HUD lists and where the team mates are (the merc radar shows them).
+/// Divides the remaining objectives between the mercs. Sectors stay the same until the objectives or the team change.
+/// Reads only what the HUD and the radar show.
 /// </summary>
 public sealed class MercDefence
 {
-    /// <summary>Seconds between two looks at where the team stands.</summary>
+    /// <summary>Seconds between two checks of the team's positions.</summary>
     public const float RefreshSeconds = 10f;
 
-    /// <summary>A human merc this close to an objective is taken to hold it (uu).</summary>
+    /// <summary>A merc player this close to an objective is assumed to hold it (uu).</summary>
     public const float HumanHoldRange = 1500f;
 
     private readonly AiWorld _world;
@@ -35,7 +32,7 @@ public sealed class MercDefence
         _world = world ?? throw new ArgumentNullException(nameof(world));
     }
 
-    /// <summary>An objective a merc can still defend: a terminal not taken, an active bomb site, a disk on the map.</summary>
+    /// <summary>True for an objective to defend: an untaken terminal, a bomb site or a disk.</summary>
     public static bool Defensible(AiWorld world, SObjectiveTrigger objective)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -47,10 +44,7 @@ public sealed class MercDefence
                     objective is SFlag flag && !Carried(world, flag) || objective is SFlagDropZone && Carried(world, null)));
     }
 
-    /// <summary>
-    /// A spy carries <paramref name="flag"/> (any disk when null), as the HUD tells everyone. A disk at home is
-    /// defended; once one is taken the drop zones are what is left to hold.
-    /// </summary>
+    /// <summary>True when a spy carries <paramref name="flag"/>, or any disk for null.</summary>
     private static bool Carried(AiWorld world, SFlag? flag)
     {
         foreach (SPawnAttaque spy in world.Level.DynamicActors<SPawnAttaque>())
@@ -64,7 +58,7 @@ public sealed class MercDefence
         return false;
     }
 
-    /// <summary>The objectives <paramref name="merc"/> defends (empty when none is left or he is not on the team).</summary>
+    /// <summary>The objectives <paramref name="merc"/> defends. Empty when none is left.</summary>
     public IReadOnlyList<SObjectiveTrigger> Sector(SBasePawn merc, float now)
     {
         ArgumentNullException.ThrowIfNull(merc);
@@ -138,7 +132,7 @@ public sealed class MercDefence
             return;
         }
 
-        // A human who stays near an objective holds it; the bots share out the others.
+        // A person who stays near an objective holds it. The bots share the others.
         var open = new List<SObjectiveTrigger>(_objectives);
         var bots = new List<SBasePawn>();
         foreach (SBasePawn defender in _defenders)
@@ -172,7 +166,7 @@ public sealed class MercDefence
             return;
         }
 
-        // With every objective held by a human the bots back them up everywhere.
+        // When people hold every objective, the bots back them up everywhere.
         if (open.Count == 0)
         {
             open.AddRange(_objectives);
@@ -180,7 +174,7 @@ public sealed class MercDefence
 
         List<List<SObjectiveTrigger>> groups = Groups(open, Math.Min(bots.Count, open.Count));
 
-        // Each group to one bot, nearest pairs first; a bot is half as far from a group it already defends.
+        // Give each group to one bot, nearest pairs first. A group the bot already defends counts as half as far.
         var free = new List<SBasePawn>(bots);
         var unassigned = new List<List<SObjectiveTrigger>>(groups);
         while (unassigned.Count > 0 && free.Count > 0)
@@ -213,17 +207,14 @@ public sealed class MercDefence
             unassigned.RemoveAt(bestGroup);
         }
 
-        // More bots than groups: the others roam over every open objective.
+        // The remaining bots roam over every open objective.
         foreach (SBasePawn roamer in free)
         {
             _sectors[roamer] = new List<SObjectiveTrigger>(open);
         }
     }
 
-    /// <summary>
-    /// <paramref name="count"/> groups of objectives that lie together: seeds chosen farthest apart (the first in actor
-    /// order), every objective with its nearest seed.
-    /// </summary>
+    /// <summary>Groups objectives close together around <paramref name="count"/> seeds far apart.</summary>
     private static List<List<SObjectiveTrigger>> Groups(List<SObjectiveTrigger> objectives, int count)
     {
         var seeds = new List<SObjectiveTrigger> { objectives[0] };

@@ -4,14 +4,13 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Physics.Movement;
 
 /// <summary>
-/// The SBasePawn fields and class defaults the SCCT natives read and write (spec/native/physics-*.md). The SBasePawn
-/// port implements it with explicit members that return references to its own fields, so each value has one home:
+/// The SBasePawn fields and class defaults the SCCT natives use (spec/native/physics-*.md). The port returns references
+/// to its own fields, so each value has one home:
 /// <code>
 /// ref FVector ISBasePawnPhysics.ZipP1 => ref ZipP1;
 /// byte ISBasePawnPhysics.TypeLedge { get => (byte)TypeLedge; set => TypeLedge = (LedgeType)value; }
 /// </code>
-/// Every SCCT pawn is an SBasePawn; a pawn without this interface gets the walking and falling rules with the
-/// SBasePawn-only parts left out (no drop attack, no root-motion walking) and no traversal modes.
+/// A pawn without this interface walks and falls, but has no drop attack, root-motion walking or traversal modes.
 /// </summary>
 public interface ISBasePawnPhysics
 {
@@ -158,14 +157,13 @@ public interface ISBasePawnPhysics
 
     /// <summary>
     /// ASBasePawn::UnCrouch (editor 0x111fb750 / 0x111fb920): stands the crouched pawn up when the standing cylinder
-    /// fits. True when the pawn is standing afterwards. The walking drop attack calls it with true.
+    /// fits. True when it is standing afterwards. The walking drop attack calls it with true.
     /// </summary>
     bool UnCrouch(bool bClientSimulation);
 }
 
 /// <summary>
-/// The root-motion side of a skeletal mesh instance (the animation port implements it): the lock mode and the root
-/// bone's movement since the last call.
+/// The root-motion side of a skeletal mesh instance: the lock mode and the root bone's movement since the last call.
 /// </summary>
 public interface IRootMotionMesh
 {
@@ -180,9 +178,8 @@ public interface IRootMotionMesh
 }
 
 /// <summary>
-/// The SPlayerController fields and events the SCCT natives use. Events are raised immediately from inside physics
-/// (UE2 semantics), so a state or physics change made in one applies to the rest of the frame. Implemented by the
-/// SPlayerController port; it also implements the shared <see cref="IPhysicsEvents"/>.
+/// The SPlayerController fields and events the SCCT natives use. Events are raised from inside physics, so a state or
+/// physics change made in one applies to the rest of the frame.
 /// </summary>
 public interface ISPlayerControllerPhysics : IPhysicsEvents
 {

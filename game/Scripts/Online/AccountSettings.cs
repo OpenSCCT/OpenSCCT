@@ -5,10 +5,8 @@ using Godot;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The player's sign-in on our master (Discord, through the master), kept in <c>user://account.cfg</c>: the session
-/// token the master gave, the account's id, claimed name and admin flag as last seen, and the profile sync's
-/// bookkeeping (when this PC's settings last changed, and which account this PC last synced with). Smoke runs
-/// (<see cref="OpenScctGame.Options.SettingsStore.Isolated"/>) are always signed out and never write the file.
+/// The player's sign-in on our master, kept in <c>user://account.cfg</c>, with the profile sync's bookkeeping. Smoke
+/// runs are always signed out and never write the file.
 /// </summary>
 public sealed class AccountSettings
 {

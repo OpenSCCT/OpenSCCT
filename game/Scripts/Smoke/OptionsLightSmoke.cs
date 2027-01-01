@@ -8,10 +8,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// The "In the light" Options: every page from 800×600 to 5120×1440, every setting on a page,
-/// then the keys, the mouse, a changed key with its questions, the brightness test and leaving with unsaved changes.
-/// </summary>
+/// <summary>The light Options, 800×600 to 5120×1440: settings, rebinding, brightness test, unsaved changes.</summary>
 public sealed class OptionsLightSmoke : SmokeTest
 {
     public const string TestName = "options-light";

@@ -9,17 +9,15 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Content.Loading;
 
 /// <summary>
-/// Writes a class table (<c>sim/classes.json</c> content) from the generated classes: for each concrete class, the
-/// non-zero values a new object of it holds (its generated defaults), keyed by UnrealScript name; abstract super
-/// classes are listed with their super only. A native map can ship this table for the classes it places, and it is
-/// what the loader compares a converted map's table with. Actor and object references are left out (a class default
-/// object refers to no map actor).
+/// Writes a class table (<c>sim/classes.json</c>) from the generated classes, with the non-zero defaults of each
+/// concrete class. Native maps can ship it, and the loader compares a converted map's table with it. Object references
+/// are left out because a class default names no map actor.
 /// </summary>
 public static class ClassTableBuilder
 {
     /// <summary>
-    /// The class table of <paramref name="classes"/> and their super chains. Names that are object internals or that
-    /// a map sets per actor (Tag, Location, Rotation...) are left out.
+    /// The class table of <paramref name="classes"/> and their super chains, without names a map sets per actor (Tag,
+    /// Location, Rotation...).
     /// </summary>
     public static ClassTable Build(IEnumerable<UcClassInfo> classes)
     {

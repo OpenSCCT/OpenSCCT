@@ -6,9 +6,8 @@ namespace OpenScct.Core;
 public readonly record struct SimRandomState(uint S0, uint S1, uint S2, uint S3);
 
 /// <summary>
-/// Seeded simulation random stream (xoshiro128**). Each stream is derived from the match seed plus a stream number
-/// (for example a player or actor index) and a purpose (weapon spread, bots, effects...), so independent systems never
-/// share or disturb each other's sequence. Results are identical on every platform.
+/// Seeded random stream (xoshiro128**), identical on every platform. Each is derived from the match seed, a stream
+/// number (such as a player index) and a purpose, so systems never disturb each other's sequence.
 /// </summary>
 public sealed class SimRandom
 {

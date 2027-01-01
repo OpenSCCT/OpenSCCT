@@ -14,8 +14,8 @@ public enum MenuMusicKind
 }
 
 /// <summary>
-/// The player's own menu music file (the <c>menu_music_file</c> setting, docs/AUDIO.md "Your own menu music"). This part
-/// reads the file and checks it without Godot. <see cref="OwnMenuMusic"/> decodes the bytes.
+/// Reads and checks the player's own menu music file (docs/AUDIO.md "Your own menu music"). Godot-free:
+/// <see cref="OwnMenuMusic"/> decodes it.
 /// </summary>
 public static class MenuMusicFile
 {
@@ -82,10 +82,7 @@ public static class MenuMusicFile
             : MenuMusicKind.None;
     }
 
-    /// <summary>
-    /// Recorders that stop early leave a chunk size past the end of the file. Godot's loader would ask for that much
-    /// memory, so the size becomes what is there.
-    /// </summary>
+    /// <summary>Trims a chunk size that runs past the file. Godot's loader would allocate that much.</summary>
     internal static void ClampLastChunk(byte[] wav)
     {
         long at = 12;

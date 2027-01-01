@@ -5,9 +5,9 @@ using OpenScct.Core;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Link conditions for <see cref="SimLinkNetwork"/>. Latency and jitter are ping figures (round trip): each
-/// direction gets half the latency and up to half the jitter either way. Loss, duplication and reordering apply
-/// to each datagram in each direction; a reordered datagram is held back by an extra delay.
+/// Link conditions for <see cref="SimLinkNetwork"/>. Latency and jitter are round trip figures: each direction gets
+/// half the latency and up to half the jitter either way. Loss, duplication and reordering apply to each datagram in
+/// each direction.
 /// </summary>
 public sealed record SimLinkProfile(
     string Name,
@@ -22,7 +22,7 @@ public sealed record SimLinkProfile(
     public int? OneWayLatencyMs { get; init; }
 
     /// <summary>
-    /// Bytes per second the link carries, IP and UDP headers included; 0 for no limit. What comes faster waits in a
+    /// Bytes per second the link carries, IP and UDP headers included. 0 for no limit. What comes faster waits in a
     /// queue of <see cref="QueueBytes"/> and is dropped when that is full, as in a home router.
     /// </summary>
     public int BytesPerSecond { get; init; }
@@ -61,9 +61,8 @@ public sealed record SimLinkProfile(
 }
 
 /// <summary>
-/// Deterministic in-process network with simulated latency, jitter, loss, duplication and reordering, driven by
-/// an <see cref="IClock"/> (normally a <see cref="VirtualClock"/>). The same seed, profile and call order give
-/// the same deliveries. Single-threaded.
+/// Deterministic in-process network with simulated latency, jitter, loss, duplication and reordering, driven by an
+/// <see cref="IClock"/>. The same seed, profile and call order give the same deliveries. Single-threaded.
 /// </summary>
 public sealed class SimLinkNetwork
 {
@@ -86,8 +85,8 @@ public sealed class SimLinkNetwork
         Profile = profile;
         MaxDatagramSize = maxDatagramSize;
         MaxBufferedDatagrams = maxBufferedDatagrams;
-        // Reserve the link's entire transit budget before simulation starts. A late jitter/loss peak must
-        // neither allocate on the simulation thread nor grow an unbounded queue during a long outage.
+        // Reserve the link's entire transit budget before simulation starts. A late peak must not allocate on the
+        // simulation thread, and a long outage must not grow the queue without bound.
         _pool = new Stack<byte[]>(maxBufferedDatagrams);
         for (int i = 0; i < maxBufferedDatagrams; i++) _pool.Push(new byte[maxDatagramSize]);
         Random = new SimRandom(seed, stream: 0x51, purpose: 1);
@@ -125,7 +124,7 @@ public sealed class SimLinkNetwork
     }
 
     /// <summary>
-    /// Limits everything <paramref name="from"/> sends, to whomever, as a host's own upload does. It comes before the
+    /// Limits everything <paramref name="from"/> sends, to whomever, as a host's own upload does. Comes before the
     /// limits of the single links. A rate of 0 removes it.
     /// </summary>
     public void SetUplink(string from, int bytesPerSecond, int queueBytes)

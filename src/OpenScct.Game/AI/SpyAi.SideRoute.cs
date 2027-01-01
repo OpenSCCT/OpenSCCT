@@ -14,13 +14,12 @@ public sealed partial class SpyAi
     private FVector? _sideGoal;
     private readonly HashSet<(int X, int Y, int Z)> _directWay = [];
 
-    /// <summary>Ways planned round the direct one (tests and measurements).</summary>
+    /// <summary>Ways planned around the direct one (tests and measurements).</summary>
     internal int SideRoutes { get; private set; }
 
     /// <summary>
-    /// A long way to an objective is mostly not the direct one, which is where the mercs wait. The direct way is planned
-    /// first. Its middle then costs extra and the route is planned again, so he goes round by whatever other way the map
-    /// has, and stays on the direct one where it has none. Rolled once an objective; not in a hurry.
+    /// Often takes a long way around to an objective, because mercs wait on the direct one. Rolled once per objective,
+    /// never in a hurry.
     /// </summary>
     private void SideRoute(FVector goal, bool hurry, float now)
     {

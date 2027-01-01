@@ -3,11 +3,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.TestBots;
 
-/// <summary>
-/// One frame of a bot's input, the shape of the movement port's <c>PlayerInputFrame</c>: the controller's input
-/// bytes, the view written before the frame, and the fire and crouch presses. <see cref="ApplyTo"/> writes it on the
-/// local player's controller before the client's world ticks, as the input layer would.
-/// </summary>
+/// <summary>One frame of a bot's input. <see cref="ApplyTo"/> writes it before the client's world ticks.</summary>
 public struct BotInput
 {
     public byte BT_Up;
@@ -15,26 +11,23 @@ public struct BotInput
     public byte BT_Left;
     public byte BT_Right;
 
-    /// <summary>The crouch button (a toggle: hold one frame, release the next).</summary>
+    /// <summary>The crouch button. It toggles, so hold it for one frame and release it in the next.</summary>
     public byte bCrouch;
 
-    /// <summary>The Use button (held opens the Use menu, released acts on its entry).</summary>
+    /// <summary>The Use button. Holding opens the Use menu and releasing acts on its entry.</summary>
     public byte bUsing;
 
-    /// <summary>The fire button held (bFire); <see cref="FirePressed"/> also calls the Fire exec this frame.</summary>
+    /// <summary>Holds the fire button (bFire). <see cref="FirePressed"/> also calls the Fire exec.</summary>
     public bool FireHeld;
 
     public bool FirePressed;
 
     public bool FastSpeed;
 
-    /// <summary>The view (controller rotation) for this frame, when set; a merc's aim turns with it (SetViewRotation).</summary>
+    /// <summary>The view (controller rotation) for this frame, or null. A merc's aim turns with it.</summary>
     public FRotator? View;
 
-    /// <summary>
-    /// The aim for this frame, when set: the controller's desired rotation (MyDesiredRotation and
-    /// LocalMyDesiredRotation), which the mouse moves and the rifle fires along; a bot sets it at once.
-    /// </summary>
+    /// <summary>The desired rotation for this frame, or null. The rifle fires along it.</summary>
     public FRotator? Aim;
 
     public static BotInput Idle => default;
@@ -53,8 +46,8 @@ public struct BotInput
         pc.aLookUp = 0f;
         if (View is { } view)
         {
-            // A merc's view follows his aim every frame (the mouse moves MyDesiredRotation, UpdateRotationAttaquant_Mouse),
-            // so a turn written on Rotation alone is undone before the move: SetViewRotation turns the aim too.
+            // A merc's view follows the aim every frame (UpdateRotationAttaquant_Mouse), so a turn written to Rotation
+            // alone is undone before the move. SetViewRotation turns the aim too.
             pc.SetViewRotation(view);
         }
 

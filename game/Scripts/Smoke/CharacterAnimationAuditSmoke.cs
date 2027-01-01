@@ -220,8 +220,8 @@ public sealed class CharacterAnimationAuditSmoke : SmokeTest
                     float offset = local.Origin.DistanceTo(_rest[bone].Origin);
                     if (offset > 0.5f)
                     {
-                        // A finite transform may still detach a body part. Two legacy W rail clips have these
-                        // offsets in the source data and no gameplay references; keep the exceptions explicit.
+                        // A finite transform may still detach a body part. Two unused W rail clips have these offsets
+                        // in the source data, so they are explicit exceptions.
                         string sequence = channels[0].Sequence ?? "";
                         if (sequence is not ("GrabLgBgRailW" or "GrabLgEdRailW"))
                             throw new InvalidOperationException($"{label} {_names[bone]}: unexpected local offset {offset:F6}m from rest");

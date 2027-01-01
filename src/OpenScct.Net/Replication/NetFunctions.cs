@@ -9,8 +9,8 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Net;
 
 /// <summary>
-/// The arguments of one replicated function call: <see cref="RepParam.ValueOffset"/> gives each parameter's first
-/// slot in <see cref="Values"/>; a struct parameter takes one slot per member. Reuse one instance per caller.
+/// The arguments of one replicated function call. <see cref="RepParam.ValueOffset"/> gives each parameter's first slot
+/// in <see cref="Values"/>. A struct parameter takes one slot per member. Reuse one instance per caller.
 /// </summary>
 public sealed class NetCallArgs
 {
@@ -71,10 +71,8 @@ public enum ENetCallResult : byte
 }
 
 /// <summary>
-/// Handlers for received calls. A handler registered for a class path and function name runs for that class and its
-/// subclasses (the nearest registration wins); without one, the call goes to the C# method of the same name and
-/// parameter count on the actor (UnrealScript names are kept in the port), bound once per type with compiled
-/// argument conversion.
+/// Handlers for received calls. One registered for a class path and function name runs for that class and its
+/// subclasses, nearest first. Without one, the call goes to the actor's C# method of the same name and parameter count.
 /// </summary>
 public sealed class NetFunctionHandlers
 {
@@ -94,8 +92,8 @@ public sealed class NetFunctionHandlers
     }
 
     /// <summary>
-    /// The handler for calls nothing else can run (no registration and no C# port), for example the host's
-    /// delivery of a presentation call to the view layer; null drops them (counted as unhandled).
+    /// The handler for calls nothing else can run, for example the host's delivery of a presentation call to the view
+    /// layer. Null drops them (counted as unhandled).
     /// </summary>
     public NetFunctionHandler? Fallback { get; set; }
 

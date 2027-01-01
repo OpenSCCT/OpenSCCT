@@ -11,9 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Discord;
 
 /// <summary>
-/// Discord Rich Presence (docs/DISCORD.md): shows what the player is doing on their Discord profile through the
-/// Discord app running on this PC, and takes a friend's Join back into the game. Lives under the App autoload for the
-/// whole run, never in smoke, headless or background runs, and follows the Options toggle live.
+/// Discord Rich Presence (docs/DISCORD.md): shows what the player is doing and takes a friend's Join back into the
+/// game. Never runs in smoke, headless or background runs.
 /// </summary>
 public partial class DiscordPresence : Node
 {
@@ -142,9 +141,8 @@ public partial class DiscordPresence : Node
 
     /// <summary>
     /// Tells Discord how to start the game for a friend's Join (discord-&lt;app id&gt;:// under the current user's
-    /// classes). The command is the exe alone, without the library's URI argument (Godot would read it as a scene): the
-    /// join itself arrives over the pipe once the game is up. Exported Windows builds only; the editor would start Godot
-    /// without the project.
+    /// classes). The command has no URI argument, because Godot would read it as a scene. The join arrives over the
+    /// pipe. Exported Windows builds only.
     /// </summary>
     private static bool RegisterLaunch(DiscordRpcClient client)
     {
@@ -270,10 +268,7 @@ public partial class DiscordPresence : Node
             : "SVM_DISCORD Join to " + _pendingJoin.Kind);
     }
 
-    /// <summary>
-    /// Starts a friend's Join once the player is in the menus (a running match waits until it is left), the way the
-    /// browser or the address box would.
-    /// </summary>
+    /// <summary>Starts a friend's Join once the player is in the menus. A running match is not interrupted.</summary>
     private void TryJoin()
     {
         if (_pendingJoin is not { } join)

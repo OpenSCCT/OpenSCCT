@@ -14,8 +14,8 @@ public sealed record MapPlace(int Number, string Name, FVector At, int? Floor);
 public sealed record MapDossier(string When, string Where, string Summary);
 
 /// <summary>
-/// The pictures a map carries in <c>ui/pictures/</c>, as full paths (only files that exist inside that folder, are
-/// PNG or JPEG by name and are at most <see cref="MapIdentity.MaxPictureBytes"/>).
+/// The pictures in a map's <c>ui/pictures/</c>, as full paths. Only files that exist inside that folder, are PNG or
+/// JPEG by name and at most <see cref="MapIdentity.MaxPictureBytes"/>.
 /// </summary>
 public sealed class MapPictures
 {
@@ -39,10 +39,9 @@ public sealed class MapPictures
 }
 
 /// <summary>
-/// <c>ui/identity.json</c> (SVMap 1.2, spec/svmap/1.2/README.md): what a map says about itself for the menus. Every
-/// field is optional and reading never throws: a missing or broken file gives <see cref="Empty"/>, and a field that
-/// breaks the spec's rules is left out. The file comes from downloaded maps, so text is capped and pictures are only
-/// taken from inside <c>ui/pictures/</c>.
+/// <c>ui/identity.json</c> (SVMap 1.2, spec/svmap/1.2/README.md): what a map says about itself for the menus. Reading
+/// never throws: a field that breaks the rules is left out. The file comes from downloaded maps, so text is capped and
+/// pictures must lie inside <c>ui/pictures/</c>.
 /// </summary>
 public sealed class MapIdentity
 {
@@ -95,8 +94,9 @@ public sealed class MapIdentity
 
     public MapPictures Pictures { get; private init; } = MapPictures.None;
 
-    /// <summary>Reads <c>ui/identity.json</c> of an SVMap folder, in the map's own language (<see cref="Translated"/>
-    /// gives it in another).</summary>
+    /// <summary>
+    /// Reads <c>ui/identity.json</c> in the map's own language. <see cref="Translated"/> gives another.
+    /// </summary>
     public static MapIdentity Load(string mapFolder)
     {
         string path = Path.Combine(mapFolder, "ui", "identity.json");
@@ -152,8 +152,7 @@ public sealed class MapIdentity
         }
     }
 
-    /// <summary>This identity with a translation's texts in place of its own; each text the translation lacks keeps the
-    /// map's own.</summary>
+    /// <summary>This identity with the translation's texts. A text the translation lacks keeps the map's own.</summary>
     public MapIdentity Translated(MapText text)
     {
         ArgumentNullException.ThrowIfNull(text);

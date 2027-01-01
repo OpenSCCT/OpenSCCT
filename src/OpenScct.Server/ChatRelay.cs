@@ -11,11 +11,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Text chat on the server (spec/hud/chat.md): a player's Say or TeamSay line goes to every player, or to the
-/// players of the sender's team, with the original's rules: a spectating player may only chat while dead in a
-/// match whose voice mode is not Classic, and all senders together may broadcast 260 characters a second. Lines
-/// travel as <see cref="EControlMessage.Chat"/> control messages; the receiving client shows them as the original's
-/// <c>TeamMessage</c>. Runs on the host's thread.
+/// Text chat on the server (spec/hud/chat.md): a Say or TeamSay line goes to every player or to the sender's team. The
+/// original's rules: a spectator may only chat while dead in a match whose voice mode is not Classic, and all senders
+/// together may broadcast 260 characters a second. Runs on the host's thread.
 /// </summary>
 public sealed class ChatRelay
 {
@@ -46,7 +44,7 @@ public sealed class ChatRelay
 
     /// <summary>
     /// A line from <paramref name="sender"/> (PlayerController.Say or TeamSay on the server): checks the rules and
-    /// sends it to its recipients. False when it was refused or empty.
+    /// sends it on. False when it was refused or empty.
     /// </summary>
     [Uc("Engine.PlayerController.Say", Sha1 = "b755cfe67c2c10d9e630af3eb567c9a98c42b9d1")]
     [Uc("Engine.PlayerController.TeamSay", Sha1 = "2da7f907cca3dad61e060736baa1a3056f296c39")]
@@ -102,11 +100,10 @@ public sealed class ChatRelay
     }
 
     /// <summary>
-    /// A bot's line to the people who play on its team (an OpenSCCT addition). The bots limit themselves, so it takes
-    /// nothing from what the players may write in a second. Spectators do not get it: they could pass it on.
-    /// An enemy who has tapped the <paramref name="speaker"/> at this moment reads it as well
-    /// (<see cref="SPlayerController.ReadsHackedComms"/>). His client tells it by the sender's team: no other team line
-    /// ever reaches the other side, so the message needs no mark of its own and older clients still read it.
+    /// OpenSCCT: a bot's line to the people on its team. It takes nothing from the players' character budget.
+    /// Spectators do not get it, because they could pass it on. An enemy who has tapped the <paramref name="speaker"/>
+    /// reads it as well (<see cref="SPlayerController.ReadsHackedComms"/>). Their client knows it by the sender's team,
+    /// because no other team line reaches the other side.
     /// </summary>
     public void SayToTeam(int senderId, string name, byte team, string text, SPlayerController? speaker = null)
     {
@@ -165,8 +162,8 @@ public sealed class ChatRelay
     }
 
     /// <summary>
-    /// The team the original compares (<c>PlayerReplicationInfo.Team.TeamIndex</c>; a player without a team reads 0,
-    /// as UnrealScript reads a property of None). Without game rules, the <c>?Team=</c> login option.
+    /// The team the original compares (<c>PlayerReplicationInfo.Team.TeamIndex</c>). A player without a team reads 0,
+    /// as UnrealScript reads a property of None. Without game rules, the <c>?Team=</c> login option.
     /// </summary>
     public static byte TeamOf(PlayerSlot slot)
     {

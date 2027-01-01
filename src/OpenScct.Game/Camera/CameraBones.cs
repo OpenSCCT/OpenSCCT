@@ -5,14 +5,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Camera;
 
 /// <summary>
-/// Where a pawn's bones are, for the views that hang on a bone (the first-person view with m_bAttachToBone, the
-/// centred transition of mode 34) and for TurnHead's arm aim, which steps an arm from where it is drawn (GetBoneRotation,
-/// Animation.ArmAim). The simulation keeps no skeletal pose; the machine that draws can install one
-/// with <see cref="Level.SetService{T}"/> from its posed meshes. Without it the views use the pawn's cylinder.
+/// Where a pawn's bones are, from the machine that draws them. The simulation keeps no skeletal pose. Without this
+/// level service the views use the pawn's cylinder.
 /// </summary>
 public interface ICameraBones
 {
-    /// <summary>The world location and rotation of <paramref name="bone"/> of <paramref name="pawn"/>'s mesh; false when unknown.</summary>
+    /// <summary>The world placement of a bone of <paramref name="pawn"/>'s mesh. False when unknown.</summary>
     bool TryGetBone(Pawn pawn, Name bone, out FVector location, out FRotator rotation);
 
     /// <summary>The bone the centred camera starts from (mode 34), or false.</summary>

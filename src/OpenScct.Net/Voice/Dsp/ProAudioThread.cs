@@ -5,9 +5,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
-/// Registers the calling thread with the Windows multimedia scheduler (MMCSS) as a "Pro Audio" task
-/// (FEATURES rl:audio.thread), so the voice thread keeps its timing while the game loads the machine. Nothing happens
-/// on other systems or when avrt.dll is missing; disposing the result ends the registration.
+/// Registers the calling thread with the Windows multimedia scheduler (MMCSS) as a "Pro Audio" task (FEATURES
+/// rl:audio.thread), so the voice thread keeps its timing under load. Does nothing on other systems or without
+/// avrt.dll. Disposing the result ends the registration.
 /// </summary>
 [PortOf("rl:audio.thread", Spec = "spec/reloaded/FEATURES.md#rlaudiothread---audio-thread-priority")]
 [Provenance(ProvenanceKind.Decoded, "Reloaded.Core string \"Pro Audio\" next to its imports (FEATURES rl:audio.thread evidence)")]

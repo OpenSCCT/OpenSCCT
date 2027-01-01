@@ -357,8 +357,8 @@ public sealed class HudCopyPixelsSmoke : SmokeTest
 #endif
 
 /// <summary>
-/// Deterministic command fingerprints using only pre-optimization public APIs. Compile with HUD_BASELINE to run
-/// this same fixture in the frozen source tree; identical fingerprints cover every submitted visual field.
+/// Fingerprints of the HUD's draw commands. Compile with HUD_BASELINE to run it in an older source tree: equal
+/// fingerprints mean equal output. Uses only APIs that exist there.
 /// </summary>
 public sealed class HudOutputReplaySmoke : SmokeTest
 {

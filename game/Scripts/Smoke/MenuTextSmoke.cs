@@ -7,8 +7,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>menu-text</c>: text stays readable when the window changes size. Letters are drawn from a cache for each scale, and a
-/// page that keeps an old one shows solid boxes. Every round compares the page with the same page drawn afresh.
+/// <c>menu-text</c>: text stays readable when the window changes size. A page that keeps an old glyph cache shows solid
+/// boxes, so each round compares the page with a fresh one.
 /// </summary>
 internal sealed class MenuTextSmoke : SmokeTest
 {

@@ -22,9 +22,9 @@ public enum RepValueKind : byte
 }
 
 /// <summary>
-/// A value in a replication condition, with UnrealScript comparison rules: numbers compare by value (bools as 0
-/// and 1, ints widened to float when the other side is a float), references by identity, text ignoring ASCII case
-/// (asset and class paths), and None equals a null reference or zero.
+/// A value in a replication condition, with UnrealScript comparison rules: numbers by value (bools as 0 and 1, ints
+/// widened when the other side is a float), references by identity, text ignoring ASCII case. None equals a null
+/// reference or zero.
 /// </summary>
 public readonly struct RepValue
 {
@@ -89,8 +89,8 @@ public readonly struct RepValue
     }
 
     /// <summary>
-    /// Ordering for <c>&lt;</c>, <c>&lt;=</c>, <c>&gt;</c> and <c>&gt;=</c>: -1, 0 or 1, or null when either side is a
-    /// reference or text (the comparison is then false).
+    /// Ordering for <c>&lt;</c>, <c>&lt;=</c>, <c>&gt;</c> and <c>&gt;=</c>: -1, 0 or 1. Null when either side is a
+    /// reference or text, which makes the comparison false.
     /// </summary>
     public static int? Order(in RepValue a, in RepValue b)
     {

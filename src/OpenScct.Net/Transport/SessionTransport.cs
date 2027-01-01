@@ -3,15 +3,14 @@ using System;
 namespace OpenScct.Net;
 
 /// <summary>
-/// One socket kept for a whole online visit while the connections on it change with every map: the lobby, each
-/// round and the lobby again each run their own driver and connection, as a UE2 client reconnects on
-/// <c>ClientTravel</c>. Each driver gets a <see cref="Generation"/> of the transport; only the newest one receives,
-/// a retired one neither sends nor receives, and disconnects of endpoints are held back while the visit goes on,
-/// so the remote peer (a LiteNetLib connection, a punched NAT mapping, a relay session) survives the change of map.
-/// <para>Travel rule (docs/ONLINE.md, "Travel"): the server retires the old generation before the new one starts
-/// and at most <c>TravelGraceSeconds</c> after it told the clients to travel; a client waits longer than that before
-/// it starts its next connection and drops whatever arrived meanwhile (<see cref="Drain"/>), so no late datagram of
-/// the old connection can reach the new one.</para>
+/// One socket kept for a whole online visit. The lobby and each round run their own driver and connection, as a UE2
+/// client reconnects on <c>ClientTravel</c>. Each driver gets a <see cref="Generation"/> of the transport, and only the
+/// newest one sends and receives. Disconnects are held back during the visit, so the remote peer (a connection, a
+/// punched NAT mapping, a relay session) survives the change of map.
+/// <para>Travel rule (docs/ONLINE.md, "Travel"): the server retires the old generation before the new one starts, at
+/// most <c>TravelGraceSeconds</c> after it told the clients to travel. A client waits longer than that before its next
+/// connection and drops whatever arrived meanwhile (<see cref="Drain"/>), so no late datagram of the old connection
+/// reaches the new one.</para>
 /// </summary>
 public sealed class SessionTransport : IDisposable
 {
@@ -35,9 +34,9 @@ public sealed class SessionTransport : IDisposable
     public Generation? Current => _current;
 
     /// <summary>
-    /// Retires the current generation and starts a new one for the next driver. With
-    /// <paramref name="holdDisconnects"/> the new generation never disconnects remote endpoints (a client keeps its
-    /// one server; a server holds its players across a travel and lets go once they leave for good).
+    /// Retires the current generation and starts one for the next driver. With <paramref name="holdDisconnects"/> the
+    /// new one never disconnects remote endpoints: a client keeps its one server, and a server lets its players go once
+    /// they leave for good.
     /// </summary>
     public Generation NewGeneration(bool holdDisconnects = false)
     {

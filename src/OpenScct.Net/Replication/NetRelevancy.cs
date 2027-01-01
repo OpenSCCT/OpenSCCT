@@ -100,8 +100,8 @@ public sealed class NetRelevancy
         return test(this, actor, viewer);
     }
 
-    // Classes whose test is "only the owner's connection" (a player's controller and its helpers): a demo recorder
-    // keeps these tests, so it never gets another player's controller (whose role would make it look local).
+    // Classes whose test is "only the owner's connection". A demo recorder keeps these tests, so it never gets another
+    // player's controller, whose role would make it look local.
     private static readonly HashSet<string> OwnerOnlyClasses = new(StringComparer.OrdinalIgnoreCase)
     {
         "Engine.PlayerController", "SBase.SPlayerController", "SBase.SInteractionManager", "SBase.SPlayerCam",
@@ -110,8 +110,8 @@ public sealed class NetRelevancy
     private readonly Dictionary<UcClassInfo, bool> _ownerOnly = new();
 
     /// <summary>
-    /// Relevancy for a demo recorder connection (<see cref="NetConnection.IsRecorder"/>): every actor, so a demo can
-    /// follow any player anywhere, except the owner-only classes, which keep their own test.
+    /// Relevancy for a demo recorder (<see cref="NetConnection.IsRecorder"/>): every actor, so a demo can follow any
+    /// player anywhere, except the owner-only classes.
     /// </summary>
     public bool IsRelevantToRecorder(Actor actor, in NetViewer viewer)
     {
@@ -257,8 +257,8 @@ public sealed class NetRelevancy
             }
         }
 
-        // The camera network test is an IsA (SCamNetwork or a subclass). Either way out, the pawn's own cache is
-        // rewritten as relevant for this pass (game 0x10ae41c0 through the cache write 0x10a304a0).
+        // The camera network test is an IsA (SCamNetwork or a subclass). Either way the pawn's own cache is rewritten
+        // as relevant for this pass (game 0x10ae41c0 through the cache write 0x10a304a0).
         if (!pair && !(Object(a, "UsedObject") is Actor used && IsCamNetwork(used.GetUcClass()) && Bool(a, "bUsingCamNetwork")))
         {
             return false;
@@ -307,8 +307,8 @@ public sealed class NetRelevancy
         a.bAlwaysRelevant || (!a.bHidden && (a.Location - v.Source).Size() < K.AlwaysRelevantDistance);
 
     /// <summary>
-    /// SLaserTrigger (spec/devices/laser-trigger.md rule 14): always relevant ones are; a hidden (absent) tripwire is
-    /// not; otherwise while the viewer's distance squared minus LaserLength squared is at most 2500 squared.
+    /// SLaserTrigger (spec/devices/laser-trigger.md rule 14): always relevant ones are. A hidden (absent) tripwire is
+    /// not. Otherwise while the viewer's distance squared minus LaserLength squared is at most 2500 squared.
     /// </summary>
     [UcNative("ASLaserTrigger::IsNetRelevantFor", Exe = 0x10ab6d80)]
     [Provenance(ProvenanceKind.Decoded, "0x10ab6d80: bAlwaysRelevant, bHidden, then d^2 - LaserLength^2 <= 6250000")]

@@ -9,14 +9,13 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Unreal;
 
 /// <summary>
-/// The current OpenSCCT Unreal version: its folder, and the OpenSCCT version and commit it was built against (from its
-/// version.json; null when the file does not say).
+/// The current OpenSCCT Unreal version, and the OpenSCCT version and commit its version.json says it was built against.
 /// </summary>
 public sealed record UnrealInstallation(SemVersion Version, string Folder, string? OpenscctVersion, string? OpenscctCommit);
 
 /// <summary>
-/// The answer of an update check. <see cref="Latest"/> is null when no compatible release is published (the repository
-/// may not exist yet); <see cref="ReleaseFeed.Problem"/> is then null too, unless GitHub could not be asked.
+/// The answer of an update check. <see cref="Latest"/> is null when no compatible release is published.
+/// <see cref="ReleaseFeed.Problem"/> is only set when GitHub could not be asked.
 /// </summary>
 public sealed record UnrealCheck(ReleaseFeed Feed, VersionedRelease? Latest, UnrealInstallation? Installed, bool UpdateAvailable);
 
@@ -36,8 +35,8 @@ public enum UnrealInstallOutcome
 }
 
 /// <summary>
-/// What an install did. <see cref="DownloadedBytes"/> is null when nothing was downloaded; <see cref="BuildBytes"/> is the
-/// build's full size when it was installed from its file list, and null after a whole-ZIP install.
+/// What an install did. <see cref="DownloadedBytes"/> is null when nothing was downloaded. <see cref="BuildBytes"/> is
+/// the build's full size, or null after a whole-ZIP install.
 /// </summary>
 public sealed record UnrealInstallResult(UnrealInstallOutcome Outcome, SemVersion Version, long? DownloadedBytes, long? BuildBytes);
 

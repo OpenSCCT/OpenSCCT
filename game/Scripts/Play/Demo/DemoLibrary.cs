@@ -18,9 +18,7 @@ public sealed record DemoEntry(string Path, DemoHeader Header, DemoIndex Index, 
 }
 
 /// <summary>
-/// Where demos live on this machine (docs/DEMOS.md): <c>user://demos</c> for kept ones (offline recordings, files
-/// copied in by hand, downloads the player kept) and <c>user://demos/cache</c> for downloads, and the way into
-/// playback.
+/// Where demos live (docs/DEMOS.md): <c>user://demos</c>, with downloads in <c>user://demos/cache</c>.
 /// </summary>
 public static class DemoLibrary
 {
@@ -103,10 +101,7 @@ public static class DemoLibrary
         }
     }
 
-    /// <summary>
-    /// Opens <paramref name="path"/> and enters its playback. On a failure (a damaged file, another game version, a
-    /// map not installed) it returns to the demo library with the reason and returns false.
-    /// </summary>
+    /// <summary>Plays the demo. On failure it shows the demo library with the reason and gives false.</summary>
     public static bool Watch(SceneTree tree, string path)
     {
         ArgumentNullException.ThrowIfNull(tree);

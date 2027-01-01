@@ -5,10 +5,9 @@ using System.Globalization;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Frames of the session-token UDP relay (docs/ONLINE.md, "Relay"). The relay forwards our datagrams between a client
-/// and a host that cannot reach each other directly, for example a host behind carrier-grade NAT. It never reads the
-/// datagrams it carries. Frames travel as LiteNetLib unconnected messages on the relay port, so the host and the client
-/// use their normal game socket for them.
+/// Frames of the session-token UDP relay (docs/ONLINE.md, "Relay"), which forwards datagrams between a client and a
+/// host that cannot reach each other directly. It never reads them. Frames travel as LiteNetLib unconnected messages,
+/// so host and client use their normal game socket.
 /// <code>
 /// host   -> relay  A5 'H' hostToken(8)                 register and keep the host's NAT mapping open (every 5 s)
 /// relay  -> host   A5 'h'                              registration accepted

@@ -20,11 +20,9 @@ public readonly record struct VoiceSpeaker(ushort Talker, string Name, int Team,
     float Volume);
 
 /// <summary>
-/// The local player's voice chat in the game (docs/VOICE.md): owns the <see cref="VoiceClient"/> and the
-/// <see cref="VoiceAudio"/> node, reads the voice keys each frame, and keeps the speaker list the HUD draws.
-/// <para>For the HUD: subscribe to <see cref="SpeakerChanged"/> (raised on the main thread when a row starts or stops
-/// speaking, changes channel or is muted) or read <see cref="Speakers"/> each frame. <see cref="VoiceIndicator"/> is a
-/// plain overlay that does this until the Magma HUD draws its own.</para>
+/// The local player's voice chat (docs/VOICE.md). Owns the <see cref="VoiceClient"/> and the <see cref="VoiceAudio"/>
+/// node and reads the voice keys. A HUD can read <see cref="Speakers"/> or subscribe to <see cref="SpeakerChanged"/>,
+/// which is raised on the main thread.
 /// </summary>
 public partial class VoiceChat : Node
 {

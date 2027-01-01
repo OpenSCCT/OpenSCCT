@@ -6,10 +6,10 @@ using System.Linq;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// The "Own colour" items (OpenSCCT's own): a suit, light or laser in any colour the player picks, the reward for level 55
-/// at the last prestige (<see cref="Progression.RankRewards"/>). A choice is saved as the item's id with the colour behind
-/// it, "spy.body.own#33FF20". In a packed look the colours stand in the bytes of the retired pistols and guns, which no
-/// game draws. Older games and servers know no item with these look codes and draw the retail look.
+/// The "Own colour" items (OpenSCCT's own): a suit, light or laser in any colour, the reward for level 55 at the last
+/// prestige (<see cref="Progression.RankRewards"/>). A choice is saved as the item's id with the colour behind it,
+/// "spy.body.own#33FF20". In a packed look the colours use the bytes of the retired pistols and guns. Older games and
+/// servers draw the retail look for these codes.
 /// </summary>
 public static class OwnColour
 {
@@ -17,8 +17,8 @@ public static class OwnColour
     public const uint SuitBase = 0x9AA0A8;
 
     /// <summary>
-    /// The darkest a suit can be, as its strongest channel. The retail suit and Night Ops are darker, so no colour hides
-    /// a spy better than those do.
+    /// The darkest a suit can be, as its strongest channel. The retail suit and Night Ops are darker, so no colour
+    /// hides a spy better than they do.
     /// </summary>
     public const int DarkestSuit = 0x58;
 
@@ -53,8 +53,8 @@ public static class OwnColour
     }
 
     /// <summary>
-    /// The nearest allowed colour. A light or laser is always at full strength: the game draws it as bright as the retail
-    /// one, so only its hue and paleness are the player's. A suit has a floor (<see cref="DarkestSuit"/>).
+    /// The nearest allowed colour. A light or laser is always at full strength, because the game draws it as bright as
+    /// the retail one. A suit has a floor (<see cref="DarkestSuit"/>).
     /// </summary>
     public static uint Allowed(CosmeticSlot slot, uint rgb)
     {

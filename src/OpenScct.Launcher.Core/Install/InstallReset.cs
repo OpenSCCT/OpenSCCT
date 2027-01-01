@@ -12,10 +12,8 @@ using OpenScct.Launcher.Launch;
 namespace OpenScct.Launcher.Install;
 
 /// <summary>
-/// Puts the launcher back to a fresh install: removes every game version, download, cache, the content built from the
-/// player's install, downloaded maps and content packs, and install.json. Keeps launcher.json and never touches
-/// the game's user:// data, which is not under the root. A folder holding the
-/// running launcher exe is left alone.
+/// Puts the launcher back to a fresh install: removes every version, download, cache, content, map and install.json.
+/// Keeps launcher.json, the game's user:// data and a folder that holds the running launcher.
 /// </summary>
 public static class InstallReset
 {

@@ -8,18 +8,12 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// One wave or stream the sound system started: the sound the call named, the leaf it resolved to, the actor (0:
-/// none, negative: a client-only map actor), whether it plays 3D, as an ambient loop or as music, its source volume
-/// and the sound system's time.
+/// One wave that started. <paramref name="ActorId"/> is 0 for none, negative for a client-only actor.
 /// </summary>
 public readonly record struct SoundStart(string Call, string Leaf, int ActorId, bool Positional, bool Ambient, bool Music,
     float Volume, double Time, float Offset = 0, bool Resumed = false);
 
-/// <summary>
-/// One PlaySound call the sound system handled: the sound, the actor, whether it came from the server
-/// (ClientHearSound) and plays 2D, and whether a voice started, the call played nothing (an empty random or switch
-/// entry, no voice) or named a sound the library does not have.
-/// </summary>
+/// <summary>One PlaySound call and its outcome. <paramref name="Heard"/>: sent by the server.</summary>
 public readonly record struct SoundCall(string Sound, int ActorId, bool Heard, bool Flat, SoundCallOutcome Outcome);
 
 /// <summary>A playing source after mixer update; captured on demand by the network/audio labs.</summary>
@@ -36,13 +30,10 @@ public enum SoundCallOutcome : byte
 }
 
 /// <summary>
-/// The client's sound playback, driven by the simulation's <see cref="SimEvent"/>s (install it as the client
-/// world's <see cref="World.EventSink"/>): PlaySound, PlayOwnedSound, StopSound, PlayMusic, StopMusic and SetSwitch,
-/// plus the ambient loops of the actors (zone ambiences, AmbientSound actors, movers, ambient triggers) and the
-/// listener zone's reverb. The rules are UNIAudio's (spec/native/audio.md): <see cref="AudioK.Voices"/> voices with
-/// slot ids and priorities, the inverse distance gain computed here (Godot's own attenuation is off), random, switch
-/// and sequence sounds, 2D sounds. MakeNoise is gameplay and never reaches it.
-/// <para>Events can arrive on the simulation's thread; they are queued and played in <see cref="_Process"/>.</para>
+/// The client's sound playback by UNIAudio's rules (spec/native/audio.md), driven by <see cref="SimEvent"/>s as the
+/// client world's <see cref="World.EventSink"/>. Also plays the ambient loops and the listener zone's reverb. Godot's
+/// own attenuation is off.
+/// <para>Events can arrive on the simulation's thread. They are queued and played in <see cref="_Process"/>.</para>
 /// </summary>
 public sealed partial class SoundSystem : Node3D, ISimEventSink
 {
@@ -95,17 +86,15 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     private bool _lastListenerSet;
 
     /// <summary>
-    /// The actor the player views (0: none), used by ambient handling. Spectating an actor does not make its
-    /// one-shot sounds local; native PlaySound tests the pawn's controller, not the viewport's ViewTarget.
+    /// The actor the player views (0: none), for ambient sounds. Its one-shot sounds are not local: native PlaySound
+    /// tests the pawn's controller, not the ViewTarget.
     /// </summary>
     public int ViewActorId { get; set; }
 
     /// <summary>The pawn controlled by this machine; a spectated pawn is not locally controlled.</summary>
     public int LocalPawnId { get; set; }
 
-    /// <summary>
-    /// Raised once for each sound when it first gets loud enough to be heard (captions).
-    /// </summary>
+    /// <summary>Raised once per sound when it first gets loud enough to be heard (captions).</summary>
     public event Action<HeardSound>? Heard;
 
     /// <summary>The viewport controller; native local-pawn voices belong to it for actor-wide stops.</summary>
@@ -123,10 +112,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     /// <summary>Every wave or stream started since <see cref="Bind"/> with its call and how it plays (the newest <see cref="MaxStarts"/>).</summary>
     public List<SoundStart> Starts { get; } = [];
 
-    /// <summary>
-    /// Per actor, how often its ambient loop stopped for a reason of the rules: another call took its voice (rule 15) or
-    /// it left the range or its zone (rules 20 to 22). Each explains one later start of the loop (the audio smokes).
-    /// </summary>
+    /// <summary>Per actor, how often a rule stopped its loop (15, 20 to 22). Each explains one later restart.</summary>
     public Dictionary<int, int> AmbientStops { get; } = [];
 
     /// <summary>Starts kept in <see cref="Starts"/> and <see cref="Started"/>; older ones are dropped.</summary>
@@ -175,8 +161,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     public string? ListenerZone => _listenerZone;
 
     /// <summary>
-    /// Uses <paramref name="library"/> for the sounds and <paramref name="world"/> (may be null) for actor
-    /// locations, ambient loops, zones and surfaces. <paramref name="seed"/> seeds the random lists.
+    /// Sets the sounds and their world (may be null). <paramref name="seed"/> seeds the random lists.
     /// </summary>
     public void Bind(AudioLibrary library, IAudioWorld? world, int seed = 1)
     {
@@ -248,10 +233,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         }
     }
 
-    /// <summary>
-    /// SetAudioZoom: 3D sounds near the aim line get louder, the rest quieter (spec/native/audio.md, docs/VOICE.md
-    /// "Eavesdropping"). The listening player's AudioZoomFactor and view FOV, every frame.
-    /// </summary>
+    /// <summary>SetAudioZoom: louder near the aim line, quieter elsewhere. Call every frame.</summary>
     public void SetAudioZoom(float zoom, float fov)
     {
         AudioZoom = Math.Max(zoom, 0f);
@@ -378,12 +360,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     }
 
     /// <summary>
-    /// Rule 4's reach test for a call this machine's own simulation made (APlayerController::HearSound, which the
-    /// local player's calls go through as well): an attenuated sound plays only when the actor the player views is
-    /// nearer to the sound than 100 x its radius; with something in the way the radius first shrinks by
-    /// 0.8 ^ (ZoneDist ^ 2) between the two zones. The server tested its own calls before sending them (heard).
-    /// The HUD's noise cue (radius 1, at the controller, which is at the camera) so reaches a first-person merc and
-    /// not a third-person spy, whose pawn is further than 100 uu from the camera.
+    /// Rule 4's reach test for calls of this machine's own simulation (APlayerController::HearSound). An attenuated
+    /// sound plays only within 100 x its radius of the viewed actor. An obstacle shrinks the radius by 0.8 ^ (ZoneDist
+    /// ^ 2). The server has already tested its own calls.
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Decoded, "APlayerController::HearSound editor 0x11189770 (vtable +0x14c) and its helper 0x111895e0: |ViewTarget.Location - Source.Location|^2 < (100.0 (0x115beffc) x R)^2, R x pow(0.8, ZoneDist^2) when the line check is blocked; only Attenuate false passes regardless")]
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated, "A zero radius still plays here (the native drops it on a client); the blocked test uses the occlusion trace, the native a BSP line check or, for SoundOcclusion 3, an actor trace")]
@@ -561,10 +540,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         int flags = leaf.Flags | (music ? AudioK.FlagMusic | AudioK.Flag2D : 0) | (call.loop ? AudioK.FlagLoop : 0);
         // One-shots can outlive the actor that made them. Indefinite loops need their source.
         if (call.missingSource && leaf.Kind != "sequence" && ((flags & AudioK.FlagLoop) != 0 || leaf.Loop)) return false;
-        // Native PlaySound (retail 0x10b03fd5..0x10b04020) replaces a locally controlled pawn with the
-        // viewport controller, clears BoneIdx, and starts at the listener. Preserve the original actor for
-        // slot ownership/StopSound, but bind this voice to the listener for its entire lifetime. Resolve the
-        // surface switch above at the pawn first: the trailing camera may be over a different material.
+        // Native PlaySound (retail 0x10b03fd5..0x10b04020) plays the local pawn's sounds at the listener for their
+        // whole life. Keep the original actor for slots and StopSound. The surface switch above must use the pawn's
+        // place, because the camera may be over a different material.
         bool atListener = !music && !call.ambient && call.ActorId != 0 && call.ActorId == LocalPawnId;
         FVector location = atListener ? ListenerLocation : call.Location;
         float d2 = FVector.DistSquared(location, ListenerLocation);
@@ -622,8 +600,8 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     }
 
     /// <summary>
-    /// Rules 12 and 13: random and switch sounds down to a wave, stream or sequence; null for silence. Each list on
-    /// the way multiplies <paramref name="gain"/> by its own Gain (not for music).
+    /// Rules 12 and 13: resolves random and switch sounds to a wave, stream or sequence, or null for silence. Each list
+    /// on the way multiplies <paramref name="gain"/> by its own Gain, except for music.
     /// </summary>
     private SoundDef? Resolve(SoundDef def, FVector location, int depth, ref float gain, bool music)
     {
@@ -916,10 +894,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         }
     }
 
-    /// <summary>
-    /// Whether the player can tell where a sound comes from: not a 2D sound, and not one of the pawn in view or of what
-    /// it carries.
-    /// </summary>
+    /// <summary>Whether the player can tell where a sound comes from. Not for 2D or the viewed pawn's sounds.</summary>
     private bool HasPlace(Voice v) =>
         v.Positional && !v.FollowListener && (v.ActorId == 0 || v.ActorId != LocalPawnId && v.ActorId != ViewActorId &&
             v.ActorId != LocalControllerId && World?.Carries(LocalPawnId, v.ActorId) != true && World?.Carries(ViewActorId, v.ActorId) != true);
@@ -971,9 +946,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
                         : v.ReflectedInput+(target-v.ReflectedInput)*(dt>0?1-MathF.Exp(-dt/0.06f):0);
                     roomGain=v.ReflectedInput;
                     reflectionRoom=field.ZoneId;
-                    // The room field's output already includes the portal's
-                    // transmission. Applying the direct wall/path here as well
-                    // would attenuate that same journey twice.
+                    // The room field's output already includes the portal's transmission. Do not apply it twice.
                     roomLevels=path.Hops==0
                         ? new(transmission.RoomGain,reflected.RoomHF*transmission.RoomHF)
                         : new(1,reflected.RoomHF);
@@ -1009,10 +982,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
             (v.Leaf?.Flags ?? 0) | (v.Music ? AudioK.FlagMusic | AudioK.Flag2D : 0), v.PriorityRadiusFactor);
     }
 
-    /// <summary>
-    /// Rule 17: the Doppler pitch factor of a 3D source, from its movement over this update and the listener's. The
-    /// listener-bound pawn sounds get no source velocity.
-    /// </summary>
+    /// <summary>Rule 17: a 3D source's Doppler pitch. Listener-bound pawn sounds get no source velocity.</summary>
     private float Doppler(Voice v, float dt)
     {
         FVector velocity = v.HasLastLocation && dt > 0f ? (v.Location - v.LastLocation) * (1f / dt) : default;
@@ -1032,9 +1002,8 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     }
 
     /// <summary>
-    /// Rule 18 on the DirectSound path (UseEAX off; game 0x10b05e80 and 0x10b0bc80): every update the occlusion
-    /// factor between the listener and the source shrinks the source's minimum distance, down to 0.1 uu; the
-    /// distance eases toward a new value in proportion to the time since it last settled and settles after 1 s.
+    /// Rule 18 without EAX (game 0x10b05e80, 0x10b0bc80): occlusion shrinks the source's minimum distance, down to 0.1
+    /// uu. It eases toward a new value and settles after 1 s.
     /// </summary>
     private float OccludedMinDistance(Voice v)
     {
@@ -1234,12 +1203,10 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
 
     /// <summary>
     /// Rule 22: the 2D ambient loop of an actor that is not a zone (UpdateAmbientSounds game 0x10b04bb0, Update
-    /// 0x10b0589c..0x10b05d26; checked against the running game on MoonD, 2026-11-11). An actor whose loop plays keeps
-    /// it, at its own volume falling off beyond the radius, until that is under 0.05. An actor without one is a
-    /// candidate when the unguarded formula gives 0.05: if a loop of the same Sound already plays, the candidate takes
-    /// it over when it is louder than that loop's actor and otherwise does nothing; if none plays, it starts its own.
-    /// Candidates are only compared with loops that played before this update, so actors that become candidates
-    /// together each start one: MoonD's seven park speakers all play, and their volumes add up.
+    /// 0x10b0589c..0x10b05d26). A playing loop is kept until its volume falls under 0.05. A new candidate takes over a
+    /// quieter loop of the same Sound, or starts its own when none plays.
+    /// Candidates are compared only with loops from before this update, so several can start together and add up.
+    /// MoonD's seven park speakers do this in the original too.
     /// </summary>
     private void Update2DActorLoop(in AmbientSource a, SoundDef def, float volume, float radius, float d)
     {
@@ -1366,10 +1333,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     }
 
     /// <summary>
-    /// The 2D ambient loop playing <paramref name="sound"/> for another actor, handed over to <paramref name="a"/> without
-    /// a restart (UpdateAmbientSounds, editor 0x10f6d390: a 2D candidate whose sound a source already plays takes that
-    /// source over, its actor, id, location and volume, when it is louder or the source's actor is the zone the listener
-    /// left). A non-zone actor never takes the listener zone's loop. Null when no such loop plays.
+    /// Hands a 2D loop that already plays <paramref name="sound"/> over to <paramref name="a"/> without a restart
+    /// (UpdateAmbientSounds, editor 0x10f6d390). Only when <paramref name="a"/> is louder or the loop belongs to the
+    /// zone the listener left. Null when no such loop plays.
     /// </summary>
     private Voice? Shared2DLoop(string sound, in AmbientSource a)
     {

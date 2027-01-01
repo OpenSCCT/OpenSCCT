@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace OpenScctGame.Render.Post;
 
-/// <summary>A convex world-space brush piece: outward unit planes contain points where dot(n,p) &lt;= w.</summary>
+/// <summary>A convex world-space brush piece. Inside is where dot(n,p) &lt;= w for every plane.</summary>
 public sealed record FogVolumePiece(Vector3 Color, float Extinction, float Floor, float HeightFalloff,
     float EdgeFade, int Zone, Vector4[] Planes, int OpenPlanes)
 {
@@ -54,7 +54,7 @@ public sealed record FogVolumePiece(Vector3 Color, float Extinction, float Floor
     }
 }
 
-/// <summary>Reference integration of Enhanced's volume density and open-face ramp; see enhanced-zone-fog.md.</summary>
+/// <summary>Reference version of Enhanced's volume density and open-face ramp (enhanced-zone-fog.md).</summary>
 public static class FogVolumeRules
 {
     private const float InverseLn2 = 1.4426950408889634f;

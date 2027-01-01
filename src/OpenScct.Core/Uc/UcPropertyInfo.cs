@@ -31,8 +31,8 @@ public enum UcPropertyKind : byte
 }
 
 /// <summary>
-/// One script property of a class: its original name and type, flags and, where the reflection dumps have them,
-/// the native layout of the game build (offset and element size in bytes).
+/// One script property of a class. Has the game build's native layout (offset and element size in bytes) where the
+/// reflection dumps do.
 /// </summary>
 public sealed class UcPropertyInfo
 {

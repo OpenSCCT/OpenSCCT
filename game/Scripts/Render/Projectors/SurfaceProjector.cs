@@ -9,8 +9,8 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Render.Projectors;
 
 /// <summary>
-/// Static G16 modulation clipped to opaque receiver triangles. Avoids the volume's scene-depth copy and redrawing
-/// entire world batches. Moving opaque/masked receivers project in their existing material draw.
+/// Static G16 modulation clipped to the triangles of opaque receivers. Needs no depth copy and redraws no whole world
+/// batch. Moving receivers project in their own draw (<see cref="MovingProjectorReceivers"/>).
 /// </summary>
 internal static class SurfaceProjector
 {
@@ -18,7 +18,7 @@ internal static class SurfaceProjector
     public static ProjectorEntry? Source { get; private set; }
     public static bool Enabled => Source is not null && !s_unsupported;
     public static bool RuntimeFallback { get; private set; }
-    // Set only by the opt-in benchmark; all modes share one scene, textures and camera state.
+    // Set only by the opt-in benchmark.
     internal static string? BenchmarkMode { get; set; }
     public static Aabb Bounds { get; private set; }
     private static bool s_unsupported;
@@ -90,8 +90,8 @@ internal static class SurfaceProjector
         {
             int w = image.GetWidth(), h = image.GetHeight();
             s_texel = MathF.Min(2 * s_width / w, 2 * s_height / h);
-            // Partition into disjoint rectangles. A two-texel halo keeps every bilinear contributor; sparse geometry
-            // is used only when every receiver projects at >= one screen pixel per texel (no minification).
+            // Split into separate rectangles with a two-texel halo, which keeps every bilinear contributor. Only used
+            // when each receiver shows at least one pixel per texel.
             const int tile = 8, padding = 2;
             for (int row = 0; row < h; row += tile)
             {
@@ -155,8 +155,8 @@ internal static class SurfaceProjector
                 (polygon, clipped) = (clipped, polygon);
             }
             if (polygon.Count < 3) continue;
-            // Transparent surfaces do not populate the volume's depth buffer. Masked/displaced/changing surfaces
-            // need the original pass: a solid decal would fill their holes or outlive their movement.
+            // Transparent surfaces are not in the depth buffer. Masked, displaced and changing ones need the original
+            // pass: a solid decal would fill their holes or stay behind when they move.
             if (entry?.Blend is MaterialBlend.Translucent or MaterialBlend.Additive or MaterialBlend.Modulate or MaterialBlend.Darken) continue;
             if (entry is null || entry.Blend != MaterialBlend.Opaque || animated || material.NextPass is not null ||
                 material.HasMeta("authored_displacement") || (entry.Sequences.TryGetValue("diffuse", out var sequence) && sequence.SwitchMaterial) ||

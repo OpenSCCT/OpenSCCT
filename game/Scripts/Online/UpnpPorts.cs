@@ -8,11 +8,10 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// UPnP port mapping for a listen host (rl:net.upnp, spec/native/reloaded-features-from-code.md rule 14): finds the
-/// router, maps the game port (UDP, same port outside and inside, a 24 h lease) and says how it went, naming the port
-/// to forward by hand when it did not. Runs on a worker thread (discovery waits up to two seconds). Only the game
-/// client maps ports; a dedicated server on a VPS has none to map.
-/// <para>Intentional OpenSCCT deviation: PCP and NAT-PMP (<see cref="PortControl"/>) are asked first, for routers without UPnP.</para>
+/// Maps a listen host's UDP port on the router for 24 h (rl:net.upnp, spec/native/reloaded-features-from-code.md rule
+/// 14), or names the port to forward by hand. Runs on a worker thread. Dedicated servers do not use it.
+/// <para>Intentional OpenSCCT deviation: PCP and NAT-PMP (<see cref="PortControl"/>) are asked first, for routers
+/// without UPnP.</para>
 /// </summary>
 [PortOf("rl:net.upnp", Spec = "spec/native/reloaded-features-from-code.md#3-upnp")]
 public sealed class UpnpPorts

@@ -11,9 +11,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The spawn loadout (spec/equipment/loadouts.md): the owner's profile equipment with the team's gadget restrictions,
-/// spawned on the server through the pawn's spawn calls, the first gadget selected, and the merc's pad-up gadgets.
-/// Gadgets beyond the slice spawn as their classes with the SGadget base behaviour.
+/// The spawn loadout (spec/equipment/loadouts.md): the owner's equipment after the team's restrictions.
 /// </summary>
 public static class Loadouts
 {
@@ -36,14 +34,14 @@ public static class Loadouts
         new("SBase.SGadFragGrenade"), new("SBase.SGadMultiMinesLauncher"), new("SBase.SGadCamNetwork"), new("SBase.SGadGasMask"),
     ];
 
-    // Bots defend with mines and intel traps; the fourth slot keeps their gas protection.
+    // Bots defend with mines and intel traps. The fourth slot keeps their gas protection.
     private static readonly ClassRef[] MercBotGadgets =
     [
         new("SBase.SGadFragGrenade"), new("SBase.SGadMultiMinesLauncher"),
         new("SBase.SGadMultiPresDetectorLauncher"), new("SBase.SGadGasMask"),
     ];
 
-    /// <summary>The standard gadgets of a bot: what a hand-made kit starts from. A match deals its bots others (<see cref="BotKits"/>).</summary>
+    /// <summary>The standard gadgets of a bot, where a hand-made kit starts. See also <see cref="BotKits"/>.</summary>
     public static IReadOnlyList<ClassRef> BotKit(bool spy) => spy ? SpyFixedGadgets : MercBotGadgets;
 
     [Provenance(ProvenanceKind.Decoded, "loadouts.md: ATTWeapClass SStickyShocker")]
@@ -55,10 +53,7 @@ public static class Loadouts
     /// <summary>The bomb modes: spies also carry a bomb in Sabotage and Multi.</summary>
     public static bool IsBombMode(EGameMode Mode) => Mode is EGameMode.GM_Sabotage or EGameMode.GM_Multi;
 
-    /// <summary>
-    /// UpdateInventory (rule 2, server to owner): the profile's equipment with the restrictions applied, the weapon,
-    /// the first gadget selected (a spy's bomb in bomb modes), skipping a selection that cannot be used.
-    /// </summary>
+    /// <summary>UpdateInventory (rule 2, server to owner): gives the kit and selects the first usable gadget.</summary>
     [Uc("SBase.SBasePawn.UpdateInventory", Sha1 = "7c94280b39ea244a1615cc17cb6a2e829a11de5a")]
     [PortOf("uc:SBase.SBasePawn:UpdateInventory", Spec = "spec/equipment/loadouts.md#rules")]
     public static void UpdateInventory(SBasePawn Pawn, EGameMode Mode)
@@ -82,7 +77,8 @@ public static class Loadouts
         if (profile is null && source is null)
         {
             ClassRef[] fixedEquipment = spy ? SpyFixedGadgets : bot ? MercBotGadgets : MercFixedGadgets;
-            // The host's own choice for this bot (an OpenSCCT addition). A bot moved to the other side has the usual kit.
+            // The host's own choice for this bot (an OpenSCCT addition). A bot moved to the other side gets the usual
+            // kit.
             var chosen = bot && ((PlayerController)Pawn.Controller!).Player is AI.AiViewport { Gear: { } gear } && gear.Spy == spy ? gear : null;
             if (chosen?.Gadgets is { } gadgets)
             {
@@ -122,8 +118,8 @@ public static class Loadouts
         int slots = PawnInventory.TeamSlots(Pawn);
         if (profile is null)
         {
-            // The player's chosen gear (an OpenSCCT addition, spec/additions/gear-change.md): a copy, so the
-            // restriction pass does not edit the saved choice.
+            // The player's chosen gear (an OpenSCCT addition, spec/additions/gear-change.md). Cloned because the
+            // restriction pass edits it.
             equipment = (ClassRef[])source!.Gadgets(spy).Clone();
             weapon = source.Weapon(spy);
             if (Team(Pawn) is { } chosenTeam)
@@ -174,7 +170,6 @@ public static class Loadouts
         }
     }
 
-    /// <summary>The pawn's team info.</summary>
     public static STeamInfo? Team(SBasePawn Pawn) =>
         Pawn.PlayerReplicationInfo?.Team as STeamInfo ?? Pawn.Controller?.PlayerReplicationInfo?.Team as STeamInfo;
 
@@ -190,8 +185,7 @@ public static class Loadouts
         ((GadgetMask(Team) >> Option) & 1) != 0;
 
     /// <summary>
-    /// The restriction replacement (rule 2.3): a slot holding a disallowed option takes the first allowed option not
-    /// already equipped, or is cleared when none is left. The array is edited in place (the in-memory profile).
+    /// Replaces each disallowed item with the first allowed one not yet equipped, else clears it (rule 2.3).
     /// </summary>
     [PortOf("uc:SBase.SBasePawn:UpdateInventory", Spec = "spec/equipment/loadouts.md#rules")]
     public static void ApplyRestrictions(ClassRef[] Equipment, STeamInfo Team)
@@ -258,7 +252,7 @@ public static class Loadouts
         }
     }
 
-    /// <summary>The server spawns the weapon (the controller may substitute it) and gives it (reliable owner to server).</summary>
+    /// <summary>The server gives the weapon (reliable, owner to server). The controller may replace it.</summary>
     [Uc("SBase.SBasePawn.ServerSpawnWeapon", Sha1 = "e72d99e5bf85c59a3faa39cc982c2ca917a67f05")]
     [PortOf("uc:SBase.SBasePawn:ServerSpawnWeapon", Spec = "spec/equipment/loadouts.md#rules")]
     public static void ServerSpawnWeapon(SBasePawn Pawn, ClassRef Class)
@@ -289,10 +283,7 @@ public static class Loadouts
         }
     }
 
-    /// <summary>
-    /// SpawnWeaponFor (rule 3): the class unchanged outside Merc Deathmatch; there the player's chosen respawn weapon
-    /// (<see cref="SPlayerController.SpawnWeaponFor"/>, which the Use key cycles while he is dead).
-    /// </summary>
+    /// <summary>SpawnWeaponFor (rule 3): in Merc Deathmatch the weapon the player chose while dead.</summary>
     [PortOf("uc:SBase.SPlayerController:SpawnWeaponFor", Spec = "spec/equipment/loadouts.md#rules")]
     public static ClassRef SpawnWeaponFor(SPlayerController PC, ClassRef Class)
     {
@@ -319,9 +310,8 @@ public static class Loadouts
     }
 
     /// <summary>
-    /// The server opens the pawn's kit grant when it asks for a kit (an OpenSCCT addition,
-    /// spec/additions/gear-change.md): for <see cref="GearK.GrantSeconds"/> it takes the team's gadget slots, one
-    /// weapon, and a spy's bomb in bomb modes, and nothing else.
+    /// Opens the pawn's kit grant (spec/additions/gear-change.md): for <see cref="GearK.GrantSeconds"/> the server
+    /// accepts the items of one kit.
     /// </summary>
     public static void OpenGrant(SBasePawn Pawn, EGameMode Mode)
     {
@@ -339,10 +329,7 @@ public static class Loadouts
     private static USPlayerStats? Stats(SBasePawn pawn) => pawn.Role == ENetRole.ROLE_Authority
         ? (pawn.Controller?.PlayerReplicationInfo ?? pawn.PlayerReplicationInfo)?.Stats : null;
 
-    /// <summary>
-    /// Whether the server takes a spawn request under the pawn's open grant: a weapon from the team's list, or an
-    /// allowed team option the pawn does not carry yet, within the grant's counts. A tutorial map takes any class.
-    /// </summary>
+    /// <summary>Whether the open grant covers a spawn request. A tutorial map takes any class.</summary>
     private static bool TakeGrant(SBasePawn Pawn, ClassRef Class, bool Weapon)
     {
         // An older client may still ask for a carried pistol.
@@ -353,8 +340,8 @@ public static class Loadouts
         }
         if (Pawn.Level.TimeSeconds > Pawn.GearGrantUntil)
         {
-            // Cold render/content loading can outlive the initial owner-to-server kit exchange. An unarmed
-            // living pawn may finish that first grant; the one-weapon and gadget counts still apply.
+            // Slow content loading can outlast the first kit exchange, so an unarmed living pawn may finish it late.
+            // The grant's counts still apply.
             if (!Pawn.GearGrantWeapon || Pawn.MyWeapon is not null || Pawn.Health <= 0) return false;
             Pawn.GearGrantUntil = Pawn.Level.TimeSeconds + GearK.GrantSeconds;
         }
@@ -411,9 +398,8 @@ public static class Loadouts
     }
 
     /// <summary>
-    /// Whether anything of the pawn's kit was used since it spawned (an OpenSCCT addition,
-    /// spec/additions/gear-change.md): a gadget with a charge spent or used at all, or the weapon's ammo changed.
-    /// The merc's pad-up torch and laser and a spy's bomb do not count.
+    /// Whether any of the pawn's kit was used since it spawned (spec/additions/gear-change.md). The merc's torch and
+    /// laser and a spy's bomb do not count.
     /// </summary>
     public static bool HasUsedKit(SBasePawn Pawn)
     {

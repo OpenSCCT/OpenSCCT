@@ -16,22 +16,11 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-shocker</c>: the spy's Shocker Gun from the player's keys, as the launchers run the game (SteeE,
-/// Play Level rules, the listen server on its own thread, one merc bot at normal, wall clock, HUD). Every press is a
-/// Godot input event sent by <see cref="KeyPilot"/> for the key the spy layout binds (E fire mode, L laser, left mouse
-/// fire), read by PlayInput and sent over loopback. The only test hook is on the server's thread: it holds the merc
-/// bot in front of the spy until the first shock lands, holds its input during the later immunity observation,
-/// and copies the bot's server state for the checks.
-/// <para>
-/// Steps (spec/equipment/spy-shocker.md, spy-shocker-owner-notes.md, sticky-shock-effect.md): hold E 0.8 s (the draw
-/// starts after 0.5 s, no laser, nothing drawn), L (the laser on: beam and dot drawn), L (off), E (holster), tap E (the
-/// draw starts at the release, laser on and drawn), aim at the bot with the mouse, fire until the server shocks it
-/// (no health lost, the impact effect at the hit, the electric clip and the spark emitters on the client's bot), the
-/// bot stays frozen, the shock ends (sparks removed), the amber immunity countdown persists until the authoritative
-/// timer expires and clears, then three shots at the floor each leave an impact effect.
-/// </para>
-/// With a window and SVM_PLAY_SHOTS naming a folder (under local/) the window is saved after each step and at the key
-/// moments inside steps.
+/// <c>--svm-smoke=play-shocker</c>: the spy's Shocker Gun from the player's keys on SteeE with one merc bot
+/// (spec/equipment/spy-shocker.md, spy-shocker-owner-notes.md, sticky-shock-effect.md).
+/// <para>Steps: hold E (drawn after 0.5 s, no laser), L on and off, holster, tap E (drawn with laser), shock the bot,
+/// watch the shock end and the immunity countdown clear, then three shots at a wall that each leave a mark.</para>
+/// The only test hook holds the merc bot on the server's thread. SVM_PLAY_SHOTS saves the key moments.
 /// </summary>
 public sealed class PlayShockerSmoke : SmokeTest
 {
@@ -175,8 +164,7 @@ public sealed class PlayShockerSmoke : SmokeTest
             return Finish(SmokeResult.Fail($"step '{step.Name}' had no result after {step.TimeoutSeconds} s: {Describe()} | done: {string.Join(" | ", _done)}"));
         }
 
-        // One step action a simulation tick: the aim steers the view from the last tick's rotation, and several mouse
-        // moves a tick (a few hundred frames a second) overshot it.
+        // Run one step action per simulation tick. Several mouse moves per tick overshoot the aim.
         if (Session.TicksRun == _lastActTick)
         {
             return SmokeResult.Running;
@@ -809,8 +797,8 @@ public sealed class PlayShockerSmoke : SmokeTest
             return null;
         }
 
-        // The source query, not an assumed duration or a sleep, decides expiry. Allow its final snapshot and draw
-        // to arrive, then require the cleared presentation to remain clear for several simulation ticks.
+        // The source query decides expiry, not an assumed duration. Let its last snapshot arrive, then require the
+        // countdown to stay cleared for several ticks.
         if (immunity.Active || cue.Shown || VisibleShells(cue) != 0)
         {
             m.ClearTick = null;
@@ -839,10 +827,8 @@ public sealed class PlayShockerSmoke : SmokeTest
             return;
         }
 
-        // A shot leaves a mark only on world geometry: TraceFireWithPos hands any other actor (a pawn, an
-        // SBasicGamePlayObject crate) TakeDamage and adds no impact, as the original script does. So the shots go at
-        // the first yaw from a quarter turn right whose line meets world geometry, and the released bot is held back on
-        // its spot in front of the spy, out of that line.
+        // Only world geometry takes a mark (TraceFireWithPos gives any other actor TakeDamage). Shoot at the first yaw
+        // from a quarter turn right that meets world geometry, and hold the bot out of that line.
         _server.Pinning = true;
         m.Yaw ??= WallYaw(pc.Rotation.Yaw + 16384);
         (int Yaw, int Pitch) error = ((short)(m.Yaw.Value - pc.Rotation.Yaw), (short)(WallPitch - pc.Rotation.Pitch));
@@ -884,7 +870,7 @@ public sealed class PlayShockerSmoke : SmokeTest
             return from;
         }
 
-        // From the spy's eyes, where the shots start (the camera stands behind him in third person).
+        // From the spy's eyes, where the shots start, not from the camera behind them.
         FVector start = pawn.Location + new FVector(0f, 0f, pawn.EyeHeight);
         for (int k = 0; k < 32; k++)
         {
@@ -1009,8 +995,8 @@ public sealed class PlayShockerSmoke : SmokeTest
             var pc = bot.Controller as SPlayerController;
             if (pc is not null && Bots?.Of(pc) is { } brain)
             {
-                // The added countdown observation outlasts the stun. Keep its target in view without allowing
-                // its AI to kill the observing spy; the actual pawn/weapon timers and damage rules keep ticking.
+                // The countdown outlasts the stun. Keep the target in view without letting its AI kill the spy. Timers
+                // and damage rules keep running.
                 brain.Held = HoldCombat;
                 if (HoldCombat) OpenScct.Game.AI.AiInput.Idle.ApplyTo(pc);
             }

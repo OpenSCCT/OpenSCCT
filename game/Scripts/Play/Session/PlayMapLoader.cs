@@ -20,12 +20,9 @@ using OpenScct.Server;
 namespace OpenScctGame.Play.Session;
 
 /// <summary>
-/// Loads a converted map into a server or client world the way a playing machine needs it: the map's actors through
-/// <see cref="MapCatalog.CreateMapClasses"/>, the client map preparation, physics, and the gameplay layers the
-/// headless server leaves out (movement with the converted pawn animations, the devices with the map's mesh
-/// animations, combat and equipment, the camera). The server also spawns the game rules (SGameInfo) inside the
-/// load with the match URL, as the engine's map load does. Registered on a <see cref="MapCatalog"/>, so the
-/// <see cref="ServerHost"/> and the <see cref="ClientSession"/> load it through their normal path.
+/// Loads a converted map for a playing machine: actors, physics and the layers a headless server leaves out (movement,
+/// devices, combat, camera). The server also spawns the game rules during the load, as the engine does. Registered on a
+/// <see cref="MapCatalog"/>, so sessions load it the normal way.
 /// </summary>
 public sealed class PlayMapLoader
 {
@@ -37,8 +34,8 @@ public sealed class PlayMapLoader
     private readonly USPersistentData? _hostSettings;
     private readonly bool _unlimitedGear;
 
-    // One class registry for every load of this map (server, client, bot navigation): the loaders then share their
-    // class default plans. Loads only read it, so concurrent loads are safe.
+    // One class registry for every load of this map, so the loaders share class default plans. Loads only read it, so
+    // they may run at once.
     private ActorClassRegistry? _classes;
 
     /// <param name="hostSettings">The host's settings object the rules read (SPersistentData), or null for an empty one.</param>
@@ -50,8 +47,8 @@ public sealed class PlayMapLoader
         _hostSettings = hostSettings;
         _unlimitedGear = unlimitedGear;
 
-        // The pill skeletons are the slowest read here and share nothing with the animation tables: they are read on
-        // worker threads meanwhile (no names are interned there, so the name table fills in the same order).
+        // The pill skeletons are the slowest read here and share nothing with the animation tables, so worker threads
+        // read them. They intern no names, which keeps the name table's order.
         System.Threading.Tasks.Task<IPillPose> pillPose = System.Threading.Tasks.Task.Run(() => RollPillPose.FromContent(charsDir));
         _pawnAnimations = charsDir is not null && Directory.Exists(charsDir)
             ? PawnAnimationSource.FromContent(charsDir)
@@ -133,9 +130,8 @@ public sealed class PlayMapLoader
     }
 
     /// <summary>
-    /// The level services a playing machine runs with, before the begin-play passes: the movement layer (with the
-    /// camera answering its camera calls), the movement part of the start state, and the mesh animations.
-    /// Equipment and combat wrap these after the load (<see cref="CombatEquipment.Install"/>).
+    /// Installs the services that must exist before begin-play: movement with the camera, and mesh animations.
+    /// Equipment and combat wrap them after the load (<see cref="CombatEquipment.Install"/>).
     /// </summary>
     private void InstallBeforeLoad(Level level)
     {
@@ -157,10 +153,7 @@ public sealed class PlayMapLoader
         AddLevelServices?.Invoke(level);
     }
 
-    /// <summary>
-    /// Services the Godot game adds to every level it loads, such as the player's saved gear
-    /// (spec/additions/gear-change.md); null where this file is built without the game (tests, tools).
-    /// </summary>
+    /// <summary>Services the Godot game adds to every level it loads. Null in tests and tools.</summary>
     public static Action<Level>? AddLevelServices { get; set; }
 
     /// <summary>The map's SMapSettings as the rules read it (name and per-mode entries).</summary>

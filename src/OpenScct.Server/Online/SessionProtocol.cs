@@ -15,9 +15,9 @@ public enum MapState : byte
 }
 
 /// <summary>
-/// Where the session's map can be downloaded: a map of the SCCT-Maps repository (its <paramref name="Id"/> there,
-/// the <paramref name="Commit"/> the host downloaded it at and its files' <paramref name="Fingerprint"/>), so a
-/// player without it can fetch the same version (the lobby line <c>mapsource</c>, docs/ONLINE.md).
+/// Where the session's map can be downloaded from the SCCT-Maps repository: its <paramref name="Id"/> there, the
+/// <paramref name="Commit"/> the host downloaded it at and its files' <paramref name="Fingerprint"/>, so a player
+/// fetches the same version (the lobby line <c>mapsource</c>, docs/ONLINE.md).
 /// </summary>
 public sealed record MapSourceInfo(string Id, string Commit, string Fingerprint);
 
@@ -50,10 +50,9 @@ public enum SessionPlayerFlags
 }
 
 /// <summary>
-/// The session protocol: lines of text on the control channel, starting with <see cref="Prefix"/>, as UE2's control
-/// channel carries its own text commands. The lobby, travel and results run on it; chat uses the control channel's
-/// chat messages. Each line is one command and its fields separated by single spaces; a last field may hold spaces
-/// (names, messages). Lines stay under the control message's 512 bytes.
+/// The session protocol: lines of text on the control channel, starting with <see cref="Prefix"/>. Each line is one
+/// command and its fields separated by single spaces. A last field may hold spaces. Lines stay under the control
+/// message's 512 bytes.
 /// <code>
 /// server -> client
 ///   hello &lt;version&gt; &lt;yourId&gt; &lt;dedicated&gt; &lt;maxPlayers&gt; &lt;server name&gt;
@@ -85,8 +84,8 @@ public static class SessionProtocol
     public const string Prefix = "#svm ";
 
     /// <summary>
-    /// The server's last line before it closes a player's connection, with the reason to show him:
-    /// <c>closed &lt;reason&gt;</c> (<see cref="ClientSession.ServerCloseReason"/>). Older clients ignore it.
+    /// The server's last line before it closes a player's connection, with the reason to show them: <c>closed
+    /// &lt;reason&gt;</c> (<see cref="ClientSession.ServerCloseReason"/>). Older clients ignore it.
     /// </summary>
     public const string Closing = "closed";
 
@@ -134,7 +133,7 @@ public static class SessionProtocol
     }
 
     /// <summary>
-    /// Splits a session line into its command and fields; the last field takes the rest of the line when
+    /// Splits a session line into its command and fields. The last field takes the rest of the line when
     /// <paramref name="fieldCount"/> is reached. False for a line that is not a session line.
     /// </summary>
     public static bool TryParse(string line, out string command, out List<string> fields, int fieldCount = int.MaxValue)

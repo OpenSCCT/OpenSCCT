@@ -16,10 +16,8 @@ public enum EServerMoveKind : byte
 }
 
 /// <summary>
-/// The server's half of the SCCT move protocol for one remote player: accepting moves (time stamps, the old-move
-/// pair, the time-margin guard, the physics check, the speed cap, the aim), simulating them through the pawn, the
-/// correction decision and the forced reinit, big moves with their actions, snap and traversal payload, and the
-/// PCRot form with Reloaded's change. Written from spec/native/net-moves.md rules 11 to 15 and
+/// The server's half of the SCCT move protocol for one remote player: accepting and simulating moves, the correction
+/// decision, the forced reinit and big moves. See spec/native/net-moves.md rules 11 to 15 and
 /// spec/native/net-reloaded.md rule 1.
 /// </summary>
 public sealed class ServerMoves
@@ -93,7 +91,7 @@ public sealed class ServerMoves
     private float _currentTimeStamp;
 
     /// <summary>
-    /// PlayerController.ServerTimeStamp: the controller's own field when the controller adapter shares it
+    /// PlayerController.ServerTimeStamp: the controller's own field when the adapter shares it
     /// (<see cref="IMoveControllerTimeStamp"/>), so the engine's stalled-move catch-up and the moves use one value.
     /// </summary>
     public float ServerTimeStamp
@@ -163,8 +161,8 @@ public sealed class ServerMoves
     }
 
     /// <summary>
-    /// MyServerMoveWithPCRot (native 1392, rule 14) as the reference install runs it: Reloaded wraps the original
-    /// with MaxTimeMargin set to infinity (rule 15).
+    /// MyServerMoveWithPCRot (native 1392, rule 14). Reloaded wraps the original with MaxTimeMargin set to infinity
+    /// (rule 15), and so does this.
     /// </summary>
     [UcNative("ASPlayerController::execMyServerMoveWithPCRot", Exe = 0x10aaec30, Editor = 0x111f0ba0)]
     [PortOf("nat:SBase.SPlayerController.MyServerMoveWithPCRot", Spec = "spec/native/net-moves.md#rules")]
@@ -226,8 +224,8 @@ public sealed class ServerMoves
             Span<int> actions = stackalloc int[6];
             if (MovePacking.UnCompressActions(move.Val0, move.Val1, actions) == 0)
             {
-                // The owner sends a big move for its actions. One without any is an ordinary move: nothing in it explains a
-                // place the server's pawn did not reach.
+                // The owner sends a big move for its actions. One without any is an ordinary move, and nothing in it
+                // explains a place the server's pawn did not reach.
                 ProcessServerMove(EServerMoveKind.Full, move.TimeStamp, move.InAccel, move.ClientLoc, move.View, (byte)move.iDiversInfos,
                     -1, 0, snapped: false);
                 return;
@@ -261,8 +259,8 @@ public sealed class ServerMoves
         bool snapped = false;
         if (error >= MoveK.BigMoveSnapRadius || previous == EPhysics.PHYS_FollowParent)
         {
-            // The reliable form leaves a pawn that came from following a parent in root motion (game 0x10aae660);
-            // the resend restores the previous physics in that case too (0x10ab1670 has no such test).
+            // The reliable form leaves a pawn that came from following a parent in root motion (game 0x10aae660). The
+            // resend restores the previous physics then too (0x10ab1670 has no such test).
             if (Pawn.Physics == EPhysics.PHYS_RootMotion && previous != EPhysics.PHYS_RootMotion && !Controller.bUseRootMotionAdditionnalPhysics &&
                 (resend || previous != EPhysics.PHYS_FollowParent))
             {
@@ -275,8 +273,8 @@ public sealed class ServerMoves
             snapped = true;
         }
 
-        // The client's velocity is taken whenever the error is under 100 uu, a pawn that was following a parent
-        // included (game 0x10aae660).
+        // The client's velocity is taken whenever the error is under 100 uu, also for a pawn that was following a
+        // parent (game 0x10aae660).
         if (error < MoveK.BigMoveSnapRadius)
         {
             FVector velocity = move.Vel * (1f / MoveK.VelocityWireScale);
@@ -295,8 +293,8 @@ public sealed class ServerMoves
             (byte)move.iDiversInfos, -1, 0, snapped);
         if (FixedTickSimulation && snapped && Pawn is IMoveCommandPawn animation)
         {
-            // The action packet carries the completed client step. Consume the matching root cursor too;
-            // otherwise the next command applies the same clip displacement a second time.
+            // The action packet carries the completed client step. Consume the matching root cursor too, or the next
+            // command applies the same clip displacement again.
             animation.ConsumeMoveRootMotion();
             animation.AdvanceMoveAnimation(CommandDeltaTime ?? Sim.DeltaTime);
         }
@@ -360,8 +358,8 @@ public sealed class ServerMoves
     // ---- the move core ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// ProcessServerMove (rule 11) and the correction decision (rule 12). <paramref name="OldTimeDelta"/> below 0
-    /// means no old-move pair. A snapped big move is not simulated again.
+    /// ProcessServerMove (rule 11) and the correction decision (rule 12). An <paramref name="OldTimeDelta"/> of 0 or
+    /// less means no old-move pair. A snapped big move is not simulated again.
     /// </summary>
     [UcNative("ASPlayerController::ProcessServerMove", Exe = 0x10aac4a0, Editor = 0x111ef4f0)]
     [PortOf("eng:ASPlayerController::ProcessServerMove", Spec = "spec/native/net-moves.md#rules")]
@@ -381,8 +379,7 @@ public sealed class ServerMoves
         bool jump = MovePacking.DiversJump(DiversInfos);
         var clientPhysics = MovePacking.DiversPhysics(DiversInfos);
 
-        // 11.1 the old move: only with a non-zero OldTimeDelta byte (game 0x10aac4a0 and 0x10aaec30 test the byte, so 0
-        // means no old move whatever the caller passes).
+        // 11.1 the old move: only with a non-zero OldTimeDelta byte (game 0x10aac4a0 and 0x10aaec30 test the byte).
         if (OldTimeDelta > 0 && clientPhysics == Pawn.Physics)
         {
             float oldStamp = TimeStamp - OldTimeDelta * MoveK.OldTimeDeltaUnit;
@@ -412,8 +409,8 @@ public sealed class ServerMoves
         MovePacking.UnpackView(View, out int pitch, out int yaw);
         Controller.Rotation = new FRotator(pitch, yaw, 0);
 
-        // The PCRot form writes both halves of iYawPitchFromView here, before the physics check, so the aim follows even
-        // a move whose physics differs (game 0x10aaec30); the full form writes it in 11.8, after the check.
+        // The PCRot form writes both halves of iYawPitchFromView before the physics check, so the aim follows even a
+        // move whose physics differs (game 0x10aaec30). The full form writes it in 11.8, after the check.
         if (pcRot)
         {
             Pawn.iYawPitchFromView = MovePacking.PackW(yaw, pitch);
@@ -424,8 +421,8 @@ public sealed class ServerMoves
         {
             if (now - fLastTimePhysicsChecked > MoveK.PhysicsMismatchReinit && Pawn.IsAlive)
             {
-                // fLastTimePhysicsChecked is left as it is: only a matching move stamps it (game 0x10aac4a0), so a
-                // mismatch that outlives the reinit raises the next one at once.
+                // Leave fLastTimePhysicsChecked alone: only a matching move stamps it (game 0x10aac4a0), so a mismatch
+                // that outlives the reinit raises the next one at once.
                 CurrentTimeStamp = TimeStamp;
                 ServerTimeStamp = now;
                 Sent.Reinits++;
@@ -455,9 +452,8 @@ public sealed class ServerMoves
             return;
         }
 
-        // 11.8 the aim and the pawn's yaw (PCRot wrote its aim before the physics check and leaves the pawn's rotation
-        // alone). A flying pawn only takes the view pitch into the high half of iYawPitchFromView; its yaw half and its
-        // rotation stay (game 0x10aac4a0).
+        // 11.8 the aim and the pawn's yaw. PCRot wrote its aim before the physics check and leaves the pawn's rotation
+        // alone. A flying pawn only takes the view pitch into the high half of iYawPitchFromView (game 0x10aac4a0).
         if (!pcRot)
         {
             if (physics == EPhysics.PHYS_Flying)
@@ -537,7 +533,7 @@ public sealed class ServerMoves
         }
         else if (physics == EPhysics.PHYS_Linear)
         {
-            // An owner who takes the line or leaves it sends his running pace for a step or two.
+            // An owner who takes the line or leaves it sends their running pace for a step or two.
             _stepsOnLine = clientPhysics == EPhysics.PHYS_Linear ? _stepsOnLine + 1 : 0;
             if (FixedTickSimulation && size > MoveK.MaxZipAcceleration)
             {
@@ -552,8 +548,8 @@ public sealed class ServerMoves
     /// <summary>Rule 12 (rule 14's intervals for PCRot): when to correct, which form, and when to reinit.</summary>
     private void DecideCorrection(bool pcRot, float timeStamp, FVector clientLoc, EPhysics clientPhysics, int clientZone, float now)
     {
-        // Sequenced acknowledgements reconcile this state with replay. The decoded shift/reinit policy would
-        // discard valid traversal history and is reserved for the original transport.
+        // Sequenced acknowledgements reconcile this state with replay. The decoded shift and reinit policy would
+        // discard valid traversal history, so only the original transport uses it.
         if (FixedTickSimulation) return;
         float errorSquared;
         float forced = pcRot ? MoveK.ForcedCorrectionIntervalPCRot : MoveK.ForcedCorrectionInterval;
@@ -631,9 +627,9 @@ public sealed class ServerMoves
     }
 
     /// <summary>
-    /// The network part of ReinitPawnBecauseOfDivergences, normal case (state-sync.md rule 12.3): the pawn's reset,
-    /// a new epoch, the reliable ClientReinitPawnBecauseOfDivergences (location relative to a mover base), and the
-    /// wait for the client. The controller port runs the rest of the event (cases, damage, states).
+    /// The network part of ReinitPawnBecauseOfDivergences, normal case (state-sync.md rule 12.3): the pawn's reset, a
+    /// new epoch, the reliable ClientReinitPawnBecauseOfDivergences (location relative to a mover base), and the wait
+    /// for the client. The controller runs the rest of the event.
     /// </summary>
     [Uc("SBase.SPlayerController.ReinitPawnBecauseOfDivergences", Sha1 = "6cc7a48b4e0338b34c21daa26c53713fd02ce985")]
     [PortOf("uc:SBase.SPlayerController:ReinitPawnBecauseOfDivergences", Spec = "spec/net/state-sync.md#rules")]

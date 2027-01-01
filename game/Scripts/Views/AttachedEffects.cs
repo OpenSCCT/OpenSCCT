@@ -200,9 +200,8 @@ public sealed class AttachedEffects
     }
 
     /// <summary>
-    /// An actor hung on a bone of a drawn SAnimatedMesh: the bone's frame turned by RelativeRotation and moved by
-    /// RelativeLocation (both zero for the map's attachments, so they sit on the bone). False while the prop is not
-    /// drawn (its pose is not the game's then).
+    /// The place of an actor hung on a bone, with its RelativeRotation and RelativeLocation. False while the prop is
+    /// not drawn, because its pose is stale then.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 bone attachment: the attached actor's Location and Rotation are the bone's coords composed with RelativeLocation and RelativeRotation each time the mesh is posed")]
     private bool BonePlace(Actor a, SAnimatedMesh mesh, out FVector location, out FRotator rotation)
@@ -300,10 +299,7 @@ public sealed class AttachedEffects
             _base = now;
         }
 
-        /// <summary>
-        /// The place between the last two ticks. A bHardAttach rider keeps its frame in its base's (UE2 HardRelMatrix),
-        /// pitch and roll included; a soft rider is where the simulation moved it.
-        /// </summary>
+        /// <summary>The place between two ticks. A bHardAttach rider keeps its full frame in its base's.</summary>
         [Provenance(ProvenanceKind.Decoded, "Engine.Actor: bHardAttach and HardRelMatrix (the rider's matrix relative to its base)")]
         [Provenance(ProvenanceKind.Estimated, "Drawn between the last two ticks (linear location, shortest-way rotation), as movers are")]
         public bool Lerp(float alpha, out FVector location, out FRotator rotation)

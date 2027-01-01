@@ -6,16 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// SBasePawn.ExecuteAction (native 1411, 329 cases; spec/native/execute-action.md) for the walking, stance, draw,
-/// jump, fall, landing and roll actions: each plays its clips and makes the native changes of that step (physics
-/// mode, crouch cylinder, roll flag). The traversal cases are in <see cref="TraversalActions"/>.
-/// <para>
-/// The clips come from the pawn's sequence fields (AJumpStart, AFall, ALandLow...) or the case's own clip; the
-/// tweens are the measured ones (stand 0.25, fall 0.2, low landing 1/12, high landing 0.05), which agree with the
-/// decoded AnimateWalking and PlayLanding rules, or 0.1 where no run shows the action. The walk blender sets, the
-/// overlay blends, the jump and roll clip choice are OpenScct.Game.Animation.ActionAnimation's (SBasePawn.ExecuteAction
-/// runs its Begin and End around every action). Unknown actions do nothing.
-/// </para>
+/// SBasePawn.ExecuteAction (native 1411, spec/native/execute-action.md) for walking, stances, draws, jumps, falls,
+/// landings and rolls. <see cref="TraversalActions"/> handles the rest. Unknown actions do nothing.
 /// </summary>
 public static class PawnActions
 {
@@ -58,7 +50,6 @@ public static class PawnActions
     [Provenance(ProvenanceKind.Estimated, "The stand-in clip's rate")]
     private const float MissingClipFps = 15f;
 
-    /// <summary>Executes <paramref name="action"/> on <paramref name="pawn"/>.</summary>
     [UcNative("ASBasePawn::ExecuteAction", Exe = 0x10ad6800, Editor = 0x11215980)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 75 to 110 and 130 to 132 (physics modes, clips, roll flag)")]
@@ -100,8 +91,8 @@ public static class PawnActions
                 Walking(pawn);
                 break;
             case SBasePawn.SA_WALK_ST_0H_AFTERFL:
-                // The feet-hop clip has a displaced root. Replace it when releasing root motion,
-                // otherwise walking physics leaves the body frozen at the clip's final offset.
+                // The feet-hop clip has a displaced root. Replace it when root motion ends, or walking leaves the body
+                // at the clip's final offset.
                 AnimateWalking(pawn, pawn.AWaitSt0);
                 pawn.Velocity = pawn.Rotation.Vector() * pawn.RunningSpeed;
                 break;
@@ -129,9 +120,9 @@ public static class PawnActions
                 Once(pawn, 0, pawn.AWaitCrOut2, StanceTween);
                 break;
 
-            // ---- draw and holster (the draw channel; the weapon is loaded or unloaded at once) ----
-            // AnimateWalking(79, 80, 88, 89) puts the new stance's wait loop on the base channel under the draw clip,
-            // so the upper body has the armed (or unarmed) pose when the draw channel turns off.
+            // ---- draw and holster (the draw channel) ----
+            // AnimateWalking(79, 80, 88, 89) puts the new stance's wait loop under the draw clip, so the upper body has
+            // the right pose when the draw channel turns off.
             case SBasePawn.SA_WALK_ST_0Hto2H:
                 AnimateWalking(pawn, pawn.AWaitSt2);
                 Draw(pawn, pawn is SPAWNDEFENSE ? Name.None : pawn.ADrawStand2H, 2, DrawRate);
@@ -152,8 +143,8 @@ public static class PawnActions
             // ---- jump, fall, land ----
             case SBasePawn.SA_JUMP_ST_0H:
             case SBasePawn.SA_JUMP_ST_2H:
-                // Phys 2 (execute-action.md cases 90, 91): the client's MyDoJump has set it already; a server
-                // running the received action only gets the falling physics from here.
+                // Phys 2 (execute-action.md cases 90, 91): the client's MyDoJump has set it already. A server running
+                // the received action only gets the falling physics from here.
                 Falling(pawn);
                 Animation.ActionAnimation.PlayJumpStart(pawn, action);
                 break;
@@ -197,8 +188,8 @@ public static class PawnActions
                 break;
 
             // ---- roll ----
-            // Landing can start a roll while still falling. Set walking before playing it so another landing
-            // callback cannot reset its blend into channel 0 with SA_ROLL_LAND.
+            // Landing can start a roll while still falling. Set walking first, or another landing callback resets the
+            // roll's blend with SA_ROLL_LAND.
             case SBasePawn.SA_ROLLING:
                 Walking(pawn);
                 Animation.ActionAnimation.PlayRoll(pawn, up: false);
@@ -218,12 +209,8 @@ public static class PawnActions
     }
 
     /// <summary>
-    /// A draw or holster: the clip on the draw channel (AnimEnd 14 ends the weapon transit) and the weapon state
-    /// (equipment's SetWeaponLoaded, at the start of the clip here). The spy's pistol is the exception both ways: the
-    /// draw clip's NotifyDrawWeapon sets 3 and plays the pistol's DrawP190, whose AnimEnd sets 2; the holster clip's
-    /// NotifyUndrawWeapon sets 4 and the pistol's AnimEnd sets 0 (spy-shocker.md rules 4 and 5). So the weapon stays
-    /// holstered until the draw notify and out until the holster ends (the heart sensor keeps scanning meanwhile, as
-    /// in the original).
+    /// Plays a draw or holster clip and sets the weapon state at its start. The spy's pistol changes at the clip's
+    /// notifies instead (spy-shocker.md rules 4 and 5).
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "When in the clip the weapon is loaded belongs to the equipment port (draw notifies)")]
     [Provenance(ProvenanceKind.Measured, "spy-shocker.md rule 15 (local/difftest/shocker-draw tap.jsonl): WeaponLoaded stays 0 at the draw action, 3 at the notify three ticks later, 2 after DrawP190")]
@@ -235,8 +222,8 @@ public static class PawnActions
             Once(pawn, SBasePawn.DRAWCHANNEL, sequence, 0f, rate);
         }
 
-        // Only when the spy's clip is really playing with its notifies; otherwise load or unload at once as before
-        // (a merc, or a spy copy without its pistol).
+        // Only when the spy's clip really plays with its notifies. A merc, or a spy copy without its pistol, loads or
+        // unloads at once.
         PawnAnimChannel draw = pawn.PawnAnim[SBasePawn.DRAWCHANNEL];
         bool spyPistolByNotify = (weaponLoaded == 0 || weaponLoaded == 2) && !sequence.IsNone &&
             pawn is SPawnAttaque { MyWeapon: SWeaponAttaque } && draw.Sequence == sequence && draw.bAnimNotify;
@@ -245,8 +232,8 @@ public static class PawnActions
             MovementService.HooksOf(pawn).SetWeaponLoaded(pawn, weaponLoaded);
         }
 
-        // The spy's holster clip notify NotifyUndrawWeapon (spy-shocker.md rule 5) also asks for the laser off, so a
-        // later hold draw, the cam leave or another laser state does not bring back the old request.
+        // NotifyUndrawWeapon also asks for the laser off (spy-shocker.md rule 5). Otherwise a later draw would bring
+        // the old request back.
         if (weaponLoaded == 0 && pawn is SPawnAttaque && pawn.Controller is SPlayerController pc)
         {
             MovementService.HooksOf(pawn).SwitchLaser(pc, false);
@@ -254,10 +241,8 @@ public static class PawnActions
     }
 
     /// <summary>
-    /// The modelled part of ASBasePawn::AnimateWalking: PHYS_Walking, restored air control, LastZipP far away,
-    /// BlendChangeTime, OldBTW cleared and the resting loop <paramref name="wait"/> on the base channel with the tween T: 0.25, 0 when the
-    /// pawn ended its last tick in root motion or falling (OldPhysics), 0.1 while channel 0 plays a forward jump,
-    /// 0.3 when it was leaning on a wall (OldBTW). The walk blender sets are not modelled.
+    /// ASBasePawn::AnimateWalking without the walk blender sets: back to PHYS_Walking with the loop
+    /// <paramref name="wait"/>. The tween depends on the move before it.
     /// </summary>
     [UcNative("ASBasePawn::AnimateWalking", Editor = 0x111fd360)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -309,7 +294,7 @@ public static class PawnActions
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 103 to 105, 119, 125, 134: fall reset, normal aim and traversal flags")]
     internal static void FallReset(SBasePawn pawn, bool resetAim = true)
     {
-        // Long fall (104) preserves these two fields; ordinary traversal drops reset them.
+        // Long fall (104) keeps these two fields. Ordinary traversal drops reset them.
         if (resetAim)
         {
             pawn.bBeginSpecial12Anim = false;
@@ -329,7 +314,6 @@ public static class PawnActions
     /// <summary>The engine's setPhysics, or the field when the level has no driver.</summary>
     public static void SetPhysics(SBasePawn pawn, EPhysics mode) => MovementNatives.SetPhysics(pawn, mode);
 
-    /// <summary>Starts a looping clip.</summary>
     public static void Loop(SBasePawn pawn, int channel, Name sequence, float tween, float rate = 1f) =>
         pawn.PawnAnim.Play(channel, Clip(pawn, sequence), rate, tween, loop: true);
 

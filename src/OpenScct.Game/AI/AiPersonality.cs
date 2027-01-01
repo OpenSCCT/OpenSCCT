@@ -10,11 +10,11 @@ public enum AiStyle : byte
     Scout,
 }
 
-/// <summary>Role preferences layered on top of skill. All variation is seeded and stable for the bot's life in the match.</summary>
+/// <summary>Role preferences on top of skill. The variation is seeded and stays the same for the whole match.</summary>
 public readonly record struct AiPersonality(AiStyle Style, float Aggression, float Teamwork, float Utility, float Curiosity,
     float Tempo, float Reaction, float Burst, float ScanDelay, float HeartbeatLikelihood, int AimYaw, float AimHeight)
 {
-    /// <summary>How long a merc stays where he stands guard, 1 for the usual time.</summary>
+    /// <summary>How long a merc stays at a guard post, as a factor of the usual time.</summary>
     public float Patience { get; init; } = 1f / Aggression;
 
     private static (float Aggression, float Teamwork, float Utility, float Curiosity, float Heartbeat) Weights(AiStyle style) => style switch
@@ -25,7 +25,7 @@ public readonly record struct AiPersonality(AiStyle Style, float Aggression, flo
         _ => (1.05f, 1.0f, .95f, 1.35f, .78f),
     };
 
-    /// <summary>A style without the small differences between bots, or no leaning at all for a null one.</summary>
+    /// <summary>A style without the small differences between bots. No leaning for a null style.</summary>
     internal static AiPersonality Usual(AiStyle? style)
     {
         (float aggression, float teamwork, float utility, float curiosity, float heartbeat) = style is { } s ? Weights(s) : (1f, 1f, 1f, 1f, .5f);

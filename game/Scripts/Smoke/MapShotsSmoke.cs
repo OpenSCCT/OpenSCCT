@@ -10,22 +10,19 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=map-shots</c> (docs/MAPS.md): plays each converted Story and Deathmatch map in turn as the launcher
-/// does (spy, Play Level rules, host thread, wall clock, HUD, no bots) and, once the spy is drawn at his start, turns
-/// the view a quarter turn at a time with the mouse (KeyPilot), so the player's own view is seen four ways, then
-/// presses the goggle key (night vision, as a spy sees a dark map) and takes the four views again. With a window and
-/// <c>SVM_PLAY_SHOTS</c> naming a folder under local/ it saves them as <c>&lt;map&gt;-&lt;n&gt;.png</c> and
-/// <c>&lt;map&gt;-nv&lt;n&gt;.png</c>. Each
-/// map prints one <c>SVM_MAPSHOTS</c> line: load time, render warnings (missing textures, meshes, materials not drawn)
-/// and per view the share of black and of magenta pixels. <c>SVM_MAPSHOTS_MAPS</c> limits the maps (comma list, or
-/// story / deathmatch), <c>SVM_MAPSHOTS_SIDE=merc</c> plays the other side, <c>SVM_MAPSHOTS_BOTS=3</c>
-/// a match with bots. Fails only when a map does not load or the spy never appears.
+/// <c>--svm-smoke=map-shots</c> (docs/MAPS.md): plays each converted Story and Deathmatch map and looks four ways from
+/// the spy's start, then again with night vision. Prints one <c>SVM_MAPSHOTS</c> line per map: load time, render
+/// warnings, and the share of black and magenta pixels per view. Fails only when a map does not load or the spy never
+/// appears.
+/// <c>SVM_PLAY_SHOTS</c> saves <c>&lt;map&gt;-&lt;n&gt;.png</c> and <c>&lt;map&gt;-nv&lt;n&gt;.png</c>.
+/// <c>SVM_MAPSHOTS_MAPS</c> limits the maps (comma list, or story / deathmatch). <c>SVM_MAPSHOTS_SIDE=merc</c> and
+/// <c>SVM_MAPSHOTS_BOTS=3</c> change the match.
 /// </summary>
 public sealed class MapShotsSmoke : SmokeTest
 {
     public const string TestName = "map-shots";
 
-    /// <summary>Frames the spy is left standing at his start before the first view (the HUD and the views settle).</summary>
+    /// <summary>Frames to wait at the spy's start before the first view, so the HUD and the view settle.</summary>
     private const int SettleFrames = 90;
 
     /// <summary>Mouse counts sent each frame while turning, the longest a quarter turn may take, and frames after it before the view is saved.</summary>

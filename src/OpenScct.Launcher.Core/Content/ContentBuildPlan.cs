@@ -13,11 +13,8 @@ using OpenScct.Launcher.Install;
 namespace OpenScct.Launcher.Content;
 
 /// <summary>
-/// The step "Build game content from your install". Releases carry our code only; maps, characters, UI, audio and
-/// effects are converted on the player's machine from their own Splinter Cell Chaos Theory install by the content
-/// pipeline (content/svmbuild), which each build ships with its own Python in <c>contenttools\</c>
-/// (tools/release/Build-ContentTools.ps1). The output goes to the launcher's <c>content\</c> folder; Play passes it to
-/// the game as <c>--svm-content=</c>. See docs/LAUNCHER.md, "Game content".
+/// Builds the game content from the player's own install with the content pipeline (content/svmbuild), which each build
+/// ships with its own Python (tools/release/Build-ContentTools.ps1). See docs/LAUNCHER.md, "Game content".
 /// </summary>
 public static class ContentBuildPlan
 {
@@ -25,8 +22,7 @@ public static class ContentBuildPlan
     public const string ToolsFolder = "contenttools";
 
     /// <summary>
-    /// What the game needs, in run order (classes first: the map and character readers need the class defaults it
-    /// writes). Per-map steps are maps and audio-map.
+    /// What the game needs, in run order. Classes come first because the map and character readers need their defaults.
     /// </summary>
     public static readonly IReadOnlyList<string> Steps = ["classes", "chars", "audio", "ui", "maps-catalog", "renderpack", "fx", "maps", "audio-map"];
 
@@ -46,9 +42,8 @@ public static class ContentBuildPlan
     public const string DefaultLanguage = "int";
 
     /// <summary>
-    /// The languages the original ships text in (System\_PC_ .int English, .fra, .deu, .esp, .ita): the builder's
-    /// <c>--language</c> code and the name shown. Maps, menus and messages take the picked language's files; text an
-    /// install has no file for in that language stays English.
+    /// The languages the original ships text in: the builder's <c>--language</c> code and the name shown. Text an
+    /// install lacks in the picked language stays English.
     /// </summary>
     public static readonly IReadOnlyList<(string Code, string Name)> Languages =
         [("int", "English"), ("fra", "French"), ("deu", "German"), ("esp", "Spanish"), ("ita", "Italian")];
@@ -68,8 +63,8 @@ public static class ContentBuildPlan
     }
 
     /// <summary>
-    /// Whether the builder in <paramref name="versionDir"/> reads downloaded maps (<c>--addons</c>, added with
-    /// svmbuild/gamefiles.py); an older builder stops on the unknown option, so it is not passed one.
+    /// Whether the builder in <paramref name="versionDir"/> knows <c>--addons</c>. An older one stops on the unknown
+    /// option.
     /// </summary>
     public static bool SupportsAddons(string versionDir) =>
         File.Exists(Path.Combine(versionDir, ToolsFolder, "repo", "content", "svmbuild", "gamefiles.py"));
@@ -110,8 +105,8 @@ public static class ContentBuildPlan
 }
 
 /// <summary>
-/// Progress of a content build: units done of the units planned, the last line the builder printed, and the units
-/// running now as player-facing names, oldest first (empty with a builder from before its "start" lines).
+/// Progress of a content build: units done and planned, the builder's last line, and the names of the running units,
+/// oldest first. An older builder reports no running units.
 /// </summary>
 public sealed record ContentProgress(int Done, int Total, string Line, IReadOnlyList<string> Running)
 {
@@ -163,8 +158,7 @@ public sealed class ContentState
     public bool Ok { get; set; }
 
     /// <summary>
-    /// A complete set of this version's content is there: this run finished, or an earlier finished run of the same
-    /// version that this stopped or failed one built over (the game can still start with it).
+    /// This version has a complete set of content, from this run or from an earlier one that this run built over.
     /// </summary>
     [JsonPropertyName("playable")]
     public bool Playable { get; set; }
@@ -198,8 +192,7 @@ public sealed class ContentState
     }
 
     /// <summary>
-    /// Whether content built for <paramref name="version"/> from <paramref name="game"/> in <paramref name="language"/>
-    /// with the downloaded maps <paramref name="downloadedMaps"/> is there and complete.
+    /// Whether complete content for exactly this version, install, language and set of downloaded maps is there.
     /// </summary>
     public bool IsCurrent(string version, string? game, string? language = ContentBuildPlan.DefaultLanguage, string? downloadedMaps = null) =>
         Ok && string.Equals(Version, version, StringComparison.OrdinalIgnoreCase)
@@ -208,16 +201,15 @@ public sealed class ContentState
         && string.Equals(Path.GetFullPath(Game ?? "."), Path.GetFullPath(game ?? "."), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Whether the game can start with this content under <paramref name="version"/>, even if it was made from another
-    /// folder, in another language or without the latest downloaded maps (a new version needs it made again).
+    /// Whether the game can start with this content under <paramref name="version"/>, even if the install, language or
+    /// downloaded maps have changed since.
     /// </summary>
     public bool PlayableFor(string version) => (Ok || Playable) && string.Equals(Version, version, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
-/// Runs the content builder as a child process (no window), reads its progress from its output and writes
-/// <see cref="ContentState"/> when it ends. The builder's cache (content\cache\) makes a rebuild after an update
-/// fast: only steps whose code or inputs changed run again. Cancelling stops the builder and its workers.
+/// Runs the content builder as a child process, reads its progress and writes <see cref="ContentState"/> when it ends.
+/// Its cache (content\cache\) lets a rebuild skip unchanged steps. Cancelling stops the builder and its workers.
 /// </summary>
 public static class ContentBuilder
 {
@@ -268,8 +260,8 @@ public static class ContentBuilder
     }
 
     /// <summary>
-    /// Counts finished units from the builder's lines: "plan classes chars ... maps 83 jobs 4" gives the total
-    /// (one per global step, one per map and per-map step), then each result line starts with its step name.
+    /// Counts finished units from the builder's lines. "plan classes chars ... maps 83 jobs 4" gives the total: one per
+    /// global step, and one per map for each per-map step. Each result line starts with its step name.
     /// </summary>
     private sealed class UnitCounter
     {

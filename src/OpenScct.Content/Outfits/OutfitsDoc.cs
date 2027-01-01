@@ -22,10 +22,9 @@ public enum OutfitCosmetics : byte
 public sealed record OutfitSlot(string Texture, string? Source = null);
 
 /// <summary>
-/// A team's replacement model: a glTF the map ships (<see cref="Glb"/>, under <c>render/</c>) or a stock skeletal mesh
-/// by asset path (<see cref="Stock"/>, such as <c>SPerso.DEF_01</c>). It is drawn with the team's own animations, so it
-/// must have every bone they drive. The goggle lights sit at <see cref="GoggleOffset"/> in <see cref="GoggleBone"/>'s
-/// axes.
+/// A team's replacement model: a glTF of the map (<see cref="Glb"/>, under <c>render/</c>) or a stock skeletal mesh by
+/// asset path (<see cref="Stock"/>). It needs every bone the team's animations drive. <see cref="GoggleOffset"/> is in
+/// <see cref="GoggleBone"/>'s axes.
 /// </summary>
 public sealed record OutfitModel(string? Glb, string? Stock, string GoggleBone, FVector GoggleOffset);
 
@@ -46,8 +45,8 @@ public sealed record MapOutfits(TeamOutfit? Spy, TeamOutfit? Merc)
 }
 
 /// <summary>
-/// <c>render/outfits.json</c> (SVMap 1.2, optional, client only; spec/svmap/1.2/outfits.md). The server never reads
-/// it: an outfit changes the look only, never collision or vision rules.
+/// <c>render/outfits.json</c> (SVMap 1.2, optional; spec/svmap/1.2/outfits.md). Client only: an outfit never changes
+/// collision or vision rules.
 /// </summary>
 public static class OutfitsDoc
 {

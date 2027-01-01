@@ -5,8 +5,7 @@ using OpenScct.Core;
 namespace OpenScct.Content;
 
 /// <summary>
-/// One placed actor of <c>sim/gameplay.json</c>: its id (the original export name), class, and the property values
-/// that differ from the class defaults.
+/// One placed actor of <c>sim/gameplay.json</c>. Its properties are only those that differ from the class defaults.
 /// </summary>
 public sealed class ActorRecord
 {
@@ -45,8 +44,8 @@ public sealed class ActorRecord
     public int? SourceExport { get; }
 
     /// <summary>
-    /// The RE+ actors the converter made this one from (a converted conveyor stands for its belts), by export name;
-    /// empty for every other actor. The editor keeps them for the T3D handoff.
+    /// Export names of the RE+ actors the converter merged into this one, such as a conveyor's belts. Usually empty.
+    /// The editor needs them for the T3D handoff.
     /// </summary>
     public IReadOnlyList<string> LiftedFrom { get; }
 

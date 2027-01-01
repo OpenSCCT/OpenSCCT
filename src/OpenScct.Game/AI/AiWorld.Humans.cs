@@ -6,23 +6,22 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// The people on the bots' own side (docs/AI.md, "Playing with people"): what each is about to do, read from what the
-// radar and the screen show his team mates: where he is, where he goes and what he uses. The bots share the objectives
-// out with him as they do among themselves.
+// What the people on a bot's side are about to do, read from what the radar and the screen show teammates (docs/AI.md,
+// "Playing with people"). Bots share the objectives with them as they do among themselves.
 public sealed partial class AiWorld
 {
     private const float HumanLookSeconds = 0.25f;
 
-    /// <summary>An objective this far off can be what he heads for; this near he is at it; this near he uses it (uu).</summary>
+    /// <summary>Distances at which a person may be heading for an objective, is at it, and is using it (uu).</summary>
     private const float HumanHeadsFor = 2500f, HumanNear = 500f, HumanAtIt = 250f;
 
-    /// <summary>Closing in this fast counts as heading for it (uu/s).</summary>
+    /// <summary>Closing speed that counts as heading for it (uu/s).</summary>
     private const float HumanApproachSpeed = 100f;
 
-    /// <summary>So long he must head for it or stay by it, and so long the belief outlasts the last sign of it (s).</summary>
+    /// <summary>How long the sign must last before it is believed, and how long the belief outlasts it (s).</summary>
     private const float HumanSureSeconds = 1.5f, HumanIntentSeconds = 4f;
 
-    /// <summary>A merc person this near a hacked terminal is taken to answer the alarm (uu).</summary>
+    /// <summary>A merc player this close to a hacked terminal is assumed to answer the alarm (uu).</summary>
     private const float HumanAnswersAlarm = 900f;
 
     private sealed class Person(SPlayerController controller)
@@ -42,7 +41,7 @@ public sealed partial class AiWorld
     private float _peopleAt = -100f;
     private float _triggersAt = -100f;
 
-    /// <summary>What a person on <paramref name="team"/> is going for or doing, or null when nobody shows it.</summary>
+    /// <summary>What a person on <paramref name="team"/> is heading for or doing, or null.</summary>
     public SObjectiveTrigger? HumanIntent(int team)
     {
         foreach (Person p in _people)
@@ -50,7 +49,7 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>True while a person on <paramref name="team"/> sees to <paramref name="actor"/>: the bots of his side leave it to him.</summary>
+    /// <summary>True while a person on <paramref name="team"/> handles <paramref name="actor"/>.</summary>
     public bool IsHumanTarget(Actor actor, int team)
     {
         foreach (Person p in _people)
@@ -58,7 +57,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>A person who plays (dead or alive) is on <paramref name="team"/>, so a bot's words have a reader.</summary>
+    /// <summary>True when a person on <paramref name="team"/>, dead or alive, can read a bot's words.</summary>
     public bool HumanListens(int team)
     {
         foreach (Person p in _people)
@@ -66,10 +65,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>
-    /// A person of the other side has tapped <paramref name="bot"/> and reads its words. A bot learns nothing from it: it
-    /// only writes down what it would tell a team mate.
-    /// </summary>
+    /// <summary>True when an enemy person taps <paramref name="bot"/>. The bot itself never learns this.</summary>
     internal bool IsTapped(AiController bot)
     {
         if (FreeForAll) return false;
@@ -85,10 +81,7 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>
-    /// A person marks a spot for his team. An enemy he can see there is reported as a team mate's call would be; a mark
-    /// with nobody in his view tells nothing about where enemies are.
-    /// </summary>
+    /// <summary>A person's mark. An enemy they can see there is reported like a callout.</summary>
     public bool HumanReport(SPlayerController player, int team, FVector eye, FVector at)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -169,7 +162,7 @@ public sealed partial class AiWorld
         foreach (SObjectiveTrigger t in _triggers)
         {
             float d = WorthDoing(t, pawn) ? (t.Location - pawn.Location).Size() : float.MaxValue;
-            // Whoever hacks it stands at it: from farther off he only stands by a mate's hack.
+            // A hacker stands at the terminal. Farther away the person is only near a teammate's hack.
             if (person.Team == 0 && t.bTriggering && d > HumanAtIt) d = float.MaxValue;
             if (d > HumanHeadsFor)
             {
@@ -179,7 +172,7 @@ public sealed partial class AiWorld
 
             (float before, float signs) = person.Signs.TryGetValue(t, out var known) ? known : (d, 0f);
             bool heads = dt > 0f && (before - d) / dt > HumanApproachSpeed;
-            // Someone who only stands about near a live alarm or a charge may not have noticed it.
+            // A person standing near a live alarm or charge may not have noticed it.
             bool alarm = person.Team == 1 && Alarming(t);
             if (d < HumanAtIt || alarm && heads && d < HumanAnswersAlarm) signs = HumanSureSeconds;
             else if (heads || d < HumanNear && !alarm) signs = MathF.Min(HumanSureSeconds, signs + dt);
@@ -198,11 +191,11 @@ public sealed partial class AiWorld
 
     private static bool Alarming(SObjectiveTrigger t) => t is SComputerObjectiveTrigger or SBombTargetObjectiveTrigger && t.bTriggering;
 
-    /// <summary>What a person of the side can still do something about: the objectives left, and for a merc a charge that burns.</summary>
+    /// <summary>True for an objective that can still be acted on: one not taken, or a live charge for a merc.</summary>
     private bool WorthDoing(SObjectiveTrigger t, SBasePawn pawn) =>
         MercDefence.Defensible(this, t) && (pawn is SPAWNDEFENSE || t is not SBombTargetObjectiveTrigger { bTriggering: true });
 
-    /// <summary>A hack or a charge the alarm tells everybody of is under way.</summary>
+    /// <summary>True while a hack or a charge that everybody was told of is in progress.</summary>
     internal bool ObjectiveUnderAttack()
     {
         foreach (SObjectiveTrigger t in _triggers)
@@ -212,7 +205,7 @@ public sealed partial class AiWorld
 
     private void GatherTriggers()
     {
-        // A map's objectives are placed ones: found once, looked for once a second on a map without any.
+        // Objectives are placed in the map, so find them once. Check once a second on a map without any.
         if (_triggers.Count > 0 || Now - _triggersAt < 1f && Now >= _triggersAt) return;
         _triggersAt = Now;
         foreach (SObjectiveTrigger t in Level.AllActors<SObjectiveTrigger>())

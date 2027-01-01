@@ -9,9 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// A spy's crawl through the map's crawlspaces (docs/CRAWLSPACES.md). Entering, the speed and leaving depend only on
-/// the move and the pawn, and run inside the move (<see cref="Step"/>). So the server, the owner's prediction and the
-/// replay of a correction all come to the same body without a message of their own.
+/// A spy's crawl through the map's crawlspaces (docs/CRAWLSPACES.md). It depends only on the move and the pawn, so
+/// server, prediction and replay agree.
 /// </summary>
 public static partial class Crawling
 {
@@ -45,10 +44,7 @@ public static partial class Crawling
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how fast a view outside those limits is brought inside when he goes down, in rotator units a second")]
     public const float ViewPitchSpeed = 16000f;
 
-    /// <summary>
-    /// The spy's unarmed view pitch after this frame's input: the usual limits, or the narrow ones of the crawl, into which
-    /// a steeper view is brought without a jump.
-    /// </summary>
+    /// <summary>The unarmed spy's view pitch after this frame's input. A crawl eases into narrower limits.</summary>
     public static int ViewPitch(SBasePawn? pawn, int before, int wanted, float dt)
     {
         wanted = SvmMath.Clamp(wanted, MovementK.PitchMin, MovementK.PitchMax);
@@ -67,7 +63,7 @@ public static partial class Crawling
     /// <summary>Kept between the body and a side wall when lining up.</summary>
     public const float SideMargin = 1f;
 
-    /// <summary>The acceleration request of a full stick: it gives <see cref="Speed"/> by the walking formula.</summary>
+    /// <summary>The acceleration of a full stick. Gives <see cref="Speed"/> by the walking formula.</summary>
     public static float FullRequest(SBasePawn pawn) => Speed * MovementK.SpeedDivisor / pawn.RunningSpeed;
 
     /// <summary>The crawl's part of a move, before the acceleration goes to the pawn.</summary>
@@ -112,7 +108,7 @@ public static partial class Crawling
         return !Blocked(pawn, up, up, pawn.CrouchHeight);
     }
 
-    /// <summary>The state and the hands a crawl starts from.</summary>
+    /// <summary>Whether the spy's state and hands allow a crawl to start.</summary>
     private static bool MayEnter(SPlayerController pc, SBasePawn pawn) =>
         pawn.bIsCrouched && pawn.Health > 0 && pawn.Physics == EPhysics.PHYS_Walking && pawn.WeaponLoaded == 0 && pawn.HandItem is null &&
         !pawn.bWeaponTransit && !pawn.bIsRolling && !pawn.bStickyShocking && !pc.bTazered && pawn.BTW == BTW_.NOBTW &&
@@ -150,7 +146,7 @@ public static partial class Crawling
                 continue;
             }
 
-            // Off to one side of the opening: the push slides him in line with it first.
+            // Off to one side of the opening: slide in line with it first.
             FVector local = space.Local(feet);
             float room = space.SideRoom(pawn.CollisionRadius);
             if (MathF.Abs(local.Y) > room)
@@ -172,7 +168,7 @@ public static partial class Crawling
             pawn.SetCrawling(true);
             if (sill > 2.5f)
             {
-                // The walk's step up would lift him against the lintel, so he goes onto the sill here.
+                // The walk's step up would hit the lintel, so place the spy on the sill here.
                 Shift(pawn, new FVector(0f, 0f, lift));
                 Shift(pawn, ahead * 0.2f);
             }

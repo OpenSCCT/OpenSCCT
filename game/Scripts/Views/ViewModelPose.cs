@@ -8,14 +8,9 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// The channels of a weapon's view model (<see cref="ViewModelAnim"/>: the merc's first-person arms and rifle, the
-/// spy's pistol) as <see cref="ChannelPose"/>s: a one-shot runs from its start to its last frame over the time the
-/// simulation gives it (so its play rate is kept), backward plays sample from the end, loops run at the clip's rate times
-/// their LoopAnim rate.
-/// A one-shot's time left is sampled after every client tick (<see cref="OnTick"/>) and drawn between the last two
-/// samples by the frame's interpolation alpha (<see cref="OneShotClock"/>), as the camera is, so the arms move every
-/// frame instead of holding each pose for a 60 Hz tick.
-/// It reads the simulation and never writes it.
+/// A weapon's view model channels (<see cref="ViewModelAnim"/>) as <see cref="ChannelPose"/>s. One-shots run over the
+/// time the simulation gives them and are drawn between ticks (<see cref="OneShotClock"/>). Backward plays sample from
+/// the end. Loops run at their LoopAnim rate. Only reads the simulation.
 /// </summary>
 public sealed class ViewModelPose
 {
@@ -84,10 +79,7 @@ public sealed class ViewModelPose
     /// <summary>The sampled position (0 to 1) of channel <paramref name="channel"/> in the last draw, or -1 when it drew nothing.</summary>
     public float ClipFrameOf(int channel) => _channels[channel].Clip is null ? -1f : _channels[channel].ClipFrame;
 
-    /// <summary>
-    /// The channels for this draw, from <paramref name="anim"/>, sampled from <paramref name="sampler"/>'s clips;
-    /// <paramref name="tickAlpha"/> is how far the clock is into the next tick (1 draws the last tick's state).
-    /// </summary>
+    /// <summary>The channels for this draw. <paramref name="tickAlpha"/> 1 draws the last tick's state.</summary>
     public ReadOnlySpan<ChannelPose> Update(ViewModelAnim anim, AnimSampler sampler, float dt, float tickAlpha = 1f)
     {
         ArgumentNullException.ThrowIfNull(anim);
@@ -99,10 +91,8 @@ public sealed class ViewModelPose
             float remaining = anim.Remaining(c);
             if (sequence != _sequence[c] || remaining > _remaining[c] + 1e-4f)
             {
-                // Animation sets without a native entry tween keep their existing easing.
-                // The original Merc clips already meet locomotion in the
-                // same visible pose, with compensating neck/clavicle transforms; blending those
-                // local joints on recovery moves the support hand off its grip.
+                // Only for sets without a native entry tween. The original merc clips already meet locomotion in the
+                // same visible pose. Blending their local joints would move the support hand off its grip.
                 if (c == 0 && !_sequence[c].IsNone && IsLanding(sequence) && anim.TweenTime(c) <= 0f)
                     _landingBlendLeft = LandingBlendSeconds;
                 else if (c == 0)
@@ -139,7 +129,7 @@ public sealed class ViewModelPose
             float tweenLeft = 0f;
             if (loop)
             {
-                // LoopAnim's rate scales the clip's own frame rate (the merc's walk loop runs at 0.006 x his speed).
+                // LoopAnim's rate scales the clip's own frame rate (the merc's walk loop runs at 0.006 x their speed).
                 _loopTime[c] += dt * anim.Rate(c);
                 frame = _loopTime[c] * fps / frames;
                 frame -= MathF.Floor(frame);

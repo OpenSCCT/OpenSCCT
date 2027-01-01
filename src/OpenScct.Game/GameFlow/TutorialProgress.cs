@@ -6,9 +6,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.GameFlow;
 
 /// <summary>
-/// The player profile's tutorial flags (SPlayerProfile: bTutorialAdvancement_ATT/DEF, bExamDone, the maps already
-/// played) and the rules that change them (spec/game/tutorials.md). The game keeps them in a small file next to the
-/// settings; this class holds the values and the rules only.
+/// The player profile's tutorial flags and the rules that change them (SPlayerProfile, spec/game/tutorials.md).
 /// </summary>
 public sealed class TutorialProgress
 {
@@ -28,12 +26,10 @@ public sealed class TutorialProgress
     /// <summary>The maps the player confirmed the first-time prompt for (isMapAlreadyPlayed).</summary>
     public List<string> MapsPlayed { get; set; } = [];
 
-    /// <summary>SPlayerProfile.GetMapTutorialDone.</summary>
     [PortOf("nat:SBase.SPlayerProfile.GetMapTutorialDone", Spec = "spec/game/tutorials.md#rules")]
     public bool GetMapTutorialDone(int NumTut, int Team) =>
         NumTut is >= 0 and < 31 && ((Team == 0 ? SpyDone : MercDone) & (1 << NumTut)) != 0;
 
-    /// <summary>SPlayerProfile.SetMapTutorialDone.</summary>
     [PortOf("nat:SBase.SPlayerProfile.SetMapTutorialDone", Spec = "spec/game/tutorials.md#rules")]
     public void SetMapTutorialDone(int NumTut, int Team)
     {
@@ -52,10 +48,7 @@ public sealed class TutorialProgress
         }
     }
 
-    /// <summary>
-    /// SPersistentData.MarkTutoAsDone: the map is done; the spy exam (the last spy map) also sets the exam flag the
-    /// first time.
-    /// </summary>
+    /// <summary>SPersistentData.MarkTutoAsDone. The spy exam also sets the exam flag the first time.</summary>
     [PortOf("uc:SBase.SPersistentData:MarkTutoAsDone", Spec = "spec/game/tutorials.md#rules")]
     public void MarkTutoAsDone(int NumTut, int NumTeam)
     {
@@ -68,7 +61,7 @@ public sealed class TutorialProgress
         SetMapTutorialDone(NumTut, NumTeam);
     }
 
-    /// <summary>Every merc tutorial is done (the round end's test before the next merc tutorial).</summary>
+    /// <summary>Every merc tutorial is done. Tested at a round's end before the next merc tutorial.</summary>
     public bool AllMercDone()
     {
         for (int i = 0; i < TutorialMaps.Merc.Count; i++)
@@ -82,7 +75,6 @@ public sealed class TutorialProgress
         return true;
     }
 
-    /// <summary>SPlayerProfile.isMapAlreadyPlayed.</summary>
     [PortOf("nat:SBase.SPlayerProfile.isMapAlreadyPlayed", Spec = "spec/game/tutorials.md#rules")]
     public bool isMapAlreadyPlayed(string _map) => MapsPlayed.Exists(m => string.Equals(m, _map, StringComparison.OrdinalIgnoreCase));
 

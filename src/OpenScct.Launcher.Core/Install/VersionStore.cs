@@ -9,10 +9,9 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Install;
 
 /// <summary>
-/// The installed game builds: one folder per version under versions\, a manifest naming the current and the
-/// previous one. Installing never touches a version that is already there, so a running game keeps its files.
-/// On Windows the current one is renamed to versions\current (<see cref="Settle"/>). A file in it names its version,
-/// so an interrupted or refused rename leaves every build where this class still finds it.
+/// The installed game builds: one folder per version and a manifest naming the current and previous one. Installing
+/// never touches an existing version, so a running game keeps its files. On Windows the current build is renamed to
+/// versions\current (<see cref="Settle"/>). A file in it names its version, so a failed rename loses nothing.
 /// </summary>
 public sealed class VersionStore
 {
@@ -26,9 +25,7 @@ public sealed class VersionStore
     private readonly TimeProvider _time;
     private readonly bool _keepPrevious;
 
-    /// <param name="layout">Where the versions live.</param>
-    /// <param name="time">The clock; the system's by default.</param>
-    /// <param name="keepPrevious">Keep the previous version on disk for <see cref="Rollback"/>. Only a launcher that offers the rollback needs it.</param>
+    /// <param name="keepPrevious">Keep the previous version on disk for <see cref="Rollback"/>.</param>
     public VersionStore(LauncherLayout layout, TimeProvider? time = null, bool keepPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -113,10 +110,9 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Moves the current version to versions\current, and the build that was there back to its own folder. Only call it
-    /// with no game running. When a file is in use the build stays where it is and starts from there; the next call
-    /// tries again. The version's own folder becomes a link to versions\current, since released Editors look for the game
-    /// there. Nothing happens on Linux, where no permission hangs on the path.
+    /// Moves the current version to versions\current and the build that was there back to its own folder. Only call it
+    /// with no game running. If a file is in use, nothing moves and the next call tries again. The version's own folder
+    /// becomes a link, because released Editors look for the game there. Does nothing on Linux.
     /// </summary>
     public void Settle()
     {
@@ -208,9 +204,8 @@ public sealed class VersionStore
     public bool IsInstalled(SemVersion version) => !IsLink(DirOf(version)) && File.Exists(ExePath(version));
 
     /// <summary>
-    /// Extracts a downloaded build into its own folder next to the others. The zip is unpacked into a staging
-    /// folder first and renamed into place in one step, so a version folder is either complete or absent.
-    /// A zip with one top-level folder around the build is accepted. The new version is not made current here.
+    /// Extracts a downloaded build into its own folder. It is unpacked to a staging folder and renamed in one step, so
+    /// a version folder is complete or absent. Accepts one top-level folder around the build. Does not make it current.
     /// </summary>
     public string InstallFromZip(string zipPath, SemVersion version)
     {
@@ -249,10 +244,7 @@ public sealed class VersionStore
         return staging;
     }
 
-    /// <summary>
-    /// Renames a complete staged build (with <see cref="GameExe"/> at its top) to its version folder in one step.
-    /// The new version is not made current here.
-    /// </summary>
+    /// <summary>Renames a complete staged build to its version folder in one step. Does not make it current.</summary>
     public string CommitStaging(string staging, SemVersion version)
     {
         ArgumentException.ThrowIfNullOrEmpty(staging);
@@ -286,8 +278,8 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Renames <paramref name="version"/>'s folder to a leftover that the next <see cref="Prune"/> deletes, so the
-    /// version counts as not installed and can be installed again. Nothing happens when the folder is not there.
+    /// Renames a version's folder to a leftover that the next <see cref="Prune"/> deletes, so it can be installed
+    /// again.
     /// </summary>
     public void SetAside(SemVersion version)
     {
@@ -301,7 +293,7 @@ public sealed class VersionStore
 
     /// <summary>
     /// Makes <paramref name="version"/> current and keeps the one it replaces for rollback. Only call it with no game
-    /// running: the build moves to versions\current (<see cref="Settle"/>).
+    /// running, because the build moves (<see cref="Settle"/>).
     /// </summary>
     public void Activate(SemVersion version)
     {
@@ -315,8 +307,8 @@ public sealed class VersionStore
         SemVersion? old = Current();
         if (old is not null && old == version)
         {
-            // Current() falls back to the newest folder when the manifest names none: write the name down, or the
-            // next install would become current on its own.
+            // Current() falls back to the newest folder when the manifest names none. Write the name down, or the next
+            // install would become current on its own.
             string name = version.ToString();
             if (manifest.Current != name || manifest.Pending is not null)
             {
@@ -375,9 +367,8 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Deletes version folders other than the current and the pending one, and leftovers of interrupted installs. The
-    /// previous version stays only in a store that keeps it for a rollback.
-    /// Folders in <paramref name="inUse"/> (a game is running from them) are kept. Returns what was deleted.
+    /// Deletes every version except the current, the pending and a kept previous one, and leftovers of interrupted
+    /// installs. Skips folders in <paramref name="inUse"/>. Returns what was deleted.
     /// </summary>
     public IReadOnlyList<string> Prune(IReadOnlyCollection<string> inUse)
     {

@@ -7,13 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The ExecuteAction cases no action port plays (spec/native/execute-action.md section 4): the weapon overlay (reload,
-/// fire), deaths and the stand-up, hits (PlayDamage), the cough, the binoculars, the back-to-wall fire transitions,
-/// throws, blasts and their wake-ups, the grab and grabbed clips and repositioning, the terminate and counter-grab
-/// clips, the inert fall and landing, and the switch interaction. Each case does what the table gives (physics mode,
-/// root motion, clip, blend, fields); the script events of a case (skins, sounds, the BTW arm control) are left to
-/// their owners. <see cref="ActionAnimation.End"/> calls <see cref="Execute"/> after the ports, so it only runs for
-/// these actions.
+/// The ExecuteAction cases no action port plays (spec/native/execute-action.md section 4), such as deaths, hits, grabs
+/// and blasts.
 /// </summary>
 public static class CombatActionAnimation
 {
@@ -203,7 +198,7 @@ public static class CombatActionAnimation
 
             // ---- grab repositioning (19, 321) ----
             case SBasePawn.SA_GRAB_REPOS:
-                // The merc stops blocking so the spy can walk into the grab spot; then SA_REPOS.
+                // The merc stops blocking so the spy can walk into the grab spot. Then SA_REPOS.
                 if (pawn.m_AttackTarget is { } target && !ReferenceEquals(target, pawn))
                 {
                     target.SetCollision(true, false, false);
@@ -599,9 +594,7 @@ public static class CombatActionAnimation
     }
 
     /// <summary>
-    /// PlayDeath(d) (execute-action.md rule 5.4): IK_Type 1, lying on the ground, then the death clip on channel 0 by
-    /// direction (0 down, 1 forward, 2 back, 3 left, 4 right) and stance from the spy fields, the 2H fields for a merc,
-    /// over 0.1 s; d 5 is the drop-attack fall.
+    /// PlayDeath(d) (execute-action.md rule 5.4): 0 down, 1 forward, 2 back, 3 left, 4 right, 5 the drop-attack fall.
     /// </summary>
     [UcNative("ASBasePawn::PlayDeath", Editor = 0x111f9410)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -646,9 +639,8 @@ public static class CombatActionAnimation
     }
 
     /// <summary>
-    /// PlayDamage(Action) (execute-action.md rule 5.5) after the damage tail: the merc's first-person pain clip, then
-    /// the special hits on channel 17 from B Head; a moving pawn only flinches its head (GoglStAlDn2); at rest the
-    /// electric loop on channel 23 or the body hit on channel 17 by stance, weapon and side.
+    /// PlayDamage (execute-action.md rule 5.5). A moving pawn only flinches its head. At rest it plays a body hit by
+    /// stance, weapon and side.
     /// </summary>
     [UcNative("ASBasePawn::PlayDamage", Editor = 0x111fd9a0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -734,8 +726,8 @@ public static class CombatActionAnimation
     }
 
     /// <summary>
-    /// AnimateStandUp (execute-action.md rule 5.12, editor 0x111f8ce0): the merc's wake clip follows the fall-down
-    /// pose on channel 0 (the backward ones through root motion); the spy always wakes on its back through root motion.
+    /// AnimateStandUp (execute-action.md rule 5.12): a merc wakes from the pose they fell in. A spy always wakes on the
+    /// back.
     /// </summary>
     [UcNative("ASBasePawn::AnimateStandUp", Editor = 0x111f8ce0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -763,8 +755,8 @@ public static class CombatActionAnimation
 
         PawnActions.Once(pawn, 0, wake, 0f);
 
-        // The wake time is the end of the wake clip: int(TimeSeconds + frames / rate) when the rate is positive (the _ftol at 0x1123fb80 truncates)
-        // (editor 0x111f9067..0x111f912b, iLastWakeTime at +0x63c).
+        // The wake time is int(TimeSeconds + frames / rate) when the rate is positive. The _ftol at 0x1123fb80
+        // truncates (editor 0x111f9067..0x111f912b, iLastWakeTime at +0x63c).
         PawnClip clip = PawnActions.Clip(pawn, wake);
         if (clip.Fps > 0f)
         {
@@ -811,7 +803,7 @@ public static class CombatActionAnimation
         return true;
     }
 
-    /// <summary>PlayLanding(Action) for the landings no port plays (execute-action.md rule 5.2): 7, 92 and 101.</summary>
+    /// <summary>PlayLanding for the landings no port plays (execute-action.md rule 5.2): 7, 92 and 101.</summary>
     [UcNative("ASBasePawn::PlayLanding", Editor = 0x111f99d0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
     private static void PlayLanding(SBasePawn pawn, int action)
@@ -844,7 +836,7 @@ public static class CombatActionAnimation
         }
     }
 
-    /// <summary>The damage tail (49 to 54, 57 to 65): the IK type before the hit is kept, IK off, then PlayDamage.</summary>
+    /// <summary>The damage tail (49 to 54, 57 to 65): keeps the old IK type, turns IK off, then PlayDamage.</summary>
     private static void DamageTail(SBasePawn pawn, int action)
     {
         if (pawn.IK_TypeBeforeDamage == IK_Type_.IKT_NONE)
@@ -858,7 +850,7 @@ public static class CombatActionAnimation
 
     private static void Hit(SBasePawn pawn, Name clip) => PawnActions.Once(pawn, SBasePawn.DAMAGECHANNEL, clip, 0f);
 
-    /// <summary>The fire transition of the back-to-wall (183, 185, 187 to 192): Walking, the weapon in transit, c14 at 1.</summary>
+    /// <summary>The back-to-wall fire transition (183, 185, 187 to 192): weapon in transit, c14 at 1.</summary>
     private static void BtwFireTransition(SBasePawn pawn, string clip, bool backward)
     {
         PawnActions.Walking(pawn);
@@ -929,7 +921,7 @@ public static class CombatActionAnimation
         }
     }
 
-    /// <summary>The spy's death move: PHYS_None first when already in root motion, then root motion with the lock.</summary>
+    /// <summary>The spy's death in root motion, through PHYS_None when already in root motion.</summary>
     private static void DeathRootMotion(SBasePawn pawn, int lockType, EPhysics additional) =>
         RootMotion(pawn, lockType, additional, viaNoneWhenInRootMotion: true);
 
@@ -937,8 +929,7 @@ public static class CombatActionAnimation
         RootMotion(pawn, 1, EPhysics.PHYS_Walking, viaNoneWhenInRootMotion: false, viaNone: true);
 
     /// <summary>
-    /// A root-motion move with no end correction (end0): the lock type, the additional physics (null: none), then
-    /// PHYS_RootMotion, through PHYS_None first when asked (or when already in root motion and asked for that).
+    /// A root-motion move without an end correction (end0). The two flags say when it goes through PHYS_None first.
     /// </summary>
     private static void RootMotion(SBasePawn pawn, int lockType, EPhysics? additional, bool viaNoneWhenInRootMotion, bool viaNone = false)
     {

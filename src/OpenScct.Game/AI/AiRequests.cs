@@ -5,130 +5,130 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What a bot asks of its side or tells it, beside what it sees and hears (docs/AI.md, "What they ask for").</summary>
+/// <summary>What a bot asks or tells its side (docs/AI.md, "What they ask for").</summary>
 public enum AiRequest : byte
 {
-    /// <summary>He lies knocked out.</summary>
+    /// <summary>The bot is knocked out.</summary>
     Down,
 
-    /// <summary>A spy holds him.</summary>
+    /// <summary>A spy is holding the bot.</summary>
     Grabbed,
 
-    /// <summary>He is being shot at or beaten and has little health left.</summary>
+    /// <summary>The bot is under attack with little health left.</summary>
     Fire,
 
-    /// <summary>An objective is under attack and he cannot get there.</summary>
+    /// <summary>An objective is under attack and the bot cannot get there.</summary>
     Objective,
 
-    /// <summary>A merc stands at the objective he wants.</summary>
+    /// <summary>A merc stands at the objective the bot wants.</summary>
     Guarded,
 
-    /// <summary>He is hurt, with no health station near.</summary>
+    /// <summary>The bot is hurt with no health station near.</summary>
     Heal,
 
-    /// <summary>A mate's back pack holds what he has run out of.</summary>
+    /// <summary>A teammate's backpack holds what the bot has run out of.</summary>
     Refill,
 
-    /// <summary>He waits under a ledge that takes two.</summary>
+    /// <summary>The bot waits under a ledge that takes two.</summary>
     Boost,
 
-    /// <summary>He hangs ready for a mate to climb over him.</summary>
+    /// <summary>The bot hangs ready for a teammate to climb over it.</summary>
     Hoist,
 
-    /// <summary>He crouches ready to boost the person who came.</summary>
+    /// <summary>The bot crouches ready to boost the person who came.</summary>
     Lift,
 
-    /// <summary>What he goes for now.</summary>
+    /// <summary>What the bot is going for now.</summary>
     Going,
 
-    /// <summary>He comes to help.</summary>
+    /// <summary>The bot is coming to help.</summary>
     Answer,
 
     Thanks,
 }
 
-/// <summary>The mark a bot sets beside its words.</summary>
+/// <summary>The mark a bot places with its words.</summary>
 public enum AiMark : byte
 {
     Place,
     Boost,
 }
 
-/// <summary>Tuning of what the bots ask for.</summary>
+/// <summary>Tuning of the requests.</summary>
 [Provenance(ProvenanceKind.Estimated, "Bot play choices: no game values")]
 public static class AiRequestK
 {
     public const int Kinds = (int)AiRequest.Thanks + 1;
 
-    /// <summary>Two requests of one bot are at least this far apart (s), whatever they are about, unless it cannot wait.</summary>
+    /// <summary>Shortest time between two requests of one bot, unless urgent (s).</summary>
     public const float AnySeconds = 8f;
 
-    /// <summary>A side's lines are this far apart (s): the ones that cannot wait, and answers and thanks.</summary>
+    /// <summary>Shortest time between two lines of one side (s), for urgent lines and for answers and thanks.</summary>
     public const float UrgentLineSeconds = 2f, AnswerLineSeconds = 1f;
 
-    /// <summary>A bot without teamwork asks this much later (s) and this much less often than one with all of it.</summary>
+    /// <summary>How much later (s) and how much less often a bot without teamwork asks.</summary>
     public const float ShyDelaySeconds = 3f, ShyRest = 1.5f;
 
-    /// <summary>Health under which a bot under fire calls for help, and under which it asks to be healed.</summary>
+    /// <summary>Health below which a bot under fire calls for help, and below which it asks to be healed.</summary>
     public const float LosingHealth = 0.5f, HurtHealth = 0.55f;
 
-    /// <summary>Hit this lately (s) he is under fire; not hit for this long he asks to be healed or for a refill.</summary>
+    /// <summary>Time after a hit that counts as under fire, and the quiet time before asking for help (s).</summary>
     public const float FireSeconds = 1.5f, QuietSeconds = 4f;
 
-    /// <summary>A health station this near (uu, straight) is quicker than waiting for a mate.</summary>
+    /// <summary>A health station this close is quicker than waiting for a teammate (uu, straight line).</summary>
     public const float StationRange = 1500f;
 
-    /// <summary>A mate farther off than this (uu) is no help.</summary>
+    /// <summary>A teammate farther away than this is no help (uu).</summary>
     public const float MateRange = 5000f;
 
-    /// <summary>A person farther off than this (uu), or out of sight, gets a mark to find him by.</summary>
+    /// <summary>A person farther away than this (uu), or out of sight, gets a mark to find the bot by.</summary>
     public const float MarkRange = 700f;
 
-    /// <summary>A merc this far from an attacked objective (uu) is too late for it.</summary>
+    /// <summary>A merc this far from an attacked objective is too late for it (uu).</summary>
     public const float TooFar = 3500f;
 
-    /// <summary>He tells what he goes for from this far off (uu).</summary>
+    /// <summary>Shortest distance from which a bot announces its objective (uu).</summary>
     public const float GoingRange = 900f;
 
-    /// <summary>From this teamwork on a bot comes when it is asked, and asks for a boost.</summary>
+    /// <summary>Teamwork from which a bot comes when asked, and asks for a boost.</summary>
     public const float AnswerTeamwork = 0.25f;
 
-    /// <summary>Asked, he goes this much farther, for this long (s).</summary>
+    /// <summary>How much farther a bot goes when asked, and for how long (s).</summary>
     public const float AskedRange = 1.5f, AskedSeconds = 20f;
 
-    /// <summary>He says so this long after the question (s), and not at all when it is older than the second.</summary>
+    /// <summary>How long after the request the bot answers (s), and the age at which it no longer does.</summary>
     public const float AnswerSeconds = 1.2f, AnswerLateSeconds = 6f;
 
-    /// <summary>How often he says thanks.</summary>
+    /// <summary>Chance of saying thanks.</summary>
     public const float ThanksChance = 0.65f;
 
     // ---- the boost --------------------------------------------------------------------------------------------------
 
-    /// <summary>He looks for a ledge that takes two this often (s).</summary>
+    /// <summary>How often a bot looks for a ledge that takes two (s).</summary>
     public const float BoostLookSeconds = 3f;
 
-    /// <summary>He walks this far for one (path, uu).</summary>
+    /// <summary>Longest walk to such a ledge (path, uu).</summary>
     public const float BoostWalk = 3000f;
 
-    /// <summary>What the move is worth in walking (uu), and the share of the way without it that it must save.</summary>
+    /// <summary>Walking distance the move counts as (uu), and its highest share of the other way's cost.</summary>
     public const float BoostCost = 900f, BoostSaves = 0.7f;
 
-    /// <summary>He waits this long (s), and a bot with full teamwork this much longer.</summary>
+    /// <summary>How long a bot waits for a partner (s), and what full teamwork adds to it.</summary>
     public const float BoostWaitSeconds = 14f, BoostWaitTeamwork = 10f;
 
-    /// <summary>A person gets this long to come (s) before another bot does.</summary>
+    /// <summary>How long a person gets to come before another bot does (s).</summary>
     public const float BoostPersonFirst = 6f;
 
-    /// <summary>A person who stands still beside him for this long (s) wants to be boosted himself.</summary>
+    /// <summary>A person standing still beside the bot this long wants to be boosted (s).</summary>
     public const float BoostStandSeconds = 1.5f;
 
-    /// <summary>The same ledge is not tried again for this long (s), nor any for the second.</summary>
+    /// <summary>How long the same ledge is not tried again, and how long no ledge is (s).</summary>
     public const float BoostPlaceRest = 90f, BoostRest = 25f;
 
-    /// <summary>He waits this far out from the ledge's own floor point (uu), so that the partner has the wall.</summary>
+    /// <summary>How far out from the ledge the bot waits (uu), to leave the wall to the partner.</summary>
     public const float BoostStandOut = 110f;
 
-    /// <summary>One bot asks for the same thing again only after this long (s).</summary>
+    /// <summary>Shortest time before one bot repeats the same request (s).</summary>
     public static float Rest(AiRequest kind) => kind switch
     {
         AiRequest.Down or AiRequest.Grabbed => 20f,
@@ -139,7 +139,7 @@ public static class AiRequestK
         _ => 60f,
     };
 
-    /// <summary>Nobody of the side brings the same matter up again for this long (s).</summary>
+    /// <summary>Shortest time before anybody on the side brings up the same matter again (s).</summary>
     public static float MatterRest(AiRequest kind) => kind switch
     {
         AiRequest.Down or AiRequest.Grabbed or AiRequest.Answer => 12f,
@@ -148,7 +148,7 @@ public static class AiRequestK
         _ => 60f,
     };
 
-    /// <summary>How long a need stands before he brings it up (s).</summary>
+    /// <summary>How long a need must last before the bot mentions it (s).</summary>
     public static float Delay(AiRequest kind) => kind switch
     {
         AiRequest.Down or AiRequest.Grabbed => 0.5f,
@@ -161,9 +161,7 @@ public static class AiRequestK
     public static bool Urgent(AiRequest kind) => kind <= AiRequest.Objective;
 }
 
-/// <summary>
-/// What the bots of one side have asked for lately: nobody repeats it, and one bot at most sees to it.
-/// </summary>
+/// <summary>Recent requests of one side's bots. Nobody repeats one, and at most one bot handles it.</summary>
 internal sealed class AiRequestBoard
 {
     internal sealed class Entry(AiController from, AiRequest kind, object about, float time, bool said)
@@ -176,13 +174,13 @@ internal sealed class AiRequestBoard
 
         public float Time { get; } = time;
 
-        /// <summary>It was written in the team chat, so a word in answer makes sense.</summary>
+        /// <summary>True when it was written in team chat, so an answer makes sense.</summary>
         public bool Said { get; } = said;
 
-        /// <summary>Nobody of the side read it, but an enemy who had tapped the bot did. An answer makes sense to him too.</summary>
+        /// <summary>True when only an enemy who tapped the bot read it. An answer makes sense then too.</summary>
         public bool Overheard { get; set; }
 
-        /// <summary>The bot that comes.</summary>
+        /// <summary>The bot that is coming.</summary>
         public AiController? Helper { get; private set; }
 
         public float HelperSince { get; private set; }
@@ -203,7 +201,7 @@ internal sealed class AiRequestBoard
 
     public IReadOnlyList<Entry> Entries => _entries;
 
-    /// <summary>The side's last line of any kind is at least <paramref name="seconds"/> old.</summary>
+    /// <summary>True when the side's last line of any kind is at least <paramref name="seconds"/> old.</summary>
     public bool Quiet(float now, float seconds) => now - _lineAt >= seconds || now < _lineAt;
 
     public void NoteLine(float now) => _lineAt = now;
@@ -221,7 +219,7 @@ internal sealed class AiRequestBoard
 
         return true;
 
-        // Cries for help, the words of a move under way, answers and thanks do not wait for the small talk.
+        // Calls for help, words of a move in progress, answers and thanks do not wait for plain talk.
         static bool Plain(AiRequest k) => k is AiRequest.Guarded or AiRequest.Heal or AiRequest.Refill or AiRequest.Boost or AiRequest.Going;
     }
 
@@ -233,7 +231,7 @@ internal sealed class AiRequestBoard
         return entry;
     }
 
-    /// <summary>Another bot than <paramref name="bot"/> has just taken this on for the bot that plays <paramref name="asker"/>.</summary>
+    /// <summary>True when another bot has just taken this on for <paramref name="asker"/>.</summary>
     public bool TakenByOther(AiRequest kind, object asker, AiController bot, float now)
     {
         foreach (Entry e in _entries)
@@ -243,7 +241,7 @@ internal sealed class AiRequestBoard
     }
 }
 
-/// <summary>The lines. {0} is the place with its preposition ("near Vault chamber"), {1} the objective's name.</summary>
+/// <summary>The texts. {0} is the place with its preposition ("near Vault chamber"), {1} the objective.</summary>
 internal static class AiLines
 {
     private static readonly string[] Down = ["I'm down {0}. Get me up!", "Knocked out {0}. Wake me!", "I'm out cold {0}. Help me up."];
@@ -294,10 +292,10 @@ internal static class AiLines
 
     public static string[] ForDiversion => Divert;
 
-    /// <summary>He sees who is on him.</summary>
+    /// <summary>Lines that name the attackers.</summary>
     public static string[] ForFight(bool spy) => spy ? FireSpy : FireMerc;
 
-    /// <summary>The line with its words in place. A place that has no name leaves no gap behind.</summary>
+    /// <summary>Fills in the words. A missing place name leaves no gap.</summary>
     public static string Fill(string line, string? place, string? name)
     {
         line = place is null ? line.Replace(" {0}", string.Empty, StringComparison.Ordinal) : line.Replace("{0}", place, StringComparison.Ordinal);

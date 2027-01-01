@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Http;
 namespace OpenScct.Master.Admin;
 
 /// <summary>
-/// The admin portal's HTML: the page frame (nav, notice), tables, forms with their CSRF field, and small charts as
-/// inline SVG. Every value from data goes through <see cref="H"/>; pages carry no inline script or style (CSP).
+/// The admin portal's HTML. Every value from data must go through <see cref="H"/>. The CSP allows no inline script or
+/// style.
 /// </summary>
 internal static class AdminHtml
 {
@@ -185,8 +185,8 @@ internal static class AdminHtml
     }
 
     /// <summary>
-    /// A line chart as inline SVG: <paramref name="points"/> are (Unix time, value) for each series (at most three,
-    /// coloured by class), drawn over [<paramref name="from"/>, <paramref name="to"/>].
+    /// A line chart as inline SVG with at most three series of (Unix time, value), drawn over [<paramref name="from"/>,
+    /// <paramref name="to"/>].
     /// </summary>
     public static string Chart(IReadOnlyList<(string Name, IReadOnlyList<(long Time, int Value)> Points)> series, long from, long to,
         Func<long, string> axisLabel)

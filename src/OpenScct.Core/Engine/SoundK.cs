@@ -18,8 +18,8 @@ public static class SoundK
     public const float ClientPlaySoundVolume = 0.9f;
 
     /// <summary>
-    /// How far from the hearer's view a server sound is still sent to that player, in multiples of its radius (the
-    /// range past which UNIAudio no longer ranks a sound, rule 16).
+    /// A server sound goes to players whose view is within this many times its radius. UNIAudio does not rank sounds
+    /// beyond that (rule 16).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "APlayerController::HearSound editor 0x11189770 and helper 0x111895e0: 100.0 (0x115beffc) x Radius from the view target; the blocked-line factor 0.8^(ZoneDist^2) is not applied by the server relay")]
     public const float HearRangeFactor = 100f;

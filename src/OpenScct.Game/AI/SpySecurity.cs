@@ -9,10 +9,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Visible map security: route around its coverage, stop and shoot its emitter with the normal shocker, or lock it with
-/// chaff (SpySecurity.Chaff.cs).
-/// </summary>
+/// <summary>Plans around the security devices a spy knows, shoots their emitters or locks them with chaff.</summary>
 public sealed partial class SpySecurity
 {
     private readonly List<SBasicGamePlayObject> _known = new();
@@ -26,7 +23,7 @@ public sealed partial class SpySecurity
     private readonly Dictionary<SBasicGamePlayObject, float> _avoidUntil = new();
     public bool Engaging => _engaging is not null;
 
-    /// <summary>The devices this spy has seen.</summary>
+    /// <summary>The devices this spy knows.</summary>
     public IReadOnlyList<SBasicGamePlayObject> Known => _known;
 
     public bool Handling { get; private set; }
@@ -37,7 +34,7 @@ public sealed partial class SpySecurity
         CheckChaff(bot, now);
         if (!ReferenceEquals(_pawn, bot.Pawn))
         {
-            // Cameras and beams are part of the map: known for the rest of the match. The mercs' traps are not.
+            // Cameras and beams belong to the map and stay known for the match. The mercs' traps do not.
             _known.RemoveAll(d => d is not (SCamera or SLaserTrigger or SVolumetricSensor));
             LearnGuards(bot);
             _avoidUntil.Clear();
@@ -54,15 +51,15 @@ public sealed partial class SpySecurity
         foreach (SBasicGamePlayObject device in bot.World.Level.AllActors<SBasicGamePlayObject>())
         {
             if (device is not (SLaserTrigger or SCamera or SVolumetricSensor) && !MercTrap(device) || device.bDeleteMe || _known.Contains(device)) continue;
-            // A motion sensor whose alarm locks nothing is run through: the ring is over before a merc is there.
+            // Run through a motion sensor whose alarm locks nothing. The alarm is over before a merc arrives.
             if (device is SVolumetricSensor && !Guards(bot, device)) continue;
             FVector d = device.Location - eye;
-            // A mine or a tracker is a small thing on a wall: seen from nearer than a camera or a beam emitter.
+            // A mine or tracker is small and seen from nearer than a camera or an emitter.
             float range = device is SMines ? MineSightRange : 1600f;
             if (d.SizeSquared() > range * range || d.SafeNormal().Dot(bot.Controller.Rotation.Vector()) < .1f ||
                 !CanSeeDevice(bot, eye, device)) continue;
             _known.Add(device);
-            // A newly seen beam or camera can invalidate the route chosen before it was visible.
+            // A newly seen device can make the present route wrong.
             bot.Brain?.Follower.Clear();
         }
         _known.RemoveAll(d => d.bDeleteMe);
@@ -70,14 +67,14 @@ public sealed partial class SpySecurity
 
     private static bool CanSeeDevice(AiController bot, FVector origin, SBasicGamePlayObject device)
     {
-        // Flush-mounted emitters can have their origin embedded in the wall behind their face.
+        // The origin of a flush-mounted emitter can lie inside the wall behind its face.
         FVector delta = device.Location - origin;
         FVector face = device.Location - delta.SafeNormal() * MathF.Min(delta.Size(), Math.Clamp(device.CollisionRadius, 2f, 12f));
         return bot.World.LineOpen(origin, face) ||
             device is SLaserTrigger laser && bot.World.LineOpen(origin, laser.Location + BeamSide(laser) * 0.9f);
     }
 
-    /// <summary>From the middle of the emitter to its edge on the side of the beam, which sticks out of a door frame.</summary>
+    /// <summary>Offset from the emitter's middle to its edge on the beam's side.</summary>
     private static FVector BeamSide(SLaserTrigger laser) =>
         (laser.LaserEndLocation - laser.Location).SafeNormal() * MathF.Min(laser.CollisionRadius, laser.CollisionHeight);
 
@@ -85,10 +82,10 @@ public sealed partial class SpySecurity
     private static readonly Name NamePatrol = new("s_Patrol");
     private static readonly Name NameLocked = new("s_LockedByChaff");
 
-    /// <summary>A mine or tracker is seen from this far (uu).</summary>
+    /// <summary>Distance from which a mine or tracker is seen (uu).</summary>
     public const float MineSightRange = 900f;
 
-    /// <summary>Route cost of a node a laser mine's beam crosses: only taken when there is no other way.</summary>
+    /// <summary>Route cost of a node crossed by a laser mine's beam. Only taken when there is no other way.</summary>
     public const float LaserMineCost = 4000f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: what a step (uu) through the view of a camera costs that could not be put out")]
@@ -97,10 +94,7 @@ public sealed partial class SpySecurity
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: how soon the spy tries again to shoot out a beam that locks the terminals of its sector")]
     private const float GuardRetrySeconds = 5f;
 
-    /// <summary>
-    /// A trap the mercs place against spies: a laser mine of theirs, a poison mine, a proximity mine, a presence
-    /// detector.
-    /// </summary>
+    /// <summary>True for a trap that mercs place against spies.</summary>
     public static bool MercTrap(SBasicGamePlayObject device) => device switch
     {
         SMineLaser laser => laser.bMineDefenseur,
@@ -108,7 +102,7 @@ public sealed partial class SpySecurity
         _ => false,
     };
 
-    /// <summary>The trap goes off on speed, not on presence: a spy that creeps is let through.</summary>
+    /// <summary>True for a trap that reacts to speed. A spy who creeps passes it.</summary>
     public static bool SpeedTrap(SBasicGamePlayObject device) => device is SMineProx or SPresDetector;
 
     public static bool Active(SBasicGamePlayObject device) => !device.bDeleteMe && device switch
@@ -122,7 +116,7 @@ public sealed partial class SpySecurity
         _ => false,
     };
 
-    /// <summary>Conservative body clearance from a beam, and the camera's real rectangular yaw/pitch cone.</summary>
+    /// <summary>True when a body touches a beam or is inside a camera's rectangular view.</summary>
     public static bool Covers(SBasicGamePlayObject device, FVector center, float radius, float height)
     {
         if (!Active(device)) return false;
@@ -176,22 +170,19 @@ public sealed partial class SpySecurity
             {
                 if (_avoidUntil.TryGetValue(device, out float until) && bot.World.Now < until)
                 {
-                    // It raises an alarm and blocks no doorway: after a failed disable a detour is much
-                    // preferred, and a spy who stands in the camera's view still has a way out of it.
+                    // It raises an alarm but does not block the way. After a failed disable a detour is much preferred,
+                    // and a spy inside the camera's view still has a way out.
                     cost += device is SLaserTrigger or SVolumetricSensor ? LaserMineCost : WatchedCost;
                 }
-                // A laser mine kills: another way round unless there is none. A proximity mine or a tracker is
-                // crept through (MustCreep), which costs time.
+                // A laser or poison mine kills, so find another way unless there is none. Creeping past a proximity
+                // mine or a detector (MustCreep) costs time.
                 cost += device is SMineLaser or SMinePoison ? LaserMineCost : SpeedTrap(device) ? 60f : 150f;
             }
         }
         return cost;
     }
 
-    /// <summary>
-    /// The spy stands in, or is about to walk into, the range of a proximity mine or a presence detector it has seen:
-    /// both only fire on a spy moving faster than their VitesseMin, so it creeps until it is through.
-    /// </summary>
+    /// <summary>True near a proximity mine or presence detector, which only notice a fast spy.</summary>
     public bool MustCreep(AiController bot, in AiPlan plan)
     {
         if (bot.Pawn is not { } pawn) return false;
@@ -207,13 +198,10 @@ public sealed partial class SpySecurity
         return false;
     }
 
-    /// <summary>The spy has better things to do than to shoot at the device he was at.</summary>
+    /// <summary>Stops dealing with the present device.</summary>
     public void Disengage() => _engaging = null;
 
-    /// <summary>
-    /// A merc is believed where he could shoot at the spy now: standing about with a pistol in hand costs more than an
-    /// alarm. One behind a wall is no reason to walk into a beam: the alarm is what would bring him.
-    /// </summary>
+    /// <summary>True when a merc is believed where they could shoot a spy who stops to aim.</summary>
     private static bool MercNear(AiController bot)
     {
         FVector eye = AiSight.Eye(bot.Pawn!);
@@ -227,17 +215,11 @@ public sealed partial class SpySecurity
         return false;
     }
 
-    /// <summary>
-    /// How far before the coverage the spy stops to shoot (uu): the pistol does not aim straight up, so he stops farther
-    /// from a beam that comes from the ceiling.
-    /// </summary>
+    /// <summary>How far before the coverage to stop (uu). Farther for a beam from the ceiling.</summary>
     private static float StopsBefore(SBasicGamePlayObject device, Pawn pawn) => device is SLaserTrigger
         ? Math.Clamp(MathF.Abs(device.Location.Z - pawn.Location.Z) * 1.2f, 180f, 400f) : 180f;
 
-    /// <summary>
-    /// The beams and motion sensors that lock an objective stand in the same place in every match, as the terminals do:
-    /// who plays the map well knows them before he sees them. One that is not there in every match is not among them.
-    /// </summary>
+    /// <summary>Adds the locking devices that are there in every match, which good players know.</summary>
     private void LearnGuards(AiController bot)
     {
         if (bot.Difficulty.Stealth < EvasionK.MinStealth) return;
@@ -248,7 +230,7 @@ public sealed partial class SpySecurity
 
     private readonly Dictionary<SVolumetricSensor, List<(FVector Min, FVector Max)>> _rooms = new();
 
-    /// <summary><see cref="Covers"/>, and the rooms a motion sensor watches.</summary>
+    /// <summary><see cref="Covers"/>, and for a motion sensor the rooms it watches.</summary>
     private bool Reaches(AiController bot, SBasicGamePlayObject device, FVector center, float radius, float height)
     {
         if (device is not SVolumetricSensor sensor) return Covers(device, center, radius, height);
@@ -273,10 +255,7 @@ public sealed partial class SpySecurity
 
     private FVector? _place;
 
-    /// <summary>
-    /// Where a shot from <paramref name="origin"/> has to go to reach the device: its middle, or where an emitter let into
-    /// a door frame sticks out of it, on the side of its beam.
-    /// </summary>
+    /// <summary>Where a shot must go to hit the device: its middle, or an emitter's visible part.</summary>
     private static bool AimPoint(AiController bot, FVector origin, SBasicGamePlayObject device, out FVector point)
     {
         point = device.Location;
@@ -301,17 +280,14 @@ public sealed partial class SpySecurity
 
     private static bool CanHit(AiController bot, FVector origin, SBasicGamePlayObject device) => AimPoint(bot, origin, device, out _);
 
-    /// <summary>The emitter can be hit from <paramref name="eye"/>, no steeper above or below than the pistol aims.</summary>
+    /// <summary>True when the emitter can be hit within the pistol's pitch limits.</summary>
     private static bool HasShot(AiController bot, FVector eye, SBasicGamePlayObject device)
     {
         FVector to = device.Location - eye;
         return MathF.Abs(to.Z) < 1.2f * MathF.Sqrt(to.X * to.X + to.Y * to.Y) && CanHit(bot, eye, device);
     }
 
-    /// <summary>
-    /// The nearest place, a straight walk away and outside every known coverage, from which the emitter can be hit. The
-    /// ones in a door frame are in sight only from the far side of the doorway.
-    /// </summary>
+    /// <summary>The nearest place outside all coverage from which the emitter can be hit.</summary>
     private FVector? ShotPlace(AiController bot, SBasicGamePlayObject device)
     {
         if (bot.Pawn is not { } pawn || bot.Brain?.Follower is not { } follower) return null;
@@ -337,7 +313,7 @@ public sealed partial class SpySecurity
 
     private readonly Dictionary<SBasicGamePlayObject, bool> _guards = new();
 
-    /// <summary>The alarm of <paramref name="device"/> locks an objective: part of the map, the same in every match.</summary>
+    /// <summary>True when the device's alarm locks an objective. Fixed per map.</summary>
     private bool Guards(AiController bot, SBasicGamePlayObject device)
     {
         if (_guards.TryGetValue(device, out bool guards)) return guards;
@@ -353,17 +329,17 @@ public sealed partial class SpySecurity
             pawn.Physics != EPhysics.PHYS_Walking || pawn.HandItem is not null) return false;
         int yaw = plan.MoveYaw ?? plan.Yaw ?? bot.Controller.Rotation.Yaw;
         FVector direction = new FRotator(0, yaw, 0).Vector();
-        // Keep the target while turning/drawing; the new heading need not still cross its coverage.
+        // Keep the target while turning and drawing, even when the new heading no longer crosses its coverage.
         SBasicGamePlayObject? threat = _engaging is { } current && Active(current) &&
             !(current is SCamera && pawn.DesiredGlassEffect == SCamera.CloakedGlass) ? current : null;
         foreach (SBasicGamePlayObject device in _known)
         {
             if (threat is not null) break;
-            // Mines are walked round or crept past, not shot at. Only a laser mine across the way is worth a chaff.
+            // Mines are avoided or crept past, not shot. Only a laser mine across the way is worth a chaff.
             if (device is SMines and not SMineLaser || Doomed(device, now)) continue;
             bool avoided = device is SMineLaser || _avoidUntil.TryGetValue(device, out float until) && now < until;
             int steps = plan.Keys.Moving ? (int)(StopsBefore(device, pawn) / 30f) : 0;
-            // From where he cannot see the emitter he walks on, no longer at a run: it may come into view before the
+            // The emitter is not visible from here. Walk on without running, because it may come into view before the
             // coverage begins.
             bool blind = steps > 2 && !CanSeeDevice(bot, AiSight.Eye(pawn), device);
             for (int step = 0; step <= steps; step++)
@@ -400,14 +376,14 @@ public sealed partial class SpySecurity
             _place = null;
             if (!HasShot(bot, eye, threat)) _place = ShotPlace(bot, threat);
         }
-        // Stop before entering coverage; draw, aim and fire through the same state/input gates as a human.
+        // Stop before the coverage, then draw, aim and fire through the same input checks as a player.
         Handling = true;
         plan.Keys = default;
         plan.MoveYaw = null;
         plan.Crouched = null;
         if (_place is { } place)
         {
-            // From here the emitter cannot be hit: a few steps to the side first, for as long as they may take.
+            // The emitter cannot be hit from here. Step aside first, within a time limit.
             FVector way = place - NavFollower.Feet(pawn);
             way.Z = 0f;
             if (way.Size() > 14f && now - _engagedAt < 2.5f)
@@ -432,8 +408,8 @@ public sealed partial class SpySecurity
         }
         bool reachable = AimPoint(bot, pawn.WeaponLoaded == 2 ? origin : eye, threat, out FVector aimPoint);
         FRotator ray = (aimPoint - origin).Rotation();
-        // The pistol's pitch only follows part of the view pitch. Correct the actual ray error,
-        // rather than assuming the model's muzzle points exactly along the controller's view.
+        // The pistol follows only part of the view's pitch. Correct the actual ray error instead of assuming that the
+        // muzzle points along the view.
         FRotator aim = new(bot.Controller.Rotation.Pitch + FRotator.NormalizeAxis(ray.Pitch - shotRotation.Pitch),
             bot.Controller.Rotation.Yaw + FRotator.NormalizeAxis(ray.Yaw - shotRotation.Yaw), 0);
         plan.Yaw = aim.Yaw;
@@ -443,8 +419,8 @@ public sealed partial class SpySecurity
         if (pc.HostRules is { ShockerDisabled: true } || !reachable || now - _engageAt > 4f || now - _engagedAt > 8f ||
             pawn.WeaponLoaded != 2 && MercNear(bot))
         {
-            // No usable shot, repeated misses, or a merc about before the pistol is out: exclude this coverage briefly and let navigation
-            // find another route/objective. Never hold the spy facing an unreachable emitter forever.
+            // No usable shot, repeated misses, or a merc near before the pistol is out. Avoid this coverage for a while
+            // and let navigation find another route or objective.
             string why = pc.HostRules is { ShockerDisabled: true } ? "no shocker" : !reachable ? "no line to it" :
                 now - _engagedAt > 8f || now - _engageAt > 4f ? "took too long" : "a merc could see him";
             bot.Events.Add(now, $"{threat.GetType().Name} given up: {why}");
@@ -453,7 +429,7 @@ public sealed partial class SpySecurity
             bot.Brain?.Follower.Clear();
             return true;
         }
-        // Short of energy he waits out of the coverage with his hands free. The pistol comes out when it can shoot.
+        // Wait outside the coverage for energy with free hands. Draw when there is enough for a shot.
         if (pawn.EnergyLevel < SpyAiK.ShotEnergy)
         {
             _engageAt = MathF.Max(_engageAt, now - 1f);
@@ -464,8 +440,7 @@ public sealed partial class SpySecurity
             _drawAt = now;
             plan.Keys.bFireMode = 1;
         }
-        // Measure the muzzle ray against the emitter's hit area, so a close target does not
-        // require sub-degree precision before the spy will fire.
+        // Compare the muzzle ray with the emitter's hit area, so a close target does not need sub-degree precision.
         float along = toEmitter.Dot(shotRotation.Vector());
         float hitRadius = Math.Clamp(MathF.Min(threat.CollisionRadius, threat.CollisionHeight) * (aimPoint == threat.Location ? 0.65f : 0.1f), 1f, 10f);
         bool onTarget = along > 0 && (toEmitter - shotRotation.Vector() * along).SizeSquared() <= hitRadius * hitRadius;

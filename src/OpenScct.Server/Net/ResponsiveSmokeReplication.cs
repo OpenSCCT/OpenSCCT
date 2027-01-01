@@ -10,9 +10,9 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Bounded, atomic cloud baselines and sparse updates on persistent actor channels. Short-lived disturbances
-/// use an independent, repeated unreliable stream, so a delayed geometry chunk cannot hold a bullet hole shut.
-/// The normal actor-channel recorder captures both streams without a separate demo format.
+/// Smoke clouds on persistent actor channels: bounded, atomic baselines and sparse updates. Short-lived disturbances
+/// use their own repeated unreliable stream, so a delayed geometry chunk cannot hold a bullet hole shut. Demos record
+/// both streams like any actor channel.
 /// </summary>
 public sealed partial class ResponsiveSmokeReplication
 {
@@ -159,8 +159,8 @@ public sealed partial class ResponsiveSmokeReplication
                 if (connection.FindActorChannel(cloud) is not { OpenAcked: true, Closing: false } channel) continue;
                 if (!_viewers.TryGetValue(channel, out Viewer? viewer)) _viewers.Add(channel, viewer = new());
                 Source source = _sources[cloud];
-                // Finish the current chunk set before coalescing to a newer list: sustained fire must not keep
-                // restarting a multi-packet clearing forever. Repeating active lists recovers dropped packets.
+                // Finish the current chunk set before moving to a newer list, or sustained fire keeps restarting a
+                // clearing of several packets forever. Repeating active lists recovers dropped packets.
                 bool newCarves = viewer.CarveKey != source.CarveKey;
                 if (viewer.Fast is null && (newCarves || source.Snapshot.Carves.Length > 0) &&
                     level.TickCount - viewer.LastFastTick >= RepeatTicks)
@@ -183,8 +183,8 @@ public sealed partial class ResponsiveSmokeReplication
                     viewer.State = MakeTransfer(bytes, kind, source.Snapshot, baseline);
                     viewer.State.GeometryRevision = source.GeometryRevision;
                 }
-                // Reserve progress for the first baseline, then give temporary openings priority over later
-                // geometry. Neither stream consumes an unbounded number of packets in one replication pass.
+                // Reserve progress for the first baseline, then give temporary openings priority over later geometry.
+                // Neither stream takes an unbounded number of packets in one pass.
                 if (viewer.Baseline is null) SendState(channel, viewer, 1);
                 if (viewer.Fast is { } fast && Send(channel, fast, reliable: false, ChunksPerPass)) viewer.Fast = null;
                 SendState(channel, viewer, ChunksPerPass - 1);
@@ -359,8 +359,8 @@ public sealed partial class ResponsiveSmokeReplication
             if (stream._viewers.TryGetValue(channel, out Viewer? viewer))
             {
                 viewer.Baseline = null;
-                // Requests repeat while the client waits. Keep a full snapshot already in flight so a slow
-                // connection can finish it instead of discarding partial progress on every retry.
+                // Requests repeat while the client waits. Keep a full snapshot already in flight, or a slow connection
+                // loses its partial progress on every retry.
                 if (viewer.State?.Kind != 0) viewer.State = null;
             }
             break;

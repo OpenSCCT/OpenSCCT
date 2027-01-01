@@ -14,21 +14,21 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The move protocol's view of an SBasePawn and its SPlayerController: the generated fields the protocol reads, the
-/// controller's ScriptMyProcessMove and the level's physics for MoveAutonomous, and the physics driver's sweeps for
-/// the correction and the big move snap.
+/// The move protocol's view of an SBasePawn and its SPlayerController: the fields the protocol reads,
+/// ScriptMyProcessMove and the level's physics for MoveAutonomous, and the physics driver's sweeps for the correction
+/// and the big move snap.
 /// </summary>
 public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCommandPawn
 {
     public bool CommandDriven { get; set; }
     public bool ModernCommands { get; set; }
-    // Release clears m_AttackedBy before the collapse ends. The victim still has no movement
-    // control, so its animation must keep advancing every world tick while owner packets arrive.
+    // Release clears m_AttackedBy before the collapse ends. The victim still has no movement control, so its animation
+    // must advance every world tick while owner packets arrive.
     public bool CommandSimulationEnabled => P is { m_AttackedBy: null } pawn && !IsCorpse(_pc, pawn) &&
         !_pc.bGameEnded && _pc.StateNode is not (SPlayerController.s_Inactive or SPlayerController.s_GrabbedByPlayer_Released);
 
-    // The reliable death state can arrive before the independently replicated Health property.
-    // PlayerFallingKO inherits the inert-fall implementation but remains a living, predicted pawn.
+    // The reliable death state can arrive before the replicated Health. PlayerFallingKO inherits the inert fall but
+    // remains a living, predicted pawn.
     internal static bool IsCorpse(SPlayerController pc, SBasePawn pawn) => pawn.Health <= 0 ||
         pc.StateNode is SPlayerController.s_Dead or SPlayerController.s_LandingInerte ||
         (pc.StateNode is SPlayerController.PlayerFallingInerte and not SPlayerController.PlayerFallingKO);
@@ -101,8 +101,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     {
         if (P is { } p)
         {
-            // Rejected big moves restore their preceding mode through this adapter. Leaving root
-            // motion must release its lock, or the next climb reuses the rejected move's world anchor.
+            // Rejected big moves restore the mode before them through this adapter. Leaving root motion must release
+            // its lock, or the next climb reuses the rejected move's world anchor.
             MovementNatives.SetPhysics(p, physics);
         }
     }
@@ -147,8 +147,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     public float AdrenalineFactor => _pc.AdrenalineFactor;
 
     /// <summary>
-    /// The owner starts a charge and hears of a hit on his own clock, up to a round trip from this machine's: two seconds of
-    /// grace after either has ended here.
+    /// The owner starts a charge and hears of a hit on their own clock, up to a round trip from this machine's. Two
+    /// seconds of grace after either has ended here.
     /// </summary>
     public bool SpeedFlagCredible { get { NoteChargeAndHit(); return SpeedFlagKnown; } }
 
@@ -156,7 +156,7 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
         ? _pc.bIsCharging || Since(_chargeTick) < SpeedFlagGrace
         : Since(_hitTick) < _pc.AdrenalineTime + SpeedFlagGrace;
 
-    // In this machine's ticks: the level's time is the owner's while his command runs, and the two drift apart.
+    // In this machine's ticks: the level's time is the owner's while their command runs, and the two drift apart.
     private long _chargeTick = long.MinValue / 2, _hitTick = long.MinValue / 2;
     private float _hitTime;
 
@@ -180,9 +180,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
 
     public bool bTestBackFeetGrab => _pc.bTestBackFeetGrab;
 
-    // A dead/results pawn can still author a root-motion death action. Modern commands no longer
-    // simulate that pawn, so leave its action for the reliable SendActions RPC instead of consuming
-    // it into a movement command that the authority will discard.
+    // A dead or results pawn can still start a root-motion death action. Commands no longer simulate that pawn, so
+    // leave the action for the reliable SendActions RPC. In a movement command the server would discard it.
     public bool ActionsWaitForBigMove => (!ModernCommands || CommandSimulationEnabled) &&
         P is { bActionsSendByServerMove: true, iNbAction: > 0 };
 
@@ -201,8 +200,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
             actions[i] = p.AllActions[first + i];
         }
 
-        // This field is the sent cursor in AllActions, even when modern commands send
-        // only its new suffix. Keeping the suffix count here prevents a later full table clearing.
+        // This field is the sent cursor in AllActions, even when commands send only its new suffix. Storing the suffix
+        // count here prevents a later clearing of the full table.
         p.iNbActionsSent = end;
         p.bActionsHasBeenSentByServerMove = true;
         p.iNbAction = 0;
@@ -234,12 +233,11 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
         }
     }
 
-    // The big move resend's traversal points (the only writer of these setters) arrive rounded: the server takes the
-    // GE point each was rounded from (GEPointCheck). They are written first point, then second: with the second the
-    // pair is whole, and a pair that is a GE on a mover, as the client's copy of the mover had it, becomes that GE on
-    // the server's copy (GEPointCheck.TryPair). The reposition target of the same move was worked out from the
-    // client's points and goes the same way.
-    // A pair that is no GE of the map is not taken (GEPointCheck.TryPair), so the first point waits for the second.
+    // The big move resend's traversal points arrive rounded. The server takes the GE point each was rounded from
+    // (GEPointCheck). The second point completes the pair: a GE on a mover, as the client's copy had it, becomes that
+    // GE on the server's copy, and a pair that is no GE of the map is refused (GEPointCheck.TryPair). The first point
+    // therefore waits for the second. The reposition target of the same move goes the same way, because it was worked
+    // out from the client's points.
     public FVector ZipP1 { get => P?.ZipP1 ?? default; set => _toldZipP1 = value; }
 
     private FVector _toldZipP1, _toldNewZipP1;
@@ -299,8 +297,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     }
 
     /// <summary>
-    /// MoveAutonomous (editor 0x111ef3c0): ScriptMyProcessMove sets the pawn's acceleration, which is truncated toward
-    /// zero to whole units, then the pawn's physics runs for <paramref name="deltaTime"/>.
+    /// MoveAutonomous (editor 0x111ef3c0): ScriptMyProcessMove sets the pawn's acceleration, truncated toward zero to
+    /// whole units, then the pawn's physics runs for <paramref name="deltaTime"/>.
     /// </summary>
     [UcNative("ASPlayerController::MoveAutonomous", Editor = 0x111ef3c0)]
     public void MoveAutonomous(float deltaTime, FVector acceleration, bool jump)
@@ -312,8 +310,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
 
         TrainingNetInput.Movement(_pc, deltaTime, acceleration, jump);
         using var clock = CommandDriven ? p.XLevel.CommandTime(_commandTick, _commandTime, deltaTime) : default;
-        // Traversal RPCs were received on the host clock. Their next-physics guard must not hold older queued
-        // input ticks until that wall-clock receive time; each sequenced command is already executed once.
+        // Traversal RPCs were received on the host clock. Their next-physics guard must not hold older queued input
+        // ticks until that time. Each sequenced command already runs once.
         if (CommandDriven && p.fLastRootMotionTimeCalled > _commandTime) p.fLastRootMotionTimeCalled = _commandTime;
         _pc.bPressedJump = jump || _pc.bPressedJump;
         _pc.ScriptMyProcessMove(deltaTime, AccelerationOnSpinningBase(p, acceleration));
@@ -338,8 +336,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     internal Action? Resynchronize { get; set; }
 
     /// <summary>
-    /// Server: a hold's physics pulls the pawn to the line of its ZipP points. The points are a GE of the map, though not
-    /// one near the pawn when the owner says so, or when his action names no new one: then the pawn lets go.
+    /// Server: a hold's physics pulls the pawn to the line of its ZipP points. They are a GE of the map, but perhaps
+    /// not one near the pawn: then the pawn lets go.
     /// </summary>
     private void CheckHold(SBasePawn pawn)
     {
@@ -377,17 +375,16 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     {
         if (P is not { } pawn) return;
         using var clock = CommandDriven ? pawn.XLevel.CommandTime(_commandTick, _commandTime, deltaTime) : default;
-        // The authority's world tick owns the goggle overlay. Owner prediction/replay still advances
-        // its complete pose normally; movement and gameplay-sensitive channels retain the input clock.
+        // The server's world tick owns the goggle overlay. Owner prediction still advances its complete pose, and
+        // movement and gameplay channels keep the input clock.
         pawn.AdvancePredictionAnimation(deltaTime, CommandDriven && pawn.Role == ENetRole.ROLE_Authority ? SBasePawn.GOGGLECHANNEL : -1);
         pawn.UpdateMovementAnimation(deltaTime);
         pawn.OldPhysics = pawn.Physics;
     }
 
     /// <summary>
-    /// MovePawn (native 1402): a sweep by <paramref name="delta"/>; when it is blocked more than 50 uu short, a
-    /// checked teleport to the target (FarMoveActor with FindSpot and the encroachment test, which refuses a spot inside
-    /// a wall or another pawn and leaves the pawn where the sweep stopped).
+    /// MovePawn (native 1402): a sweep by <paramref name="delta"/>. Blocked more than 50 uu short, it tries a checked
+    /// teleport to the target (FarMoveActor with FindSpot), which refuses a spot inside a wall or another pawn.
     /// </summary>
     [UcNative("ASBasePawn::execMovePawn", Exe = 0x10ae2da0, Editor = 0x111fe4a0)]
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 16; editor 0x111fe4a0: MoveActor, then when Hit.Time < 1 and the miss is over 50 uu (squared 2500) FarMoveActor(Dest, bTest 0, bNoCheck 0, bAttachedMove 0)")]
@@ -436,7 +433,7 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
         FVector rest = location - p.Location;
         driver.MoveActor(p, new FVector(rest.X, rest.Y, 0f), p.Rotation, out FCheckResult _);
         // The third, full sweep is skipped when the base is a mover that moved in the last 3 s (fLastTimeMoverMoves,
-        // game 0x10aae660 and 0x10ab1670); the original's other skip, falling within 3 s of fLastTimeOnAMover, is dead
+        // game 0x10aae660 and 0x10ab1670). The original's other skip, falling within 3 s of fLastTimeOnAMover, is dead
         // (no writer).
         if (!BaseMoverMovedVertically(MoveK.MoverWindow))
         {
@@ -445,9 +442,8 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     }
 
     /// <summary>
-    /// ReinitBecauseOfDivergences (native 1670): the movement state back to walking through setPhysics, so a pawn
-    /// cut out of a root-motion move has its root unlocked (AActor::setPhysics) and the next move locks afresh (the
-    /// action reset belongs to the pawn port).
+    /// ReinitBecauseOfDivergences (native 1670): back to walking through setPhysics, so a pawn cut out of a root-motion
+    /// move has its root unlocked and the next move locks afresh. The action reset belongs to the pawn port.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "net-moves.md rule 17: only physics walking here until the pawn port has the reset")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ae5000 (body of exec 0x10ae5130): the pawn's setPhysics (vtable 0xfc) with PHYS_Walking and no floor")]
@@ -544,10 +540,7 @@ public sealed class SPlayerControllerMoves : IMoveController, IMoveControllerTim
 
     public bool bUseRootMotionAdditionnalPhysics => _pc.bUseRootMotionAdditionnalPhysics;
 
-    /// <summary>
-    /// Until the controller port has ReinitPawnBecauseOfDivergences, the normal case runs for a living pawn (dead,
-    /// grabbed and lying pawns are left alone as state-sync.md rule 12 says).
-    /// </summary>
+    /// <summary>The normal case for a living pawn. Others are left alone (state-sync.md rule 12).</summary>
     [Provenance(ProvenanceKind.Estimated, "state-sync.md rule 12 case 1 (MirrorState s_Dead) is left out: a dead pawn is not reinitialised")]
     [Provenance(ProvenanceKind.Decoded, "state-sync.md rule 12 case 2: a grab or a knock-down is left alone")]
     public void ReinitPawnBecauseOfDivergences()
@@ -578,11 +571,8 @@ public sealed class SPlayerControllerMoves : IMoveController, IMoveControllerTim
 
     /// <summary>
     /// s_WaitForClientToReinit.TellServerIAMReadyToReinit (state-sync.md rule 15): the wait ends and the server mirrors
-    /// the side's crouched walking state under the new epoch, so the two copies' states agree again (the client's
-    /// state changes sent before the reinit carry the old epoch and are refused). The client leaves s_ClientIsReinit
-    /// on that state change and its EndState runs GotoWaitingState (rule 14), which picks the idle state for the
-    /// pawn's stance and announces it back; until the client port has s_ClientIsReinit, the server asks for that
-    /// GotoWaitingState itself (rule 6), right after the mirrored state.
+    /// the side's crouched walking state under the new epoch, so the two copies agree again. Then it asks the client
+    /// for GotoWaitingState (rule 6), which the original's s_ClientIsReinit runs in its EndState (rule 14).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "state-sync.md rule 15: MirrorState s_PlayerWalkingCr0H for a spy, s_PlayerWalkingCr2H for a merc")]
     [Provenance(ProvenanceKind.Estimated, "state-sync.md rule 14: s_ClientIsReinit.EndState's GotoWaitingState asked by the server (the client state is not ported)")]
@@ -600,10 +590,10 @@ public sealed class SPlayerControllerMoves : IMoveController, IMoveControllerTim
 }
 
 /// <summary>
-/// The movement port's network calls (<see cref="IMovementNet"/>) on a networked level: MyReplicateMove runs the
-/// client half of the move protocol for an autonomous controller (and the controller's own process move
-/// elsewhere), the traversal helpers and action packets go as the controller's replicated functions, and received
-/// move functions reach the controller's protocol objects. Install one per level with <see cref="Install"/>.
+/// The movement port's network calls (<see cref="IMovementNet"/>) on a networked level: MyReplicateMove runs the client
+/// half of the move protocol for an autonomous controller, traversal helpers and action packets go as replicated
+/// functions, and received moves reach the controller's protocol objects. Install one per level with
+/// <see cref="Install"/>.
 /// </summary>
 public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSource, OpenScct.Game.Animation.INetworkPawnCommands
 {
@@ -713,9 +703,9 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
         bool completedCommands = pc.bGameEnded && PeekEndpoint(pc)?.Sequenced is not null;
         if (!completedCommands && !SBasePawnMoves.IsCorpse(pc, pawn))
         {
-            // Knocked-out players author no movement from InactiveMove, and autonomous pawns do not
-            // run Actor.NativeTick physics. Consume the fall/get-up clip's root motion on the local
-            // world clock while commands are disabled, just as the authority does for this state.
+            // Knocked-out players send no movement from InactiveMove, and autonomous pawns do not run Actor.NativeTick
+            // physics. Consume the fall and get-up clip's root motion on the world clock, as the server does for this
+            // state.
             if (pc.StateNode is SPlayerController.s_Inactive)
             {
                 pawn.Acceleration = default;
@@ -725,9 +715,8 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
         }
         else
         {
-            // Autonomous pawns do not run Actor.NativeTick physics. After death or round completion the
-            // body still consumes root motion, braking and falling on the world clock. Neither boundary
-            // starts a new prediction heartbeat after a potentially long period without player input.
+            // Autonomous pawns do not run Actor.NativeTick physics. After death or round completion the body still
+            // falls and brakes on the world clock. Neither starts a new prediction heartbeat.
             pawn.Acceleration = default;
             var previous = _worldClockOwnerPhysics;
             _worldClockOwnerPhysics = pc;
@@ -779,11 +768,11 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
                 }
                 if (!pc.bWaitingForReinit)
                 {
-                    // AnimEnd can author another action after the controller's SendActions pass. Flush it in
-                    // this command's completion fence so its state, collision and pose share the same boundary.
+                    // AnimEnd can start another action after the controller's SendActions pass. Flush it in this
+                    // command's completion fence, so its state, collision and pose belong together.
                     if (kv.Value.Sequenced is not null) pawn.SendActions();
-                    // Landing can report lethal damage and enter s_Dead during this command. Its completion
-                    // fence must still carry those reliable calls; only new corpse/results heartbeats stop.
+                    // Landing can report lethal damage and enter s_Dead during this command. Its completion fence must
+                    // still carry those calls. Only new corpse and results heartbeats stop.
                     kv.Value.Client?.FinishPredictionTick(ensureStep: !pc.bGameEnded && !SBasePawnMoves.IsCorpse(pc, pawn));
                 }
             }
@@ -793,9 +782,9 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
 
     private readonly Dictionary<Actor, Pawn?> _pawns = new();
 
-    // The physics check's 3 s (net-moves.md rule 11.5) count from the pawn's first move: a player who was dead or
-    // spectating for longer sent no moves, and the stale fLastTimePhysicsChecked would raise a reinit at the
-    // respawned pawn's first move, before its server copy has left PHYS_None.
+    // The physics check's 3 s (net-moves.md rule 11.5) count from the pawn's first move. A player who was dead or
+    // spectating for longer sent no moves, and the stale fLastTimePhysicsChecked would raise a reinit at the respawned
+    // pawn's first move.
     [Provenance(ProvenanceKind.Estimated, "net-moves.md rule 11.5 read as continuous mismatch of the current pawn")]
     private void NoteNewPawn(SPlayerController pc, MoveEndpoint endpoint)
     {
@@ -805,14 +794,14 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
         }
 
         _pawns[pc] = pc.Pawn;
-        // Possession and the new command epoch can arrive in different packets. Never replay a previous
-        // body's saved controller/animation state onto its replacement while waiting for that epoch.
+        // Possession and the new command epoch can arrive in different packets. Never replay a previous body's state
+        // onto its replacement while waiting for that epoch.
         endpoint.Client?.ResetPredictionHistory();
         if (endpoint.Client is not null && pc.Pawn is { bDeleteMe: false } fresh)
         {
-            // GivePawn/ClientRestart can precede the pawn's actor channel. If the controller's Pawn
-            // reference resolves later, finish possession here even if a mirrored walking state has
-            // already replaced WaitingForPawn. Otherwise the camera stays on the old spectator target.
+            // GivePawn and ClientRestart can come before the pawn's actor channel. When the controller's Pawn resolves
+            // later, finish possession here even if a mirrored walking state already replaced WaitingForPawn. Otherwise
+            // the camera stays on the old spectator target.
             fresh.Controller = pc;
             if (fresh.Health > 0 && !ReferenceEquals(pc.ViewTarget, fresh) && !(pc.PlayerReplicationInfo?.bOnlySpectator ?? false))
                 pc.ClientRestart();
@@ -832,10 +821,9 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
             return;
         }
 
-        // Blast states keep submitting moves after a lethal hit, until the body lands. Dead bodies
-        // already advance in BeforeOwnerAnimation; predicting here would run their physics twice
-        // and let a landing split exceed the server's per-tick movement budget. Results also stop
-        // this stream, whose history may have expired while the player was dead.
+        // Blast states keep submitting moves after a lethal hit until the body lands. Dead bodies already advance in
+        // BeforeOwnerAnimation: predicting here too runs their physics twice and lets a landing split exceed the
+        // server's movement budget. Results stop this stream as well, because its history may have expired.
         if (PeekEndpoint(PC)?.Sequenced is not null &&
             (PC.bGameEnded || PC.Pawn is SBasePawn body && SBasePawnMoves.IsCorpse(PC, body)))
         {
@@ -853,8 +841,8 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
     public void MyReplicateMoveWithoutMoving(SPlayerController PC, float LeftTime, FVector NewAccel)
     {
         if (PC.XLevel.World.IsReplaying) return;
-        // A corpse can land during world-clock physics. That landing has no input command to
-        // split. Keep splits from an actual prediction step, including one that becomes lethal.
+        // A corpse can land during world-clock physics, which has no input command to split. Keep splits from an actual
+        // prediction step, including one that becomes lethal.
         if (ReferenceEquals(_worldClockOwnerPhysics, PC)) return;
         if (PC.bGameEnded && PeekEndpoint(PC)?.Sequenced is not null) return;
         if (!_driver.IsServer && EndpointOf(PC)?.Client is { } client)
@@ -925,8 +913,8 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
             {
                 int yaw = knockback ? root.SpecialYaw : root.Rotation.Yaw;
                 value = new FVector(yaw * MoveK.VelocityWireScale, 0f, 0f);
-                // The rounded vector can clamp the legacy scaled X. Y carries the full yaw plus one
-                // so a receiver can distinguish every angle, including zero, from the old format.
+                // The rounded vector can clamp the legacy scaled X. Y carries the full yaw plus one, so a receiver can
+                // tell every angle, including zero, from the old format.
                 if (knockback) value.Y = (yaw & ushort.MaxValue) + 1;
             }
             _args.Vector(4, value);

@@ -8,8 +8,8 @@ public partial class Mover
     private const int TriggerOpenOnceOnly_Open = 1;
 
     /// <summary>
-    /// Opens on the first trigger (or untrigger) and then locks open for the round (the SteeE crane duct). Trigger and
-    /// UnTrigger are disabled from the Open label on, so a second trigger during the leg is ignored.
+    /// Opens on the first trigger or untrigger, then stays open for the round (the SteeE crane duct). Later triggers
+    /// are ignored.
     /// </summary>
     [Uc("Engine.Mover.TriggerOpenOnceOnly")]
     public class TriggerOpenOnceOnly : MoverState

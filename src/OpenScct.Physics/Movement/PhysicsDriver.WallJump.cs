@@ -9,15 +9,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Physics.Movement;
 
-// The barrier vault, split jump and wall jump natives (spec/native/natives2-traversal.md rules 10 to 12, which
-// complete physics-ge-queries.md rules 11 and 12).
+// The barrier vault, split jump and wall jump natives (spec/native/natives2-traversal.md rules 10 to 12, which complete
+// physics-ge-queries.md rules 11 and 12).
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// SPlayerController.CheckBarrier: an LG found with the current arms zone, seen from the ledge-grab zone point: in
-    /// front, faced within 0.7, its top 5 below to 40 above the pawn's height reference, the pawn not backing off and
-    /// within 30 of the spot R + 2 off it; then room over the top (a (35, 35, 22.5) box from above the pawn 140 beyond
-    /// and 20 aside, and down 85.2). Sets ZipP to the ledge.
+    /// SPlayerController.CheckBarrier: an LG in front within reach, its top 5 below to 40 above the pawn's height
+    /// reference, with room over the top. The pawn must not back off. Sets ZipP to the ledge.
     /// </summary>
     [UcNative("ASPlayerController::execCheckBarrier", Exe = 0x10aa5390, Editor = 0x111ea600)]
     [UcNative("ASPlayerController::CheckBarrierArms", Exe = 0x10aa3540, Editor = 0x111e8d70)]
@@ -71,13 +69,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SPlayerController.CheckWallJump. First jump (nJumpNumber 1): short probes 18 beyond the cylinder (R - 1) at
-    /// -0.4 H pick the wall (exactly one side wall, else a wall ahead with neither side); then from 153 - 0.4 H up two
-    /// 200 probes along the wall normal both ways must hit, one of them within R + 3, the two summing to [182, 200).
-    /// Second jump (nJumpNumber 2): from 0.4 H down, probes 200 along the right axis both ways must hit, a near one
-    /// gives HitNormal (the second when both are near), the sum in (180, 198); vVandammePos becomes the midpoint of
-    /// the two walls raised by 0.4 H. A probe counts on a static surface only, never on world geometry with a
-    /// no-split-jump material.
+    /// SPlayerController.CheckWallJump. Jump 1: short probes at -0.4 H pick the wall, then two 200 probes from 153 -
+    /// 0.4 H up must hit walls [182, 200) apart, one within R + 3. Jump 2: probes along the right axis from 0.4 H down,
+    /// with the walls (180, 198) apart. vVandammePos becomes the midpoint raised by 0.4 H. Only static surfaces count,
+    /// and no world geometry with a no-split-jump material.
     /// </summary>
     [UcNative("ASPlayerController::execCheckWallJump", Exe = 0x10aa5a10, Editor = 0x111ea780)]
     [PortOf("nat:SBase.SPlayerController.CheckWallJump", Spec = "spec/native/natives2-traversal.md#11-checkwalljump-helpers-completes-physics-ge-queriesmd-rule-12")]
@@ -169,8 +164,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The direction picker of CheckWallJump (editor 0x111e4df0): a probe from just inside the cylinder (R - 1 along
-    /// <paramref name="d"/>, 0.4 H down) 18 further; the hit's normal.
+    /// The direction picker of CheckWallJump (editor 0x111e4df0): the normal hit by a probe from just inside the
+    /// cylinder (R - 1 along <paramref name="d"/>, 0.4 H down) 18 further.
     /// </summary>
     private bool SplitPick(Pawn p, FVector d, out FVector normal)
     {
@@ -179,8 +174,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The wall probe of CheckWallJump (editor 0x111e4ca0): a line (flags 0x1084) that counts on an actor in PHYS_None,
-    /// not on world geometry whose material forbids the split jump; the normal faces the start.
+    /// The wall probe of CheckWallJump (editor 0x111e4ca0), flags 0x1084. Counts an actor in PHYS_None, unless it is
+    /// world geometry whose material forbids the split jump. The normal faces the start.
     /// </summary>
     private bool SplitWallProbe(Pawn p, FVector start, FVector end, out FVector location, out FVector normal)
     {
@@ -199,11 +194,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SPlayerController.CheckGEForWallJump: a flat, static, non-climbable wall 105 to fDistanceForContextualJump ahead
-    /// (four probes: at the pawn, 160 up within 10, and 35 either side 72.5 up within 12.75), room to run to it, floor
-    /// all the way, and a ledge GE across the wall more than 87.5 above the probes (the lowest one in a 300 high box);
-    /// then room to climb from the wall foot to that ledge (or 200 up when it is lower than 100). GEZPosition is the
-    /// ledge's height, or the side probes' height when there is none.
+    /// SPlayerController.CheckGEForWallJump: a flat, static, non-climbable wall 105 to fDistanceForContextualJump
+    /// ahead, with room and floor to run to it and to climb. GEZPosition is the height of the lowest ledge GE across
+    /// the wall more than 87.5 above the probes, or the side probes' height when there is none.
     /// </summary>
     [UcNative("ASPlayerController::execCheckGEForWallJump", Exe = 0x10aa6250, Editor = 0x111eaf20)]
     [PortOf("nat:SBase.SPlayerController.CheckGEForWallJump", Spec = "spec/native/natives2-traversal.md#12-checkgeforwalljump-room-boxes-completes-physics-ge-queriesmd-rule-12")]

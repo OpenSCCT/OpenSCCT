@@ -10,11 +10,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=display-options</c>: the Display page with the picture drawn at another size than the window. For each
-/// window and fullscreen resolution it checks the size the page is laid out for, that a mouse click at the place the
-/// player sees a check box on the window reaches it, and that a mouse movement still reads as the mouse moved. Then the
-/// typed sizes, and the "keep these settings?" question putting every screen setting back. With a window and
-/// <c>SVM_PLAY_SHOTS</c> it saves the pages. <c>SVM_DISPLAY_HOLD</c> (seconds) keeps each case up for a look.
+/// <c>--svm-smoke=display-options</c>: the Display page with the picture drawn at another size than the window. Checks
+/// the layout size, that clicks land where the player sees the control, mouse movement, typed sizes and "keep these
+/// settings?". Saves pages with <c>SVM_PLAY_SHOTS</c>. <c>SVM_DISPLAY_HOLD</c> holds each case for some seconds.
 /// </summary>
 public sealed partial class DisplayOptionsSmoke : SmokeTest
 {

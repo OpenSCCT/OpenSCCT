@@ -12,12 +12,10 @@ public readonly record struct FrameTimeStats(int Frames, double MedianMs, double
 }
 
 /// <summary>
-/// How evenly one drawn value moves from frame to frame while it moves steadily: frames where it held still, the
-/// spread of its per-frame speed, and the step jitter, the error of each frame's step against the step the frame's
-/// length asks for at the mean speed, as a share of the mean step (an interpolation alpha error of 0.1 tick at 144
-/// fps is about 0.24 here). <see cref="Steps"/> counts the still frames in short runs between moving frames (at most
-/// <see cref="FrameMotion.StepRun"/> long): a value that moves only at the tick rate, while a stop (a wall) is a long
-/// run.
+/// How evenly one drawn value moves from frame to frame. Jitter is the error of each frame's step against its frame
+/// length, as a share of the mean step (an alpha error of 0.1 tick at 144 fps is about 0.24). <see cref="Steps"/>
+/// counts still frames in runs up to <see cref="FrameMotion.StepRun"/>: the value moves only at the tick rate. Longer
+/// runs are a stop.
 /// </summary>
 public readonly record struct MotionStats(int Frames, int Still, double MeanStep, double Spread, double Jitter, int Steps = 0)
 {
@@ -58,9 +56,9 @@ public static class FrameMotion
     }
 
     /// <summary>
-    /// The motion of <paramref name="values"/> drawn at <paramref name="timesMs"/>; a step no larger than
-    /// <paramref name="stillEpsilon"/> is a frame that held still; still runs up to <paramref name="stepRun"/> frames
-    /// between moving ones count as <see cref="MotionStats.Steps"/>.
+    /// The motion of <paramref name="values"/> drawn at <paramref name="timesMs"/>. A step up to
+    /// <paramref name="stillEpsilon"/> counts as still. Still runs up to <paramref name="stepRun"/> frames count as
+    /// <see cref="MotionStats.Steps"/>.
     /// </summary>
     public static MotionStats Motion(IReadOnlyList<double> timesMs, IReadOnlyList<double> values, double stillEpsilon, int stepRun = StepRun)
     {

@@ -8,15 +8,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Svm;
 
 /// <summary>
-/// Svm.HackPanel, an OpenSCCT-native map actor (spec/svmap/1.2/hack-panels.md): the panel beside a door of a converted
-/// Double Agent map. A spy hacks it like any other panel, and its door (Event) then stays open until a mercenary
-/// uses a panel of the same door. All panels with one Event share that state. The map's scenery holds the panel's mesh.
+/// Svm.HackPanel, an OpenSCCT map actor (spec/svmap/1.2/hack-panels.md): the panel beside a converted Double Agent
+/// door. A spy's hack keeps the door (Event) open until a merc uses a panel of the same door.
 /// </summary>
 public sealed partial class HackPanel : SInterrupteur, IPresenceTrigger
 {
     private const float BusyRetry = 0.25f;
 
-    /// <summary>The door is hacked open. Only the server knows; players see it in who may use the panel.</summary>
+    /// <summary>The door is hacked open. Only the server knows. Players see it in who may use the panel.</summary>
     public bool Hacked { get; private set; }
 
     /// <summary>A hacked panel holds its door open, as a pawn in a door sensor does.</summary>
@@ -54,7 +53,7 @@ public sealed partial class HackPanel : SInterrupteur, IPresenceTrigger
         ShowState();
     }
 
-    /// <summary>Offers the panel to the other side. A panel someone is at waits until they are done.</summary>
+    /// <summary>Offers the panel to the other side. A panel in use waits until the user is done.</summary>
     private void ShowState()
     {
         if (TriggerInteraction is not { } entry) return;

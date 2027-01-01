@@ -185,13 +185,11 @@ public sealed class ResponsiveSmokeLightingSmoke : SmokeTest
 
     private static bool ValidDensityShadow(float center, float rim)
     {
-        // Three cubic segments end at 255/27, 8*255/27 and 255. From the center the first two
-        // midpoints are in the unit-density core and the last is >=.55 in the inner shell, making
-        // transmission less than one display step.
-        // From x=150 the first midpoint is guaranteed >=.93 by the 150..180 core fade, the second
-        // >=.55 by the inner shell (192.5 < 222), and the last is outside the 300 uu envelope.
-        // These independent bounds hold for every allowed rolling lobe.
-        // The diagnostic writes transmission directly; allow one R8 display quantization step.
+        // Three cubic segments end at 255/27, 8*255/27 and 255. From the center, the first two midpoints are in the
+        // unit-density core and the last is >=.55 in the inner shell, so transmission is under one display step. From
+        // x=150 the first is >=.93 (150..180 core fade), the second >=.55 (192.5 222) and the last is outside the 300
+        // uu envelope.
+        // These bounds hold for every allowed lobe. Allow one R8 quantization step.
         const float pixel = 1f/255f, firstSegment = 255f/27f, secondSegment = firstSegment*7;
         float minimumRim = MathF.Exp(-ResponsiveSmokeField.Extinction*(firstSegment+secondSegment));
         float maximumRim = MathF.Exp(-ResponsiveSmokeField.Extinction*(.93f*firstSegment+.55f*secondSegment));

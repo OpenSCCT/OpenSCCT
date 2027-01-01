@@ -7,8 +7,8 @@ using System.Text.Json;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// The offline record's file. Writes replace it whole, a reset first copies it aside, and a file that cannot be read
-/// is copied aside before a new one takes its place, so no progress is ever thrown away.
+/// The offline record's file. Writes replace it whole. A reset, or a file that cannot be read, is copied aside first so
+/// no progress is lost.
 /// </summary>
 public sealed class OfflineProgressFile(string path)
 {
@@ -81,7 +81,7 @@ public sealed class OfflineProgressFile(string path)
 
     /// <summary>
     /// Starts the record again after a backup: no progress, no offline unlocks, the retail look. The history is not
-    /// counted a second time. Throws and changes nothing when the backup cannot be written.
+    /// counted again. Throws and changes nothing when the backup cannot be written.
     /// </summary>
     public OfflineProgress Reset(OfflineProgress current)
     {

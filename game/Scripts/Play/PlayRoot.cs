@@ -36,10 +36,7 @@ public sealed record PlayConfig
     /// <summary>Plays the match's sound (when the map's audio is converted).</summary>
     public bool Audio { get; init; } = true;
 
-    /// <summary>
-    /// 0 runs the simulation by the wall clock (real play). Above 0, each frame runs that many ticks on a virtual
-    /// clock whatever the frame took (smoke runs: fast and deterministic).
-    /// </summary>
+    /// <summary>Above 0, each frame runs this many ticks on a virtual clock (smoke runs). 0: the wall clock.</summary>
     public int TicksPerFrame { get; init; }
 
     /// <summary>Retain full-session timing samples for diagnostic percentiles (off in ordinary gameplay).</summary>
@@ -51,9 +48,7 @@ public sealed record PlayConfig
     /// <summary>The original game folder the key layouts come from, or null for the default.</summary>
     public string? GameRoot { get; init; }
 
-    /// <summary>
-    /// Makes the session instead of an offline match (an online round: OpenScctGame.Online gives the visit's session).
-    /// </summary>
+    /// <summary>Makes the session of an online round instead of an offline match.</summary>
     public Func<IClock, PlaySession>? CreateSession { get; init; }
 
     /// <summary>A demo being watched (docs/DEMOS.md): its cameras, playback bar and keys replace the player's input.</summary>
@@ -116,11 +111,9 @@ public sealed record PlayConfig
 }
 
 /// <summary>
-/// The offline play scene: a <see cref="PlaySession"/> (listen server with the map and the game rules, the local
-/// player over loopback, logged in through the game flow), the map built by <see cref="MapBuilder"/> and drawn by a
-/// <see cref="FaithfulView"/> placed by the simulation's calc view (<see cref="PlayCamera"/>), the pawns, devices
-/// and the merc's first-person arms drawn from the client world, the HUD, and the keyboard and mouse
-/// (<see cref="PlayInput"/>) or a <see cref="ScriptedPilot"/> feeding the local player's input each tick.
+/// The play scene: a <see cref="PlaySession"/>, the map drawn by a <see cref="FaithfulView"/> at the simulation's view
+/// (<see cref="PlayCamera"/>), the client world's pawns and devices, the HUD, and <see cref="PlayInput"/> or a
+/// <see cref="ScriptedPilot"/> as input.
 /// </summary>
 public partial class PlayRoot : Node3D
 {
@@ -304,10 +297,7 @@ public partial class PlayRoot : Node3D
         LoadSeconds = watch.Elapsed.TotalSeconds;
     }
 
-    /// <summary>
-    /// Ends play with an error on the screen. The in-game menu may not exist yet and does not open on a stopped
-    /// session, so the pointer goes back and <see cref="_Input"/> takes Escape.
-    /// </summary>
+    /// <summary>Ends play with an error on the screen, frees the pointer and lets Escape leave.</summary>
     private void FailPlay(string error, string status)
     {
         LoadError = error;
@@ -392,8 +382,8 @@ public partial class PlayRoot : Node3D
             View?.PreloadSmokeBackground();
             bool switching = !OpenScctGame.Render.Materials.ResponsiveSmokeShaders.Enabled;
             warmup.PreloadResponsiveSmoke(session.Client.World.Level,Map,GetViewport());
-            // The match's shaders were built without smoke and switch now: draw the first-use samples of _Ready again
-            // under the cover, so the first effect, laser or outfit does not compile in play.
+            // The match's shaders were built without smoke and switch now. Draw the first-use samples again under the
+            // cover, so nothing compiles in play.
             if (switching && DisplayServer.GetName() != "headless")
             {
                 PreloadGameplaySamples(warmup.Samples);
@@ -606,8 +596,7 @@ public partial class PlayRoot : Node3D
         // Calls from the server land between client ticks (a ClientDamage's flash): their HUD events go in before the step.
         Session.Client.BeforeWorldTick += PostLateHudEvents;
 
-        // Server messages and chat for the HUD, the chat line, the HUD's keys and the player's settings; the In-Game
-        // Menu on the ShowMenu key (Escape).
+        // The HUD with its chat line, keys and settings, and the In-Game Menu on the ShowMenu key.
         PlayHud.Parts hud = PlayHud.Attach(this, Session, Controls, Hud);
         Menu = PlayMenu.Attach(this, Session, Controls, hud);
         if (Config.Hud && Config.Demo is null && Config.Pilot is null && View is { } view)
@@ -629,8 +618,8 @@ public partial class PlayRoot : Node3D
         long corrections = session.LocalController is { } pc
             ? session.Client.Movement.PeekEndpoint(pc)?.Client?.CorrectionsApplied ?? 0
             : 0;
-        // A listen host's own player is on loopback: its line is the other players' pings (their PRI.Ping, set by the
-        // server from each connection's round trip; bots and the host have none).
+        // A listen host's own player is on loopback, so show the other players' pings (PRI.Ping). Bots and the host
+        // have none.
         bool host = session.Client.Connection.IsLocal;
         int clients = 0;
         int best = int.MaxValue;
@@ -665,12 +654,9 @@ public partial class PlayRoot : Node3D
     }
 
     /// <summary>
-    /// Where the player hears from (spec/native/audio.md rule 23): UNIAudio's Update listens at the viewport's
-    /// player controller's Location, turned by the drawn view (game 0x10b05260). The following camera's solver moves
-    /// the controller to the camera spot, so there the drawn (interpolated) camera is the same place. The object
-    /// views (sticky camera, camera network, Mirador and the move to a sticky camera) leave the controller where the
-    /// following camera put it, by the pawn: the player keeps hearing from there, not from the remote camera.
-    /// First person keeps the camera (where the original's controller sits then is not decoded).
+    /// Where the player hears from (spec/native/audio.md rule 23, game 0x10b05260). Normally the drawn camera. Sticky
+    /// cam, network camera and Mirador views use the controller's place by the pawn, so the player does not hear from
+    /// the remote camera. In first person the original's place is not decoded.
     /// </summary>
     private (FVector Location, FRotator Rotation)? ListenerView()
     {
@@ -765,11 +751,7 @@ public partial class PlayRoot : Node3D
     private PlaySide _bindingsSide;
     private bool _seedInputMap;
 
-    /// <summary>
-    /// The keys follow the local pawn's side: a side change in practice gives the player the other side's pawn
-    /// in the same round, so the layout loaded for the side he entered with is swapped for the new side's (a merc on
-    /// the spy layout had no fire key and threw the spy's gadgets).
-    /// </summary>
+    /// <summary>Loads the other side's keys when a practice side change gives the player its pawn.</summary>
     private void FollowSide(PlaySession session)
     {
         if (Controls is not { } controls || session.LocalPawn is not { } pawn)
@@ -789,10 +771,7 @@ public partial class PlayRoot : Node3D
         GD.Print($"SVM_PLAY keys: {(side == PlaySide.Merc ? "merc" : "spy")} layout for the new side");
     }
 
-    /// <summary>
-    /// A rebind in the options (in-game menu) saved a side's keys: when it is the side being played, the
-    /// round's layout is reloaded so the change applies at once instead of on the next round.
-    /// </summary>
+    /// <summary>Reloads the round's layout when the options save keys for the side being played.</summary>
     private void OnKeysRebound(PlaySide side)
     {
         if (Controls is not { } controls || side != _bindingsSide)
@@ -807,10 +786,7 @@ public partial class PlayRoot : Node3D
         }
     }
 
-    /// <summary>
-    /// Emitter.ReplicateTrigger on this machine: every map Emitter the event graph triggered this tick (its own
-    /// notify, or the server's relayed by NetDeviceEvents) fires its drawn particle systems.
-    /// </summary>
+    /// <summary>Emitter.ReplicateTrigger here: fires the particles of each map Emitter triggered this tick.</summary>
     private void TriggerMapEmitters(PlaySession session)
     {
         if (Map?.Emitters is not { } emitters || session.Client.Map?.Loaded is not { } loaded)
@@ -832,10 +808,7 @@ public partial class PlayRoot : Node3D
     private long _botsPrintedAt;
     private OpenScct.Core.Engine.Pawn? _printedPawn;
 
-    /// <summary>
-    /// Where each new pawn of the local player stands as the client first sees it, so a headless round (the map
-    /// editor's playtest) can report the spawn, a Play From Camera one included.
-    /// </summary>
+    /// <summary>Prints where each new local pawn stands, so a headless playtest can report the spawn.</summary>
     private void PrintSpawn(PlaySession session)
     {
         if (session.LocalController?.Pawn is not { } pawn || ReferenceEquals(pawn, _printedPawn))
@@ -853,8 +826,7 @@ public partial class PlayRoot : Node3D
     public static bool TickLogWanted { get; } = System.Environment.GetEnvironmentVariable("SVM_TICK_LOG") is "1" or "true";
 
     /// <summary>
-    /// What the local server's ticks cost over the last 10 s of play (nothing for a remote round): only when some ran
-    /// over their slot, or always with <see cref="TickLogWanted"/>.
+    /// Prints the server's tick cost over 10 s when ticks ran late or <see cref="TickLogWanted"/> is set.
     /// </summary>
     private void PrintServerTicks(PlaySession session)
     {
@@ -987,7 +959,7 @@ public partial class PlayRoot : Node3D
         Stats.Add(simMs, viewMs, delta * 1000.0);
         if (!_loadTimed && session.LocalPawn is not null && (Controls?.Enabled == true || Config.Pilot is not null))
         {
-            // The first frame the player (or the test pilot) drives his pawn ends the load.
+            // The first frame the player (or the test pilot) drives the pawn ends the load.
             _loadTimed = true;
             if (LoadTimer.Id == _loadId) LoadTimer.End("first-control");
             OpenScctGame.Render.Materials.ResponsiveSmokeShaders.SaveList();
@@ -1014,8 +986,8 @@ public partial class PlayRoot : Node3D
         {
             cameraApplied = true;
             if (_cameraOcclusion is not null) _cameraOcclusion.Visible = Camera.Occluded;
-            // Materials, light types and the map's emitters at the drawn moment between ticks (they moved only at the
-            // 60 Hz ticks before, so they held still in most frames above 60 fps).
+            // Draw materials, light types and emitters between ticks too. Otherwise they stand still in most frames
+            // above 60 fps.
             Map?.SetTime(_time.At(alpha));
             int rendMap = pc is null || pc.RendMap == 0 ? RenderK.RendMapNormal : pc.RendMap;
             View.SquintingFactor = pc?.SquintingFactor ?? 0f;
@@ -1057,8 +1029,8 @@ public partial class PlayRoot : Node3D
 
         SBasePawn? firstPerson = session.FirstPersonOverride is { } fpOverride ? fpOverride()
             : pc is { FreeCameraFlying: 0 } && (!pc.bBehindView || session.View.SpyFirstPerson) ? session.LocalPawn : null;
-        // The local spy's arm aims at the view drawn this frame (its controller's rotation plus the mouse turn not yet
-        // simulated), as the camera does, so the pistol and its laser keep up with the mouse.
+        // The local spy's arm aims at the view drawn this frame, pending mouse turn included, so the pistol keeps up
+        // with the mouse.
         SBasePawn? aimer = session.LocalPawn is { SPawnType: not PawnType.SPAWNDEFENSE } spy && pc is not null && spy.Controller == pc ? spy : null;
         FRotator drawnView = default;
         if (aimer is not null)

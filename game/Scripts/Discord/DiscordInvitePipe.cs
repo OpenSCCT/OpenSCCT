@@ -7,9 +7,9 @@ using DiscordRPC.Logging;
 namespace OpenScctGame.Discord;
 
 /// <summary>
-/// Keeps the retired match secret out of DiscordRichPresence 1.6.1.70's outgoing activity JSON.
-/// That release serializes its obsolete public MatchSecret field even when null, which breaks game invites.
-/// Remove this adapter when the package includes https://github.com/Lachee/discord-rpc-csharp/issues/286.
+/// Strips MatchSecret from DiscordRichPresence 1.6.1.70's activity JSON. It writes the obsolete field even when null,
+/// which breaks game invites.
+/// Remove this when the package includes https://github.com/Lachee/discord-rpc-csharp/issues/286.
 /// </summary>
 public sealed class DiscordInvitePipe : INamedPipeClient
 {

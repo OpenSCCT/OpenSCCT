@@ -5,10 +5,7 @@ using OpenScct.Core;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// Checks that the boot scene comes up, that the simulation libraries load in the game process, and that a
-/// <see cref="World"/> steps its fixed ticks.
-/// </summary>
+/// <summary>The boot scene comes up, the simulation loads, and a <see cref="World"/> steps its ticks.</summary>
 public sealed class BootSmoke : SmokeTest
 {
     public const string TestName = "boot";

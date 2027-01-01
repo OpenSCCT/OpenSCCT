@@ -22,8 +22,8 @@ public static class WebJoinRequest
     public static bool TryParse(string? value, [NotNullWhen(true)] out string? serverId)
     {
         serverId = null;
-        // Check the raw URI instead of accepting URI normalisation, escaped separators, ports,
-        // credentials or extra arguments. The server id is the entire, single path segment.
+        // Check the raw string: parsing it as a URI would accept normalised paths, escaped separators, ports and
+        // credentials. The server id is the only path segment.
         if (value is null || !value.StartsWith(UriPrefix, StringComparison.OrdinalIgnoreCase)) return false;
         string candidate = value[UriPrefix.Length..];
         if (!IsValidServerId(candidate)) return false;

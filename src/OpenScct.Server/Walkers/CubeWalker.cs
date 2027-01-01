@@ -6,11 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// M0 test pawn: a box that walks on a flat plane under player input, with no collision. The server moves it
-/// only when the owning client's moves arrive (UE2 style: a remotely controlled pawn has no physics of its own
-/// on the server; ServerMove runs it), so server and client agree on which input produced which step. Its
-/// physics mode is none, so a map's physics driver leaves it alone. Replicated with the generated Pawn layout
-/// plus <see cref="CubeWalkerNet"/>.
+/// M0 test pawn: a box that walks on a flat plane under player input, with no collision. The server moves it only when
+/// the owning client's moves arrive, as in UE2. Its physics mode is none, so a map's physics driver leaves it alone.
 /// </summary>
 public sealed class CubeWalker : Pawn
 {
@@ -51,9 +48,9 @@ public sealed class CubeWalker : Pawn
     public int PlayerId { get; set; }
 
     /// <summary>
-    /// Server: applies the client's moves, oldest first. Moves already applied are skipped; a gap (every copy of
-    /// some moves lost) is filled by repeating the next move for the missing ticks, up to
-    /// <see cref="MaxCatchUpTicks"/>, as UE2 lets one move cover the time since the previous one.
+    /// Server: applies the client's moves, oldest first, and skips those already applied. A gap is filled by repeating
+    /// the next move for the missing ticks, up to <see cref="MaxCatchUpTicks"/>, as UE2 lets one move cover the time
+    /// since the previous one.
     /// </summary>
     public void ServerMove(ReadOnlySpan<CubeMove> moves)
     {

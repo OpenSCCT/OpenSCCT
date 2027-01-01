@@ -9,9 +9,8 @@ using OpenScct.Launcher.Install;
 namespace OpenScct.Launcher.Settings;
 
 /// <summary>
-/// The monitor the game opens on: <c>display_monitor</c> in the game's own <c>settings.json</c> (numbered from 1),
-/// the same value its Options screen edits. Monitor 1 is the primary screen and the others follow from left to
-/// right, then top to bottom, as the game numbers them (SettingsApplier.ScreenForMonitor).
+/// The monitor the game opens on: <c>display_monitor</c> in the game's <c>settings.json</c>, from 1. The numbering must
+/// match the game's (SettingsApplier.ScreenForMonitor): the primary screen first, then left to right, top to bottom.
 /// </summary>
 public static class GameMonitorSettings
 {
@@ -25,8 +24,7 @@ public static class GameMonitorSettings
     }
 
     /// <summary>
-    /// Changes only the monitor, keeping every other setting in the file. A game that has saved no settings yet gets
-    /// a file holding just this value; it fills in its defaults for the rest.
+    /// Changes only the monitor and keeps every other setting. Creates the file if the game has not saved one yet.
     /// </summary>
     public static void Save(string userDataDirectory, int monitor)
     {
@@ -38,10 +36,7 @@ public static class GameMonitorSettings
             settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    /// <summary>
-    /// The screens in the game's monitor order (entry 0 is monitor 1): the primary first, then by position.
-    /// Returns the indexes into <paramref name="screens"/>.
-    /// </summary>
+    /// <summary>Indexes into <paramref name="screens"/> in the game's monitor order. Entry 0 is monitor 1.</summary>
     public static IReadOnlyList<int> Order(IReadOnlyList<(bool Primary, int X, int Y)> screens)
     {
         ArgumentNullException.ThrowIfNull(screens);

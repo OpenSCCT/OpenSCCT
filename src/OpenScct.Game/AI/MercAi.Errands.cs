@@ -5,27 +5,27 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A merc's errands: ammo, health, the mercs' switches, and moving a mine (docs/AI.md, "Errands").</summary>
+/// <summary>A merc's errands: ammo, health, switches and moving a mine (docs/AI.md, "Errands").</summary>
 public sealed partial class MercAi
 {
     public const int GErrand = 7;
 
-    /// <summary>Mines he may still move in this life.</summary>
+    /// <summary>Mines the merc may still move in this life.</summary>
     internal int LiftsLeft { get => _liftsLeft; set => _liftsLeft = value; }
 
     private int _liftsLeft;
     private int _staleLiftsLeft;
     private FVector _liftedFrom;
 
-    /// <summary>The wall left out of the mine search reaches this far (uu): a whole corner after a mine was moved.</summary>
+    /// <summary>Radius left out of the mine search around a bad wall (uu).</summary>
     private float _trapBadReach = 120f;
 
-    /// <summary>Mines placed again after the bot took them up from somewhere else.</summary>
+    /// <summary>Mines placed again after being picked up elsewhere.</summary>
     public int MinesMoved { get; private set; }
 
     private int _placedAtLift = -1;
 
-    /// <summary>Standing at a switch, a crate or a mine with nothing in sight: he finishes the press.</summary>
+    /// <summary>True at a switch, crate or mine with nothing in sight, so the press is finished.</summary>
     private bool ErrandHolds(float now)
     {
         if (Goal != GErrand || !ErrandAtWork || now - Bot.HurtAt < 1f) return false;
@@ -34,7 +34,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>The errand option's score, or 0: only in a quiet moment, with no spy to look for and no alarm.</summary>
+    /// <summary>Score of an errand, or 0. Only in a quiet moment, with no spy to look for and no alarm.</summary>
     private float ErrandOption(float now, bool contact)
     {
         if (NewErrandLife(now))
@@ -53,14 +53,14 @@ public sealed partial class MercAi
         NoteQuiet(now);
         if (contact || _alert is not null || !_quiet && now - Bot.HurtAt < AiErrandK.AfterHurtSeconds || _quiet && LooseDisk() is not null || _trapApproach || _trapVerifyUntil > 0f ||
             Pawn.Physics != EPhysics.PHYS_Walking || Pawn.bGasMask) return 0f;
-        // His mines come first; ammo and health do not wait for them.
+        // Mines come before errands, except ammo and health.
         if (SettingUp(now)) PutOffErrands(now + 2f);
         return ErrandChoice(now);
     }
 
     private protected override float? LookForMore(float now)
     {
-        // The mines in hand go up first, then one that lies somewhere can move.
+        // Place the mines in hand before moving one.
         if (_liftsLeft + _staleLiftsLeft <= 0 || CanTrap() || !RoomForMine()) return 0f;
         if (WholeGraphCosts() is not { } costs) return null;
         SMines? best = null;
@@ -69,7 +69,7 @@ public sealed partial class MercAi
         bool bestStale = false;
         foreach (SMines mine in World.Level.AllActors<SMines>())
         {
-            // A tracker taken up is lost: the game gives the charge back for mines only.
+            // Picking up a tracker loses it. The game only returns the charge for mines.
             if (mine is not (SMineLaser or SMineProx or SMinePoison) || mine.bDeleteMe || mine.bExploding || !ReferenceEquals(mine.PcOwner, Pc) ||
                 now - mine.fSpawnedTime < AiErrandK.MineRestSeconds || mine.InteractionObj is not { } entry || !ErrandOpen(entry, now)) continue;
             bool stale = !GuardsSomething(mine.Location);
@@ -86,7 +86,7 @@ public sealed partial class MercAi
         return Begin(AiErrand.LiftMine, best.InteractionObj!, null, bestFloor, 0.85f, now);
     }
 
-    /// <summary>A launcher short of its full load: with none the game takes the mine away and gives nothing back.</summary>
+    /// <summary>True when a launcher is short of its full load. Otherwise picking up a mine returns nothing.</summary>
     private bool RoomForMine()
     {
         for (SGadget? g = Pawn.MyGadget; g is not null; g = g.MyGadget)
@@ -112,7 +112,7 @@ public sealed partial class MercAi
     private protected override void OnErrandDone(AiErrand errand, float now)
     {
         if (errand != AiErrand.LiftMine) return;
-        // It goes up somewhere else: not on the walls round its old place.
+        // Do not put it back near its old place.
         _trapBadWall = _liftedFrom;
         _trapBadReach = AiErrandK.ReplaceKeepOut;
         _trapBadUntil = now + AiErrandK.ReplaceSeconds;

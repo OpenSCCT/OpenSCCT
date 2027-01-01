@@ -12,10 +12,10 @@ namespace OpenScct.Master;
 /// svm-master [--config svm-master.json]
 /// svm-master admin &lt;command&gt; [args] [--config svm-master.json]
 /// </code>
-/// Settings come from the <c>Master</c> section of the config file (default <c>svm-master.json</c> next to the
-/// executable, then in the working folder), then from <c>SVM_</c> environment variables
-/// (<c>SVM_Master__PublicHost=203.0.113.7</c>, <c>SVM_Master__Discord__ClientSecret=...</c>). The admin commands
-/// (<see cref="AdminCommands"/>) open only the account database.
+/// Settings come from the <c>Master</c> section of the config file (by default next to the executable, then in the
+/// working folder), then from <c>SVM_</c> environment variables such as <c>SVM_Master__Discord__ClientSecret</c>. The
+/// admin commands open only the account database.
+/// </summary>
 /// </summary>
 internal static class Program
 {

@@ -3,8 +3,8 @@ using System;
 namespace OpenScct.Net.Voice;
 
 /// <summary>
-/// One remote talker on a client: its jitter buffer, its Opus decoder, the player's mute and volume for it, and what the
-/// HUD shows (speaking, channel, level). <see cref="ReadFrame"/> is driven by the audio output, one 20 ms frame at a time.
+/// One remote talker on a client: its jitter buffer, its Opus decoder, the player's mute and volume for it, and what
+/// the HUD shows. The audio output drives <see cref="ReadFrame"/>, one 20 ms frame at a time.
 /// </summary>
 public sealed class VoiceTalker
 {
@@ -76,8 +76,9 @@ public sealed class VoiceTalker
     }
 
     /// <summary>
-    /// The next 20 ms of this talker at 48 kHz (<see cref="VoiceK.FrameSamples"/> samples), scaled by the talker's volume
-    /// and <paramref name="masterVolume"/>. False when there is nothing to play (the destination is left alone).
+    /// The next 20 ms of this talker at 48 kHz (<see cref="VoiceK.FrameSamples"/> samples), scaled by the talker's
+    /// volume and <paramref name="masterVolume"/>. False when there is nothing to play, and the destination is left
+    /// alone.
     /// </summary>
     public bool ReadFrame(Span<float> destination, float masterVolume = 1f)
     {

@@ -11,20 +11,18 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Devices;
 
 /// <summary>
-/// Which gameplay-object mesh states a collider belongs to (the SVMap 1.1 <c>CSRC.variants</c> mask: bit 0 the
-/// initial StaticMesh, bit 1 TriggeredMesh, bit 2 + i DamagedMeshes[i]). The collision world retains the chunk;
-/// an optional provider can override it for synthetic scenes.
+/// Overrides which mesh states a collider belongs to (the SVMap 1.1 <c>CSRC.variants</c> mask: bit 0 the initial
+/// StaticMesh, bit 1 TriggeredMesh, bit 2 + i DamagedMeshes[i]).
 /// </summary>
 public interface IColliderVariants
 {
-    /// <summary>The variants mask of collider <paramref name="ColliderIndex"/>; false when the map has none for it.</summary>
+    /// <summary>The variants mask of a collider. False when the map has none for it.</summary>
     bool TryGetVariants(int ColliderIndex, out ushort Variants);
 }
 
 /// <summary>
-/// The engine natives the device ports need (<see cref="IActorNatives"/>) over the OpenScct.Physics driver and its
-/// collision world: collision flag and mesh changes, teleports, physics mode changes, FastTrace and the moving-brush
-/// encroachment. Without a driver (synthetic levels with no collision) the natives only change the actor's fields.
+/// The engine natives the devices need (<see cref="IActorNatives"/>), over the physics driver and its collision world.
+/// Without a driver they only change the actor's fields.
 /// <code>
 /// DeviceNatives.Install(level, physicsWorld.Driver, animations);   // after PhysicsWorld.Bind
 /// </code>
@@ -44,12 +42,11 @@ public sealed class DeviceNatives : IActorNatives
     /// <summary>The physics driver, or null when the level has no collision world.</summary>
     public PhysicsDriver? Driver { get; }
 
-    /// <summary>Optional collider mesh-state overrides; null uses the collision world's CSRC masks.</summary>
+    /// <summary>Optional mesh-state overrides. Null uses the collision world's CSRC masks.</summary>
     public IColliderVariants? Variants { get; set; }
 
     /// <summary>
-    /// Installs the device services on <paramref name="level"/>: these natives, the class index for spawning by
-    /// class, and optionally the animation data and the hooks into other areas.
+    /// Installs these natives and the class index on <paramref name="level"/>, plus the optional services given.
     /// </summary>
     public static DeviceNatives Install(Level level, PhysicsDriver? driver = null, IMeshAnimations? animations = null,
         IDeviceHooks? hooks = null, IColliderVariants? variants = null)
@@ -84,8 +81,8 @@ public sealed class DeviceNatives : IActorNatives
     }
 
     /// <summary>
-    /// The mesh changed: the actor's colliders that belong to the new mesh state are switched on and the others
-    /// off. A None mesh has no collision. Without variant data every collider follows "has a mesh".
+    /// Switches the colliders of the new mesh state on and the others off. Without variant data every collider follows
+    /// "has a mesh".
     /// </summary>
     [UcNative("AActor::execSetStaticMesh", Exe = 0x10a24ea0)]
     [PortOf("nat:Engine.Actor.SetStaticMesh", Spec = "spec/devices/gameplay-object.md#trigger-and-untrigger")]
@@ -129,7 +126,7 @@ public sealed class DeviceNatives : IActorNatives
         cw.NotifyCollisionChanged();
     }
 
-    /// <summary>The CSRC variant bit of a mesh for a gameplay object; 0 (the initial mesh) for other actors.</summary>
+    /// <summary>The CSRC variant bit of a mesh for a gameplay object. 0 (the initial mesh) for other actors.</summary>
     private static int VariantBit(Actor actor, AssetRef mesh)
     {
         if (actor is not SGamePlayObject gpo || mesh == gpo.InitialStaticMesh)
@@ -179,10 +176,8 @@ public sealed class DeviceNatives : IActorNatives
     public bool FastTrace(FVector End, FVector Start) => Driver?.Collision.FastTrace(End, Start) ?? true;
 
     /// <summary>
-    /// Moves an encroacher with mesh or brush colliders: each colliding cylinder actor the new pose would overlap
-    /// (and that does not ride on it) is first pushed by the step; one still overlapping goes to the encroacher's
-    /// EncroachingOn (true refuses the step and restores the old pose), else gets EncroachedBy. Riders follow
-    /// accepted steps. An encroacher without colliders moves freely.
+    /// Moves an encroacher and its riders. Actors in the way are pushed. If one still overlaps, EncroachingOn can
+    /// refuse the step. An encroacher without colliders moves freely.
     /// </summary>
     [UcNative("ULevel::CheckEncroachment")]
     [PortOf("nat:ULevel::CheckEncroachment", Spec = "spec/devices/mover.md#encroachment")]
@@ -203,7 +198,7 @@ public sealed class DeviceNatives : IActorNatives
         FRotator oldRotation = Actor.Rotation;
         Actor.Location = oldLocation + Delta;
         Actor.Rotation = NewRotation;
-        // The touch pass of CheckEncroachment: a mover running into a trigger (ClassProximityType Mover) touches it.
+        // The touch pass of CheckEncroachment: a mover touches the triggers it runs into (ClassProximityType Mover).
         if (Driver is not null && Actor.bCollideActors)
         {
             Driver.EncroachTouches(Actor);
@@ -217,7 +212,7 @@ public sealed class DeviceNatives : IActorNatives
         return true;
     }
 
-    /// <summary>Moves the actors based on <paramref name="baseActor"/> by its move, turning their yaw with it.</summary>
+    /// <summary>Moves and turns the actors based on <paramref name="baseActor"/> with it.</summary>
     private void MoveRiders(Actor baseActor, FVector oldLocation, FRotator oldRotation)
     {
         if (baseActor.Attached.Count == 0)

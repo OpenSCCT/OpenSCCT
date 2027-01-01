@@ -32,10 +32,7 @@ public sealed class SmokeContext(SceneTree tree, App app)
     public double ElapsedSeconds { get; internal set; }
 }
 
-/// <summary>
-/// A named check run headless with <c>-- --svm-smoke=name</c>. Step is called once per frame
-/// until it returns Passed or Failed, so a test can span many frames (load a map, run bots...).
-/// </summary>
+/// <summary>A check run with <c>-- --svm-smoke=name</c>. Step runs each frame until it passes or fails.</summary>
 public abstract class SmokeTest
 {
     public abstract string Name { get; }

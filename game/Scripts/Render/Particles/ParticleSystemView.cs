@@ -10,19 +10,16 @@ namespace OpenScctGame.Render.Particles;
 /// <summary>Textures and meshes a particle view draws with, by the paths the converted content names.</summary>
 public interface IParticleAssets
 {
-    /// <summary>The texture of a sub-emitter (its PNG path in the content), or null.</summary>
+    /// <summary>A sub-emitter's texture by PNG path, or null.</summary>
     Texture2D? Texture(string? png);
 
-    /// <summary>The static mesh of a mesh emitter (its object path), or null.</summary>
+    /// <summary>A mesh emitter's static mesh by object path, or null.</summary>
     Mesh? Mesh(string? objectPath);
 }
 
 /// <summary>
-/// Draws one <see cref="ParticleSystemSim"/>: per sub-emitter a mesh filled each frame from
-/// <see cref="ParticleGeometry"/> (sprite and beam quads with their cells and vertex colours, spark lines) or a
-/// MultiMesh of the emitter's static mesh, with the draw style's blending (svm_particle.gdshaderinc, spec/native/emitters.md
-/// rule 21). Sub-emitters draw in array order. Sprite and beam quads are written into the surface in place
-/// (<see cref="QuadBuffer"/>); the surface is rebuilt only when the quads outgrow it.
+/// Draws one <see cref="ParticleSystemSim"/> from <see cref="ParticleGeometry"/>: a quad or line mesh per sub-emitter,
+/// in array order, or a MultiMesh of its static mesh. Blending is in svm_particle.gdshaderinc (rule 21).
 /// </summary>
 [PortOf("eng:USpriteEmitter::RenderParticles", Spec = "spec/native/emitters.md#rules")]
 public sealed class ParticleSystemView
@@ -104,8 +101,7 @@ public sealed class ParticleSystemView
     public bool HasLitMeshes { get; }
 
     /// <summary>
-    /// Lights the meshes drawn with their own materials by the owner's light set (their mesh must be actor-lit, as
-    /// the map's particle meshes are). The particle-style meshes (UseMeshBlendMode off) are unlit.
+    /// Lights the meshes drawn with their own materials. With UseMeshBlendMode off, particle-style meshes are unlit.
     /// </summary>
     public void LightMeshes(ActorLightSet set)
     {
@@ -145,8 +141,8 @@ public sealed class ParticleSystemView
 
             if (e.Params.Kind == ParticleKind.Sprite && !frustum.IsEmpty && !SpriteMayBeVisible(e, owner, frustum))
             {
-                // Reject before computing camera-facing axes, spin and UV cells. The box contains every possible
-                // orientation of every live sprite, so long streaks and particles away from their owner stay visible.
+                // Test the box before computing axes, spin and UV cells. It holds every orientation of every live
+                // sprite.
                 layer.Show(false);
                 _drawnPer.Add(0);
                 continue;
@@ -239,7 +235,7 @@ public sealed class ParticleSystemView
     {
         if (layer.Quads is not null || layer.Lines is not null)
         {
-            // The surface is kept for the next quads; hidden, it draws nothing.
+            // Keep the surface for the next quads.
             layer.Show(false);
         }
         else
@@ -258,8 +254,8 @@ public sealed class ParticleSystemView
         Aabb bounds = QuadBuffer.Bounds(quads);
         if (quads.Count > 0 && !frustum.IsEmpty && !ViewFrustum.Intersects(bounds, frustum))
         {
-            // Simulation keeps advancing; only building and uploading invisible geometry is skipped. Re-entering
-            // the view draws the current particles at once, including beams spanning several rooms.
+            // Only drawing is skipped. The simulation runs on, so the particles are right when the view returns to
+            // them.
             layer.Show(false);
             return 0;
         }
@@ -288,8 +284,8 @@ public sealed class ParticleSystemView
     }
 
     /// <summary>
-    /// Rebuilds the layer's surface from arrays: when the quads outgrow the surface, and as the fallback when the
-    /// surface's layout is not the one <see cref="QuadBuffer"/> writes.
+    /// Rebuilds the surface from arrays, when the quads outgrow it or <see cref="QuadBuffer"/> does not know its
+    /// layout.
     /// </summary>
     private static int FillQuadsRebuild(Layer layer, List<SpriteQuad> quads, Aabb bounds)
     {
@@ -330,8 +326,7 @@ public sealed class ParticleSystemView
             c[at + 3] = colour;
         }
 
-        // The index pattern covers the whole capacity; unused quads keep all four corners at one point, a triangle of
-        // no area that draws nothing, so later frames only rewrite the vertex and attribute regions.
+        // Index the whole capacity. Unused quads keep all corners at one point and draw nothing.
         for (int i = 0; i < capacity; i++)
         {
             int at = i * 4;
@@ -375,8 +370,7 @@ public sealed class ParticleSystemView
             return n;
         }
 
-        // Lines keep the exact primitive count. Padding with coincident endpoints can still rasterize a pixel
-        // (and write depth), so unlike the quad path the surface is rebuilt when the segment count changes.
+        // Zero-length lines can still draw a pixel, so rebuild when the segment count changes.
         mesh.ClearSurfaces();
         var v = new Vector3[n * 2];
         var uv = new Vector2[n * 2];
@@ -401,7 +395,7 @@ public sealed class ParticleSystemView
         arrays[(int)Mesh.ArrayType.Color] = c;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays, flags: Mesh.ArrayFormat.FlagUseDynamicUpdate);
         layer.Lines = LineBuffer.For(mesh, n);
-        // A preceding retained surface may have supplied a custom box; the new surface owns its initial bounds.
+        // A kept surface may have set a custom box. The new one starts with its own.
         mesh.CustomAabb = default;
         layer.Show(true);
         return n;

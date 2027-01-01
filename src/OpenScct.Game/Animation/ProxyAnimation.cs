@@ -8,13 +8,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// How a client animates the pawns it does not control (spec/net/proxy-pawns.md, spec/native/net-proxy.md): the
-/// walk set a proxy starts with (InitializeBasicActions), the action batches the server relays (GetNewActions, then
-/// played by the proxy tick through the pawn's own action code, so the clips, the walk sets and the stance follow the
-/// owner's), and the zone configuration (crouched, zip speed or legs-over cylinder with its mesh offset). The walk
-/// blender (<see cref="PawnMovementAnimation"/>) then runs on the proxy from its smoothed velocity as on any pawn.
-/// Also the server's side of the relay: the actions a remote player sent, recorded for the other viewers, and the
-/// per-tick batch bookkeeping of a player controller.
+/// How a client animates pawns it does not control (spec/net/proxy-pawns.md, spec/native/net-proxy.md), and the
+/// server's relay of their actions.
 /// </summary>
 public static class ProxyAnimation
 {
@@ -23,10 +18,8 @@ public static class ProxyAnimation
     public const float ReinitBatchTime = -1f;
 
     /// <summary>
-    /// SBasePawn.InitializeBasicActions on a pawn without a controller (a proxy): the walk set of its stance through
-    /// AnimateWalking: crouched SA_WALK_CR_0H (75) or SA_WALK_CR_2H (76), standing SA_WALK_ST_0H (85) or SA_WALK_ST_2H
-    /// (86), the unarmed set only for a spy (SPawnType 0) with WeaponLoaded 0. A pawn on a wall (BTW) or in a pipe
-    /// fire pose keeps those poses' own sets.
+    /// SBasePawn.InitializeBasicActions for a pawn without a controller: the walk set of its stance. Only an unarmed
+    /// spy gets the unarmed set.
     /// </summary>
     [UcNative("ASBasePawn::execInitializeBasicActions", Exe = 0x10ae4720, Editor = 0x111feb80)]
     [PortOf("nat:SBase.SBasePawn.InitializeBasicActions", Spec = "spec/net/proxy-pawns.md#rules")]
@@ -35,8 +28,8 @@ public static class ProxyAnimation
     {
         ArgumentNullException.ThrowIfNull(pawn);
 
-        // The traversal modes (OnPipe, fence, ledge, ladder, hand over hand) set their own sets; not ported (a new
-        // proxy is walking or falling as it appears).
+        // The traversal modes (pipe, fence, ledge, ladder, hand over hand) set their own sets, which are not ported
+        // here. A new proxy is usually walking or falling.
         if (pawn.Physics is >= EPhysics.PHYS_OnPipe and <= EPhysics.PHYS_OnPipeH &&
             pawn.Physics is not (EPhysics.PHYS_Linear or EPhysics.PHYS_Vandamme or EPhysics.PHYS_Repositionnal or EPhysics.PHYS_FollowParent))
         {
@@ -55,10 +48,7 @@ public static class ProxyAnimation
         AnimateWalking(pawn, action);
     }
 
-    /// <summary>
-    /// ASBasePawn::AnimateWalking(Action) as the action ports split it: the resting loop on channel 0
-    /// (<see cref="PawnActions.AnimateWalking"/>) and the walk blender's set (<see cref="ActionAnimation.WalkSet"/>).
-    /// </summary>
+    /// <summary>ASBasePawn::AnimateWalking(Action): the resting loop on channel 0 and the walk blender's set.</summary>
     [UcNative("ASBasePawn::AnimateWalking", Editor = 0x111fd360)]
     private static void AnimateWalking(SBasePawn pawn, int action)
     {
@@ -73,10 +63,7 @@ public static class ProxyAnimation
         ActionAnimation.WalkSet(pawn, action);
     }
 
-    /// <summary>
-    /// SBasePawn.GetNewActions: the batch the server sent (already unpacked by UnCompressActions) becomes the pawn's
-    /// AllActions and count, with its server time and the owner's zone configuration.
-    /// </summary>
+    /// <summary>SBasePawn.GetNewActions: stores an unpacked action batch from the server.</summary>
     [Uc("SBase.SBasePawn.GetNewActions", Sha1 = "5008609b003b6f80b5e155cbdad5bcd1e2077fa8")]
     [PortOf("uc:SBase.SBasePawn:GetNewActions", Spec = "spec/net/proxy-pawns.md#rules")]
     public static void GetNewActions(SBasePawn pawn, ReadOnlySpan<int> actions, int count, float fTime, byte zc)
@@ -94,10 +81,8 @@ public static class ProxyAnimation
     }
 
     /// <summary>
-    /// The animation part of the proxy tick (net-proxy.md rules 8 and 9), before the velocity and the smoothing: a
-    /// batch newer than the last one played runs in order through the pawn's action code, then a changed zone
-    /// configuration moves the proxy by its ZCDecal offset (the pending smoothing error kept in world terms) and sets
-    /// the cylinder height and PrePivot of the new configuration.
+    /// The animation part of the proxy tick (net-proxy.md rules 8 and 9), before velocity and smoothing: runs a newer
+    /// batch and applies a changed zone configuration.
     /// </summary>
     [UcNative("ASBasePawn::TickSimulated", Editor = 0x1121dc30)]
     [PortOf("eng:ASBasePawn::TickSimulated", Spec = "spec/native/net-proxy.md#client-proxy-tick-ticksimulated-every-frame-for-a-simulated-pawn")]
@@ -127,7 +112,7 @@ public static class ProxyAnimation
             pawn.ExecuteAction(pawn.AllActions[i]);
         }
 
-        // sAction takes AllActions[iNbAction - 1]; with iNbAction 0 that slot is sAction itself (unchanged).
+        // sAction takes AllActions[iNbAction - 1]. With iNbAction 0 that slot is sAction itself.
         if (pawn.iNbAction > 0 && pawn.iNbAction <= pawn.AllActions.Length)
         {
             pawn.sAction = pawn.AllActions[pawn.iNbAction - 1];
@@ -176,9 +161,8 @@ public static class ProxyAnimation
     }
 
     /// <summary>
-    /// The server's run of the actions a remote player sent (NativeExecuteReceivedActionForServer): each through the
-    /// pawn's action code and into AllActions, then sAction is the last, and both counts take the batch's size so
-    /// the controller's tick relays it to the other viewers (<see cref="ServerUpdateActionCounts"/>).
+    /// The server runs the actions a remote player sent (NativeExecuteReceivedActionForServer).
+    /// <see cref="ServerUpdateActionCounts"/> relays them to the other viewers.
     /// </summary>
     [UcNative("ASBasePawn::execNativeExecuteReceivedActionForServer", Exe = 0x10ae4030, Editor = 0x1121dba0)]
     [PortOf("nat:SBase.SBasePawn.NativeExecuteReceivedActionForServer", Spec = "spec/net/move-protocol.md#rules")]
@@ -218,9 +202,8 @@ public static class ProxyAnimation
     }
 
     /// <summary>
-    /// The end of a player controller's tick for a pawn with authority (net-proxy.md rule 6): a batch played this
-    /// tick gets the server time and its relayed count (iNbAction for a remote player's pawn, the table for one
-    /// played here), then the table counts as sent.
+    /// The end of a player controller's tick with authority (net-proxy.md rule 6): stamps this tick's batch with the
+    /// server time.
     /// </summary>
     [UcNative("ASBasePawn::ServerUpdateActionCounts", Editor = 0x111f8c80)]
     [PortOf("eng:ASBasePawn::ServerUpdateActionCounts", Spec = "spec/native/net-proxy.md#server-what-each-viewer-gets-per-update-of-a-pawn-to-a-non-owning-connection")]

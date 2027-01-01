@@ -8,9 +8,8 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Server;
 
-// The map's own words (SMapSettings' localized strings as the converter writes them to ui/mapinfo.json, with the
-// map's translation into the game's language over them, ui/text/<lang>.json): the briefing texts and, per mode, the
-// loading and briefing explanations.
+// The map's own words: SMapSettings' localized strings from ui/mapinfo.json, with the map's translation
+// (ui/text/<lang>.json) over them. Briefing texts and, per mode, the loading and briefing explanations.
 public sealed partial class MapCatalog
 {
     private readonly Dictionary<string, MapTexts> _texts = new(StringComparer.OrdinalIgnoreCase);

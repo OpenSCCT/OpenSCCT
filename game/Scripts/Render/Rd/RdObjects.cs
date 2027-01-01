@@ -7,18 +7,15 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// Meshes outside the merged world in the own frame (the options' Fast renderer): the map's gameplay meshes and the characters,
-/// with solid or masked template materials. Each surface is drawn as the original draws an actor
-/// (docs/PERFORMANCE-LOWEND-2026-11.md, "The states it draws with"): its texture times a light worked out at each
-/// vertex (the baked vertex colour, or the actor's ambient and up to four lights), doubled. Skinned meshes are posed in
-/// the vertex shader from their skeleton's bones. Blended surfaces, cloaks, tints and meshes rewritten in place are
-/// not drawn yet.
+/// Meshes outside the merged world in the own frame (the Fast renderer): gameplay meshes and characters. A plain
+/// surface is its texture times a per-vertex light, doubled, as the original draws an actor
+/// (docs/PERFORMANCE-LOWEND-2026-11.md, "The states it draws with"). Others use the translated template
+/// (<see cref="WantsTemplate"/>). Skinned meshes are posed in the vertex shader.
 /// </summary>
 internal sealed class RdObjects
 {
     /// <summary>
-    /// 44 bytes: position, normal, UV, colour, second UV (the lightmap's, for map surfaces left to this pass). Skinned:
-    /// 60 bytes: position, normal, UV, colour, four bone indices and weights.
+    /// Rigid: position, normal, UV, colour, second UV (lightmap). Skinned: the last is four bone indices and weights.
     /// </summary>
     public const int Stride = 44, SkinnedStride = 60;
 
@@ -32,7 +29,7 @@ internal sealed class RdObjects
         public required uint[] Indices;
         public required int VertexCount;
         public required bool Skinned;
-        /// <summary>Where the vertex bytes go back to once the GPU has its copy (a mesh rewritten in place), or null.</summary>
+        /// <summary>Takes the vertex bytes back once the GPU has a copy (a mesh rewritten in place), or null.</summary>
         public System.Collections.Concurrent.ConcurrentBag<byte[]>? Spare;
     }
 
@@ -40,7 +37,7 @@ internal sealed class RdObjects
     {
         public int Surface, Object, Kind;
         public Aabb Bounds;
-        /// <summary>The first bone matrix of the draw's skeleton in the frame's palette, or -1 for a rigid mesh.</summary>
+        /// <summary>The skeleton's first bone matrix in the frame's palette, or -1 for a rigid mesh.</summary>
         public int Palette;
         public bool Masked, TwoSided;
         public Rid Texture;
@@ -51,8 +48,8 @@ internal sealed class RdObjects
         /// <summary>The lit flares (FlareLights) when one reaches the mesh, else 0: a small program then adds them at each pixel.</summary>
         public int Flares;
         /// <summary>
-        /// Set for a material with more than a texture and a light (layers, a combiner, an environment, cosmetics, a
-        /// multiplied blend): the surface is drawn by the translated template with this material's values.
+        /// Set when the surface needs the translated template (layers, a combiner, an environment, cosmetics, a
+        /// multiplied blend).
         /// </summary>
         public RdMaterial? Material;
         /// <summary>A mirrored instance (its model matrix turns the triangles' winding over): the other face is the front.</summary>
@@ -65,7 +62,7 @@ internal sealed class RdObjects
     {
         public int Id;
         public bool Uploaded;
-        /// <summary>A mesh rewritten in place (cloth): the version of its arrays the GPU copy holds, and its index list.</summary>
+        /// <summary>For a mesh rewritten in place (cloth): the GPU copy's version, and the index list.</summary>
         public int Version = -1;
         public uint[]? Indices;
         /// <summary>Vertex bytes the render thread is done with. Cloth is rewritten every frame it is in view.</summary>
@@ -90,8 +87,8 @@ internal sealed class RdObjects
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, DynamicSource> s_dynamic = [];
 
     /// <summary>
-    /// The arrays a mesh was just rewritten from (one surface of triangles, a fixed vertex count and index list): the
-    /// own frame draws it from these, uploading them again when they changed and the mesh is in view.
+    /// Hands over the arrays a mesh was just rewritten from: one surface of triangles, with a fixed vertex count and
+    /// index list. They are uploaded again when the mesh is in view.
     /// </summary>
     public static void SetDynamic(Mesh mesh, Vector3[] positions, Vector3[] normals, Vector2[] uvs, int[] indices)
     {
@@ -162,7 +159,7 @@ internal sealed class RdObjects
     private RdMaterial? VisionTemplateOf(ShaderMaterial material, bool skinned)
     {
         if (_visionTemplates.TryGetValue((material, skinned), out RdMaterial? template)) return template;
-        // The template's materials, and the laser beams' own vision shader (svm_laser.gdshaderinc).
+        // The template's materials and the laser beams' own vision shader.
         template = material.Shader is { } shader && ResponsiveSmokeShaders.BaseCode(shader) is { } code &&
             (code.Contains(TemplateInclude, StringComparison.Ordinal) || code.Contains(LaserInclude, StringComparison.Ordinal))
             ? RdWorldGeometry.ActorMaterial(material, skinned ? 2 : 1, vision: true) : null;
@@ -176,13 +173,12 @@ internal sealed class RdObjects
         if (_templates.TryGetValue((material, skinned), out RdMaterial? template)) return template;
         template = RdWorldGeometry.ActorMaterial(material, skinned ? 2 : 1);
         _templates[(material, skinned)] = template;
-        // A conveyor slides its textures every frame; other values change now and then (cosmetics, switched screens).
-        // A cloak fades in and out by its glass value.
+        // Conveyors slide their textures and cloaks fade every frame. Other values change now and then.
         if (template is not null) _refresh.Add((material, template, template.Cloak || material.HasMeta(Projectors.MovingProjectorReceivers.LiveParameterMeta) || material.GetShaderParameter(s_scroll).VariantType != Variant.Type.Nil));
         return template;
     }
 
-    /// <summary>Reads again the values of the materials that change every frame, and of two of the others in turn.</summary>
+    /// <summary>Reads the values of materials that change every frame, and of two others in turn.</summary>
     private void RefreshTemplates()
     {
         for (int i = _refresh.Count - 1; i >= 0; i--)
@@ -208,9 +204,8 @@ internal sealed class RdObjects
     private readonly List<MeshInstance3D> _nodes = [];
     /// <summary>The scene's mesh nodes this pass looks at each frame (statistics).</summary>
     public int NodeCount => _nodes.Count;
-    // By node, what its last full look found, for leaving it out of a frame at the cost of its layers and its
-    // transform alone: its mesh's box, and bit 0 known, bit 1 a sprite turned to the camera, bit 2 skinned. A node is
-    // looked at in full again whenever it is in view, and in turn with the others (RecheckPerFrame).
+    // What a node's last full look found: its mesh's box, and bits for known (0), sprite turned to the camera (1) and
+    // skinned (2). Enough to skip it while out of view. RecheckPerFrame nodes a frame are looked at in full anyway.
     private readonly List<(Aabb Box, byte State)> _seen = [];
     private readonly Dictionary<MeshInstance3D, (Rid Base, Mesh Mesh)> _meshOf = new(ReferenceEqualityComparer.Instance);
     private Node? _walked;
@@ -227,7 +222,6 @@ internal sealed class RdObjects
         uploads.Clear();
     }
 
-    /// <summary>Adds the visible meshes under <paramref name="root"/> (main thread, after <see cref="Begin"/>).</summary>
     private readonly HashSet<ulong> _prepared = [];
     // Nodes whose name was looked at. Reading a name makes a tracked object, for every node of the scene in each walk.
     private readonly Dictionary<ulong, bool> _isStatic = [];
@@ -273,7 +267,6 @@ internal sealed class RdObjects
 
         System.IO.File.WriteAllText(s_dump!, text.ToString());
     }
-    /// <summary>The highest bone index a packed vertex holds.</summary>
     internal const int MaxBone = 255;
 
     private Node? _staticRoot;
@@ -282,9 +275,8 @@ internal sealed class RdObjects
     private readonly List<MeshInstance3D> _staticLeft = [];
 
     /// <summary>
-    /// Everything a mesh node will need when it is first drawn, made when the node is first met in the scene (at the
-    /// map's load, or when a character spawns) instead of the frame it comes into view: its surfaces packed for
-    /// upload, and its template materials named for the render thread to compile.
+    /// Packs a node's surfaces and queues its materials for compiling when it enters the scene, not when it is first
+    /// seen.
     /// </summary>
     private void Prepare(MeshInstance3D node, List<Upload> uploads, List<RdMaterial> warm)
     {
@@ -332,8 +324,7 @@ internal sealed class RdObjects
             if (fresh && RdWorldRenderer.Stats) GD.Print($"SVM_RD_FRAME template for {node.GetPath()} surface {s} at process frame {Engine.GetProcessFrames()}");
             if (!sky)
             {
-                // Thermal and EMF draw every template material by the template: made ready with the others, and the
-                // see-through pass of a partly see-through one.
+                // Thermal and EMF draw every material by the template, with its see-through pass.
                 for (ShaderMaterial? pass = material; pass is not null; pass = pass.NextPass as ShaderMaterial)
                 {
                     if (!_visionTemplates.ContainsKey((pass, skinned)) && VisionTemplateOf(pass, skinned) is { } seen) warm.Add(seen);
@@ -357,7 +348,11 @@ internal sealed class RdObjects
         }
     }
 
-    /// <param name="vision">Thermal or EMF: every template material is drawn by the template with its vision outputs.</param>
+    /// <summary>
+    /// Adds the visible meshes under <paramref name="root"/> (main thread, after <see cref="Begin"/>).
+    /// </summary>
+    /// <param name="vision">Thermal or EMF: every template material is drawn by the template with its vision
+    /// outputs.</param>
     public void Gather(Node root, Plane[] planes, Func<Plane[], Aabb, bool> inside, Func<Aabb, int> spots, List<Draw> draws, List<byte> objects, List<float> palette, List<Upload> uploads,
         List<RdMaterial> warm, Basis view, Vector3 eye, bool vision = false)
     {
@@ -378,8 +373,7 @@ internal sealed class RdObjects
                 Node at = _stack.Pop();
                 if (IsStaticRoot(at))
                 {
-                    // The map's merged meshes do not change after the map is built: found once. Only those the world
-                    // pass left are this pass's (its own are on its own layers).
+                    // Merged meshes never change, so find them once. Take only those the world pass left.
                     if (!ReferenceEquals(at, _staticRoot))
                     {
                         _staticRoot = at;
@@ -412,9 +406,8 @@ internal sealed class RdObjects
             }
         }
 
-        // A material given to a node after it was first met (an objective's marker, a screen switched on, a cosmetic)
-        // would otherwise be made ready in the frame it first comes into view: a few nodes a frame are looked at
-        // again, in turn, in view or not, so its shaders and geometry are ready before that.
+        // A node can get a new material later (an objective's marker, a screen, a cosmetic). Recheck a few a frame, in
+        // view or not, so that it is ready before it is seen.
         for (int n = 0; n < RecheckPerFrame && _nodes.Count > 0; n++)
         {
             _recheckAt = (_recheckAt + 1) % _nodes.Count;
@@ -448,9 +441,8 @@ internal sealed class RdObjects
                 }
             }
 
-            // The node's mesh object from the last look, while the node still shows the same mesh resource (its RID is
-            // one plain read; the object is a lookup). Its surfaces and its box are read every time: a mesh can be
-            // rebuilt in place.
+            // Look up the mesh object only when its RID changes. Read surfaces and box each time: a mesh can be rebuilt
+            // in place.
             Rid shown = node.GetBase();
             if (!_meshOf.TryGetValue(node, out (Rid Base, Mesh Mesh) held) || held.Base != shown || !shown.IsValid)
             {
@@ -462,10 +454,9 @@ internal sealed class RdObjects
             Mesh mesh = held.Mesh;
             if (!node.IsVisibleInTree()) continue;
 
-            // Actors, characters and the first-person model. Effects (their own shaders) and a body hidden from its
-            // own eyes (the shadow-only layer) are not this pass's.
-            // Template materials on the effects layer too (light sprites); the effects' own shaders are not described.
-            // Of the map's merged meshes, those the world pass could not take (its own are on its own layers).
+            // Actors, characters, the first-person model, and template materials on the effects layer (light sprites).
+            // Not effects with their own shaders, bodies hidden from their own eyes, or merged meshes the world pass
+            // has.
             bool sky = (node.Layers & (RenderLayers.World | RenderLayers.FirstPerson | RenderLayers.Effects | RenderLayers.StaticWorld)) == 0;
             if (sky && (node.Layers & RenderLayers.Sky) == 0) continue;
             SkinInfo? skin = null;
@@ -642,7 +633,7 @@ internal sealed class RdObjects
 
     private readonly Dictionary<EffectMaterial, (Texture2D? Source, Rid Texture)> _effectTextures = [];
 
-    /// <summary>How an effect material blends here: 0 solid, 1 by its alpha, 2 added; -1 when the own frame does not draw it.</summary>
+    /// <summary>How an effect material blends: 0 solid, 1 by alpha, 2 added, -1 not drawn here.</summary>
     private static int EffectBlend(EffectMaterial effect)
     {
         // Multiplied and subtracted effects, those drawn over everything and inside-out ones are left out.
@@ -674,24 +665,22 @@ internal sealed class RdObjects
     }
 
     /// <summary>
-    /// One surface with an <see cref="EffectMaterial"/> (a weapon laser's beam, a muzzle glow, a tracer), as
-    /// svm_effect.gdshaderinc draws it: its texture times its colour, unlit, blended as the material says. The
-    /// material's values are read every frame (a beam's texture slides), into a block of the surface's own.
+    /// A surface with an <see cref="EffectMaterial"/> (a laser beam, muzzle glow or tracer), drawn as
+    /// svm_effect.gdshaderinc does. Its values are read every frame, as a beam's texture slides.
     /// </summary>
     private void GatherEffect(Mesh mesh, int s, EffectMaterial effect, Transform3D model, Aabb box, Basis view, Vector3 eye, List<Draw> draws, List<byte> objects, List<Upload> uploads)
     {
         int blend = EffectBlend(effect);
-        // svm_effect.gdshaderinc declares its colour and its texture as sRGB (source_color), so Godot's renderer
-        // decodes both before it adds or blends them into the frame: the same values here, the colour decoded now and
-        // the texture read through its sRGB view. A texture of display values (EffectMaterial.DisplayTexture) is read
-        // as stored by both.
+        // svm_effect.gdshaderinc declares colour and texture as source_color, so Godot decodes both. Decode the colour
+        // here and read the texture through its sRGB view, unless it holds display values
+        // (EffectMaterial.DisplayTexture).
         Color colour = effect.AlbedoColor.SrgbToLinear();
         if (blend < 0 || (blend != 0 && colour.A <= 0f)) return;
         SurfaceInfo surface = SurfaceReady(mesh, s, uploads);
         if (surface.Id < 0) return;
         if (effect.BillboardMode == BaseMaterial3D.BillboardModeEnum.Enabled)
         {
-            // Turned to the camera; a fixed size grows with its depth, as the shader's vertex stage does it.
+            // Turned to the camera. A fixed size grows with depth, as in the shader's vertex stage.
             float size = effect.FixedSize ? (model.Origin - eye).Dot(-view.Z) : 1f;
             model = new Transform3D(new Basis(view.X * size, view.Y * size, view.Z * size), model.Origin);
         }
@@ -726,7 +715,7 @@ internal sealed class RdObjects
         });
     }
 
-    /// <summary>The bones of a skinned mesh's binds in its skeleton, or null when it has no skeleton to read.</summary>
+    /// <summary>Which skeleton bones a skinned mesh's binds use, or null without a skeleton.</summary>
     private static SkinInfo? SkinOf(MeshInstance3D node)
     {
         if (node.Skin is not { } skin || node.GetNodeOrNull(node.Skeleton) is not Skeleton3D skeleton) return null;
@@ -752,7 +741,6 @@ internal sealed class RdObjects
         (block[at], block[at + 1], block[at + 2], block[at + 3]) = (v.X, v.Y, v.Z, v.W);
     }
 
-    /// <summary>How a template material draws here: 0 fullbright, 1 baked vertex colour, 2 actor light; not drawn when blended.</summary>
     private static readonly string[] s_layers =
     [
         "AUTHORED_MATERIAL", "SELF_ILLUM", "SI_LAYER", "SPEC_LAYER", "OPACITY_LAYER", "NORMAL_MAP", "SEQUENCE_D", "SEQUENCE_SI", "SEQUENCE_SIM",
@@ -776,8 +764,8 @@ internal sealed class RdObjects
     }
 
     /// <summary>
-    /// A template material the small actor shaders cannot draw as it is: layers, cosmetics, a multiplied blend or a
-    /// cloak (it reads the frame behind it). A surface only thermal and EMF show is not drawn here.
+    /// Whether the small actor shaders cannot draw a template material: layers, cosmetics, blending, a lightmap or a
+    /// cloak. False for a surface that only thermal and EMF show.
     /// </summary>
     private static bool WantsTemplate(ShaderMaterial material)
     {
@@ -796,8 +784,7 @@ internal sealed class RdObjects
     private readonly Dictionary<ShaderMaterial, Shader?> _shaders = [];
 
     /// <summary>
-    /// A material whose shader was replaced since it was described (a material sequence switching its blend mode, a
-    /// cloak put on or taken off in place) is described again.
+    /// Forgets a material whose shader was replaced in place (a sequence switching its blend mode, a cloak put on).
     /// </summary>
     private void Known(ShaderMaterial material)
     {
@@ -845,10 +832,9 @@ internal sealed class RdObjects
             + (code.Contains("#define BLEND_DARKEN", StringComparison.Ordinal) ? " DARKEN" : "") + (code.Contains("#define BLEND_ADDITIVE", StringComparison.Ordinal) ? " ADD" : "")
             + (code.Contains("#define BLEND_TRANSLUCENT", StringComparison.Ordinal) ? " TRANSLUCENT" : "") + (code.Contains("#define LIGHT_ACTOR", StringComparison.Ordinal) ? " actor" : "");
         Met[met] = Met.GetValueOrDefault(met) + 1;
-        // Translucent and additive surfaces are blended by the texture's alpha; multiplied ones are not drawn yet.
+        // Translucent and additive surfaces blend by the texture's alpha. Multiplied ones and cloaks need the template.
         bool blended = code.Contains("#define BLEND_MODULATE", StringComparison.Ordinal) || code.Contains("#define BLEND_DARKEN", StringComparison.Ordinal);
         int blend = code.Contains("#define BLEND_ADDITIVE", StringComparison.Ordinal) ? 2 : code.Contains("#define BLEND_TRANSLUCENT", StringComparison.Ordinal) ? 1 : 0;
-        // A cloaked body is not drawn at all for now: unseen is nearer the truth than plainly visible.
         if (blended || code.Contains("#define SVM_CLOAK", StringComparison.Ordinal) || code.Contains("#define VISION_SEE_THROUGH", StringComparison.Ordinal)
             || !code.Contains(TemplateInclude, StringComparison.Ordinal)) return default;
         int kind = code.Contains("#define LIGHT_ACTOR", StringComparison.Ordinal) ? 2
@@ -908,8 +894,8 @@ internal sealed class RdObjects
             float sum = 0f;
             for (int k = 0; k < 4; k++)
             {
-                // Within the slack the palette buffer keeps past its last matrix (RdWorldGpu.PaletteSlack): an index a
-                // mesh holds beyond its skin's binds then reads inside the buffer, never past its end.
+                // The palette buffer keeps slack past its last matrix (RdWorldGpu.PaletteSlack), so a stray index reads
+                // inside it.
                 b[k] = (ushort)Math.Clamp(bones[(i * perVertex) + k], 0, MaxBone);
                 w[k] = weights[(i * perVertex) + k];
                 sum += w[k];
@@ -992,10 +978,8 @@ internal sealed class RdObjects
 
 
     /// <summary>
-    /// The spot shadow lights at a point of an actor: svm_spot_lookup, svm_spot_shadow and svm_spot_slot of
-    /// svm_world.gdshaderinc, for the slots the draw names (those that are on and whose sphere reaches the mesh).
+    /// The number of lit flares when one reaches the box, else 0. They are few, so a pixel tests them all.
     /// </summary>
-    /// <summary>The number of lit flares when the sphere of one reaches the box (they are few: a pixel then walks them all), else 0.</summary>
     private static int FlaresReaching(Aabb box)
     {
         IReadOnlyList<Vector4> flares = FlareLights.Reach;

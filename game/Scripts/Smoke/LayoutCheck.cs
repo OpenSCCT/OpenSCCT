@@ -3,11 +3,7 @@ using Godot;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// What a player cannot read on a menu page: a one-line label whose text is wider than the label (cut by its own clip or
-/// an ellipsis) or that ends past the edge of the scroll area or window it sits in, and a scroll area that scrolls
-/// sideways (its bar sits over the last row).
-/// </summary>
+/// <summary>Finds labels cut off or past the edge on a menu page, and areas that scroll sideways.</summary>
 public static class LayoutCheck
 {
     /// <summary>Interactive controls must fit horizontally; only scrollable content may extend vertically.</summary>

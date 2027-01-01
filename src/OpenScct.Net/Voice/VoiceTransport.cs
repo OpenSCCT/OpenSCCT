@@ -34,14 +34,12 @@ public sealed class VoiceTransportStats
 }
 
 /// <summary>
-/// Puts voice on the game's transport. It wraps the transport a <see cref="NetDriver"/> uses: game datagrams pass through
-/// unchanged, voice datagrams (<see cref="VoiceWire.IsVoice"/>) are handed to <see cref="Voice"/> as they are read, and
-/// <see cref="SendVoice"/> sends on the same socket, so voice reaches the same endpoints as the game with no extra port,
-/// handshake or NAT work.
-/// <para>A listen server's remote transport sits inside a <see cref="CompositeTransport"/>: pass its index there
-/// (1 for the game's ListenServer, after loopback). The transport side of this class then works in the composite's
-/// inner ids, as any transport inside a composite does, while the voice side (<see cref="IVoiceEndpoint"/> and
-/// <see cref="SendVoice"/>) works in the driver's ids, so they match the driver's connections.</para>
+/// Puts voice on the game's transport, so it needs no extra port, handshake or NAT work. It wraps the transport a
+/// <see cref="NetDriver"/> uses: game datagrams pass through unchanged and voice datagrams
+/// (<see cref="VoiceWire.IsVoice"/>) go to <see cref="Voice"/>.
+/// <para>A listen server's remote transport sits inside a <see cref="CompositeTransport"/>: pass its index there (1 for
+/// the game's ListenServer, after loopback). The transport side of this class then works in the composite's inner ids,
+/// and the voice side (<see cref="IVoiceEndpoint"/> and <see cref="SendVoice"/>) in the driver's ids.</para>
 /// <para>Single-threaded like any transport: the driver's thread calls everything except where noted.</para>
 /// </summary>
 public sealed class VoiceTransport : ITransport
@@ -128,8 +126,8 @@ public sealed class VoiceTransport : ITransport
     }
 
     /// <summary>
-    /// For a transport that carries only voice (tests, the loopback smoke): reads everything waiting, hands the voice to
-    /// <see cref="Voice"/> and discards anything else. Never call it on a transport a driver reads.
+    /// For a transport that carries only voice (tests, the loopback smoke): reads everything waiting, hands the voice
+    /// to <see cref="Voice"/> and discards the rest. Never call it on a transport a driver reads.
     /// </summary>
     public void DrainVoiceOnly()
     {

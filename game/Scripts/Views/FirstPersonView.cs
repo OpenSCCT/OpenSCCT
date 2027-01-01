@@ -14,12 +14,9 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// The merc's first-person arms and rifle (the weapon's own mesh, SWeaponFirst.1DEF_01 by default): drawn while the
-/// local view is first person and the weapon draws its view model (bDrawWeapon), placed at the camera, and posed
-/// from the weapon's view model channels (<see cref="ViewModelAnim"/>: clip, alpha, one-shot at its play rate,
-/// backward or loop; <see cref="ViewModelPose"/>) by the <see cref="ChannelPoseApplier"/>. The one-shots are sampled
-/// after every client tick (<see cref="OnTick"/>) and drawn between ticks like the camera. Reads the simulation and
-/// never writes it.
+/// The merc's first-person arms and weapon, placed at the camera and posed from the weapon's view model channels
+/// (<see cref="ViewModelAnim"/>, <see cref="ViewModelPose"/>). Drawn only in first person with bDrawWeapon. Only reads
+/// the simulation.
 /// </summary>
 public partial class FirstPersonView : Node3D
 {
@@ -36,10 +33,7 @@ public partial class FirstPersonView : Node3D
     /// <summary>What <see cref="Preload"/> read for this match.</summary>
     public FirstPersonNeeds Needs { get; private set; } = FirstPersonNeeds.All;
 
-    /// <summary>
-    /// Reads and converts the view models this match can draw during map loading, so the first draw of a gun
-    /// never reads a file. A model left out still loads on its first draw, as before any preload.
-    /// </summary>
+    /// <summary>Loads the view models this match can draw, so the first draw of a gun never reads a file.</summary>
     public void Preload(FirstPersonNeeds needs)
     {
         Needs = needs;
@@ -112,8 +106,8 @@ public partial class FirstPersonView : Node3D
     }
 
     /// <summary>
-    /// Draws the view model of <paramref name="pc"/>'s weapon at the camera, or hides it; <paramref name="alpha"/> is how
-    /// far the clock is into the next tick.
+    /// Draws the view model of <paramref name="pc"/>'s weapon at the camera, or hides it. <paramref name="alpha"/> is
+    /// how far the clock is into the next tick.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "View model placed at the camera location and rotation (the weapon's draw offset is not in the specs)")]
     public void Draw(PlayerController? pc, FVector cameraLocation, FRotator cameraRotation, float dt, float alpha = 1f)
@@ -165,17 +159,14 @@ public partial class FirstPersonView : Node3D
     }
 
     /// <summary>
-    /// Ordinary lights near the eye. The 64 uu sphere and unknown zone remain approximations; the original
-    /// uses the weapon's bounds and BSP leaves. Reflections belong to the material and eye adaptation to the
-    /// scene renderer, so neither is replaced with a viewmodel ambient floor here.
+    /// Ordinary lights near the eye. Approximate: the original uses the weapon's bounds and BSP leaves.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Eye-centred light selection; original FActorSceneNode::Render 0x10a172f0 uses weapon bounds/BSP leaves")]
     internal static ActorLightSet LightAtEye(RenderMap map, FVector eye) =>
         map.ActorLighting.Select(eye, 64f, map.AmbientAt(eye, 0), -1);
 
     /// <summary>
-    /// The weapon's Skins over the view model's material slots: the rifle's rate-of-fire screen is Skins[3], which
-    /// SetMode swaps between SI_rof_single, SI_rof_burst and SI_rof_auto (spec/equipment/merc-rifle.md rule 16).
+    /// The weapon's Skins. Skins[3] is the rate-of-fire screen (spec/equipment/merc-rifle.md rule 16).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SWeaponDefense defaults Skins[3] = SWeaponTex.Armes.SI_rof_auto (ROFMode ROF_Auto); the mesh's own slot 3 is SI_rof_single")]
     private void DrawSkins(SWeaponDefense weapon)
@@ -187,10 +178,7 @@ public partial class FirstPersonView : Node3D
         }
     }
 
-    /// <summary>
-    /// The merc's first-person sleeves and gloves, in every merc view model: the guns' 1DEF_01, 1DEF_Uzi and
-    /// 1DEF_shotgun.
-    /// </summary>
+    /// <summary>The merc's sleeves and gloves, the same material in every merc view model.</summary>
     public const string ArmsMaterial = "SWeaponTex.1DEF_01";
 
     private IReadOnlyList<MeshInstance3D> _arms = [];
@@ -200,9 +188,8 @@ public partial class FirstPersonView : Node3D
     private SkeletalModel? _cosmeticModel;
 
     /// <summary>
-    /// OpenSCCT's own: the player's gun camo or tint on the gun, under the weapon's Skins (the rate-of-fire screen
-    /// stays), and the body's on the arms, so the sleeves match the merc's suit. A map's own outfit model has no camo,
-    /// so while the mercs wear one the arms keep the outfit's sleeves whatever the cosmetics policy, as the body does.
+    /// OpenSCCT's own: the player's camo or tint on the gun, under its Skins, and the body's on the arms. A map outfit
+    /// has no camo, so the arms keep the outfit's sleeves while one is worn.
     /// </summary>
     private void DrawCosmetic(Pawn? pawn, SWeaponDefense? weapon)
     {
@@ -227,9 +214,8 @@ public partial class FirstPersonView : Node3D
     public string? SlotSkin(int slot) => _model?.SlotSkin(slot);
 
     /// <summary>
-    /// Laid over every mesh of the view model: marks its pixels in the stencil (MaterialCompiler.StencilFirstPerson) so
-    /// the merc's laser beam, drawn from 50 uu behind the muzzle, is hidden where the gun covers it, as the original's
-    /// weapon overlay does (spec/equipment/merc-laser.md rule 9a).
+    /// Marks the view model's pixels in the stencil (MaterialCompiler.StencilFirstPerson), so the gun covers the laser
+    /// beam that starts 50 uu behind the muzzle (spec/equipment/merc-laser.md rule 9a).
     /// </summary>
     public const string MaskShaderPath = "res://Shaders/svm_first_person_mask.gdshader";
 
@@ -275,10 +261,7 @@ public partial class FirstPersonView : Node3D
         _loaded[asset] = (_model, _applier, _arms);
     }
 
-    /// <summary>
-    /// The map's merc outfit on the arms (spec/additions/map-outfits.md): its sleeves and gloves, when it has a model
-    /// or a body texture.
-    /// </summary>
+    /// <summary>The map outfit's sleeves and gloves on the arms (spec/additions/map-outfits.md).</summary>
     private void DressArms(string viewModelGlb)
     {
         string? root = SharedRoot ?? Map?.SharedRoot;
@@ -318,9 +301,7 @@ public partial class FirstPersonView : Node3D
         _applier!.Apply(_pose.Update(anim, _model!.Sampler, dt, alpha));
 }
 
-/// <summary>
-/// The view models a match can draw, decided when its map loads.
-/// </summary>
+/// <summary>The view models a match can draw, decided when its map loads.</summary>
 /// <param name="Merc">The merc's guns in first person: the local player can be a merc, or a demo shows observed mercs.</param>
 /// <param name="Spy">The spy's eye-view P190: the local player can be a spy in a live round.</param>
 public readonly record struct FirstPersonNeeds(bool Merc, bool Spy)
@@ -329,10 +310,8 @@ public readonly record struct FirstPersonNeeds(bool Merc, bool Spy)
     public static readonly FirstPersonNeeds All = new(true, true);
 
     /// <summary>
-    /// The needs of a round. Offline the local player keeps the side he asked for (no Switch Team, no travel); a remote
-    /// round can move him to the other side (practice Switch Team), so it keeps both. Merc
-    /// Deathmatch puts everyone on the mercs. A demo draws observed mercs' guns and never the spy eye view
-    /// (PlayRoot draws it only without FirstPersonOverride).
+    /// The needs of a round. A remote round can switch the player's side, so it keeps both. Merc Deathmatch is mercs
+    /// only. A demo draws observed mercs' guns and never the spy's eye view.
     /// </summary>
     public static FirstPersonNeeds Of(bool demo, bool remote, bool merc, string? mode)
     {

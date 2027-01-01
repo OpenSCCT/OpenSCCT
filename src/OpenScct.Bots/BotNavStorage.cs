@@ -6,25 +6,25 @@ using System.Linq;
 namespace OpenScct.Bots;
 
 /// <summary>
-/// The bots' navigation on disk: the graphs this PC built (<see cref="AiNavCache.DefaultDirectory"/>) and the packs
-/// downloaded into <c>bot-nav/</c> of the packs folder. All of it can be made or downloaded again.
+/// The bots' navigation files on disk, built on this PC or downloaded into <c>bot-nav/</c> of the packs folder. All of
+/// them can be built or downloaded again.
 /// </summary>
 public static class BotNavStorage
 {
-    /// <summary>How much room the navigation files take.</summary>
+    /// <summary>Size of the navigation files in bytes.</summary>
     public static long Bytes(string cacheFolder, string packsFolder)
     {
         long total = 0;
         foreach (FileInfo file in Files(cacheFolder, packsFolder))
         {
             try { total += file.Length; }
-            catch (IOException) { } // Gone since it was listed.
+            catch (IOException) { } // Deleted since it was listed.
         }
 
         return total;
     }
 
-    /// <summary>Deletes the navigation files and nothing else beside them. Returns how many are in use and stayed.</summary>
+    /// <summary>Deletes the navigation files. Returns how many stayed because they are in use.</summary>
     public static int Clear(string cacheFolder, string packsFolder)
     {
         int inUse = 0;
@@ -40,7 +40,7 @@ public static class BotNavStorage
     private static List<FileInfo> Files(string cacheFolder, string packsFolder)
     {
         var files = new List<FileInfo>();
-        // An empty cache folder means graphs are kept in memory only.
+        // An empty cache folder means a memory-only cache.
         if (cacheFolder.Length > 0) Add(cacheFolder, name => name.EndsWith(".svmnav", StringComparison.OrdinalIgnoreCase) ||
             (name.Contains(".svmnav", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)));
         if (packsFolder.Length > 0) Add(Path.Combine(packsFolder, "bot-nav"), name => name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));

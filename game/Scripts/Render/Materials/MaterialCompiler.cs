@@ -21,8 +21,8 @@ public enum VisionLookup
 }
 
 /// <summary>
-/// Heat and EMF masks made for a material the render pack has no vision modifiers for (a map outfit's own model, from
-/// the stock suit it stands in for): the heat in HEATTEX_Cool form, the EMF not inverted.
+/// Heat and EMF masks made for a material without vision modifiers, such as a map outfit's. Heat is in HEATTEX_Cool
+/// form and EMF is not inverted.
 /// </summary>
 public sealed record VisionMasks(Texture2D Heat, Texture2D Emf);
 
@@ -43,9 +43,8 @@ public enum LightSource
 }
 
 /// <summary>
-/// Turns a material of the map (render/materials.json, by glTF name) and the light source of the surface into a
-/// <see cref="ShaderMaterial"/> of the Faithful template (game/Shaders/svm_world.gdshaderinc). Shaders are shared per
-/// variant (light source, blend, sidedness, extras); materials per (name, light source).
+/// Turns a map material (render/materials.json, by glTF name) into a <see cref="ShaderMaterial"/> of
+/// game/Shaders/svm_world.gdshaderinc. Shaders are shared per variant, materials per name and light source.
 /// </summary>
 public sealed partial class MaterialCompiler
 {
@@ -56,8 +55,8 @@ public sealed partial class MaterialCompiler
     public const string VisionAmbientParameter = "svm_vision_ambient";
 
     /// <summary>
-    /// Masked surfaces use alpha to coverage (rl:gfx.aa: the settings' msaa is on), so their cut edges are smoothed by
-    /// the MSAA samples. Read when a shader is made: a change applies from the next map.
+    /// Smooths masked edges with the MSAA samples (rl:gfx.aa). Read when a shader is made, so a change applies from the
+    /// next map.
     /// </summary>
     public static bool AlphaToCoverage { get; set; }
 
@@ -65,13 +64,13 @@ public sealed partial class MaterialCompiler
     public static float NightAmbientScale { get; set; } = 1f;
     public const string EmfEnvironmentParameter = "svm_emf_env";
 
-    /// <summary>The sky camera's eye (Godot space) that sky zone surfaces are drawn from (SVM_SKY_ZONE).</summary>
+    /// <summary>The sky camera's eye (Godot space), from which sky zone surfaces are drawn (SVM_SKY_ZONE).</summary>
     public const string SkyOriginParameter = "svm_sky_origin";
 
     /// <summary>The sky camera's visibility layers (its fog slot) that sky zone surfaces shade with.</summary>
     public const string SkyLayersParameter = "svm_sky_layers";
 
-    // The RenderingServer's global parameters live as long as the process; this only remembers the one add.
+    // Global shader parameters live as long as the process, so add them once.
     private static bool s_globalsAdded;
 
     private ImageTexture? _absentDiffuse;
@@ -98,32 +97,29 @@ public sealed partial class MaterialCompiler
         FlareLights.EnsureGlobals();
     }
 
-    /// <summary>Lightmap scale of BSP surfaces; <see cref="RenderK.LightmapScale"/> unless a calibration run sets it.</summary>
+    /// <summary>Lightmap scale of BSP surfaces. Only a calibration run changes it.</summary>
     public float LightmapScale { get; set; } = RenderK.LightmapScale;
 
     /// <summary>The shared render pack: heat and EMF textures of the materials' vision modifiers. Null draws every surface at its actor's flat heat.</summary>
     public RenderPack? Pack { get; set; }
 
-    /// <summary>How materials find their vision modifiers in the pack.</summary>
     public VisionLookup VisionLookup { get; set; } = VisionLookup.MapSource;
 
-    /// <summary>Masks for materials (by name) that have no vision modifiers in <see cref="Pack"/>; null for none.</summary>
+    /// <summary>Masks for materials (by name) without vision modifiers in <see cref="Pack"/>, or null.</summary>
     public Func<string, VisionMasks?>? OwnVision { get; set; }
 
     /// <summary>Correct an EMF skin while retaining the material's authored thermal mask.</summary>
     public Func<string, Texture2D?>? EmfOverride { get; set; }
 
     /// <summary>
-    /// Whether the materials compile OpenSCCT's cosmetics (SVM_COSMETIC: svm_tint, svm_glow_hue, the camo finish and
-    /// sheen). Only character models set them (SkeletalModel, and the skins put over its surfaces); without it the
-    /// template draws as they hold their defaults, with less code.
+    /// Compiles OpenSCCT's cosmetics (SVM_COSMETIC: svm_tint, svm_glow_hue, camo finish and sheen). Only character
+    /// models need them.
     /// </summary>
     public bool Cosmetics { get; init; }
 
     /// <summary>
-    /// Whether solid surfaces mark what they are in the stencil (<see cref="StencilBsp"/> and the others). Only projectors
-    /// with bProjectStaticMesh off read the marks (14 of the 85 maps). A map without them leaves the marks out, so its
-    /// plain surfaces (<see cref="GetPlain"/>) can take Godot's shared depth-only shader.
+    /// Whether solid surfaces mark their kind in the stencil. Only projectors with bProjectStaticMesh off read it (14
+    /// of the 85 maps). Without it <see cref="GetPlain"/> surfaces can use Godot's shared depth-only shader.
     /// </summary>
     public bool StencilMarks { get; init; } = true;
 
@@ -134,7 +130,7 @@ public sealed partial class MaterialCompiler
 
     public int MaterialCount => _materials.Count;
 
-    /// <summary>Materials named by the geometry but missing from materials.json, or without a texture.</summary>
+    /// <summary>Materials the geometry names that have no entry in materials.json, or no texture.</summary>
     public SortedSet<string> Unknown { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Registers the global shader parameters the template reads (once per process).</summary>
@@ -163,8 +159,7 @@ public sealed partial class MaterialCompiler
     public static int Vision { get; private set; } = RenderK.RendMapNormal;
 
     /// <summary>
-    /// The vision mode every Faithful material draws (PlayerController.RendMap). Process wide, like the global
-    /// parameter it sets: thermal and EMF change what the scene writes, the other modes draw the normal scene.
+    /// Sets the vision mode every Faithful material draws (PlayerController.RendMap), for the whole process.
     /// </summary>
     public static void SetVision(int rendMap, float squintingFactor = 0f)
     {
@@ -176,7 +171,7 @@ public sealed partial class MaterialCompiler
         ShaderGlobals.Set(VisionAmbientParameter, boost);
     }
 
-    /// <summary>The LOD bias of colour textures (D3DDrv DefaultTexMipBias is 0 in the shipped ini); for calibration runs.</summary>
+    /// <summary>The LOD bias of colour textures, for calibration runs (D3DDrv DefaultTexMipBias ships as 0).</summary>
     public static void SetMipBias(float bias)
     {
         EnsureGlobals();
@@ -204,7 +199,7 @@ public sealed partial class MaterialCompiler
         }
     }
 
-    // Made once: SetTime runs every frame, and a name passed as a string makes a StringName per call.
+    // SetTime runs every frame. Passing a string would make a StringName per call.
     private static readonly StringName s_timeName = TimeParameter;
 
     /// <summary>The texture URIs <see cref="Get"/> will want, for <see cref="TextureCache.Prefetch"/>.</summary>
@@ -271,7 +266,7 @@ public sealed partial class MaterialCompiler
         }
     }
 
-    /// <summary>The material of <paramref name="name"/> lit by <paramref name="light"/>, or null when it is not drawn.</summary>
+    /// <summary>The material lit by <paramref name="light"/>, or null when it is not drawn.</summary>
     public Material? Get(string name, LightSource light)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -286,11 +281,9 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The material of <paramref name="name"/> for an actor whose HeatOpacity or EMFOpacity lies between 0 and 1 (glass,
-    /// crates, fake ceilings, partitions: about 5,000 placed actors over the maps). A solid or masked material gets a
-    /// second, blended pass: in thermal and EMF the solid pass leaves such a surface out and the blended pass draws its
-    /// vision value over what lies behind, by the opacity (docs/RENDERING.md#vision-modes). Every other mode draws the
-    /// solid pass alone. Translucent materials already blend by the opacity and are returned as they are.
+    /// The material for an actor whose HeatOpacity or EMFOpacity lies between 0 and 1 (about 5,000 placed actors).
+    /// Solid and masked ones get a second pass that blends the vision value in thermal and EMF, where the solid pass
+    /// leaves them out (docs/RENDERING.md#vision-modes). Translucent ones already blend by the opacity.
     /// </summary>
     public Material? GetSeeThrough(string name, LightSource light)
     {
@@ -317,12 +310,9 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The material of <paramref name="name"/> for merged map geometry whose actors are all fully visible in thermal and
-    /// EMF (HeatOpacity and EMFOpacity above 0, none partly see-through), so the template's vision cut-outs never fire on
-    /// it. A one-sided opaque material then compiles without them and without its own vertex position (SVM_PLAIN_DEPTH,
-    /// same pixels). Godot draws the depth pre-pass of such a material with its shared depth-only shader when the stencil
-    /// marks are off too, instead of running the whole world shader twice per pixel. Every other material is the one
-    /// <see cref="Get"/> returns.
+    /// The material for merged map geometry that no vision mode cuts out (HeatOpacity and EMFOpacity above 0). A
+    /// one-sided opaque one compiles without the cut-outs (SVM_PLAIN_DEPTH), for the same pixels. With the stencil
+    /// marks off too, Godot draws its depth with a shared depth-only shader. Others are as from <see cref="Get"/>.
     /// </summary>
     public Material? GetPlain(string name, LightSource light)
     {
@@ -347,11 +337,8 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The material of <paramref name="name"/> for a surface of the sky zone (SVM_SKY_ZONE): drawn as the sky camera
-    /// sees it (from <see cref="SkyOriginParameter"/>, shaded with <see cref="SkyLayersParameter"/>) by whichever camera
-    /// draws it, behind every surface of the main world, before every other transparent surface (lowest render
-    /// priority), without stencil marks. Thermal and EMF draw no sky zone, so it needs no see-through pass. Null when
-    /// <see cref="Get"/> draws nothing.
+    /// The material for a sky zone surface (SVM_SKY_ZONE), drawn as the sky camera sees it and behind everything else.
+    /// Thermal and EMF draw no sky, so there is no see-through pass. Null when <see cref="Get"/> draws nothing.
     /// </summary>
     public Material? GetSky(string name, LightSource light)
     {
@@ -374,15 +361,10 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// A twin of the material <see cref="Get"/> (with <paramref name="plain"/>, <see cref="GetPlain"/>) hands out, for
-    /// merged map geometry that no spot shadow light can reach this frame (<see cref="LightReach"/>): the template leaves
-    /// the spot term out (SVM_NO_SPOT). Without <paramref name="keepDynamic"/> the geometry is out of reach of every
-    /// dynamic world light too, and a baked surface (lightmap, vertex light) also leaves their term out (SVM_NO_DYN); an
-    /// actor-lit surface has no such term, so both of its twins are one material. The terms left out are exactly zero
-    /// there, so the twin draws the same pixels with a smaller shader; twins with the same code share one
-    /// <see cref="Shader"/> (<see cref="ShaderFor"/>). Null when the material has no twin: fullbright materials have no
-    /// such terms, authored ones light their highlights from every light, and MaterialSequence state switches change
-    /// their shader at run time.
+    /// A cheaper twin for merged map geometry out of reach of every spot shadow light this frame
+    /// (<see cref="LightReach"/>, SVM_NO_SPOT). Without <paramref name="keepDynamic"/> baked surfaces also leave out
+    /// the dynamic lights (SVM_NO_DYN). Those terms are zero there, so the pixels are the same. Null when there is no
+    /// twin (<see cref="HasUnreached"/>).
     /// </summary>
     public Material? GetUnreached(string name, LightSource light, bool plain, bool keepDynamic)
     {
@@ -416,14 +398,10 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The twin of the material <see cref="Get"/> hands out that merged map geometry draws while the vision is neither
-    /// thermal nor EMF (<see cref="LightReach"/>): the template leaves the thermal and EMF outputs and their cut-outs out
-    /// (SVM_NORMAL_VISION). The other modes never run that code, so the twin draws the pixels of <see cref="Get"/>,
-    /// <see cref="GetPlain"/> and <see cref="GetSeeThrough"/> there alike, without the see-through pass (which draws
-    /// nothing outside thermal and EMF). With <paramref name="plain"/> it keeps <see cref="GetPlain"/>'s depth
-    /// (SVM_PLAIN_DEPTH); other buckets keep their own vertex transform, so depth stays bit-identical. Without
-    /// <paramref name="keepSpot"/> it also leaves out the terms <see cref="GetUnreached"/> leaves out, and is null where
-    /// that has no twin. Null for MaterialSequence state switches, which change their shader at run time.
+    /// A cheaper twin for merged map geometry outside thermal and EMF (<see cref="LightReach"/>, SVM_NORMAL_VISION),
+    /// for the same pixels. <paramref name="plain"/> keeps <see cref="GetPlain"/>'s depth. Other buckets keep their
+    /// vertex transform, so depth stays bit-identical. Without <paramref name="keepSpot"/> it also leaves out what
+    /// <see cref="GetUnreached"/> does. Null when there is no such twin, as for MaterialSequence state switches.
     /// </summary>
     public Material? GetNormalVision(string name, LightSource light, bool plain, bool keepSpot = true, bool keepDynamic = true)
     {
@@ -460,8 +438,8 @@ public sealed partial class MaterialCompiler
         entry.Sequences.TryGetValue("diffuse", out MaterialSequenceEntry? sequence) && sequence.SwitchMaterial;
 
     /// <summary>
-    /// Whether the material has twins without the spot (and dynamic) light terms: fullbright materials have no such
-    /// terms, authored ones light their highlights from every light, and state switches change their shader.
+    /// Fullbright materials have no light terms, authored ones light their highlights from every light, and state
+    /// switches change their shader at run time.
     /// </summary>
     private static bool HasUnreached(MaterialEntry entry, LightSource light) =>
         entry.Authored is null && !SwitchesShader(entry) && LitBy(entry, light) != LightSource.None;
@@ -474,8 +452,7 @@ public sealed partial class MaterialCompiler
     public const string SeeThroughParameter = "vision_see_through";
 
     /// <summary>
-    /// A material built from loose flags, for meshes outside the map (characters, animated props, light sprites);
-    /// <paramref name="sky"/> for one in the sky zone, as <see cref="GetSky"/>.
+    /// Builds a material from loose flags, for meshes outside the map (characters, animated props, light sprites).
     /// </summary>
     public Material Build(MaterialEntry entry, LightSource light, bool billboard = false, bool sky = false)
     {
@@ -496,8 +473,8 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The light a material draws with: unlit materials draw fullbright (self-illumination keeps the lit diffuse under
-    /// its mask, UE2 lerp), and so does a lightmapped surface without a lightmap.
+    /// Unlit materials draw fullbright, as does a lightmapped surface without a lightmap. With self-illumination the
+    /// diffuse stays lit under its mask (UE2 lerp).
     /// </summary>
     private static LightSource LitBy(MaterialEntry entry, LightSource light) =>
         (entry.Unlit && entry.SelfIllum is null) || (light == LightSource.Lightmap && entry.Lightmap is null) ? LightSource.None : light;
@@ -513,12 +490,9 @@ public sealed partial class MaterialCompiler
         bool selfIllumMask = selfIllum && entry.SelfIllumMask is not null;
         // The glow and its mask move by their own modifier chains (TSP's door light lines, TME's wall-trim ray).
         bool selfIllumLayer = selfIllumMask && entry.SelfIllumLayer is not null && entry.SelfIllumMaskLayer is not null;
-        // A Shader's Specular is added through its SpecularityMask's alpha, or whole when it has none and its env map is a
-        // 2D texture looked up by the reflection (146 map materials: StroD's chrome vases crypt_txt.sphear, AquaE's kiosk
-        // screen, glass, signs); those used to lose the env map. Without a mask and without the env texture (the gameplay
-        // pack's materials.json carries neither the texture nor the OB_Brighten blend: PolaE's first-aid cabinet glass
-        // fist_aid_glass, Brighten over a dark env map) the mean colour over the whole surface is not drawn: it turned the
-        // glass opaque white (PolaE spy-180 SSIM 0.989 to 0.975).
+        // A Shader's Specular is added through its SpecularityMask's alpha, or whole without one when its env map is a
+        // 2D texture (146 map materials). With neither, leave it out: the mean colour over the whole surface turns
+        // PolaE's first-aid cabinet glass (fist_aid_glass) opaque white.
         bool env = entry.EnvColor is not null && (entry.SpecMask is not null || entry.EnvTexture is not null);
         bool uvAnim = entry.UvAnim is { Code: > 0 };
         CombineEntry? combine = entry.Combine;
@@ -532,8 +506,8 @@ public sealed partial class MaterialCompiler
         AddIf(extras, selfIllumMask, "SELF_ILLUM_MASK");
         AddIf(extras, selfIllumLayer, "SI_LAYER");
         AddIf(extras, env, "ENV_COLOR");
-        // Native SetShaderMaterial draws translucent Specular in a separate ONE/ONE pass
-        // (SRCALPHA/ONE with SpecularityMask), independent of the diffuse opacity.
+        // Native SetShaderMaterial draws translucent Specular in its own ONE/ONE pass (SRCALPHA/ONE with
+        // SpecularityMask), independent of the diffuse opacity.
         AddIf(extras, env && blend == MaterialBlend.Translucent && !seeThroughPass, "ENV_SEPARATE");
         AddIf(extras, env && entry.EnvTexture is not null, "ENV_TEX");
         AddIf(extras, env && entry.SpecMaskLayer is not null, "SPEC_LAYER");
@@ -561,18 +535,16 @@ public sealed partial class MaterialCompiler
         OpenScctGame.Diagnostics.LoadTimer.Add("material-shader", making);
         if (sky && blend is not (MaterialBlend.Opaque or MaterialBlend.Masked))
         {
-            // Before every other transparent surface, as the sky's picture lay under them all. Solid sky keeps the
-            // default: its squeezed depth already puts it behind the world, and Godot sorts opaque draws by priority
-            // too, so a lowest priority would draw it first in the depth pre-pass, before anything could hide it.
+            // Under every other transparent surface. Solid sky keeps the default: its depth already puts it behind the
+            // world, and the lowest priority would draw it first in the depth pre-pass, before anything hides it.
             material.RenderPriority = (int)Material.RenderPriorityMin;
         }
 
         Texture2D? diffuse = combine is not null ? _textures.Get(combine.First.Texture, mipmaps: true)
             : flipbook is not null ? _textures.Get(flipbook.Texture, mipmaps: true)
             : _textures.Get(entry.Texture, Mipmapped(entry, "Diffuse"));
-        // A source Shader may contain only Specular/TexEnvMap plus Opacity
-        // (the PS2 merc tutorial glass). Its absent diffuse contributes black;
-        // keep the authored reflection and opacity instead of dropping the surface.
+        // A Shader may have only Specular/TexEnvMap and Opacity (the PS2 merc tutorial glass). Its missing diffuse is
+        // black.
         if (diffuse is null && entry.Texture is null && entry.EnvTexture is not null)
         {
             if (_absentDiffuse is null)
@@ -586,15 +558,15 @@ public sealed partial class MaterialCompiler
         SetTexture(material, "tex_diffuse", diffuse);
         if (blend == MaterialBlend.Additive && entry.Ps2GsAlphaFix is byte fix)
         {
-            // PS2 SC3_ON.ELF builds the GS ALPHA state with a fixed coefficient,
-            // independent of texture alpha (e.g. 0x0000005000000068 is 80/128).
+            // PS2 SC3_ON.ELF sets GS ALPHA with a fixed coefficient, whatever the texture alpha (0x0000005000000068 is
+            // 80/128).
             material.SetShaderParameter("additive_gain", fix / 128f);
         }
         else if (blend == MaterialBlend.Additive &&
             string.Equals(entry.Source, "MHOsfx_xbox.FX.rayonlum", StringComparison.OrdinalIgnoreCase))
         {
-            // The stacked beam04 surfaces in the hospital shafts and ClarD overexpose the wall.
-            // Calibrated against the original MounE shaft, with its sign and blue cast visible.
+            // The stacked beam04 surfaces in ClarD and the hospital shafts overexpose the wall. Calibrated against
+            // MounE's shaft.
             material.SetShaderParameter("additive_gain", 0.1f);
         }
 
@@ -638,8 +610,8 @@ public sealed partial class MaterialCompiler
                     material.SetShaderParameter("env_world", 1);
                 }
 
-                // Normal-view TexEnvMap uses R.xy for skeletal meshes too (game 0x1096d6f0, source 11).
-                // The EMF scene uses its own texture matrix (RenderK.EmfReflectionUv).
+                // Normal view uses R.xy for skeletal meshes too (game 0x1096d6f0, source 11). EMF has its own matrix
+                // (RenderK.EmfReflectionUv).
             }
 
             if (entry.SpecMaskLayer is { } sm)
@@ -647,7 +619,7 @@ public sealed partial class MaterialCompiler
                 SetLayer(material, "sm", sm);
             }
 
-            // EnvColor is the env map's mean colour in linear light; the frame works in display values.
+            // EnvColor is the env map's mean colour in linear light. The frame holds display values.
             Vector3 c = entry.EnvColor!.Value;
             material.SetShaderParameter("env_color", new Vector3(ToDisplay(c.X), ToDisplay(c.Y), ToDisplay(c.Z)));
         }
@@ -678,9 +650,8 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// Whether a material input samples with mipmaps: only when the game stores more than one level for the texture
-    /// behind it (most world textures store one, and the original draws them unfiltered across levels, which is why
-    /// distant walls read sharp in the captures). Unknown textures (combined, derived) keep generated mipmaps.
+    /// Whether an input samples with mipmaps: only when the game stores more than one level for its texture. Most world
+    /// textures have one, which keeps distant walls sharp. Unknown textures keep generated mipmaps.
     /// docs/RENDERING.md#materials.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "stored mip counts of the texture packages (render pack mips.json); SteeE golden SSIM 0.97 to 0.99")]
@@ -729,8 +700,8 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The heat and EMF textures of the material's vision modifiers (docs/RENDERING.md#vision-modes): heat_mode 1 for
-    /// HEATTEX_Cool, 2 for HEATTEX_Heat; emf_mode 1, or 2 for bInvertEMFTexture.
+    /// heat_mode is 1 for HEATTEX_Cool, 2 for HEATTEX_Heat. emf_mode is 1, or 2 for bInvertEMFTexture
+    /// (docs/RENDERING.md#vision-modes).
     /// </summary>
     private void ApplyVision(ShaderMaterial material, VisionTextures? vision)
     {
@@ -769,10 +740,7 @@ public sealed partial class MaterialCompiler
         VisionMaterials++;
     }
 
-    /// <summary>
-    /// The inputs evaluated on their own (docs/RENDERING.md#materials): a moving Opacity, the Combiner's inputs, the
-    /// flipbook atlas, and the transform that takes the mesh UVs back to their own for the separate layers.
-    /// </summary>
+    /// <summary>Sets the inputs that are evaluated on their own (docs/RENDERING.md#materials).</summary>
     private void ApplyLayers(ShaderMaterial material, MaterialEntry entry, CombineEntry? combine, FlipbookEntry? flipbook)
     {
         if (entry.Opacity is not null || entry.SpecMaskLayer is not null || entry.SelfIllumLayer is not null || entry.Sequences.Count > 0)
@@ -818,8 +786,7 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// A layer's animation and static transforms, as the shader's &lt;prefix&gt;_anim_*, &lt;prefix&gt;_row_* and (when the
-    /// layer has one) &lt;prefix&gt;_post_* uniforms.
+    /// Sets a layer's &lt;prefix&gt;_anim_*, &lt;prefix&gt;_row_* and &lt;prefix&gt;_post_* uniforms.
     /// </summary>
     private static void SetLayer(ShaderMaterial material, string prefix, MaterialLayer layer)
     {
@@ -859,16 +826,14 @@ public sealed partial class MaterialCompiler
     public const int StencilOther = 3;
 
     /// <summary>
-    /// Stencil value the merc's first-person arms and rifle write over their own (Shaders/svm_first_person_mask.gdshader):
-    /// his laser beam skips those pixels, as the original's weapon overlay covers it.
+    /// Written by the merc's first-person arms and rifle (Shaders/svm_first_person_mask.gdshader). Their laser beam
+    /// skips those pixels, as the original's weapon overlay covers it.
     /// </summary>
     public const int StencilFirstPerson = 4;
 
     /// <summary>
-    /// The process-wide Shader of <paramref name="code"/>, made (named <paramref name="name"/>, then given to
-    /// <paramref name="init"/>) on first use. Callers must not change it: other materials use the same Shader.
-    /// Identical code is one Shader (one RID), so every map and model shares its pipelines; its responsive smoke
-    /// variant follows the match (<see cref="ResponsiveSmokeShaders"/>).
+    /// The process-wide Shader of <paramref name="code"/>, made on first use. Never change it: other materials use it.
+    /// Its responsive smoke variant follows the match (<see cref="ResponsiveSmokeShaders"/>).
     /// </summary>
     internal static Shader SharedShader(string code, string name, Action<Shader>? init = null) =>
         ResponsiveSmokeShaders.Shared(code, name, init);
@@ -955,7 +920,7 @@ public sealed partial class MaterialCompiler
         if (extras.Contains("AUTHORED_MATERIAL")) code.Append(AuthoredMaterialBinding.ShaderCode);
 
         code.Append("#include \"").Append(TemplatePath).Append("\"\n");
-        // The code holds the blend and every extra, so every key that shares a Shader gives it the same meta.
+        // The code holds the blend and every extra, so all keys that share a Shader set the same meta.
         bool shadowAnimated = blend == MaterialBlend.Masked &&
             (extras.Contains("UV_ANIM") || extras.Contains("FLIPBOOK") || extras.Contains("OPACITY_LAYER") || extras.Contains("COMBINE") || extras.Contains("SEQUENCE_D") || extras.Contains("AUTHORED_MATERIAL"));
         shader = SharedShader(code.ToString(), "svm_world " + key, s => s.SetMeta("svm_shadow_animated", shadowAnimated));
@@ -964,9 +929,8 @@ public sealed partial class MaterialCompiler
     }
 
     /// <summary>
-    /// The blended pass of a partly see-through solid or masked surface (<see cref="GetSeeThrough"/>): drawn only in
-    /// thermal and EMF, after the solid scene, blended by the actor's opacity and writing no depth. A masked material
-    /// keeps its alpha cut.
+    /// The blended pass of a partly see-through surface (<see cref="GetSeeThrough"/>): only in thermal and EMF, without
+    /// depth. A masked material keeps its alpha cut.
     /// </summary>
     private Shader SeeThroughShaderFor(LightSource light, MaterialBlend blend, bool twoSided, List<string> extras)
     {

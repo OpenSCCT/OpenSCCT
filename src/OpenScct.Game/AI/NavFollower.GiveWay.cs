@@ -5,16 +5,16 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Two ways out of a standstill: a teammate who comes the other way, and a bar or a fence that holds him.</summary>
+/// <summary>Two ways out of a standstill: an oncoming teammate, and a bar or fence that holds the pawn.</summary>
 public sealed partial class NavFollower
 {
-    /// <summary>Teammates this close (uu between them) and both stuck stand in each other's way.</summary>
+    /// <summary>Gap within which two stuck teammates block each other (uu).</summary>
     private const float GiveWayGap = 24f;
 
-    /// <summary>He steps back up to so far (uu), at least so far to be out of the way, and stands there until this long after he began (s).</summary>
+    /// <summary>Farthest and shortest step back (uu), and how long it lasts in all (s).</summary>
     private const float GiveWayReach = 330f, GiveWayLeast = 90f, GiveWaySeconds = 3.5f;
 
-    /// <summary>On a bar or a fence without a route: one way for so long (s), then the other.</summary>
+    /// <summary>On a bar or fence without a route: seconds in one direction before trying the other.</summary>
     private const float DangleSeconds = 4f;
 
     private FVector _giveWayTo;
@@ -23,10 +23,7 @@ public sealed partial class NavFollower
     private FVector _fenceAt;
     private float _fenceSeen = -1f, _fenceSince = -1f, _fenceTurnUntil = -1f;
 
-    /// <summary>
-    /// Stuck against a teammate who wants the other way (a passage one body wide): the one with room behind him steps
-    /// back and lets the other by. With room for both it is the one further on in the level's list.
-    /// </summary>
+    /// <summary>Steps back for an oncoming teammate. With room for both, the later in the level's list.</summary>
     private bool GiveWay(Pawn pawn, float now)
     {
         SBasePawn? mate = null;
@@ -53,7 +50,7 @@ public sealed partial class NavFollower
         return true;
     }
 
-    /// <summary>The farthest place <paramref name="pawn"/> can walk straight to, away from <paramref name="mate"/>.</summary>
+    /// <summary>The farthest place to walk straight to, away from <paramref name="mate"/>.</summary>
     private bool RoomBehind(Pawn pawn, Pawn mate, out FVector to)
     {
         FVector feet = Feet(pawn), away = pawn.Location - mate.Location;
@@ -86,7 +83,7 @@ public sealed partial class NavFollower
         return cmd;
     }
 
-    /// <summary>Held at one place of a fence (a lip or a body above him): the other way for a while. True while that lasts.</summary>
+    /// <summary>True while the pawn goes the other way after being blocked on a fence by a lip or a body.</summary>
     private bool HeldOnFence(FVector at, float now)
     {
         if (now - _fenceSeen > 0.5f || now < _fenceSeen || (at - _fenceAt).SizeSquared() > 24f * 24f)
@@ -105,7 +102,7 @@ public sealed partial class NavFollower
         return now < _fenceTurnUntil;
     }
 
-    /// <summary>On a bar that no link under way uses (the route was dropped on it): lets go over a floor, else goes on along it.</summary>
+    /// <summary>Leaves a bar that the route does not use: lets go over floor, else moves along it.</summary>
     private bool LeaveBar(SBasePawn pawn, float now, out NavCommand cmd)
     {
         cmd = new NavCommand { Tolerance = 65536, Busy = true };

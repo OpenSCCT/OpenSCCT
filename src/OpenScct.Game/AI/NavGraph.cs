@@ -11,7 +11,7 @@ public enum NavEdgeKind : byte
     /// <summary>Walk (or run) standing.</summary>
     Walk = 0,
 
-    /// <summary>Walk crouched: the gap only fits a crouched pawn (vents, crawl spaces).</summary>
+    /// <summary>Walk crouched, where only a crouched pawn fits.</summary>
     Crouch = 1,
 
     /// <summary>Walk off a ledge and fall (one way).</summary>
@@ -29,13 +29,13 @@ public enum NavEdgeKind : byte
     /// <summary>Walk into a ladder (LADDER) at its foot, climb it and step off at the top (both sides).</summary>
     LadderUp = 6,
 
-    /// <summary>Walk onto a ladder (LADDER) from its top and climb down it (both sides).</summary>
+    /// <summary>Get on a ladder (LADDER) from its top and climb down (both sides).</summary>
     LadderDown = 7,
 
     /// <summary>Jump at a horizontal pipe (HOH) from under it, go hand over hand to its far end and drop.</summary>
     HandOverHand = 8,
 
-    /// <summary>Run into a climbable fence under its top (FENCE), climb it, cross the top and climb down the far side.</summary>
+    /// <summary>Run into a climbable fence under its top (FENCE), climb over and down the far side.</summary>
     FenceClimb = 9,
 
     /// <summary>A collision-checked jump between supported floor points.</summary>
@@ -53,30 +53,24 @@ public enum NavEdgeKind : byte
     /// <summary>Climb a pipe, cross a bar and continue onto a zip line without touching floor.</summary>
     PipeToBarToZip = 14,
 
-    /// <summary>
-    /// Stand against a step too high to walk up, jump and hold forward: onto a crate or a low wall, and for spies onto
-    /// a low ledge (LG) by the waist. Added to a loaded graph (<see cref="NavHops"/>), never stored in one.
-    /// </summary>
+    /// <summary>Jump onto a step too high to walk up, or a low ledge (LG). Added in memory, never stored.</summary>
     HopUp = 15,
 
     /// <summary>Ride a lift to another floor (<see cref="NavLifts"/>). Added for a match, never stored.</summary>
     Lift = 16,
 
-    /// <summary>Crawl through the map's crawlspaces (<see cref="NavCrawls"/>, spies). Added for a match, never stored.</summary>
+    /// <summary>Crawl through crawlspaces (<see cref="NavCrawls"/>, spies). Added for a match, never stored.</summary>
     Crawl = 17,
 }
 
 /// <summary>A node: a floor point where the walker fits, standing or only crouched.</summary>
 public readonly record struct NavNode(FVector Floor, bool Standing);
 
-/// <summary>
-/// A traversal link: where the move starts (a floor point and the yaw to face), where it ends, and the GE it uses.
-/// Chains also store the following GEs, the bar exit at hand height (Transfer), and its travel heading.
-/// </summary>
+/// <summary>A traversal link. Chains also store the GEs that follow and the bar exit (Transfer).</summary>
 public readonly record struct NavLink(NavEdgeKind Kind, int From, int To, FVector Start, int Yaw, FVector End, int GE, float Height,
     int NextGE = -1, int ExitGE = -1, FVector Transfer = default, int TravelYaw = 0);
 
-/// <summary>One step of a path: the node reached and the edge taken to it (Link -1 for plain moves).</summary>
+/// <summary>One step of a path: the node reached and the edge taken to it. Link is -1 for plain moves.</summary>
 public readonly record struct NavStep(int Node, NavEdgeKind Kind, int Link, FVector Point);
 
 /// <summary>What a pawn may use when the graph is built (one graph per side).</summary>
@@ -96,7 +90,7 @@ public sealed record NavProfile
 
     public float MinFloorNormalZ { get; init; } = OpenScct.Physics.K.MINFLOORZ;
 
-    /// <summary>Longest planned drop (a spy takes up to 700 uu, a few points of fall damage; a merc stays under its own).</summary>
+    /// <summary>Longest planned drop (uu): up to 700 for a spy, below the damage height for a merc.</summary>
     public float MaxDrop { get; init; } = AiK.SpyMaxDrop;
 
     /// <summary>Drops deeper than this cost extra (the side's fall damage height).</summary>
@@ -104,7 +98,7 @@ public sealed record NavProfile
 
     public float Spacing { get; init; } = AiK.NavSpacing;
 
-    /// <summary>Jump impulse and running speed used to validate a conservative airborne arc.</summary>
+    /// <summary>Jump impulse and running speed for checking a jump's arc, on the safe side.</summary>
     public float JumpZ { get; init; } = 610f;
 
     public float JumpSpeed { get; init; } = 385f;
@@ -126,13 +120,12 @@ public sealed record NavProfile
 }
 
 /// <summary>
-/// A navigation graph built from a map's collision and GEs (<see cref="NavBuilder"/>): floor nodes on a grid, walk and
-/// crouch edges both ways, drops one way, and the traversal links of the GEs a spy can use. A* plans over it with a
-/// cost that can weigh light (the stealth of a route) and threats, and leave out links that failed.
+/// A navigation graph of a map (<see cref="NavBuilder"/>): floor nodes, walk, crouch and drop edges, and links over the
+/// GEs a spy can use. A* plans over it.
 /// </summary>
 public sealed class NavGraph
 {
-    /// <summary>Format of <see cref="Write"/>; a cache with another version is rebuilt.</summary>
+    /// <summary>Format of <see cref="Write"/>. A cache with another version is rebuilt.</summary>
     public const int FormatVersion = 18;
 
     private readonly NavNode[] _nodes;
@@ -179,10 +172,7 @@ public sealed class NavGraph
         }
     }
 
-    /// <summary>
-    /// This graph with <paramref name="edges"/> and <paramref name="links"/> added (an edge's link counts on from this
-    /// graph's own). The nodes and their light are shared. <paramref name="at"/> gives each added edge's index.
-    /// </summary>
+    /// <summary>This graph with edges and links added. <paramref name="at"/> gives the new edges' indexes.</summary>
     internal NavGraph With(IReadOnlyList<(int From, int To, NavEdgeKind Kind, float Cost, int Link)> edges, IReadOnlyList<NavLink> links,
         out int[] at)
     {
@@ -219,7 +209,7 @@ public sealed class NavGraph
         return new NavGraph(this, start, to, kind, cost, link, all);
     }
 
-    /// <summary>This graph without the edges of the links that <paramref name="drop"/> names. The links keep their numbers.</summary>
+    /// <summary>This graph without the edges of some links. The links keep their numbers.</summary>
     internal NavGraph Without(Predicate<NavLink> drop)
     {
         var gone = new bool[_links.Length];
@@ -264,14 +254,14 @@ public sealed class NavGraph
         _links = links;
     }
 
-    /// <summary>The same edges and links in the same order (over the same nodes).</summary>
+    /// <summary>True when both have the same edges and links in the same order, over the same nodes.</summary>
     internal bool SameEdges(NavGraph other) => ReferenceEquals(_nodes, other._nodes) &&
         _edgeTo.AsSpan().SequenceEqual(other._edgeTo) && _edgeStart.AsSpan().SequenceEqual(other._edgeStart) &&
         _edgeCost.AsSpan().SequenceEqual(other._edgeCost) && _links.AsSpan().SequenceEqual(other._links);
 
     public NavProfile Profile { get; }
 
-    /// <summary>An empty graph for read-only perception contexts that do not navigate or build map navigation.</summary>
+    /// <summary>An empty graph for uses that only need perception.</summary>
     public static NavGraph Empty(NavProfile profile) => new(profile ?? throw new ArgumentNullException(nameof(profile)),
         default, [], [0], [], [], [], [], []);
 
@@ -295,10 +285,10 @@ public sealed class NavGraph
         }
     }
 
-    /// <summary>The index of the first edge from node <paramref name="n"/>: the edges of <see cref="EdgesOf"/> follow it in order.</summary>
+    /// <summary>Index of the first edge from node <paramref name="n"/>. The others follow in order.</summary>
     internal int FirstEdge(int n) => _edgeStart[n];
 
-    /// <summary>The node edge <paramref name="e"/> leads to.</summary>
+    /// <summary>The node that edge <paramref name="e"/> leads to.</summary>
     internal int EdgeEnd(int e) => _edgeTo[e];
 
     /// <summary>Number of links of each kind.</summary>
@@ -333,7 +323,7 @@ public sealed class NavGraph
 
     // ---- light -----------------------------------------------------------------------------------------------
 
-    /// <summary>The static light level of every node (for routes that keep to the dark); -1 until set.</summary>
+    /// <summary>The static light level at a node, or -1 until set.</summary>
     public float LightOf(int node) => _light[node];
 
     public bool HasLight { get; private set; }
@@ -361,8 +351,8 @@ public sealed class NavGraph
         ((int)MathF.Round((p.X - Origin.X) / Profile.Spacing), (int)MathF.Round((p.Y - Origin.Y) / Profile.Spacing));
 
     /// <summary>
-    /// The node nearest <paramref name="p"/> whose floor is within <paramref name="below"/> under and 40 above the feet
-    /// at <paramref name="p"/> minus <paramref name="footOffset"/>, horizontally closest (5 cells out), or -1.
+    /// The horizontally nearest node within 5 cells, or -1. Its floor is at most <paramref name="below"/> under and 40
+    /// above the feet, which are <paramref name="footOffset"/> below <paramref name="p"/>.
     /// </summary>
     public int NearestNode(FVector p, float footOffset = 0f, float below = 200f)
     {
@@ -404,7 +394,7 @@ public sealed class NavGraph
         return best;
     }
 
-    /// <summary>Nodes within <paramref name="radius"/> (horizontally) of <paramref name="p"/> and 120 uu in height.</summary>
+    /// <summary>Nodes within <paramref name="radius"/> of a point horizontally and 120 uu in height.</summary>
     public void NodesNear(FVector p, float radius, List<int> into)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -438,14 +428,9 @@ public sealed class NavGraph
     // ---- planning --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A* from <paramref name="from"/> to <paramref name="to"/>. The cost of an edge is its length (or time for
-    /// traversal) times <c>1 + stealth x light</c> of the node it reaches (when the graph has light), plus
-    /// <paramref name="penalty"/>(node) when given. Links in <paramref name="badLinks"/> and edges (by index) in
-    /// <paramref name="badEdges"/> are not taken. Fills <paramref name="path"/> with the steps (start excluded); false
-    /// when unreachable. With <paramref name="allowPartial"/>, return a route toward an unreachable goal as far
-    /// as the connected graph permits. The caller must check the endpoint before treating it as arrival.
-    /// <paramref name="walkScale"/>(from node, to node), when given, scales the cost of plain walks (conveyors under
-    /// them: <see cref="NavConveyors"/>).
+    /// A* between two nodes. An edge costs its length (or time for traversal) times <c>1 + stealth x light</c>, plus
+    /// <paramref name="penalty"/>. False when unreachable. With <paramref name="allowPartial"/> the path may end short
+    /// of the goal, and the caller must check where.
     /// </summary>
     public bool FindPath(int from, int to, List<NavStep> path, float stealth = 0f, Func<int, float>? penalty = null,
         IReadOnlySet<int>? badLinks = null, float maxCost = float.MaxValue, IReadOnlySet<int>? badEdges = null, bool allowPartial = false,
@@ -464,10 +449,8 @@ public sealed class NavGraph
     }
 
     /// <summary>
-    /// One path search and its working storage. <see cref="FindPath"/> runs one from start to end; a caller that
-    /// must not hold a tick up runs its own a few nodes at a time (<see cref="BeginPath"/>, <see cref="StepPath"/>,
-    /// <see cref="EndPath"/>), so the longest search on the largest map costs a tick no more than the nodes it is
-    /// given. Searches with their own storage do not disturb each other.
+    /// One path search and its storage, for a caller that spreads it over ticks (<see cref="BeginPath"/>,
+    /// <see cref="StepPath"/>, <see cref="EndPath"/>).
     /// </summary>
     public sealed class PathSearch
     {
@@ -492,10 +475,10 @@ public sealed class NavGraph
         internal Func<int, int, float>? WalkScale;
         internal bool Found;
 
-        /// <summary>Begun and not finished: <see cref="StepPath"/> has more to do.</summary>
+        /// <summary>True when the search has started and <see cref="StepPath"/> has more to do.</summary>
         public bool Running { get; internal set; }
 
-        /// <summary>Times the search asked its penalty for a node since this was last read (the asking can cost far more than the node).</summary>
+        /// <summary>How often the search asked its penalty since the last read.</summary>
         public int TakePenaltyCalls()
         {
             int calls = PenaltyCalls;
@@ -505,22 +488,16 @@ public sealed class NavGraph
 
         internal int PenaltyCalls;
 
-        /// <summary>The penalty the search was told for node <paramref name="n"/>.</summary>
+        /// <summary>The penalty this search got for node <paramref name="n"/>.</summary>
         internal float PenaltyAt(int n) => Penalty is not null && PenaltyStamp![n] == Mark ? Penalties![n] : 0f;
     }
 
     private readonly System.Threading.ThreadLocal<PathSearch> _sync = new(() => new PathSearch());
 
-    /// <summary>
-    /// The graph's own search, for a search run from start to end in one call (one at a time per thread:
-    /// matches in one process share a map's graph and each runs on a thread of its own).
-    /// </summary>
+    /// <summary>The search for <see cref="FindPath"/>, one per thread, because matches share a graph.</summary>
     internal PathSearch SharedSearch => _sync.Value!;
 
-    /// <summary>
-    /// Starts <paramref name="search"/> on the path <see cref="FindPath"/> describes, expanding nothing yet. False
-    /// when an end is no node of the graph.
-    /// </summary>
+    /// <summary>Starts a search for <see cref="FindPath"/>'s path. False when an end is not a node.</summary>
     public bool BeginPath(PathSearch search, int from, int to, float stealth = 0f, Func<int, float>? penalty = null,
         IReadOnlySet<int>? badLinks = null, float maxCost = float.MaxValue, IReadOnlySet<int>? badEdges = null, bool allowPartial = false,
         Func<int, int, float>? walkScale = null)
@@ -545,15 +522,15 @@ public sealed class NavGraph
             search.Mark = 0;
         }
 
-        // A node's penalty is the same along every edge into it: ask once per search, not once per edge (a spy's
-        // penalty walks the mines, cameras and contacts it knows).
+        // A node's penalty is the same over every edge into it. Ask once per search, because a spy's penalty goes
+        // through all known mines, cameras and contacts.
         if (penalty is not null && search.Penalties is null)
         {
             search.Penalties = new float[count];
             search.PenaltyStamp = new int[count];
         }
 
-        // An empty set costs a lookup per edge for nothing; most searches have nothing shut.
+        // An empty set would only cost a lookup per edge.
         search.BadLinks = badLinks is { Count: 0 } ? null : badLinks;
         search.BadEdges = badEdges is { Count: 0 } ? null : badEdges;
         search.From = from;
@@ -577,10 +554,7 @@ public sealed class NavGraph
         return true;
     }
 
-    /// <summary>
-    /// Expands up to <paramref name="maxExpansions"/> nodes of <paramref name="search"/>. True when the search is
-    /// over (the goal reached, or nothing left to expand): <see cref="EndPath"/> then gives the path.
-    /// </summary>
+    /// <summary>Expands some nodes of <paramref name="search"/>. True when it is over.</summary>
     public bool StepPath(PathSearch search, int maxExpansions)
     {
         ArgumentNullException.ThrowIfNull(search);
@@ -688,10 +662,7 @@ public sealed class NavGraph
         return false;
     }
 
-    /// <summary>
-    /// Fills <paramref name="path"/> with the steps <paramref name="search"/> found (start excluded) once it is
-    /// over. False when the goal was not reached and no partial route was asked for or found.
-    /// </summary>
+    /// <summary>Fills <paramref name="path"/> after a search, without the start. False without a route.</summary>
     public bool EndPath(PathSearch search, List<NavStep> path)
     {
         ArgumentNullException.ThrowIfNull(search);
@@ -723,20 +694,13 @@ public sealed class NavGraph
     /// <summary>The cost of the last path found.</summary>
     public float LastCost { get; private set; }
 
-    /// <summary>
-    /// Nodes that searches of this thread have expanded, over all graphs: <see cref="AiWorld.BudgetSpent"/> meters a tick
-    /// with it. A match ticks on one thread, and matches in one process share their map's graphs. A count on the graph
-    /// had them spend each other's budget.
-    /// </summary>
+    /// <summary>Nodes expanded on this thread. Per thread, as matches sharing a graph have own budgets.</summary>
     public static long ExpandedHere => t_expanded;
 
     [ThreadStatic]
     private static long t_expanded;
 
-    /// <summary>
-    /// Costs from <paramref name="from"/> to every node (Dijkstra, plain lengths), up to <paramref name="maxCost"/>;
-    /// unreached nodes read infinity.
-    /// </summary>
+    /// <summary>Costs to every node up to <paramref name="maxCost"/>. Unreached nodes are infinity.</summary>
     public float[] CostsFrom(int from, float maxCost = float.MaxValue, IReadOnlySet<int>? badLinks = null, IReadOnlySet<int>? badEdges = null)
     {
         var costs = new float[_nodes.Length];
@@ -744,11 +708,7 @@ public sealed class NavGraph
         return costs;
     }
 
-    /// <summary>
-    /// Recomputes reachability into caller-owned storage, with exactly <see cref="NodeCount"/> entries. Reusing
-    /// this storage avoids a graph-sized allocation on every bot decision; costs and blocked routes are still
-    /// evaluated afresh. Searches run one at a time per thread, as with <see cref="FindPath"/>.
-    /// </summary>
+    /// <summary>The same into the caller's storage of exactly <see cref="NodeCount"/> entries.</summary>
     public void CostsFrom(int from, Span<float> costs, float maxCost = float.MaxValue,
         IReadOnlySet<int>? badLinks = null, IReadOnlySet<int>? badEdges = null)
     {
@@ -758,9 +718,8 @@ public sealed class NavGraph
     }
 
     /// <summary>
-    /// One cost sweep's queue and settings. <see cref="CostsFrom(int, Span{float}, float, IReadOnlySet{int}?, IReadOnlySet{int}?)"/>
-    /// runs one from start to end; a caller that must not hold a tick up runs its own a few nodes at a time
-    /// (<see cref="BeginCosts"/>, <see cref="StepCosts"/>) into storage it keeps for the whole sweep.
+    /// One cost sweep's queue and settings, for a caller that spreads it over ticks (<see cref="BeginCosts"/>,
+    /// <see cref="StepCosts"/>).
     /// </summary>
     public sealed class CostSweep
     {
@@ -769,16 +728,13 @@ public sealed class NavGraph
         internal IReadOnlySet<int>? BadLinks;
         internal IReadOnlySet<int>? BadEdges;
 
-        /// <summary>Begun and not finished: <see cref="StepCosts"/> has more to do.</summary>
+        /// <summary>True when the sweep has started and <see cref="StepCosts"/> has more to do.</summary>
         public bool Running { get; internal set; }
     }
 
     private readonly System.Threading.ThreadLocal<CostSweep> _syncSweep = new(() => new CostSweep());
 
-    /// <summary>
-    /// Starts <paramref name="sweep"/> from <paramref name="from"/> into <paramref name="costs"/> (one entry per
-    /// node; every node reads infinity until the sweep reaches it), expanding nothing yet.
-    /// </summary>
+    /// <summary>Starts a cost sweep into <paramref name="costs"/>, which has one entry per node.</summary>
     public void BeginCosts(CostSweep sweep, int from, Span<float> costs, float maxCost = float.MaxValue,
         IReadOnlySet<int>? badLinks = null, IReadOnlySet<int>? badEdges = null)
     {
@@ -801,10 +757,7 @@ public sealed class NavGraph
         sweep.Open.Enqueue(from, 0f);
     }
 
-    /// <summary>
-    /// Expands up to <paramref name="maxExpansions"/> nodes of <paramref name="sweep"/> into the same
-    /// <paramref name="costs"/> it was begun with. True when the sweep is over.
-    /// </summary>
+    /// <summary>Expands some nodes of a sweep into the same costs. True when it is over.</summary>
     public bool StepCosts(CostSweep sweep, Span<float> costs, int maxExpansions)
     {
         ArgumentNullException.ThrowIfNull(sweep);
@@ -854,10 +807,7 @@ public sealed class NavGraph
         return false;
     }
 
-    /// <summary>
-    /// The neighbour of <paramref name="node"/> that is nearest by <paramref name="costs"/> (a finished sweep), or -1
-    /// when none is nearer than the node itself: one step back along the way to it, as long as that way goes both ways.
-    /// </summary>
+    /// <summary>The neighbour with the lowest cost in a finished sweep, or -1: one step back.</summary>
     public int StepBack(ReadOnlySpan<float> costs, int node)
     {
         int best = -1;
@@ -876,10 +826,8 @@ public sealed class NavGraph
     }
 
     /// <summary>
-    /// The walk, crouch and drop edges (by index, both ways) whose line crosses the line <paramref name="a"/> to
-    /// <paramref name="b"/> seen from above, with an end within <paramref name="zRange"/> of <paramref name="floorZ"/>.
-    /// Links are left out (they fail on their own). Fills <paramref name="into"/> (cleared first, sorted). With
-    /// <paramref name="from"/> only those that start on the side it points to.
+    /// Fills <paramref name="into"/> (cleared, sorted) with the edges that cross a line seen from above. With
+    /// <paramref name="from"/> only those from the side it points to. Leaves out links, which fail on their own.
     /// </summary>
     public void EdgesAcross(FVector a, FVector b, float floorZ, float zRange, List<int> into, FVector from = default)
     {
@@ -986,7 +934,7 @@ public sealed class NavGraph
         }
     }
 
-    /// <summary>Reads a graph written by <see cref="Write"/>; null when the file is for another map, profile or version.</summary>
+    /// <summary>Reads a graph, or null when the file is for another map, profile or version.</summary>
     public static NavGraph? Read(Stream stream, string mapKey, NavProfile profile)
     {
         ArgumentNullException.ThrowIfNull(stream);

@@ -21,11 +21,10 @@ using PlayRules = OpenScctGame.Play.Session.PlayRules;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Actual spy smoke deployment: PlayInput quick-use and held/released alternate fire, a real projectile and its
-/// collision/fuse, the ordinary spy camera, and Practice rules. No projectile, explosion or camera is fabricated.
-/// SVM_SPY_SMOKE_CASES selects comma-separated case names; SVM_SPY_SMOKE_QUALITY selects Low/Medium/High;
-/// SVM_SPY_SMOKE_FIRST_PERSON=1 uses the player's perspective toggle; SVM_PLAY_SHOTS selects PNG/CSV output.
-/// SVM_SPY_SMOKE_PERF=1 records buffered timing without image readback; SVM_SPY_SMOKE_LEGACY=1 compares legacy smoke.
+/// Real spy smoke grenades in Practice: thrown by key, with their own collision, fuse and camera.
+/// SVM_SPY_SMOKE_CASES picks cases by name (comma list), SVM_SPY_SMOKE_QUALITY is Low, Medium or High, and
+/// SVM_PLAY_SHOTS saves PNG and CSV. Set to 1: SVM_SPY_SMOKE_FIRST_PERSON, SVM_SPY_SMOKE_PERF (timing without image
+/// readback), SVM_SPY_SMOKE_LEGACY (compare with the old smoke).
 /// </summary>
 public sealed class ResponsiveSmokeSpySmoke : SmokeTest
 {
@@ -47,9 +46,8 @@ public sealed class ResponsiveSmokeSpySmoke : SmokeTest
         new("door-quick", new FVector(2320, 1792, 0), 0, 0, false),
         new("door-launcher", new FVector(2080, 1792, 0), 0, -2200, true),
     ];
-    // Screenshot reproduction at the south mouth of SplitShaft192. Its 512 uu walls begin at y = 5632,
-    // only about 90 uu behind the grenade, so visible wall edges test shallow sightlines through the cloud.
-    // Opt in by name; preserve the established ten-case default validation matrix.
+    // The south mouth of SplitShaft192. Its 512 uu walls begin at y = 5632, about 90 uu behind the grenade, so their
+    // edges test shallow sightlines through the cloud. Runs only when named.
     private static readonly Scenario[] OptionalScenarios =
     [
         new("shaft-mouth-quick", new FVector(4608, 5532, 0), 16384, 0, false),
@@ -226,8 +224,8 @@ public sealed class ResponsiveSmokeSpySmoke : SmokeTest
         switch (_stage)
         {
             case 0:
-                // A fresh spy starts crouched. Quick throws stand automatically; an isolated launcher case
-                // otherwise compared a crouched camera/head sample against the preceding standing quick case.
+                // A fresh spy starts crouched. Quick throws stand up by themselves, but a launcher case must stand
+                // first to be comparable.
                 if (_ticks == 2 && pawn.bIsCrouched) Key("crouch",true);
                 if (_ticks == 4) Key("crouch",false);
                 if (_ticks == 5) Key("slot1", true);

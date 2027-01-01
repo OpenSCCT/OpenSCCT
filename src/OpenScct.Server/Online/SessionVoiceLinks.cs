@@ -7,13 +7,11 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// The stock special cases of voice routing read from the SBase port (spec/game/voice-chat.md rules 8 to 14): the lobby
-/// team-only switch (<c>bTeamVoiceOnly</c>, the lobby's "Restrict Mic to Team"), the merc's binocular voice target
-/// (<c>VoiceChatTargetPC</c>, set by the scope's and the binoculars' voice trace), the Hack Comm key (<c>bSpecialsChat</c>,
-/// sent by the owner with ReplicateSpecialsChatOnServer, held while not grabbing) and spy bullet tags (<c>bSpyBulletOn</c>,
-/// <c>iTeamSpying</c>), grab talk (<c>bVoiceComWhenGrabbing</c>, ServerSetVoiceComWhenGrabbing), and downed chat partners
-/// (<c>PCChattingWith</c>). Every online session's voice relay reads its players through it; install it on
-/// <see cref="NetDriverVoiceDirectory.Links"/>. All of it is the server's copy of the controller, so a client only ever
-/// asks; the server decides.
+/// team-only switch (<c>bTeamVoiceOnly</c>), the merc's binocular voice target (<c>VoiceChatTargetPC</c>), the Hack
+/// Comm key (<c>bSpecialsChat</c>), spy bullet tags (<c>bSpyBulletOn</c>, <c>iTeamSpying</c>), grab talk
+/// (<c>bVoiceComWhenGrabbing</c>) and downed chat partners (<c>PCChattingWith</c>). All of it is the server's copy of
+/// the controller, so a client only asks and the server decides. Install it on
+/// <see cref="NetDriverVoiceDirectory.Links"/>.
 /// </summary>
 public sealed class SessionVoiceLinks : IVoiceLinkSource
 {

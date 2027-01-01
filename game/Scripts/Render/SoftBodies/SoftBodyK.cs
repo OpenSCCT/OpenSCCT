@@ -12,7 +12,7 @@ internal static class SoftBodyK
     [Provenance(ProvenanceKind.Decoded, "0x1099a6f0: dt clamped to 0.005..0.05")]
     public const float MaxStep = 0.05f;
 
-    /// <summary>Fixed cosmetic physics step; solver iterations must not speed up with the render frame rate.</summary>
+    /// <summary>Fixed physics step. Solver iterations must not speed up with the frame rate.</summary>
     [Provenance(ProvenanceKind.Measured, "Aquarium original at 60 FPS: UESoftBody+0x12c settles at 0.01665 s; this is the reference cadence")]
     [Provenance(ProvenanceKind.Estimated, "Hold the reference cadence at higher FPS: distance-constraint stiffness depends on the number of solver passes per second")]
     public const float StepInterval = 1f / 60f;
@@ -54,7 +54,7 @@ internal static class SoftBodyK
     [Provenance(ProvenanceKind.Decoded, "0x10b00c50: BulletHitFactor * 100 as the push's length cap")]
     public const float BulletHitScale = 100f;
 
-    /// <summary>The reach of another merc's rounds (his third-person gun does not say which rifle he holds).</summary>
+    /// <summary>The reach of another merc's rounds. Their third-person gun does not say which rifle it is.</summary>
     [Provenance(ProvenanceKind.Decoded, "SWeaponDefense default ShootingRange 15000")]
     public const float MercShootingRange = 15000f;
 

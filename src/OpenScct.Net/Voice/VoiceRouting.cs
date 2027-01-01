@@ -4,10 +4,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Voice;
 
 /// <summary>
-/// Who hears whom (spec/game/voice-chat.md). The stock game keeps a mute matrix that its scripts update on events
-/// (team change, death, knock-out, respawn, grab, hacked comms, spectating); these rules compute the same answer from
-/// the players' current state, so the server can rebuild routing at any time and a modified client cannot listen to
-/// the enemy: audio only ever goes where these rules send it.
+/// Who hears whom (spec/game/voice-chat.md). The stock game keeps a mute matrix that its scripts update on events.
+/// These rules compute the same answer from the players' current state. Audio only goes where they send it, so a
+/// modified client cannot listen to the enemy.
 /// </summary>
 [PortOf("rl:voice.routing", Spec = "spec/game/voice-chat.md#rules")]
 public static class VoiceRouting
@@ -30,8 +29,8 @@ public static class VoiceRouting
 
         bool sameTeam = listener.Team >= 0 && listener.Team == speaker.Team;
 
-        // Rules 4 and 5: Open mode and the lobby let everyone hear everyone; the team channel, and in the lobby a talker
-        // who restricted his mic to his team, reach only his team.
+        // Rules 4 and 5: Open mode and the lobby let everyone hear everyone. The team channel reaches only the team,
+        // and so does a lobby talker who restricted their mic to it.
         if (rules.Mode == EVoiceChatMode.VCM_Open || rules.InLobby)
         {
             return sameTeam || (channel == EVoiceChannel.All && !(rules.InLobby && speaker.TeamVoiceOnly));
@@ -55,7 +54,7 @@ public static class VoiceRouting
     /// <summary>Rules 7 to 9.</summary>
     private static bool HearsMate(VoiceRules rules, in VoiceMember speaker)
     {
-        // A spy talking to the merc he holds, or a player chatting with a downed enemy, is cut from his own team.
+        // A spy talking to the merc they hold, or a player chatting with a downed enemy, is cut from their own team.
         if (speaker.GrabTalkWith != 0 || speaker.TalksToDowned)
         {
             return false;
@@ -93,14 +92,14 @@ public static class VoiceRouting
             return false;
         }
 
-        // Grab talk goes both ways between the spy and the merc he holds.
+        // Grab talk goes both ways between the spy and the merc they hold.
         if (speaker.GrabTalkWith == listener.Talker || listener.GrabTalkWith == speaker.Talker)
         {
             return listener.Life != EVoiceLife.Dead;
         }
 
-        // A downed player hears the enemies chatting with him; the partners last while he stays on the ground, so a spy
-        // being finished (s_TerminatedPawn, not s_LyingOnGround) still hears the merc.
+        // A downed player hears the enemies chatting with them. The partners last while they stay on the ground, so a
+        // spy being finished (s_TerminatedPawn, not s_LyingOnGround) still hears the merc.
         return listener.Life != EVoiceLife.Dead && listener.HasDownedChatWith(speaker.Talker);
     }
 }

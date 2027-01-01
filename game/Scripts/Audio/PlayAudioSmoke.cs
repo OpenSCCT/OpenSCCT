@@ -15,15 +15,10 @@ using OpenScctGame.Smoke;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// <c>--svm-smoke=play-audio</c> (spy) and <c>play-audio-merc</c>: what the player hears in an offline match, played
-/// as the launcher plays it (SteeE, Play Level rules, three bots at normal, the listen server on its own thread, the
-/// wall clock). The keys go in as Godot input events (Input.ParseInputEvent of the bound keys) to the play scene's
-/// input, over loopback to the server: the player turns the wheel up to run speed, runs forward, jumps, and presses
-/// Fire. The test then checks the
-/// sound system of the play scene: it is bound to the client's world, and voices started for the player's own
-/// footsteps and running gear, the landing, other pawns, the zone ambience and the spawn's interface sound (the
-/// merc also for his rifle), and the audio buses and the output carried sound (their peak meters). Master is turned
-/// 80 dB down for the run so a test makes no noise.
+/// <c>--svm-smoke=play-audio</c> (spy) and <c>play-audio-merc</c>: what the player hears in an offline match on SteeE
+/// with three bots. Bound keys go in as Godot input events: run, jump, fire.
+/// Checks that voices started for the player's own steps, gear and landing, other pawns, the zone ambience and the
+/// spawn sound (and the merc's rifle), and that the buses carried sound.
 /// </summary>
 public class PlayAudioSmoke : SmokeTest
 {
@@ -56,11 +51,8 @@ public class PlayAudioSmoke : SmokeTest
     protected virtual string Map => "SteeE";
 
     /// <summary>
-    /// Loops started more often than this in a run (about 16 s of play) are noted with their stops. A loop starts when
-    /// it comes in range and keeps playing (rules 19 to 22); when more loops are in range than there are voices, the
-    /// lowest priority ones lose their voice to other calls and win it back (rule 15): on Krauser's courtyard a far
-    /// ambient loses its voice at each of the player's footsteps, a dozen or more times a run. Restarting every update
-    /// (about a thousand times a run) would replay their first moments over and over.
+    /// Loops started more often than this in a run (about 16 s) are noted with their stops. A low-priority loop can
+    /// lose its voice a dozen times to other calls and win it back (rule 15), so some restarts are normal.
     /// </summary>
     private const int MaxAmbientStartsPerActor = 20;
 
@@ -228,9 +220,8 @@ public class PlayAudioSmoke : SmokeTest
     }
 
     /// <summary>
-    /// A bound key goes down or up as the player's keyboard or mouse sends it: a Godot input event into the
-    /// viewport, which the play scene's input reads while the pointer is captured. Without a window the pointer
-    /// cannot be captured, so the event's key is handed to the same input node directly.
+    /// Presses or releases a bound key through a Godot input event. Without a window the pointer cannot be captured, so
+    /// the key goes to the input node directly.
     /// </summary>
     private void Press(string ik, bool pressed)
     {
@@ -303,8 +294,7 @@ public class PlayAudioSmoke : SmokeTest
             }
         }
 
-        // The player's steps reach the sound system; at a walk they name SW_FootWalk, which the original's packages
-        // lack (silent in the original too), so only a run's steps start a voice.
+        // Walking steps name SW_FootWalk, which is silent in the original too, so only running steps start a voice.
         int ownStepCalls = 0;
         int heard = 0;
         int flat = 0;
@@ -338,8 +328,8 @@ public class PlayAudioSmoke : SmokeTest
                 return SmokeResult.Fail($"reload overlap: full recordings={reloads}, body cue={bodyReload}");
         }
 
-        // Each start of a loop after its first needs a stop the rules explain (its voice taken by another call, rule 15,
-        // or it left the range or its zone, rules 20 to 22); a loop restarted while it still played is the port's bug.
+        // Each later start of a loop needs a stop that the rules explain: its voice was taken (rule 15), or it left its
+        // range or zone (rules 20 to 22). A restart while it still played is a bug.
         var startCounts = new Dictionary<(int, string), int>();
         foreach (SoundStart s in sound.Starts)
         {
@@ -473,10 +463,7 @@ public class PlayAudioSmoke : SmokeTest
         image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{Name}-{context.Frame:D5}.png")));
     }
 
-    /// <summary>
-    /// Counts the sound events the server's world raises (on the server's thread), so a report can tell sounds the
-    /// client never heard from sounds nobody played.
-    /// </summary>
+    /// <summary>Counts the server's sound events, to tell unheard sounds from sounds nobody played.</summary>
     private sealed class ServerSounds : ISimEventSink
     {
         private readonly object _gate = new();
@@ -551,10 +538,7 @@ public sealed class PlayAudioMercSmoke : PlayAudioSmoke
     protected override PlaySide Side => PlaySide.Merc;
 }
 
-/// <summary>
-/// <c>--svm-smoke=play-audio-krau</c>: <see cref="PlayAudioSmoke"/> as the merc on KrauE, whose merc spawn hears more
-/// ambient loops at once than there are voices.
-/// </summary>
+/// <summary><c>--svm-smoke=play-audio-krau</c>: KrauE's merc spawn hears more loops than there are voices.</summary>
 public sealed class PlayAudioKrauSmoke : PlayAudioSmoke
 {
     public new const string TestName = "play-audio-krau";

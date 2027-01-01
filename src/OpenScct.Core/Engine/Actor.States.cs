@@ -43,9 +43,9 @@ public abstract partial class Actor
     public bool IsInState(Name StateName) => !ReferenceEquals(_state, ActorState.None) && _state.IsOrExtends(StateName);
 
     /// <summary>
-    /// UnrealScript GotoState(NewState, Label). Changing state sends EndState to the old state and BeginState to the
-    /// new one, then jumps to <paramref name="Label"/> (Begin when None). Going to the current state only jumps to
-    /// the label. An unknown state leaves the actor in no state.
+    /// UnrealScript GotoState(NewState, Label). Sends EndState and BeginState, then jumps to <paramref name="Label"/>
+    /// (Begin when None). Going to the current state only jumps to the label. An unknown state leaves the actor in no
+    /// state.
     /// </summary>
     [UcNative("UObject::execGotoState")]
     public virtual EGotoState GotoState(Name NewState = default, Name Label = default)
@@ -128,8 +128,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Jumps the latent code to <paramref name="Label"/>, searching the current state and then its super states
-    /// (UnrealScript Goto in state code). Returns false, and stops the code, when no state has the label.
+    /// UnrealScript Goto in state code: searches the current state, then its super states. Returns false and stops the
+    /// code when no state has the label.
     /// </summary>
     [UcNative("UObject::GotoLabel")]
     public bool GotoLabel(Name Label)
@@ -173,8 +173,7 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Restores a saved frame. The current state and code owner are found again by id, so the frame can come from
-    /// another process.
+    /// Restores a saved frame. States are found again by id, so the frame can come from another process.
     /// </summary>
     public void RestoreStateFrame(in LatentFrame frame)
     {
@@ -210,8 +209,8 @@ public abstract partial class Actor
     // ---- latent functions ----------------------------------------------------------------------------------
 
     /// <summary>
-    /// Latent Sleep. UE2 subtracts DeltaSeconds from the remaining time each tick and wakes once it is below half a
-    /// tick; on a fixed tick that is a whole number of ticks, worked out here with the same float steps.
+    /// Latent Sleep. UE2 subtracts DeltaSeconds each tick and wakes below half a tick. On a fixed tick that is a whole
+    /// number of ticks, worked out here with the same float steps.
     /// </summary>
     [UcNative("AActor::execSleep")]
     protected void Sleep(float Seconds)
@@ -305,8 +304,8 @@ public abstract partial class Actor
     protected virtual bool IsAnimFinished(int Channel) => true;
 
     /// <summary>
-    /// Runs the latent state code for this tick (UE2 UObject::ProcessState): poll the current wait, then run code
-    /// segments until something waits, the code stops or the actor is destroyed.
+    /// Runs the latent state code for this tick (UE2 UObject::ProcessState): polls the current wait, then runs code
+    /// until something waits, the code stops or the actor is destroyed.
     /// </summary>
     [UcNative("UObject::ProcessState")]
     [Provenance(ProvenanceKind.Estimated, "UE2 ProcessState; a state change made by state code runs the new code in the same tick, to be confirmed")]

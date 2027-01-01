@@ -11,9 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" Learn pages on every kind of screen from 800x600 to 5120x1440: training, tips, gadgets, the HUD, the
-/// keys and Visit a map, also without the menu content. Then every tip, gadget, HUD part and key, the sides, the keys, the
-/// mouse, the progress and the start of a visit.
+/// The light Learn pages from 800x600 to 5120x1440, also without the menu content: every tip, gadget, HUD part and key,
+/// the progress and the start of a visit.
 /// </summary>
 public sealed class LearnLightSmoke : SmokeTest
 {

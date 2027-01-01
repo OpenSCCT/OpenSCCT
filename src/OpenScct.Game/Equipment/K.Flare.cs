@@ -5,7 +5,6 @@ namespace OpenScct.Game.Equipment;
 // Constants of the merc's flare (spec/equipment/flare.md).
 public static partial class K
 {
-    /// <summary>Radius of the flare's launch sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "SProjFlare.PostBeginPlay: PlaySound(SoundLaunch, , 1.0, , 100.0)")]
     public const float FlareLaunchSoundRadius = 100f;
 
@@ -21,7 +20,6 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "SFlareBurnProjector.PostBeginPlay: AbandonProjector(30.0)")]
     public const float FlareBurnLifetime = 30f;
 
-    /// <summary>The noise a hit wall makes.</summary>
     [Provenance(ProvenanceKind.Decoded, "SProjFlare HitWall game 0x10ae8cd5: MakeNoise(1.0) (event name 0x3ca)")]
     public const float FlareHitNoise = 1f;
 

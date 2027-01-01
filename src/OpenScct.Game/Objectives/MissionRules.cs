@@ -5,16 +5,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
-/// <summary>
-/// Mission counters other classes read (spec/objectives/missions.md rule 32). The match start (rules 2 to 4) is in
-/// <c>SGameInfo.StartMatch</c> and the end check's objective clause is <see cref="SObjective.AllObjectivesTaken"/>.
-/// </summary>
+/// <summary>Mission counters other classes read (spec/objectives/missions.md rule 32).</summary>
 public static class MissionRules
 {
-    /// <summary>
-    /// <c>SPlayerController.GetObjectivesLeft()</c> (rule 32): the TotalObjectivesLeft of every mission that has a
-    /// game mode. The HUD shows it against GRI.NumObjectives.
-    /// </summary>
+    /// <summary>GetObjectivesLeft() (rule 32), summed over missions with a game mode. The HUD shows it.</summary>
     [Uc("SBase.SPlayerController.GetObjectivesLeft", Sha1 = "40341ef5a95a6dce04a883be7fc6af5584869b41")]
     [PortOf("uc:SBase.SPlayerController:GetObjectivesLeft", Spec = "spec/objectives/missions.md#rules")]
     [PortOf("nat:Engine.Actor.AllObjectives", Spec = "spec/objectives/missions.md#rules")]

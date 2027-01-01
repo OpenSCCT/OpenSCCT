@@ -15,11 +15,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Loads a converted map's render folder (SteeE by default, <c>--svm-render-map=</c>) with the Faithful
-/// <see cref="MapBuilder"/> and reports load time, triangles, merged nodes and surfaces and the BSP handedness check.
-/// With a real renderer it also draws the map from every player start (camera 250 uu behind, 40 up, like the spy
-/// camera) and from the golden cameras when they exist, and reports draw calls per frame, which must stay at most
-/// <see cref="MaxDrawCalls"/>. Headless runs check the build only.
+/// Loads a converted map's render folder (<c>--svm-render-map=</c>, default SteeE) and reports load time, counts and
+/// the BSP handedness check. With a real renderer it also draws the map from every player start and golden camera, with
+/// at most <see cref="MaxDrawCalls"/> draw calls a frame.
 /// </summary>
 public sealed class SteeERenderSmoke : SmokeTest
 {
@@ -239,10 +237,7 @@ public sealed class SteeERenderSmoke : SmokeTest
             $"SVM_FOG_PERF camera={_cameras[_index].Name} portals={_map.Lighting.FogPortals.Count} frameBytes={frame!.Data.Length * sizeof(float)} buildMs={milliseconds:F3} allocatedBytes={bytes} uploadBytes={SurfaceFogRegistry.LastUploadBytes} uploadAllocatedBytes={SurfaceFogRegistry.LastUploadAllocatedBytes} uploadMs={SurfaceFogRegistry.LastUploadMilliseconds:F3} renderCpuMs={RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport):F3} renderGpuMs={RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F3}"));
     }
 
-    /// <summary>
-    /// Loads the spy and the merc, plays a run sequence on each through the sampler and the pose applier, and checks
-    /// that the thigh bones move between two samples 0.2 s apart.
-    /// </summary>
+    /// <summary>Plays a run on both pawns and checks that their thigh bones move between samples.</summary>
     private static string CheckPawns(RenderMap map)
     {
         var parts = new List<string>();

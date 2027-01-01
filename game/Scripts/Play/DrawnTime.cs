@@ -3,11 +3,8 @@ using System;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The level time at the drawn moment between ticks (docs/RENDERING.md, frame pacing): the views draw the last two
-/// client ticks blended by the clock's alpha, so everything that runs on the level time (animated materials, light
-/// types, the map's emitters, the HUD's fades) is drawn at the same blend of the two ticks' Level.TimeSeconds. The
-/// original advanced the level time every rendered frame; this moves it every frame too, one tick behind the
-/// simulation like the rest of the picture. Godot-free.
+/// The level time at the drawn moment between two ticks (docs/RENDERING.md, frame pacing), for materials, light types,
+/// emitters and HUD fades. Like the rest of the picture it is one tick behind the simulation. Godot-free.
 /// </summary>
 public sealed class DrawnTime
 {

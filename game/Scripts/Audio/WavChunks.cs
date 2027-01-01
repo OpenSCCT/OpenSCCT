@@ -4,16 +4,12 @@ using System.Buffers.Binary;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// RIFF WAVE chunk fixes before a file is handed to Godot's loader. Four of the original's waves (objective jingles
-/// and a Krauser ambience) end with a sampler chunk ("smpl") that lists no loop. Godot's loader reads one loop entry
-/// past such a chunk (the end of the file, "Reading less data than requested") and turns the jingle into a forward
-/// loop from 0 to 0. The original plays them once: the empty sampler chunk is dropped and the RIFF size fixed.
+/// Fixes RIFF WAVE files before Godot loads them. Four original waves end with a sampler chunk ("smpl") that lists no
+/// loop. Godot reads past it and loops the sound from 0 to 0, so the chunk is dropped.
 /// </summary>
 public static class WavChunks
 {
-    /// <summary>
-    /// <paramref name="file"/> without its sampler chunks that hold no loop (the same array when it has none).
-    /// </summary>
+    /// <summary><paramref name="file"/> without loopless sampler chunks. The same array when it has none.</summary>
     public static byte[] WithoutEmptySampler(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);

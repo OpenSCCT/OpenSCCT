@@ -5,17 +5,16 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// OpenSCCT's damage model for the merc shotgun (spec/additions/shotgun-damage.md). The same aim at the same body does
-/// the same damage: the pattern is fixed, all nine pellets are equal, the pellets that land add up, and an arm in the
-/// way costs a little instead of most of the shot. The original counted one pellet of nine.
+/// OpenSCCT's damage model for the merc shotgun (spec/additions/shotgun-damage.md). The same aim always does the same
+/// damage.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT design; the reach follows the original's distance bands")]
 public static class ShotgunDamage
 {
-    /// <summary>The outer pellets' distance from the centre, as a share of the range: standing still, and at a full run.</summary>
+    /// <summary>The outer pellets' distance from the centre as a share of the range, standing and running.</summary>
     public const float SteadySpread = 0.045f, RunningSpread = 0.11f;
 
-    /// <summary>The gun's accuracy value (<see cref="WeaponRules.Accuracy"/>) for a merc standing still, and at its worst.</summary>
+    /// <summary>The gun's <see cref="WeaponRules.Accuracy"/> for a merc standing still, and at its worst.</summary>
     public const float SteadyAccuracy = 0.25f, WorstAccuracy = 0.7f;
 
     public const float Diagonal = 0.70710677f;
@@ -23,7 +22,7 @@ public static class ShotgunDamage
     /// <summary>One pellet up close. Five of the nine kill a healthy player.</summary>
     public const float PelletPoints = 20f;
 
-    /// <summary>No more pellets than this count on one body, so an aim a little off the middle does as much as a perfect one.</summary>
+    /// <summary>The most pellets that count on one body, so a slightly off-centre aim does full damage.</summary>
     public const int CountedPellets = 6;
 
     /// <summary>Full damage up to here (the original's DistCac).</summary>
@@ -35,14 +34,11 @@ public static class ShotgunDamage
     /// <summary>Head hits, and hits on arms, hands and feet, against 1 for the trunk and the legs.</summary>
     public const float HeadShare = 1.5f, ArmShare = 0.85f;
 
-    /// <summary>
-    /// The spread of a shot. Moving opens the pattern evenly, so a running merc has to be closer for the same damage. It
-    /// never moves the pattern off the aim.
-    /// </summary>
+    /// <summary>The spread of a shot. Moving opens the pattern evenly and never shifts it off the aim.</summary>
     public static float Spread(float accuracy) =>
         Between(Math.Clamp(accuracy, SteadyAccuracy, WorstAccuracy), SteadyAccuracy, SteadySpread, WorstAccuracy, RunningSpread);
 
-    /// <summary>What is left of the damage at <paramref name="distance"/>: no steps, so one pace never decides a shot.</summary>
+    /// <summary>The share of the damage left at <paramref name="distance"/>. It falls without steps.</summary>
     public static float DistanceShare(float distance) => distance switch
     {
         <= FullRange => 1f,
@@ -51,7 +47,7 @@ public static class ShotgunDamage
         _ => FarShare,
     };
 
-    /// <summary>One pellet's damage on hit zone <paramref name="pill"/> (hit-zones.md; 0 for things without zones).</summary>
+    /// <summary>One pellet's damage on hit zone <paramref name="pill"/> (hit-zones.md), 0 without zones.</summary>
     public static float Pellet(float distance, int pill) => PelletPoints * DistanceShare(distance) * pill switch
     {
         1 => HeadShare,
@@ -59,7 +55,7 @@ public static class ShotgunDamage
         _ => 1f,
     };
 
-    /// <summary>The damage of the pellets that hit one body: its strongest <see cref="CountedPellets"/>, rounded once.</summary>
+    /// <summary>The damage to one body: its strongest <see cref="CountedPellets"/>, rounded once.</summary>
     public static int Total(Span<float> pellets)
     {
         pellets.Sort();

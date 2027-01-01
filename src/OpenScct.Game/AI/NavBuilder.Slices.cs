@@ -11,15 +11,15 @@ public sealed partial class NavBuilder
 {
     private const int SliceNodes = 256;
 
-    // A view costs a copy of the moving colliders, and the two sides are built at once.
+    // Each view copies the moving colliders, and both sides are built at the same time.
     private const int MaxThreads = 8;
 
-    // The edges this part found, in the order found.
+    // The edges this slice found, in order.
     private readonly List<(int From, int To, NavEdgeKind Kind, float Cost)> _foundEdges = new();
 
     private readonly ConcurrentBag<ICollisionWorld> _views = new();
 
-    /// <summary>A builder for one slice: it reads <paramref name="whole"/>'s nodes and edges and keeps what it finds apart.</summary>
+    /// <summary>A builder for one slice. Reads <paramref name="whole"/> and keeps its own results.</summary>
     private NavBuilder(NavBuilder whole, ICollisionWorld world)
         : this(world, whole._profile, whole._min, whole._max)
     {
@@ -35,17 +35,14 @@ public sealed partial class NavBuilder
 
     private static int Slices(int count) => (count + SliceNodes - 1) / SliceNodes;
 
-    /// <summary>
-    /// Runs <paramref name="work"/> (collision, first, end) over 0..<paramref name="count"/> in slices, on every processor
-    /// when the collision can be copied. A slice must not change what another one reads.
-    /// </summary>
+    /// <summary>Runs work over a range in parallel slices. A slice must not change what another reads.</summary>
     private void InSlices(int count, int size, Action<ICollisionWorld, int, int> work)
     {
         int slices = (count + size - 1) / size;
         int threads = Math.Min(Environment.ProcessorCount, MaxThreads);
         if (slices < 2 || _world is not CollisionWorld) threads = 1;
 
-        // The views are made here: copying reads what a query of this world may rewrite.
+        // Make the views here, on one thread: copying reads what a query may rewrite.
         while (_views.Count < threads) _views.Add(_world is CollisionWorld world ? world.FrozenCopy() : _world);
         if (threads == 1)
         {

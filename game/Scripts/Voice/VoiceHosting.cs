@@ -8,17 +8,17 @@ using OpenScct.Server;
 namespace OpenScctGame.Voice;
 
 /// <summary>
-/// Wiring voice chat into the game's sessions (docs/VOICE.md "Hosting"). Godot-free.
+/// Wires voice chat into the game's sessions (docs/VOICE.md "Hosting"). Godot-free.
 /// <list type="bullet">
-/// <item>Dedicated or inline host: <c>var t = VoiceHosting.Wrap(udp)</c>, <c>new ServerHost(t, ...)</c>, then
-/// <see cref="CreateRelay"/>. The relay runs inside the driver's receive pass.</item>
-/// <item>Listen server with remote players: <c>new ListenServer(clock, settings, VoiceHosting.WrapListenRemote(udp))</c>,
-/// then <see cref="CreateRelay"/>; the host's own player talks through <see cref="AttachLocalPlayer"/>.</item>
-/// <item>Client of a remote host: <c>new ClientSession(VoiceHosting.Wrap(udp), address, ...)</c>, then
-/// <see cref="VoiceChat.Connect(VoiceTransport, EndpointId, IClock)"/> with the session's server endpoint.</item>
+/// <item>Dedicated or inline host: pass <c>Wrap(udp)</c> to the <c>ServerHost</c>, then
+/// <see cref="CreateRelay"/>.</item>
+/// <item>Listen server: pass <c>WrapListenRemote(udp)</c> to the <c>ListenServer</c>, then <see cref="CreateRelay"/>.
+/// The host's own player talks through <see cref="AttachLocalPlayer"/>.</item>
+/// <item>Client: pass <c>Wrap(udp)</c> to the <c>ClientSession</c>, then
+/// <see cref="VoiceChat.Connect(VoiceTransport, EndpointId, IClock)"/>.</item>
 /// </list>
-/// A host whose driver does not read through a <see cref="VoiceTransport"/> calls <see cref="VoiceRelay.Tick"/> on its
-/// own thread after each server tick.
+/// The relay runs in the driver's receive pass. A driver without a <see cref="VoiceTransport"/> must call
+/// <see cref="VoiceRelay.Tick"/> on its own thread after each server tick.
 /// </summary>
 public static class VoiceHosting
 {

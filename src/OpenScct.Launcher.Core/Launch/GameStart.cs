@@ -7,7 +7,7 @@ using OpenScct.Launcher.Settings;
 namespace OpenScct.Launcher.Launch;
 
 /// <summary>
-/// Starts Godot with the selected local content generation. User arguments (including website Join) follow "--".
+/// Starts Godot with the selected content generation. User arguments, such as a website join, follow "--".
 /// </summary>
 public static class GameStart
 {

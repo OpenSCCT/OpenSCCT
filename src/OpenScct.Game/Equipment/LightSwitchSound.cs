@@ -6,14 +6,10 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The click of the merc's torch and laser (an OpenSCCT choice). Only the merc who switches hears it: in the original it
-/// carries to everybody near, team mates and spies. Going from one light to the other switches two lights in the same
-/// moment, which the original plays as two clicks on top of each other. Here a merc clicks once.
-/// </summary>
+/// <summary>The click of the merc's torch and laser. OpenSCCT plays it only for the merc who switches.</summary>
 internal static class LightSwitchSound
 {
-    /// <summary>Two switches closer together than this are one movement of the merc's hand.</summary>
+    /// <summary>Two switches closer together than this count as one.</summary>
     private const float OneClickSeconds = 0.1f;
 
     private sealed class LastClick
@@ -33,8 +29,8 @@ internal static class LightSwitchSound
         }
 
         last.At = now;
-        // Played on his own controller, which the server sends to nobody (NetHearSound), as the vision sounds are. A remote
-        // merc's machine has clicked when he asked for the switch. A bot has no speakers.
+        // Played on the merc's own controller, which the server sends to nobody (NetHearSound). A remote merc's machine
+        // has already clicked. Bots have no speakers.
         if (light.OwnerPawn?.Controller is PlayerController { IsRemotePlayer: false } owner && SGoggle.OwnerHearsVision(owner))
             owner.PlaySound(sound, ESoundSlot.SLOT_None, 1f, false, K.LightSwitchSoundRadius);
     }

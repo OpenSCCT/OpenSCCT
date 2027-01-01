@@ -15,9 +15,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=spy-light-colours</c>: the camera stands behind the own spy at his dark SteeE spawn, where the lights on his back
-/// show, and the spy wears each light in turn, on the Standard and the Fast renderer, in normal, night and thermal vision. White must give the light
-/// of the retail green in the same picture. With a window and SVM_PLAY_SHOTS naming a folder (under local/) each is saved.
+/// <c>--svm-smoke=spy-light-colours</c>: every back light colour on the Standard and Fast renderers, in normal, night
+/// and thermal vision. White must give the light of the retail green. SVM_PLAY_SHOTS saves each.
 /// </summary>
 public sealed class SpyLightColoursSmoke : SmokeTest
 {

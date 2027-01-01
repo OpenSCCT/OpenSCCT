@@ -6,12 +6,9 @@ using Godot;
 namespace OpenScctGame.Render.Materials;
 
 /// <summary>
-/// The shaders that include svm_fog.gdshaderinc. It compiles responsive smoke only under
-/// <see cref="Define"/>; without it, stubs return the values the smoke code gives while inactive
-/// (svm_smoke_active false), so a match without responsive smoke draws the same image without that code.
-/// A match picks the variant with <see cref="Use"/> before it builds materials. Each shader is one object whose code
-/// follows the flags, so rules that arrive later switch the materials already built.
-/// Portal fog (<see cref="PortalFogDefine"/>) is the same kind of switch, set per map by <see cref="UsePortalFog"/>.
+/// The shaders that include svm_fog.gdshaderinc, switched between variants with and without responsive smoke
+/// (<see cref="Define"/>) and portal fog (<see cref="PortalFogDefine"/>). The smaller variants draw the same image
+/// while the feature is inactive. Materials already built follow a later switch.
 /// </summary>
 public static class ResponsiveSmokeShaders
 {
@@ -23,7 +20,7 @@ public static class ResponsiveSmokeShaders
     private static readonly Dictionary<string, Shader> s_byCode = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Shader> s_byPath = new(StringComparer.Ordinal);
     private static readonly Dictionary<Shader, Entry> s_entries = new(ReferenceEqualityComparer.Instance);
-    // Portal fog stays compiled until a map decides, so a view nothing decided for still draws it.
+    // Until a map decides, portal fog stays compiled, so that any view draws it.
     private static int s_flags = PortalFogFlag;
 
     private sealed class Entry(string code)
@@ -33,8 +30,8 @@ public static class ResponsiveSmokeShaders
     }
 
     /// <summary>
-    /// The process-wide Shader of <paramref name="code"/> (without the define), made (named <paramref name="name"/>,
-    /// then given to <paramref name="init"/>) on first use. Callers must not change it: other materials share it.
+    /// The process-wide Shader of <paramref name="code"/> (without the define), made on first use. Never change it:
+    /// other materials share it.
     /// </summary>
     public static Shader Shared(string code, string name, Action<Shader>? init = null)
     {
@@ -67,24 +64,22 @@ public static class ResponsiveSmokeShaders
     private static int s_listedFlags = -1;
     private static System.Threading.Tasks.Task? s_prewarm;
 
-    /// <summary>SVM_SHADER_PREWARM=0 makes every shader where it is first asked for, as before (a measurement switch).</summary>
+    /// <summary>SVM_SHADER_PREWARM=0 makes every shader where it is first asked for, for measuring.</summary>
     private static bool PrewarmEnabled { get; } = System.Environment.GetEnvironmentVariable("SVM_SHADER_PREWARM") != "0";
 
     /// <summary>The file <see cref="Prewarm"/> reads: the flags and the codes of a map's last load.</summary>
     private sealed record ShaderList(int Flags, string[] Codes);
 
     /// <summary>
-    /// Makes the shaders the last load of <paramref name="map"/> asked <see cref="Shared"/> for, on worker threads,
-    /// while the load goes on. Godot makes the server's shader when its RID is first asked for, on the thread that asks
-    /// (20 ms each with the world template: its code parsed, its variants read from the shader cache or compiled), and
-    /// its renderer allows that from any thread. Made one by one as materials first use them, they were 3.5 s of
-    /// AquaE's load on the main thread. A material that needs one before the workers reach it waits for it.
-    /// The list is a file in the user folder (load_shaders), written by <see cref="SaveList"/>. It holds the flags of
-    /// that load too, set here so the shaders are made as that load made them; a match with other rules sets its own
-    /// flags afterwards as always, and then only loses the time saved. Call it as early in a load as the map is known.
+    /// Makes the shaders the last load of <paramref name="map"/> used on worker threads. Made one by one on the main
+    /// thread they cost 20 ms each, 3.5 s of AquaE's load. Call it as soon as the map is known.
     /// </summary>
+    /// <remarks>
+    /// The list (<see cref="SaveList"/>, load_shaders in the user folder) also holds that load's flags, which are set
+    /// here. A match with other rules sets its own flags later and only loses the time saved.
+    /// </remarks>
     /// <param name="map">The map about to be loaded.</param>
-    /// <param name="workers">Worker threads; 0 for all processors but two.</param>
+    /// <param name="workers">Worker threads. 0 uses all processors but two.</param>
     public static void Prewarm(string map, int workers = 0)
     {
         Projectors.SurfaceProjector.EnsureReceiverGlobals();
@@ -98,8 +93,8 @@ public static class ResponsiveSmokeShaders
     }
 
     /// <summary>
-    /// <see cref="Prewarm"/> under a picture that has to go on: the list is read on a worker thread too, and few workers
-    /// make the shaders, since a frame waits for the one being made. Done when the steps end; none of them waits.
+    /// <see cref="Prewarm"/> while a picture has to keep moving: few workers, because a frame waits for the shader
+    /// being made.
     /// </summary>
     public static IEnumerable<bool> PrewarmInSteps(string map)
     {
@@ -184,8 +179,8 @@ public static class ResponsiveSmokeShaders
     private const string BundledFolder = "res://LoadShaders/";
 
     /// <summary>
-    /// SVM_SHADER_LIST_OUT=folder (release tooling, tools/ci/bake-shader-lists.ps1): every load also writes its list
-    /// there, compressed, as the file a build carries; <see cref="Baking"/> then ends the game.
+    /// SVM_SHADER_LIST_OUT=folder (tools/ci/bake-shader-lists.ps1): every load also writes its list there, compressed,
+    /// for the build to carry. <see cref="Baking"/> then ends the game.
     /// </summary>
     private static readonly string? s_bakeFolder = System.Environment.GetEnvironmentVariable("SVM_SHADER_LIST_OUT") is { Length: > 0 } folder ? folder : null;
 
@@ -193,10 +188,8 @@ public static class ResponsiveSmokeShaders
     public static bool Baking => s_bakeFolder is not null;
 
     /// <summary>
-    /// The list the build carries for a map (res://LoadShaders/&lt;map&gt;.json.gz, written by the bake at release time
-    /// from a load with first-run settings), or null. It lets the first load of a map on a machine make its shaders on
-    /// worker threads as every later load does. A list from other settings or an older template only names shaders the
-    /// load does not ask for: time lost on worker threads, nothing drawn differently.
+    /// The list the build carries for a map's first load on a machine (res://LoadShaders/&lt;map&gt;.json.gz), or null.
+    /// An outdated list costs only worker time.
     /// </summary>
     private static ShaderList? BundledList(string map)
     {
@@ -215,8 +208,8 @@ public static class ResponsiveSmokeShaders
         }
     }
 
-    /// <summary>Writes the list <see cref="Prewarm"/> reads, when the load asked for other shaders than it holds.</summary>
-    /// <param name="first">Only when this machine has no list of the map yet.</param>
+    /// <summary>Writes the list for <see cref="Prewarm"/> when this load used other shaders than it holds.</summary>
+    /// <param name="first">Only when this machine has no list for the map.</param>
     public static void SaveList(bool first = false)
     {
         string? path;
@@ -299,15 +292,14 @@ public static class ResponsiveSmokeShaders
     }
 
     /// <summary>
-    /// Compile responsive smoke into the shaders (or leave it out). Shaders that materials use switch now; idle cached
-    /// ones switch when next handed out (<see cref="Shared"/>, <see cref="Load"/>, <see cref="Current"/>).
+    /// Compiles responsive smoke into the shaders or leaves it out. Shaders in use switch now, idle ones when next
+    /// handed out.
     /// </summary>
     public static void Use(bool enabled) => SetFlag(SmokeFlag, enabled);
 
     /// <summary>
-    /// Compile portal fog into the shaders (or leave it out), switching them as <see cref="Use"/> does. MapBuilder
-    /// decides it per map (<see cref="Post.PortalFogFrame.MapUses"/>) before the map's materials are built; a map
-    /// without it never draws portal fog.
+    /// Does the same for portal fog. MapBuilder decides it per map (<see cref="Post.PortalFogFrame.MapUses"/>) before
+    /// the materials are built.
     /// </summary>
     public static void UsePortalFog(bool enabled) => SetFlag(PortalFogFlag, enabled);
 
@@ -335,7 +327,7 @@ public static class ResponsiveSmokeShaders
             s_flags = flags;
             foreach ((Shader shader, Entry entry) in s_entries)
             {
-                // The registry's own wrapper holds one reference; a material holds another.
+                // The registry holds one reference. More mean a material uses it.
                 if (GodotObject.IsInstanceValid(shader) && shader.GetReferenceCount() > 1) Apply(shader, entry);
             }
         }
@@ -344,7 +336,7 @@ public static class ResponsiveSmokeShaders
     private static Shader Make(string code, string name)
     {
         var shader = new Shader { ResourceName = name };
-        // Only an include can reach svm_fog.gdshaderinc; other code never changes.
+        // Only an include can reach svm_fog.gdshaderinc.
         if (!code.Contains("#include", StringComparison.Ordinal))
         {
             shader.Code = code;

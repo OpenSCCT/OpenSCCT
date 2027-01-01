@@ -5,8 +5,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Core.Match;
 
 /// <summary>
-/// A level's match-size rules bound to its actors (a level service the map loader installs when the map has
-/// <c>sim/match.json</c>). The rules name actors by their map ids; the round start works with the spawned actors.
+/// A level's match-size rules with map ids resolved to actors. A level service the map loader installs for a map with
+/// <c>sim/match.json</c>.
 /// </summary>
 public sealed class LevelMatchRules
 {

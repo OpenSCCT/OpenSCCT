@@ -18,9 +18,8 @@ public enum SessionPhase : byte
 public readonly record struct ServerInfoPlayer(string Name, byte Team);
 
 /// <summary>
-/// What a server tells browsers about itself, in answer to a query on its game port or its LAN port and in its
-/// master heartbeat: name, map and mode, the session phase, players, the build it runs and the content hash of the
-/// map, so a browser can show at once whether it can join.
+/// What a server tells browsers about itself, in answer to a query and in its master heartbeat. The content hash of the
+/// map lets a browser show at once whether it can join.
 /// </summary>
 public sealed record ServerInfo
 {

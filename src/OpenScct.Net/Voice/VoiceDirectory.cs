@@ -12,16 +12,16 @@ public interface IVoiceDirectory
     void Fill(VoiceRoster roster);
 
     /// <summary>
-    /// A Join from an endpoint the roster does not know, claiming a talker id. Only test directories accept claims;
-    /// the game's directory knows every endpoint from its connections and refuses.
+    /// A Join from an endpoint the roster does not know, claiming a talker id. Only test directories accept claims. The
+    /// game's directory knows every endpoint and refuses.
     /// </summary>
     bool TryClaim(ushort talker, EndpointId endpoint) => false;
 }
 
 /// <summary>
-/// The stock special cases of one player, read from gameplay that <c>OpenScct.Net</c> cannot see (SBase): grab talk, the
-/// merc's binocular voice target, the Hack Comm key and spy bullet tags, downed chat partners and the lobby's
-/// team-only switch. See spec/game/voice-chat.md rules 8 to 14.
+/// The stock special cases of one player that only gameplay (SBase) knows: grab talk, the merc's binocular voice
+/// target, the Hack Comm key and spy bullet tags, downed chat partners and the lobby's team-only switch.
+/// spec/game/voice-chat.md rules 8 to 14.
 /// </summary>
 public interface IVoiceLinkSource
 {
@@ -29,11 +29,9 @@ public interface IVoiceLinkSource
 }
 
 /// <summary>
-/// The game's voice directory: the players of a server <see cref="NetDriver"/>'s connections (each connection's
-/// actor is its PlayerController), their PlayerReplicationInfo (PlayerID, team, bOnlySpectator, bVoiceBanned) and
-/// controller state, the stock mute lists (PlayerController.MutedPlayers) and the rules from the
-/// GameReplicationInfo (VoiceChatMode, allowVoiceChat, allowVoiceChatInLobby). Reads the world: call it on the
-/// server's thread.
+/// The game's voice directory: the players of a server <see cref="NetDriver"/>'s connections, the stock mute lists
+/// (PlayerController.MutedPlayers) and the rules from the GameReplicationInfo (VoiceChatMode, allowVoiceChat,
+/// allowVoiceChatInLobby). Reads the world, so call it on the server's thread.
 /// </summary>
 public sealed class NetDriverVoiceDirectory : IVoiceDirectory
 {
@@ -129,8 +127,8 @@ public sealed class NetDriverVoiceDirectory : IVoiceDirectory
 }
 
 /// <summary>
-/// A fixed list of players for tests and the loopback smoke: members are given up front, and a client claims its
-/// talker id with its first Join, which binds its endpoint.
+/// A fixed list of players for tests and the loopback smoke. A client claims its talker id with its first Join, which
+/// binds its endpoint.
 /// </summary>
 public sealed class StaticVoiceDirectory : IVoiceDirectory
 {

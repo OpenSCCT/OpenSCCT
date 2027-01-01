@@ -11,11 +11,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// The "In the light" Account page, What's new and the announcement from 800×600 to 4K and 5120×1440 in
-/// each of their states. Then the keys, the mouse, the titles, the name, the question before a prestige, the releases, the
-/// links. It uses made-up accounts and never asks a server for anything.
-/// </summary>
+/// <summary>The light Account page and What's new in every state, 800×600 to 5120×1440. Never asks a server.</summary>
 public sealed class AccountLightSmoke : SmokeTest
 {
     public const string TestName = "account-light";

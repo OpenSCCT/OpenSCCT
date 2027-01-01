@@ -5,11 +5,8 @@ using Godot;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The per-instance shader parameters the game sets on its meshes (lights, tint, glow hue, vision values), with a
-/// record of each kept on this side. The engine keeps them in its rendering server, and reading one back is a call
-/// that waits for the render thread: several of those a frame held the main thread for as long as the frame took to
-/// draw whenever rendering had a thread of its own. Every write goes through <see cref="Set"/>, so <see cref="Get"/>
-/// answers from the record.
+/// The per-instance shader parameters the game sets on its meshes, with a copy of each kept here. Reading one back from
+/// the engine waits for the render thread, so every write must go through <see cref="Set"/>.
 /// </summary>
 public static class InstanceParams
 {
@@ -23,7 +20,7 @@ public static class InstanceParams
         node.SetInstanceShaderParameter(name, value);
     }
 
-    /// <summary>The value last given to the node through <see cref="Set"/>, or nil (as the engine answers for one never set).</summary>
+    /// <summary>The value last given through <see cref="Set"/>, or nil.</summary>
     public static Variant Get(GeometryInstance3D node, StringName name) =>
         s_values.TryGetValue(node, out Dictionary<StringName, Variant>? values) && values.TryGetValue(name, out Variant value) ? value : default;
 }

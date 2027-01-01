@@ -7,9 +7,9 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// Slows down guessing at a server's admin password (an OpenSCCT addition). After <see cref="FreeTries"/> wrong ones
-/// from an address, a player there waits <see cref="WaitMicros"/> after each wrong one of his own. The count goes by
-/// address, so leaving and joining again does not start it afresh. The wait goes by player and never grows: nobody can
-/// lock out an admin who shares his address, and an admin who mistypes is held up for a moment only.
+/// from an address, a player there waits <see cref="WaitMicros"/> after each wrong one of their own. The count goes by
+/// address, so joining again does not reset it. The wait goes by player and never grows, so nobody can lock out an
+/// admin who shares their address.
 /// </summary>
 internal sealed class PasswordAttempts
 {

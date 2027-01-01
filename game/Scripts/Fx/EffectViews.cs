@@ -18,19 +18,8 @@ using OpenScctGame.Render.Particles;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// The gameplay effects on this machine (docs/EFFECTS.md), drawn from the client world after each tick:
-/// <list type="bullet">
-/// <item>every Emitter actor spawned during play (SSmokeEmitter, SChaffeEmitter, SGrenadeExplosion, SStickyCamEmitter,
-/// SPoisonEmitter...) is a <see cref="ParticleSystemSim"/> of its class's converted sub-emitters, following the actor
-/// and gone with it;</item>
-/// <item>every spawned actor drawn as a static mesh (thrown grenades, stuck sticky cams, mines, alarm snares) shows its
-/// class mesh at its place, rotation and draw scale, actor-lit, with the actor's live heat and EMF values;</item>
-/// <item>effects the original spawns on each drawing machine from script (Level.NetMode != NM_DedicatedServer): the
-/// grenades' launch trails (SSmokeLaunchEmitter, SFragLaunchEmitter), and what <see cref="Spawn"/> is asked for (impact
-/// sparks, shell casings);</item>
-/// <item>the flash lights (SFlashLight, SFlashLight_FragGrenade).</item>
-/// </list>
-/// It reads the client world and never writes to it.
+/// The gameplay effects (docs/EFFECTS.md): Emitter actors, static-mesh actors such as grenades and mines, effects the
+/// original's script spawns on each drawing machine, and flash lights. Only reads the client world, after each tick.
 /// </summary>
 public sealed partial class EffectViews : Node3D
 {
@@ -39,7 +28,7 @@ public sealed partial class EffectViews : Node3D
     // The effect classes, for the light defaults of a spawned cosmetic emitter.
     private static readonly UcClassIndex Classes = new(CorePackage.Info, EnginePackage.Info, SBasePackage.Info);
 
-    // A spawned class's defaults when it gives light (bDynamicLight with a light type), else null; by class path.
+    // By class path: the defaults of a spawned class that gives light (bDynamicLight with a light type), else null.
     private readonly Dictionary<string, Actor?> _lightDefaults = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Dictionary<Actor, Tracked> _tracked = new(ReferenceEqualityComparer.Instance);
@@ -63,13 +52,10 @@ public sealed partial class EffectViews : Node3D
     /// <summary>The map, for lighting the meshes of thrown gadgets.</summary>
     public RenderMap? Map { get; set; }
 
-    /// <summary>Particle systems started so far, by class name.</summary>
     public Dictionary<string, int> Started { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Actor meshes shown so far, by class name.</summary>
     public Dictionary<string, int> MeshesShown { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The most particles drawn at once so far, by class name.</summary>
     public Dictionary<string, int> PeakParticles { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Lights other views add for the next <see cref="Draw"/> only (the muzzle flashes' lights).</summary>
@@ -105,7 +91,6 @@ public sealed partial class EffectViews : Node3D
     /// <summary>Particles drawn by the last <see cref="Draw"/>.</summary>
     public int Particles { get; private set; }
 
-    /// <summary>Particle systems alive now.</summary>
     public int LiveSystems
     {
         get
@@ -120,7 +105,6 @@ public sealed partial class EffectViews : Node3D
         }
     }
 
-    /// <summary>Actor meshes drawn now.</summary>
     public int LiveMeshes
     {
         get
@@ -138,7 +122,7 @@ public sealed partial class EffectViews : Node3D
     /// <summary>Classes asked for that the converted effects do not have.</summary>
     public HashSet<string> Missing { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The particles drawn now of one effect class (actor-backed and spawned).</summary>
+    /// <summary>The live particles of one effect class, actor-backed and spawned.</summary>
     public int ParticlesOf(string cls)
     {
         int n = 0;
@@ -192,7 +176,7 @@ public sealed partial class EffectViews : Node3D
 
             _puddles.Clear();
 
-            // The puddles the map places (PrisD) are there from the load; the map's render draws them.
+            // Puddles the map places (PrisD) exist from the load. The map's render draws them.
             _placedPuddles.Clear();
             foreach (SFlaque placed in level.AllActors<SFlaque>())
             {
@@ -214,7 +198,7 @@ public sealed partial class EffectViews : Node3D
             Tracked t = _tracked[a];
             if (a is Emitter { Killed: true } && t.View is { } killed)
             {
-                // Emitter.Kill: no more spawning; the live particles die out where the emitter was.
+                // Emitter.Kill: nothing new spawns. The live particles die out where the emitter was.
                 killed.Sim.Kill();
                 _loose.Add(new Loose(killed, t.Class, PlaceOf(a), a.Rotation, float.PositiveInfinity, autoDestroy: true));
                 t.View = null;
@@ -225,7 +209,7 @@ public sealed partial class EffectViews : Node3D
             t.Light?.QueueFree();
             if (t.Trail is { } trail)
             {
-                // The frag's Explode destroys its trail; the others are left where the grenade went (SetBase, LifeSpan).
+                // The frag's Explode destroys its trail. Others stay where the grenade went (SetBase, LifeSpan).
                 if (a is SProjFrag)
                 {
                     trail.Life = 0f;
@@ -265,8 +249,7 @@ public sealed partial class EffectViews : Node3D
             var t = new Tracked(a, a.GetUcClass().Name);
             _tracked[a] = t;
             if (OpenScctGame.Views.GlassBreakViews.ReplacesEmitter(level, a)) continue;
-            // The authoritative responsive field is drawn by the shared volume shader. Keep the grenade's
-            // launch trail and every other emitter on the legacy path; never draw both cloud representations.
+            // The shared volume shader draws the responsive smoke. Never draw both clouds. Other emitters stay here.
             if (a is SSmokeEmitter && SmokeRenderCache.UsesVolume(level)) continue;
             // The same actor gets the same stream on linear playback and after rebuilding its channel.
             uint? seed = demoConnection?.FindActorChannel(a) is { } channel
@@ -322,19 +305,13 @@ public sealed partial class EffectViews : Node3D
     }
 
     /// <summary>
-    /// Actors another view draws: the spy pistol's SLaserBeam is drawn from the drawn hand by
-    /// <see cref="SpyLaserView"/> (the simulation has no skeleton, so its own place starts in mid-air), and the merc
-    /// laser's by <see cref="OpenScctGame.Render.MercLaserView"/>. Drawing them here as well showed every beam twice. The
-    /// map's laser tripwire beams and the mines' beams (LasDetectBeam, not in the effects meshes) are drawn by
-    /// <see cref="LaserTriggerView"/>.
+    /// Actors another view draws: <see cref="SpyLaserView"/>, <see cref="OpenScctGame.Render.MercLaserView"/> and
+    /// <see cref="LaserTriggerView"/> (tripwires and mine beams). Drawing them here too would double every beam.
     /// </summary>
     private static bool DrawnByOwnView(Actor a) =>
         a is SLaserBeam_MineLaser || (a is SLaserBeam && a.Owner is SWeaponAttaque or SGadTorcheLaser or SLaserTrigger);
 
-    /// <summary>
-    /// Starts an effect class at a place, as script's Spawn of a cosmetic class does on each drawing machine; it
-    /// follows <paramref name="follow"/> while that lives. Null when the class has no converted sub-emitters.
-    /// </summary>
+    /// <summary>Starts an effect class at a place. Null when it has no converted sub-emitters.</summary>
     public ParticleSystemSim? Spawn(string cls, FVector location, FRotator rotation, Actor? follow = null) =>
         SpawnLoose(cls, location, rotation, follow)?.View.Sim;
 
@@ -394,10 +371,8 @@ public sealed partial class EffectViews : Node3D
     }
 
     /// <summary>
-    /// SEffectWaterPipe.PostBeginPlay (a shot water pipe): a line 300 uu down from 30 uu ahead of the emitter (actors
-    /// included); on a floor that is not water an SFlaque puddle 3 uu above it, turned to the emitter's yaw, that grows
-    /// (SFlaque.Grow) and starts to shrink 4 s later (the emitter's Timer, SFlaque.Reduce). The puddle is the drawing
-    /// machine's own (RemoteRole None).
+    /// SEffectWaterPipe.PostBeginPlay: a shot water pipe puts an SFlaque puddle on a floor that is not water. The
+    /// puddle grows, then shrinks after 4 s. Each drawing machine has its own (RemoteRole None).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SEffectWaterPipe.PostBeginPlay: Trace(Location - vect(0, 0, 300) + X * 30, Location + X * 30, true); not on SURFACE_MediumWater or SURFACE_DeepWater; Spawn(SFlaque, Hit + vect(0, 0, 3), yaw only); SetTimer(4.0)")]
     [Provenance(ProvenanceKind.Estimated, "The puddle is drawn by the view, without the SFlaque actor's collision (bBlockPlayers)")]
@@ -439,7 +414,7 @@ public sealed partial class EffectViews : Node3D
         MeshesShown["SFlaque"] = MeshesShown.GetValueOrDefault("SFlaque") + 1;
     }
 
-    /// <summary>SFlaque.Tick for the view's puddles, and the water pipe's 4 s timer that turns growth into shrinking.</summary>
+    /// <summary>SFlaque.Tick for the view's puddles, and the 4 s timer that starts the shrinking.</summary>
     private void TickPuddles(float dt)
     {
         for (int i = _puddles.Count - 1; i >= 0; i--)
@@ -498,7 +473,7 @@ public sealed partial class EffectViews : Node3D
     private readonly List<Puddle> _puddles = [];
     private readonly HashSet<Actor> _placedPuddles = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>A puddle of the view (SFlaque): DrawScale3D starts at (0.1, 0.1, 1), as the class default.</summary>
+    /// <summary>A puddle of the view (SFlaque). DrawScale3D starts at the class default (0.1, 0.1, 1).</summary>
     private sealed class Puddle(FVector location, FRotator rotation)
     {
         public FVector Location { get; } = location;
@@ -562,8 +537,7 @@ public sealed partial class EffectViews : Node3D
                 mesh.Transform = onBone ? boneFrame : UeSpace.TransformToGodot(a.Location, a.Rotation, scale, a.PrePivot);
                 bool visionOnly = a.bHideInNormalVision;
                 mesh.Visible = !a.bHidden && (!visionOnly || rendMap is 36 or 38) && (!onBone || pawnShown);
-                // The carried gadget owns this visible mask even while its oxygen supply is off. An unresolved
-                // remote wearer/bone must not flash the mask at its actor origin while replication catches up.
+                // The mask shows even while its oxygen is off. Hide it until its wearer and bone have replicated.
                 if (a is SGasMask)
                 {
                     mesh.Visible &= onBone && a.AttachmentBone == OpenScct.Game.Equipment.K.GasMaskBone &&
@@ -571,8 +545,8 @@ public sealed partial class EffectViews : Node3D
                         ReferenceEquals(a.Base, wearer);
                     if (mesh.Visible && Map is { } maskMap)
                     {
-                        // Sample at the worn mask, not its spawn location. A modest ambient lift keeps the
-                        // respirator readable against the black balaclava while retaining directional lighting.
+                        // Sample the light at the worn mask. A small ambient lift keeps it readable against the black
+                        // balaclava.
                         Aabb maskBounds = mesh.Transform * mesh.Mesh.GetAabb();
                         ActorLighting.Apply(mesh, maskMap.LightActor(UeSpace.ToUe(maskBounds.GetCenter()),
                             MathF.Max(8f, maskBounds.Size.Length() * UeSpace.UnitsPerMetre * 0.5f),
@@ -581,8 +555,8 @@ public sealed partial class EffectViews : Node3D
                 }
                 if (a is SBackPack)
                 {
-                    // Carried equipment remains visible with any gadget selected. Wait for the replicated wearer
-                    // and spine attachment instead of briefly drawing a detached backpack at the spawn position.
+                    // Carried equipment shows with any gadget selected. Hide the backpack until its wearer has
+                    // replicated.
                     mesh.Visible &= onBone && a.AttachmentBone == OpenScct.Game.Equipment.K.BackPackBone &&
                         a.Instigator is SBasePawn { bDeleteMe: false } carrier && ReferenceEquals(a.Base, carrier);
                     if (mesh.Visible && Map is { } backpackMap)
@@ -592,8 +566,7 @@ public sealed partial class EffectViews : Node3D
                             MathF.Max(8f, bounds.Size.Length() * UeSpace.UnitsPerMetre * 0.5f), a.AmbientGlow));
                     }
                 }
-                // On the pawn seen from its own eyes it follows the body to the shadow-only layer: out of the main view,
-                // still in the flares' shadows (SimPawnView.SetShadowOnly).
+                // In first person it follows the body to the shadow-only layer (SimPawnView.SetShadowOnly).
                 mesh.Layers = onBone && pawnShadowOnly ? RenderLayers.ShadowOnly : RenderLayers.World;
                 Vector4 vision = GameplayObjects.VisionOf(a);
                 if (vision != t.Vision)
@@ -638,8 +611,7 @@ public sealed partial class EffectViews : Node3D
             }
         }
 
-        // The flash lights light the world as the map's dynamic lights do (the template's dynamic term), and the
-        // actors (pawns, weapons, props) through their light sets from the next frame.
+        // Flash lights light the world as the map's dynamic lights do. They reach actors from the next frame.
         _worldLights.AddRange(ExtraLights);
         ExtraLights.Clear();
         Map?.WorldLights.SetSpawned(_worldLights);
@@ -712,10 +684,8 @@ public sealed partial class EffectViews : Node3D
     }
 
     /// <summary>
-    /// A damaged gameplay object's effect (SGamePlayObject.SpawnDamageEmitter): the class has no sub-emitters of its
-    /// own; the object's SpawnableObjects entry inserts the map's sub-emitter, made to reset on its trigger and not to
-    /// be switched by it, its start box scaled by the object's DrawScale3D for a Scaled entry, then triggered. The
-    /// map's own textures and meshes draw it.
+    /// A damaged gameplay object's effect (SGamePlayObject.SpawnDamageEmitter), with the sub-emitter from the object's
+    /// SpawnableObjects entry. A Scaled entry scales the start box by the object's DrawScale3D.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SGamePlayObject.SpawnDamageEmitter: ResetOnTrigger = true, TriggerDisabled = false, StartLocationRange *= DrawScale3D when Scaled, Trigger(), Emitters[0] = SpawnParticle")]
     [Provenance(ProvenanceKind.Estimated, "The script scales the map's shared sub-emitter in place, so in the original each later spawn of a Scaled entry compounds the scale; the port scales once")]
@@ -774,10 +744,7 @@ public sealed partial class EffectViews : Node3D
         return new ParticleSystemView(sim, mapFx, this, name, fx.Float("HeatOpacity", RenderK.DefaultHeatOpacity));
     }
 
-    /// <summary>
-    /// SSprinklerEmitter.PreBeginPlay: the splash sub-emitter (Emitters[1]) starts its particles at the floor's height
-    /// below the emitter (StartLocationRange.Z.Min = Max = the floor trace's height), its X and Y spread kept.
-    /// </summary>
+    /// <summary>SSprinklerEmitter.PreBeginPlay: splashes (Emitters[1]) start at the floor below.</summary>
     [Provenance(ProvenanceKind.Decoded, "SSprinklerEmitter.PreBeginPlay: Emitters[1].StartLocationRange.Z.Min = Max = HitLocation.Z - Location.Z")]
     private static Func<int, string, JsonElement?> SprinklerSplash(FxClass fx, float height)
     {
@@ -845,9 +812,8 @@ public sealed partial class EffectViews : Node3D
     }
 
     /// <summary>
-    /// The actor's Skins over its mesh's surfaces as script sets them at run time (SMineProx swaps LightOn and LightOff
-    /// into Skins[1] as it arms, is chaffed and comes back): each slot whose skin is an additive or translucent material of the
-    /// effects' texture table draws that texture added, unlit; other slots keep the mesh's own material.
+    /// Applies run-time Skins (SMineProx swaps LightOn and LightOff into Skins[1]). Additive and translucent skins draw
+    /// added and unlit. Other slots keep the mesh's material.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Additive and translucent run-time skins are drawn unlit; drawn as their diffuse texture, including exported animation frames")]
     private void ApplySkins(Tracked t, Actor a, MeshInstance3D mesh)
@@ -1002,7 +968,7 @@ public sealed partial class EffectViews : Node3D
                 {
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    // UE translucent glow uses screen blending; additive preserves its black-as-transparent background.
+                    // UE translucent glow uses screen blending. Adding also keeps its black background transparent.
                     BlendMode = BaseMaterial3D.BlendModeEnum.Add,
                     AlbedoTexture = texture,
                     CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -1037,10 +1003,7 @@ public sealed partial class EffectViews : Node3D
         return light;
     }
 
-    /// <summary>
-    /// A flash light: LightBrightness, hue and saturation at the actor, reach 25 (LightRadius + 1) uu. The frag's
-    /// flash fades its brightness from 255 to 0 over fTempsDisparition (its native tick).
-    /// </summary>
+    /// <summary>Places a flash light. The frag's fades from 255 to 0 over fTempsDisparition.</summary>
     [Provenance(ProvenanceKind.Decoded, "SFlashLight_FragGrenade tick (game 0x10abd280): LightBrightness = 255 - (TimeSeconds - fDateDepart) / fTempsDisparition x 255")]
     [Provenance(ProvenanceKind.Estimated, "The world's own light model is not fed by these lights; a Godot omni light of the hue stands in, energy brightness / 255")]
     private static void PlaceLight(OmniLight3D light, Actor a)
@@ -1059,24 +1022,17 @@ public sealed partial class EffectViews : Node3D
         light.OmniRange = UeSpace.LengthToGodot(RenderK.LightRadiusUnits * (a.LightRadius + 1f));
     }
 
-    /// <summary>
-    /// A spawned light as a dynamic world light: the actor's light properties at <paramref name="brightness"/>, a dynamic
-    /// light applied to the world (UE2 lights a spawned bDynamicLight actor's surroundings each frame).
-    /// </summary>
+    /// <summary>A spawned light as a dynamic world light at <paramref name="brightness"/>.</summary>
     [Provenance(ProvenanceKind.Estimated, "The world falloff, gain and radius are those of the map's dynamic lights (docs/RENDERING.md#dynamic-lights)")]
     private LightEntry WorldLightOf(Actor a, float brightness) => new(
         a.GetUcClass().Name, a.Location, a.Rotation, brightness, a.LightHue, a.LightSaturation, a.LightRadius, a.LightCone,
         (int)a.LightEffect, 1, true, true, true, true, null, a.LightPeriod, a.LightPhase, a.bAffectOwnZoneOnly)
     {
-        // SFlashLight is bAffectOwnZoneOnly: it lights only the surfaces of the zone it is in. The burning flare's light
-        // goes to FlareLights instead, which keeps to what the flare can see.
+        // SFlashLight lights only its own zone. The burning flare goes to FlareLights, which handles what it can see.
         ZoneIndex = Map?.ZoneIndexAt(a.Location) ?? -1,
     };
 
-    /// <summary>
-    /// The defaults of a spawned effect class when they give light (bDynamicLight and a light type other than none), else
-    /// null. The Shocker's SSparkShocker and SSparkShockerMetal are such: a blinking pale blue light where the shot hit.
-    /// </summary>
+    /// <summary>The defaults of a spawned class that gives light, such as SSparkShocker, else null.</summary>
     [Provenance(ProvenanceKind.Decoded, "SSparkShocker / SSparkShockerMetal defaults: bDynamicLight, LT_Blink, LightBrightness 150, LightHue 145, LightSaturation 174, LightRadius 1.8 / 5, AutoDestroy")]
     private Actor? LightDefaultsOf(string cls)
     {
@@ -1094,10 +1050,7 @@ public sealed partial class EffectViews : Node3D
         return a;
     }
 
-    /// <summary>
-    /// A spawned emitter's own light at <paramref name="at"/>, from its class defaults, with its light type (the sparks'
-    /// LT_Blink switches it on and off as the map's blinking lights do).
-    /// </summary>
+    /// <summary>A spawned emitter's own light, from its class defaults. LT_Blink sparks blink.</summary>
     [Provenance(ProvenanceKind.Estimated, "The world falloff, gain and radius are those of the map's dynamic lights (docs/RENDERING.md#dynamic-lights)")]
     private LightEntry SpawnedLightOf(Actor d, FVector at) => new(
         d.GetUcClass().Name, at, default, d.LightBrightness, d.LightHue, d.LightSaturation, d.LightRadius, d.LightCone,
@@ -1107,10 +1060,8 @@ public sealed partial class EffectViews : Node3D
     };
 
     /// <summary>
-    /// A static mesh attached to a pawn's bone (the backpack on 'B Spine2'): the drawn bone's frame turned by the
-    /// actor's RelativeRotation and moved by its RelativeLocation, then its scale and PrePivot; false when it is not
-    /// attached or the bone is not drawn. <paramref name="pawnShown"/> is false while the pawn's view is hidden;
-    /// <paramref name="pawnShadowOnly"/> is true for the own pawn in first person (drawn only by the flares' shadows).
+    /// The drawn frame of a static mesh on a pawn's bone. False when not attached or the bone is not drawn.
+    /// <paramref name="pawnShadowOnly"/> is true for the own pawn in first person.
     /// </summary>
     private bool BoneMeshFrame(Actor a, FVector scale, out Transform3D frame, out bool pawnShown, out bool pawnShadowOnly)
     {
@@ -1132,11 +1083,7 @@ public sealed partial class EffectViews : Node3D
         return true;
     }
 
-    /// <summary>
-    /// Where an effect is drawn: an actor attached to a pawn's bone (AttachToBone: Base the pawn, AttachmentBone set)
-    /// follows that bone of the drawn skeleton (the simulation has none), moved by its RelativeLocation in the bone's
-    /// frame; others their own Location.
-    /// </summary>
+    /// <summary>Where an effect is drawn. One attached to a bone follows the drawn skeleton.</summary>
     private FVector PlaceOf(Actor a)
     {
         if (!a.AttachmentBone.IsNone && (a.Base ?? a.Owner) is SBasePawn pawn && Pawns is not null &&
@@ -1158,10 +1105,7 @@ public sealed partial class EffectViews : Node3D
         return a.Location;
     }
 
-    /// <summary>
-    /// An effect on a merc gun's bone (the barrel smoke on FX): the simulation's place of that bone, the actor's
-    /// RelativeLocation taken along the bone's axes.
-    /// </summary>
+    /// <summary>An effect on a merc gun's bone, at the simulation's place of that bone.</summary>
     [Provenance(ProvenanceKind.Estimated, "The gun's FX bone is the simulation's estimate (GetBoneCoords), not the drawn first-person gun's bone")]
     private static FVector WeaponBonePlace(SWeaponDefense weapon, Actor a)
     {

@@ -8,8 +8,8 @@ using System.Text.Json;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// The session presets' file, kept as <see cref="BotProfileFile"/> keeps the bot profiles: a write replaces it whole, and a
-/// file that cannot be read, or that holds something this version would lose, is copied aside before a new one takes its place.
+/// The session presets' file. A write replaces it whole. A file that cannot be read, or that holds something this
+/// version would lose, is copied aside first.
 /// </summary>
 public sealed class SessionPresetFile(string path)
 {

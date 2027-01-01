@@ -6,30 +6,20 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// Calls from the combat and equipment ports into units other areas own: the pawn action stream and its native
-/// handler (movement), the walking-state tests and the waiting state (movement), the eye point, the animation
-/// channels, bone placement and the repositioning native. Install an implementation with
-/// <see cref="Level.SetService{T}"/>; without one, <see cref="CombatPortsLocal"/> gives the plain local behaviour
-/// described on each member.
+/// Calls from combat into code other areas own, mostly movement. <see cref="CombatPortsLocal"/> is the default.
 /// </summary>
 public interface ICombatPorts
 {
-    /// <summary>
-    /// SBasePawn.ChangeEnumAction: queue pawn action <paramref name="Action"/> (an SA_* constant) for the native action
-    /// handler, which plays the clips and sets the action's physics, collision and downed flags.
-    /// </summary>
+    /// <summary>SBasePawn.ChangeEnumAction: queues pawn action <paramref name="Action"/> (an SA_* constant).</summary>
     void ChangeEnumAction(SBasePawn Pawn, int Action, bool Forced);
 
-    /// <summary>SPlayerController.GotoWaitingState: back to the walking state that matches side, stance and weapon.</summary>
+    /// <summary>GotoWaitingState: back to the walking state that matches side, stance and weapon.</summary>
     void GotoWaitingState(SPlayerController PC);
 
-    /// <summary>Pawn.EyePosition: the eye offset from the pawn location (merc: EyeHeight on Z plus the view bob).</summary>
+    /// <summary>Pawn.EyePosition: the eye offset from the pawn location, with a merc's view bob.</summary>
     FVector EyePosition(Pawn Pawn);
 
-    /// <summary>
-    /// The global and walking-state CanBeGrabbed of states the combat port does not own (true only in the merc
-    /// weapon stances and the other states listed in spec/combat/spy-grab.md, evidence).
-    /// </summary>
+    /// <summary>CanBeGrabbed of states combat does not own (spec/combat/spy-grab.md, evidence).</summary>
     bool CanBeGrabbed(SPlayerController PC);
 
     /// <summary>The global, walking and jump CanBeElbowShocked of states the combat port does not own.</summary>
@@ -38,17 +28,13 @@ public interface ICombatPorts
     /// <summary>The global CanBeDropAttacked of states the combat port does not own.</summary>
     bool CanBeDropAttacked(SPlayerController PC);
 
-    /// <summary>SPlayerController.ComputeCrouchOrRoll (movement): the crouch and roll buttons while input is free.</summary>
+    /// <summary>SPlayerController.ComputeCrouchOrRoll: the crouch and roll buttons while input is free.</summary>
     void ComputeCrouchOrRoll(SPlayerController PC);
 
     /// <summary>True when a crouched pawn has room to stand up (the uncrouch test of the movement natives).</summary>
     bool CanUncrouch(SBasePawn Pawn);
 
-    /// <summary>
-    /// SBasePawn.SetInfoForVandamme: start the native repositioning (PHYS_Repositionnal) of <paramref name="Pawn"/> to
-    /// <paramref name="Position"/> facing <paramref name="Rotation"/>. The native raises TopSynchro on the controller
-    /// when the pawn arrives.
-    /// </summary>
+    /// <summary>SBasePawn.SetInfoForVandamme: starts PHYS_Repositionnal. Raises TopSynchro on arrival.</summary>
     void SetInfoForVandamme(SBasePawn Pawn, FVector Position, FRotator Rotation);
 
     /// <summary>SBasePawn.ChooseDeathAnimation (native 1405): the death direction for a momentum.</summary>
@@ -63,7 +49,7 @@ public interface ICombatPorts
     /// <summary>The normalised frame (0 to 1) of the pawn's animation channel (GetAnimParams).</summary>
     float AnimFrame(SBasePawn Pawn, int Channel);
 
-    /// <summary>The world placement of a bone of <paramref name="Actor"/> (GetBoneCoords), for the weapon FX bones.</summary>
+    /// <summary>The world placement of a bone (GetBoneCoords), for the weapon FX bones.</summary>
     FCoords BoneCoords(Actor Actor, Name Bone);
 
     /// <summary>SPlayerController.ResetZones (movement): clears the GE zone search state.</summary>
@@ -71,10 +57,7 @@ public interface ICombatPorts
 }
 
 /// <summary>
-/// <see cref="ICombatPorts"/> over the movement port's pawn members (the action stream, the animation channels, the
-/// crouch test, the crouch and roll latch), plus the downed flags of the KO actions (the estimated native contract
-/// of spec/combat/knockout-and-terminate.md); the walking-state tests use the state names of the specs; the waiting
-/// state is chosen by side, stance and weapon.
+/// The <see cref="ICombatPorts"/> used when none is installed. It also sets the downed flags of the KO actions.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Local stand-in for units of other areas")]
 public sealed class CombatPortsLocal : ICombatPorts
@@ -88,8 +71,8 @@ public sealed class CombatPortsLocal : ICombatPorts
     public void ChangeEnumAction(SBasePawn Pawn, int Action, bool Forced)
     {
         Pawn.ChangeEnumAction(Action, Forced);
-        // The owner and received batches apply native flags through ExecuteAction. Server-only state entries
-        // can request these flags without authoring the remote owner's animation a second time.
+        // The owner and received batches apply these flags through ExecuteAction. A server-only state entry needs them
+        // without playing the remote owner's animation a second time.
         if (Pawn.Controller is null || Pawn.Controller.RemoteRole == ENetRole.ROLE_AutonomousProxy)
             CombatNatives.ApplyActionFlags(Pawn, Action);
     }
@@ -131,7 +114,6 @@ public sealed class CombatPortsLocal : ICombatPorts
     }
 }
 
-/// <summary>Lookups of the combat services of a level.</summary>
 public static class CombatServices
 {
     /// <summary>The level's combat ports, or the local stand-in.</summary>
@@ -140,6 +122,6 @@ public static class CombatServices
     /// <summary>The level's combat network, or the null one (every player is on this machine).</summary>
     public static ICombatNet Net(Actor actor) => actor.XLevel?.GetService<ICombatNet>() ?? NullCombatNet.Instance;
 
-    /// <summary>The level's hit zone resolver, or the trace over the collision world with the estimated pill map.</summary>
+    /// <summary>The level's hit zone resolver, or the collision trace with the estimated pills.</summary>
     public static IHitZones HitZones(Actor actor) => actor.XLevel?.GetService<IHitZones>() ?? TraceHitZones.Instance;
 }

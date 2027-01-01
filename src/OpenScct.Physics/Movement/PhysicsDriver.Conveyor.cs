@@ -9,10 +9,9 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// A walking pawn standing on a running conveyor moves with its surface for the time it walked
-    /// (spec/additions/conveyors.md#carrying-pawns). Run at the end of physWalking, after the pawn's own move and
-    /// floor check, on every machine that simulates the pawn: the server and the owner's prediction and replay take
-    /// the same step. The carry is not part of Velocity, as a mover's carry is not, and never turns the pawn.
+    /// Moves a pawn standing on a running conveyor for the time it walked (spec/additions/conveyors.md#carrying-pawns).
+    /// Runs at the end of physWalking on every machine that simulates the pawn, so prediction matches the server. The
+    /// carry is not part of Velocity and never turns the pawn.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: spec/additions/conveyors.md#carrying-pawns")]
     private void ConveyorCarry(Pawn p, float deltaTime)
@@ -30,9 +29,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Moves a body standing on a conveyor by <paramref name="delta"/>: up by <see cref="ConveyorK.CarryStep"/>, along
-    /// (sliding once along a wall it meets), then back down by what it rose, so joints between conveyors and small
-    /// steps do not stop it.
+    /// Moves a body on a conveyor by <paramref name="delta"/>: up by <see cref="ConveyorK.CarryStep"/>, along with one
+    /// slide at a wall, then back down, so joints and small steps do not stop it.
     /// </summary>
     public void CarryOnConveyor(Actor body, FVector delta)
     {

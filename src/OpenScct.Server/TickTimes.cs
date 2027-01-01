@@ -5,8 +5,8 @@ using OpenScct.Core;
 namespace OpenScct.Server;
 
 /// <summary>
-/// How long a host's last ticks took (an OpenSCCT diagnostic): the host's thread adds each tick, any thread may read.
-/// It keeps the last <see cref="Capacity"/> ticks (about 17 s), so each reader sums up its own window.
+/// How long a host's last ticks took (an OpenSCCT diagnostic). The host's thread adds each tick, any thread may read.
+/// Keeps the last <see cref="Capacity"/> ticks (about 17 s).
 /// </summary>
 public sealed class TickTimes
 {
@@ -92,8 +92,8 @@ public sealed class TickTimes
 }
 
 /// <summary>
-/// A window of server ticks, in milliseconds: <paramref name="Slow"/> counts the ticks longer than their slot
-/// (<see cref="TickTimes.SlotMs"/>), <paramref name="FlushMeanMs"/> is the replication and flush share of the mean.
+/// A window of server ticks, in milliseconds. <paramref name="Slow"/> counts the ticks longer than their slot
+/// (<see cref="TickTimes.SlotMs"/>). <paramref name="FlushMeanMs"/> is the replication and flush share of the mean.
 /// </summary>
 public readonly record struct TickSummary(int Ticks, double MeanMs, double P50Ms, double P99Ms, double MaxMs, int Slow, double FlushMeanMs)
 {

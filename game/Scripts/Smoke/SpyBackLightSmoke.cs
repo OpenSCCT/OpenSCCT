@@ -10,8 +10,8 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Renders the real spy body's back-lamp texels through dry and both wet materials. An enlarged UV patch isolates
-/// this indicator from the forearm screen and goggle lenses that share its self-illumination image.
+/// Renders the spy's back-lamp texels through the dry and both wet materials. An enlarged UV patch keeps out the
+/// forearm screen and goggle lenses, which share the self-illumination image.
 /// </summary>
 public sealed class SpyBackLightSmoke : SmokeTest
 {
@@ -70,8 +70,8 @@ public sealed class SpyBackLightSmoke : SmokeTest
             }
             if (_stage == 6 && MeanGreen(shot) < _wetMercFrameGreen + 0.005f)
                 return Finish(SmokeResult.Fail("torch fixture did not illuminate the non-emissive material beside the lamp"));
-            // Negative control: the same wet reflection and diffuse with SI masked out must fail the visibility
-            // gate. This proves a bright env-map reflection alone cannot make the original missing-SI bug pass.
+            // Negative control: the same wet material with SI masked out must fail. A bright env-map reflection alone
+            // must not pass.
             if (_stage == 8 && (green >= 0.7f || _wetMercGreen - green < 0.15f))
                 return Finish(SmokeResult.Fail($"missing-emission control still passes the lamp gate ({green:F3} vs {_wetMercGreen:F3})"));
             GD.Print($"SVM_SPY_BACK_LIGHT {_names[_stage]} green={green:F3}");

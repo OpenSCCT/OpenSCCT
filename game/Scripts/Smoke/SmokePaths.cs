@@ -7,10 +7,8 @@ using OpenScct.Server;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Where the smokes find the checkout's tracked files (fixtures, tests/scenarios) and its local/ folder, in the editor
-/// run (<c>--path game</c>) and in an exported build. An export's <c>res://</c> is the folder of its exe, so
-/// <c>res://..</c> is not the checkout there (local\testbuild gave local\fixtures\...): the checkout is the folder above
-/// the exe or the game assembly that holds OpenSCCT.slnx, as <see cref="MapCatalog.FindRepoRoot"/> finds it for maps.
+/// Finds the checkout's tracked files and its local/ folder, in the editor and in an export. An export's
+/// <c>res://..</c> is not the checkout, so look for the folder above the exe or assembly that holds OpenSCCT.slnx.
 /// </summary>
 public static class SmokePaths
 {
@@ -20,9 +18,8 @@ public static class SmokePaths
     public static string? RepoRoot => Repo.Value;
 
     /// <summary>
-    /// A tracked file of the checkout (<paramref name="relative"/>, e.g. fixtures/testrange/stations.json). Outside a
-    /// checkout, the copy shipped next to the exe at the same relative path (tools/ci/godot-smoke.ps1 -Export copies
-    /// what the smokes need there). The checkout's path when neither exists, so the error names it.
+    /// A tracked file (<paramref name="relative"/>, e.g. fixtures/testrange/stations.json). Outside a checkout, the
+    /// copy next to the exe (tools/ci/godot-smoke.ps1 -Export). The checkout's path when neither exists.
     /// </summary>
     public static string Tracked(string relative)
     {

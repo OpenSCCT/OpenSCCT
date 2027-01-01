@@ -6,8 +6,7 @@ using System.Globalization;
 namespace OpenScct.Launcher.Versioning;
 
 /// <summary>
-/// A Semantic Versioning 2.0.0 version: MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD].
-/// A leading "v" (release tags like v0.2.0) is accepted. Build metadata is kept but ignored when comparing.
+/// A Semantic Versioning 2.0.0 version. Accepts a leading "v". Build metadata is kept but ignored when comparing.
 /// </summary>
 public sealed class SemVersion : IComparable<SemVersion>, IEquatable<SemVersion>
 {

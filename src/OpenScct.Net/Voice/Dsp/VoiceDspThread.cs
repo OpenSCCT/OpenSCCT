@@ -5,10 +5,9 @@ using System.Threading;
 namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
-/// The voice thread: runs a <see cref="VoiceDsp"/> off the game's main thread, registered as an MMCSS "Pro Audio" task
-/// (<see cref="ProAudioThread"/>). Microphone frames and far-end frames go in through one queue, in the order the
-/// owner submitted them, so the echo canceller sees them as the main thread did; cleaned microphone frames come back
-/// through <see cref="TryTake"/>. Buffers are pooled: no allocation per frame once running.
+/// Runs a <see cref="VoiceDsp"/> off the game's main thread, as an MMCSS "Pro Audio" task
+/// (<see cref="ProAudioThread"/>). Microphone and far-end frames go in through one queue, so the echo canceller sees
+/// them in the order the main thread did. Cleaned frames come back through <see cref="TryTake"/>.
 /// </summary>
 internal sealed class VoiceDspThread : IDisposable
 {

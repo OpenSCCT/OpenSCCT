@@ -16,8 +16,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// TestRange, the test map (docs/TESTMAP.md): its station manifest (fixtures/testrange/stations.json) and the play
-/// setup the TestRange smokes share. The map folder is made by <c>python -B tools/testmap/generate.py</c>.
+/// TestRange, the test map (docs/TESTMAP.md): its stations (fixtures/testrange/stations.json) and the shared play
+/// setup. <c>python -B tools/testmap/generate.py</c> makes the map folder.
 /// </summary>
 public static class TestRange
 {
@@ -52,10 +52,7 @@ public static class TestRange
         return out_;
     }
 
-    /// <summary>
-    /// A play scene on TestRange the way <c>--svm-play=TestRange --side=... --rules=playlevel --bots=N</c> starts one
-    /// (host thread, wall clock, HUD), added to the tree.
-    /// </summary>
+    /// <summary>Adds a play scene on TestRange, set up as the launcher does (host thread, wall clock, HUD).</summary>
     public static PlayRoot Start(SmokeContext context, PlaySide side, int bots, string difficulty = "normal")
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -83,9 +80,8 @@ public static class TestRange
     }
 
     /// <summary>
-    /// On the server's thread, before its next world tick: puts <paramref name="pawnOf"/>'s pawn with its feet at
-    /// <paramref name="feet"/> facing <paramref name="yaw"/>, still, and reinitialises that player's client there, as a
-    /// respawn does. Returns at once; the move happens on the next server tick.
+    /// On the next server tick, puts <paramref name="pawnOf"/>'s pawn with its feet at <paramref name="feet"/>, facing
+    /// <paramref name="yaw"/>, and reinitialises that player's client as a respawn does. Returns at once.
     /// </summary>
     public static void Place(PlaySession session, Func<ServerHost, SPlayerController?> pawnOf, FVector feet, int yaw)
     {
@@ -121,10 +117,7 @@ public static class TestRange
         server.BeforeWorldTick += once;
     }
 
-    /// <summary>
-    /// Turns a controller to <paramref name="yaw"/>, level: its view rotation and the aim a merc's view follows
-    /// (MyDesiredRotation and LocalMyDesiredRotation, which the mouse moves).
-    /// </summary>
+    /// <summary>Turns a controller to <paramref name="yaw"/>, level, with the aim a merc's view follows.</summary>
     public static void Face(SPlayerController pc, int yaw)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -155,12 +148,10 @@ public static class TestRange
 }
 
 /// <summary>
-/// <c>--svm-smoke=range-traversal</c>: play-traversal on TestRange. For each station the server places the spy on the
-/// station's spot and reinitialises the client there, then <see cref="KeyPilot"/> plays a recorded scenario's inputs
-/// (tests/scenarios) as key presses: the ledge pull-up at Ledge264, the zip line at Zip1760, the pipe climb at Pipe512
-/// and the ladder climb at Ladder320 (each station copies the stock spot the scenario was recorded at). Fails on a
-/// reinit, on a correction during the move, or when the spy does not end where the move takes him (on the block top,
-/// on the landing deck). With a window and <c>SVM_PLAY_SHOTS</c> it saves the window every half second.
+/// <c>--svm-smoke=range-traversal</c>: play-traversal on TestRange's stations: ledge pull-up (Ledge264), zip line
+/// (Zip1760), pipe (Pipe512) and ladder (Ladder320), with recorded inputs (tests/scenarios). Fails on a reinit, on a
+/// correction during the move, or when the spy does not arrive. <c>SVM_PLAY_SHOTS</c> saves a picture every half
+/// second.
 /// </summary>
 public sealed class RangeTraversalSmoke : SmokeTest
 {
@@ -475,14 +466,9 @@ public sealed class RangeTraversalSmoke : SmokeTest
 }
 
 /// <summary>
-/// <c>--svm-smoke=range-motion</c>: the motion tracking lane. A merc at the shooting lane's firing line (0 mark,
-/// facing down the lane) turns motion tracking on with its key (Tab, <c>SwitchHeadset 3</c>) as a player does; a
-/// spy bot, whose keys this test holds on the server (forward, view along the line), walks back and forth behind the
-/// panel wall at 1000, past the glass pane, the open window and the grating (station MotionPanels). Fails when the
-/// view does not reach motion tracking, the client does not draw the spy, or the spy does not pass every opening.
-/// For every opening it reports what the merc's window shows at the spy's screen point (mean brightness against the
-/// panel beside it), with a screenshot per opening; what motion tracking shows through glass and grating is the
-/// motion tracking spec's to decide, so those numbers are reported, not judged.
+/// <c>--svm-smoke=range-motion</c>: a merc with motion tracking watches a spy bot pass the glass, the open window and
+/// the grating of station MotionPanels. Fails when the vision does not come on, the spy is not drawn or does not pass
+/// every opening. Brightness per opening is only reported.
 /// </summary>
 public sealed class RangeMotionSmoke : SmokeTest
 {
@@ -569,8 +555,7 @@ public sealed class RangeMotionSmoke : SmokeTest
 
                 if (t > 2.0 && !_faced)
                 {
-                    // The server turned the pawn; the client's own view and aim follow the player's mouse, so they are
-                    // turned here as a player would turn them (a merc's view follows the aim).
+                    // The server turned the pawn, but the client's view follows the mouse, so turn it here as well.
                     TestRange.Face(pc, _lane!.Yaw);
                     _faced = true;
                 }
@@ -801,11 +786,9 @@ public sealed class RangeMotionSmoke : SmokeTest
 }
 
 /// <summary>
-/// <c>--svm-smoke=range-bots</c>: play-bots on TestRange through the player's path (host thread, wall clock, HUD): a
-/// spy and three server bots (a 2v2) on the open floor between the starts. The player stands still; the client must
-/// draw a pawn for every bot, at least two must walk 300 uu from where they were 10 s in, and every drawn pawn that
-/// moves must animate (<see cref="PlayInspector"/> animation check). The feet are measured and reported, not judged:
-/// the crouched poses put the toes up to 15 uu under the floor, a known open issue (docs/ANIMATION.md).
+/// <c>--svm-smoke=range-bots</c>: play-bots on TestRange. The client must draw every bot, at least two must walk 300 uu
+/// from where they were at 10 s, and moving pawns must animate. Feet are only reported: crouched poses put the toes up
+/// to 15 uu under the floor (docs/ANIMATION.md).
 /// </summary>
 public sealed class RangeBotsSmoke : SmokeTest
 {

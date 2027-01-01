@@ -8,17 +8,15 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// SVM_RD_WORLD=1: the world pass. The merged map cells and the sky zone's solid surfaces are drawn by our own code on
-/// Godot's RenderingDevice, inside Godot's frame: from the main camera's compositor, between Godot's depth pre-pass
-/// and its opaque pass, into Godot's own colour and depth buffers (<see cref="RdWorldGpu"/>). Godot draws everything
-/// else as before, over the same depth. The shaders are the Faithful template itself, translated
-/// (<see cref="GdShaderTranslator"/>), so the pixels are the template's.
-/// Each frame before the draw (after the lights, fog and vision of the frame are set): frustum culling per batch, the
-/// light terms each batch needs (no spot slot's sphere reaches it: no spot code; no dynamic light either: neither),
-/// the spot slots that reach it, and a front to back order.
-/// The pass sits out, and Godot draws those meshes itself, in thermal and EMF, while responsive smoke is compiled in,
-/// on maps with an outdoor sky, and after any failure.
+/// Draws the map's merged cells and sky zone with our own code on Godot's RenderingDevice (<see cref="RdWorldGpu"/>).
+/// The shaders are the Faithful template's, translated (<see cref="GdShaderTranslator"/>). It works in one of two ways:
+/// as the Fast renderer (<see cref="OwnFrame"/>), which draws the whole scene, or as a world pass inside Godot's frame
+/// (SVM_RD_WORLD=1), before its opaque pass and over the same depth.
 /// </summary>
+/// <remarks>
+/// Each frame it culls the batches, leaves out the light terms that cannot reach them, and sorts them front to back.
+/// The world pass leaves its meshes to Godot in thermal and EMF, with responsive smoke and after a failure.
+/// </remarks>
 public partial class RdWorldRenderer : Node
 {
     public static bool Enabled => RdWorldGeometry.Enabled;
@@ -43,24 +41,22 @@ public partial class RdWorldRenderer : Node
     private double _sinceReport;
     private int _frames, _full, _noSpot, _neither, _dynDraws, _dynRows, _zoneCulled;
     private readonly RdZoneVisibility _zones;
-    // The zones this frame's camera sees through the map's portals, or null: every batch in the frustum is drawn.
+    // The zones seen through the map's portals, or null to draw every batch in the frustum.
     private ulong? _visibleZones;
 
     /// <summary>
-    /// The own frame leaves out the world batches of zones the camera cannot see through the map's portals.
-    /// SVM_RD_WORLD_ZONES=0 draws every batch in the frustum, as before (a measurement switch).
+    /// Leaves out batches of zones the camera cannot see. SVM_RD_WORLD_ZONES=0 draws them all, for measuring.
     /// </summary>
     private static bool ZoneCull { get; } = System.Environment.GetEnvironmentVariable("SVM_RD_WORLD_ZONES") != "0";
 
-    // The zones each batch can be seen from, one bit each (zones 0 to 63), by batch index: worked out on a worker
-    // thread after the map is built; until it is done every batch in the frustum is drawn.
+    // The zones (0 to 63, one bit each) every batch can be seen from. Worked out on a worker thread after the map is
+    // built. Until then every batch in the frustum is drawn.
     private System.Threading.Tasks.Task<ulong[]>? _batchZones;
 
     /// <summary>
-    /// The zones a batch lies in. Its vertices carry a zone for the zone-limited lights, but a mesh carries the zone of
-    /// its actor alone, and a mesh that reaches into the next room must be drawn from there too: so every triangle is
-    /// looked up in the map's zones where it is, a little to each side of its plane and at four points of its face.
-    /// A point in no zone adds nothing.
+    /// The zones a batch lies in. A mesh's vertices only carry its actor's zone, and a mesh that reaches into the next
+    /// room must be drawn from there too. So every triangle is looked up at four points, a little to each side of its
+    /// plane.
     /// </summary>
     private static ulong[] BatchZones(RdWorldGeometry geometry, RenderMap map)
     {
@@ -273,8 +269,8 @@ public partial class RdWorldRenderer : Node
     internal static bool Stats { get; } = System.Environment.GetEnvironmentVariable("SVM_RD_WORLD_STATS") == "1";
 
     /// <summary>
-    /// SVM_RD_WORLD_OUT / SVM_RD_WORLD_IN = a sum of RdFeatures: code every world draw leaves out, or keeps, whatever
-    /// reaches it (measurement switches; OUT draws wrong light).
+    /// SVM_RD_WORLD_OUT and SVM_RD_WORLD_IN, sums of RdFeatures that every draw leaves out or keeps. For measuring: OUT
+    /// draws wrong light.
     /// </summary>
     private static RdFeatures ForcedOut { get; } = Forced("SVM_RD_WORLD_OUT");
     private static RdFeatures ForcedIn { get; } = Forced("SVM_RD_WORLD_IN");
@@ -292,8 +288,7 @@ public partial class RdWorldRenderer : Node
     private static readonly StringName s_fogMainView = "svm_fog_main_view";
 
     /// <summary>
-    /// The code no draw of this frame needs: portal fog while the main view's fog is none or one zone's ramp (the
-    /// template reads mode 2 as portal fog; svm_fog.gdshaderinc).
+    /// The code no draw of this frame needs: portal fog, unless the main view's fog is in mode 2 (svm_fog.gdshaderinc).
     /// </summary>
     private static RdFeatures FrameFeatures(Camera3D camera)
     {
@@ -306,13 +301,12 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// The "Fast (beta)" renderer of the options (renderer = Fast): the pass draws the scene into a target of its own,
-    /// as the original draws its frame, and Godot draws no 3D in the main viewport. Fixed for a map when it is built
-    /// (<see cref="LatchOwnFrame"/>): the map's geometry is sorted between the two renderers then.
+    /// The options' "Fast (beta)" renderer: the scene is drawn into a target of its own and Godot draws no 3D in the
+    /// main viewport. Fixed when a map is built (<see cref="LatchOwnFrame"/>).
     /// </summary>
     internal static bool OwnFrame { get; private set; }
 
-    /// <summary>The options' choice (Fast); takes effect at the next map.</summary>
+    /// <summary>The options' choice (Fast), used from the next map.</summary>
     internal static bool OwnFrameSetting { get; set; }
 
     // SVM_RD_FRAME=1 or 0 overrides the options (benchmarks and sweeps).
@@ -337,8 +331,8 @@ public partial class RdWorldRenderer : Node
     private readonly Texture2Drd _ownShown = new();
     private readonly Texture2Drd _ownGlow = new();
     private ShaderMaterial? _ownFinal;
-    // The same item with the cross-eye double vision (PlayerController.CrossEyedFactor), shown only while the factor
-    // draws: the plain item's shader stays as small as it was.
+    // The item for double vision (PlayerController.CrossEyedFactor), a second material so that the plain shader stays
+    // small.
     private ShaderMaterial? _ownDizzy;
     private float _ownDizzyFactor;
     private Rid _ownGlowRid;
@@ -346,9 +340,8 @@ public partial class RdWorldRenderer : Node
 
     private const string FinalDefines = "//DEFINES";
 
-    // The end of the frame as the item that shows it (RdFramePost's final pass, svm_display_normal.glsl): the scene
-    // gated by its own brightness, plus the glow. SVM_DOUBLE_VISION shows the picture twice, half each, each copy
-    // stretched from its own side, as the original does and as svm_remanence.glsl's mode 3 does on Godot's renderer.
+    // The end of the frame (RdFramePost's final pass, svm_display_normal.glsl): the gated scene plus the glow.
+    // SVM_DOUBLE_VISION averages two stretched copies, as mode 3 of svm_remanence.glsl does.
     private const string FinalShader = """
         shader_type canvas_item;
         render_mode blend_disabled, unshaded;
@@ -387,8 +380,8 @@ public partial class RdWorldRenderer : Node
 
     private bool _ownActive = true;
     private int _loadNotes;
-    // Frames after the cover lifts in which Godot still draws under this pass's picture: the player's own body and
-    // weapon enter the scene then, and Godot makes their pipelines by drawing them once.
+    // Frames after the cover lifts in which Godot still draws too. The player's own body and weapon appear then, and
+    // Godot makes their pipelines by drawing them once.
     private int _bothFrames;
     private static readonly int BothFramesAfterLoad = int.TryParse(System.Environment.GetEnvironmentVariable("SVM_RD_FRAME_BOTH"), out int both) ? both : 30;
 
@@ -400,8 +393,7 @@ public partial class RdWorldRenderer : Node
     private static readonly StringName s_spotBits = "svm_spot_bits";
 
     /// <summary>
-    /// The spot slots that are on and whose sphere reaches the box, with the dynamic ones of them repeated in bits
-    /// 16 to 31 (the layout of svm_spot_bits): what an actor's shader may have to add.
+    /// The spot slots that are on and reach the box. Bits 16 to 31 repeat the dynamic ones (as in svm_spot_bits).
     /// </summary>
     private int SpotsReachingBox(Aabb box)
     {
@@ -421,10 +413,9 @@ public partial class RdWorldRenderer : Node
     private readonly Dictionary<ShaderMaterial, (Rid Texture, Vector4 Pan, bool Alpha)> _rainMaterials = [];
 
     /// <summary>
-    /// This frame's sheets: the rain as RainVolumes last built it, after the sprite particles the particle views
-    /// collected while they filled their own meshes this frame. Their vertices go to the render thread whole.
+    /// Gathers this frame's sheets: the sprite particles the views collected, then the rain from RainVolumes.
     /// </summary>
-    /// <param name="particlesOnly">Thermal: rain and light beams are not part of the heat picture.</param>
+    /// <param name="particlesOnly">For thermal, which shows no rain or light beams.</param>
     private void GatherSheets(RdWorldFrame frame, bool particlesOnly)
     {
         (List<byte> vertices, List<RdSheets.Draw> draws) = RdSheets.Frame;
@@ -481,7 +472,7 @@ public partial class RdWorldRenderer : Node
     internal static bool OwnVision(int rendMap) =>
         rendMap is RenderK.RendMapNormal or RenderK.RendMapBinoculars or RenderK.RendMapNight or RenderK.RendMapMotion or RenderK.RendMapThermal or RenderK.RendMapEmf;
 
-    // The grain's per-frame random numbers (DisplaySpaceEffect.NextGrain): a seeded sequence, so renders repeat.
+    // The grain's random numbers (DisplaySpaceEffect.NextGrain). Seeded, so renders repeat.
     private uint _grain = 0x2545F491u;
     private RenderPack? _visionPack;
     private Rid _visionNoise, _visionTable, _visionSonar;
@@ -544,18 +535,15 @@ public partial class RdWorldRenderer : Node
         long preDraw = System.Diagnostics.Stopwatch.GetTimestamp();
         long preDrawBytes = Stats ? GC.GetAllocatedBytesForCurrentThread() : 0;
         Viewport viewport = GetViewport();
-        // Every vision mode is drawn here, its own pass ending the frame (RdFramePost.RunVision): night and motion
-        // read the normal scene; thermal and EMF draw every surface by its material's vision outputs. A round with
-        // responsive smoke goes back to Godot's renderer whole: it draws the 3D scene again and this pass hands over
-        // the map's meshes it had taken.
+        // Every vision mode is drawn here and ends with its own pass (RdFramePost.RunVision). Night and motion read the
+        // normal scene. Thermal and EMF use the vision outputs. With responsive smoke, Godot's renderer takes over
+        // whole.
         int vision = _view.RendMap;
         bool own = !_gpu.Failed && OwnVision(vision) && !ResponsiveSmokeShaders.Enabled
             && camera.IsInsideTree() && camera.Current;
         // SVM_RD_FRAME_FLIP=seconds (a check of the hand-over, not a way to play): Godot's renderer takes every other period.
         if (s_flip < 0.0 || (s_flip > 0.0 && ((long)(Time.GetTicksMsec() / 1000.0 / s_flip) & 1) == 1)) own = false;
-        // While the play scene loads (its cover is up) both renderers draw: Godot's makes the pipelines of the vision
-        // modes, the responsive smoke and the view's post effects as it does without this pass (GameplayFxWarmup,
-        // LightReach.Warm), and this pass makes its own, so neither waits for a compile in play.
+        // Behind the loading cover both renderers draw, so that each makes its pipelines and neither compiles in play.
         if (Loading) _bothFrames = BothFramesAfterLoad;
         else if (_bothFrames > 0) _bothFrames--;
         bool alone = own && !Loading && _bothFrames == 0;
@@ -600,8 +588,8 @@ public partial class RdWorldRenderer : Node
         frame.Vision = normal ? RenderK.RendMapNormal : vision;
         frame.VisionAmbient = ShaderGlobals.TryGet(MaterialCompiler.VisionAmbientParameter, out Variant visionAmbient) ? visionAmbient.AsSingle() : 0f;
         if (!normal) WriteVision(frame, vision);
-        // The camera zone's own distance fog, as the surfaces' shaders read it (svm_fog.gdshaderinc): mode 1 holds it
-        // in the view row, mode 2 (portal fog) in the camera zone's ramp. The original fogs a frame with one such ramp.
+        // The camera zone's own fog (svm_fog.gdshaderinc): in the view row for mode 1, in the zone's ramp for mode 2.
+        // The original fogs a frame with one such ramp.
         Span<float> fogBlock = frame.FogBlock;
         fogBlock.Clear();
         (fogBlock[0], fogBlock[1], fogBlock[2]) = (eye.Origin.X, eye.Origin.Y, eye.Origin.Z);
@@ -623,7 +611,7 @@ public partial class RdWorldRenderer : Node
             }
         }
 
-        // Thermal has no fog; EMF fogs to its clear colour (FaithfulView.UpdateEffect).
+        // Thermal has no fog. EMF fogs to its clear colour (FaithfulView.UpdateEffect).
         bool sceneVision = FaithfulView.IsSceneVision(vision);
         if (sceneVision)
         {
@@ -659,7 +647,7 @@ public partial class RdWorldRenderer : Node
         _visibleZones = null;
         if (_batchZones is { IsCompletedSuccessfully: true })
         {
-            // The zone at the eye, and those a quarter of a metre around it and half a metre ahead.
+            // The zones at the eye, a quarter of a metre around it and half a metre ahead.
             Span<int> near = stackalloc int[7];
             ReadOnlySpan<Vector3> around = [Vector3.Right, Vector3.Left, Vector3.Up, Vector3.Down, Vector3.Forward, Vector3.Back];
             for (int i = 0; i < 6; i++) near[i] = _map.ZoneIndexAt(UeSpace.ToUe(eye.Origin + (around[i] * 0.25f)));
@@ -672,8 +660,7 @@ public partial class RdWorldRenderer : Node
         // The map's gameplay meshes and the characters.
         _objects.Begin(frame.Objects, frame.ObjectData, frame.Palette, _objectUploads);
         long gathering = System.Diagnostics.Stopwatch.GetTimestamp();
-        // Every mesh of the play scene on the actors' layers: gameplay objects, animated props, characters, the
-        // first-person model.
+        // Every mesh on the actors' layers: gameplay objects, animated props, characters, the first-person model.
         _objects.Gather(GetParent() ?? _map.Root, _worldPlanes, static (planes, box) => Inside(planes, box), _spotsReachingBox ??= SpotsReachingBox,
             frame.Objects, frame.ObjectData, frame.Palette, _objectUploads, _objectWarm, eye.Basis, eye.Origin, sceneVision);
         foreach (RdMaterial material in _objectWarm) _gpu.QueueWarm(material);
@@ -709,8 +696,8 @@ public partial class RdWorldRenderer : Node
                 _ownDizzy?.SetShaderParameter("gate", gate);
             }
 
-            // The double vision item while the factor draws; while the play scene loads it takes every other frame
-            // with nothing to show, so its pipeline is made behind the cover and not at the first spin or knock.
+            // While the scene loads, show the double vision item every other frame with no effect, so that its pipeline
+            // is ready.
             float dizzy = Math.Clamp(_view.DoubleVision.Factor, 0f, 1f);
             bool shown = dizzy > Post.RemanenceEffect.DrawThreshold;
             if (_ownDizzy is not null && _ownRect is not null)
@@ -739,8 +726,7 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// An OpenGL-style clip transform for the pass's own target: y flipped (rows top down, as Godot shows textures),
-    /// reverse Z (near 1, far 0), squeezed into [bias, bias + scale] of the depth range.
+    /// Turns an OpenGL clip transform into the target's: y flipped, reverse Z, then squeezed into [bias, bias + scale].
     /// </summary>
     private static Projection ToTarget(in Projection m, float scale, float bias)
     {
@@ -749,8 +735,8 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// The pixels of the target a world box can show in (two pixels of margin), or an empty rectangle when a corner
-    /// lies at or behind the eye's plane: the box may then show anywhere.
+    /// The pixels a world box can cover, with two to spare. Empty when a corner is at or behind the eye's plane, as the
+    /// box may then show anywhere.
     /// </summary>
     private static Rect2 TargetRect(Aabb box, in Projection clip, Vector2I size)
     {
@@ -769,7 +755,7 @@ public partial class RdWorldRenderer : Node
 
         float x0 = Math.Clamp(MathF.Floor(minX) - 2f, 0f, size.X), x1 = Math.Clamp(MathF.Ceiling(maxX) + 2f, 0f, size.X);
         float y0 = Math.Clamp(MathF.Floor(minY) - 2f, 0f, size.Y), y1 = Math.Clamp(MathF.Ceiling(maxY) + 2f, 0f, size.Y);
-        // Off the target altogether: one pixel, so nothing is drawn (an empty rectangle means the whole target).
+        // Off the target. Return one pixel, because an empty rectangle means the whole target.
         if (x1 <= x0 || y1 <= y0) return new Rect2(0f, 0f, 1f, 1f);
         return new Rect2(x0, y0, x1 - x0, y1 - y0);
     }
@@ -784,8 +770,8 @@ public partial class RdWorldRenderer : Node
     private bool _surveyed;
 
     /// <summary>
-    /// SVM_PERF_SURVEY=1 (measurement only): six seconds into the round, lists what Godot's main view can still draw
-    /// that is not on the World layer alone; SVM_PERF_HIDE=a,b hides the nodes whose path holds one of the words.
+    /// SVM_PERF_SURVEY=1: six seconds into the round, lists what Godot's main view can still draw outside the World
+    /// layer. SVM_PERF_HIDE=a,b hides nodes whose path holds one of the words. For measuring.
     /// </summary>
     private void Survey(double delta)
     {
@@ -823,8 +809,8 @@ public partial class RdWorldRenderer : Node
         }
     }
 
-    // Statistics: where a frame's time goes between the engine's phases. From the draw phase's end to its next start
-    // is the game's turn (process, physics, scripts); from its start to its end the drawing and the present.
+    // Statistics. The game's turn runs from the draw phase's end to its next start, drawing and present from start to
+    // end.
     private long _phaseAt;
     private double _turnMs, _drawMs;
     private int _phaseFrames;
@@ -865,8 +851,7 @@ public partial class RdWorldRenderer : Node
             GD.PushWarning("SVM_RD_WORLD: the world pass failed; Godot draws the map");
         }
 
-        // Thermal and EMF draw other materials (LightReach swaps them in on Godot's meshes); responsive smoke changes
-        // the template's code while a match runs.
+        // Thermal and EMF use other materials (LightReach), and responsive smoke changes the template's code.
         bool active = !_gpu.Failed && camera.IsInsideTree() && camera.Current && camera.Environment is not null
             && !FaithfulView.IsSceneVision(MaterialCompiler.Vision) && !ResponsiveSmokeShaders.Enabled;
         SetActive(camera, active);
@@ -891,8 +876,8 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// Who draws the pass's meshes in the main view: this pass (they leave the camera's mask, and the environment keeps
-    /// the background so Godot's opaque pass loads what the pass drew), or Godot (the sky meshes while it draws the sky).
+    /// Hands the pass's meshes to this pass or back to Godot, by the camera's mask. While active, the environment keeps
+    /// the background so that Godot's opaque pass loads what was drawn here.
     /// </summary>
     private void SetActive(Camera3D camera, bool active)
     {
@@ -926,7 +911,7 @@ public partial class RdWorldRenderer : Node
         for (int i = 0; i < rows.Length; i++)
         {
             PackedLight row = rows[i];
-            // The template's own radius scale, and its own-zone limit only while the calibration honours it.
+            // The template's radius scale. Its own-zone limit applies only while the calibration uses it.
             _lights.Add(new DynamicRow(new Vector4(row.Pos.X, row.Pos.Y, row.Pos.Z, row.Pos.W * tune.Y), row.Col, row.Spot,
                 tune.W > 0.5f ? zones[i] : -1f));
         }
@@ -935,8 +920,7 @@ public partial class RdWorldRenderer : Node
     private readonly record struct DynamicRow(Vector4 Pos, Vector4 Col, Vector4 Spot, float Zone);
 
     /// <summary>
-    /// The visible batches in draw order (world solid front to back, world masked, then the sky zone, behind the world
-    /// in depth), each with the code its shader can leave out this frame and the spot slots whose sphere reaches its box.
+    /// The visible batches in draw order, each with the code its shader can leave out and the spot slots that reach it.
     /// </summary>
     private void Select(RdWorldFrame frame, Vector3 eye, bool drawSky, RdFeatures frameFeatures)
     {
@@ -964,7 +948,7 @@ public partial class RdWorldRenderer : Node
             }
 
             float d = (b.Sky ? _skyOrigin : eye).DistanceSquaredTo(b.Bounds.GetCenter());
-            // Solid world, masked world, the sky zone, then everything blended from far to near.
+            // Solid world, masked world, the sky zone, then blended surfaces from far to near.
             bool blended = b.Material.Blended;
             long group = blended ? 4 : (b.Sky ? 2 : 0) + (b.Material.Masked ? 1 : 0);
             uint bits = BitConverter.SingleToUInt32Bits(d);
@@ -986,8 +970,7 @@ public partial class RdWorldRenderer : Node
                 spots = SpotsReaching(b);
                 bool dynamic = DynamicReaching(b, out dynamicBits);
                 if (!TightDynamic) dynamicBits = -1;
-                // A burning flare lights through the same code as the dynamic rows (svm_flare_light): a draw one
-                // reaches keeps that code though no row reaches it.
+                // A burning flare uses the dynamic rows' code (svm_flare_light), so a draw it reaches keeps that code.
                 dynamic |= FlareReaching(b);
                 // A draw a spot reaches keeps the dynamic term too (its mask is empty then): one shader fewer per material.
                 features = frameFeatures | (spots == 0 ? RdFeatures.NoSpot : 0) | (dynamic || spots != 0 ? 0 : RdFeatures.NoDynamic);
@@ -1006,9 +989,8 @@ public partial class RdWorldRenderer : Node
             else _neither++;
             frame.Draws[k] = _order[k];
             frame.Features[k] = (byte)features;
-            // The reaching slots again in bits 16 to 31, where svm_spot_bits holds the dynamic ones: the shader's
-            // mask of the two then keeps which of the reaching slots are dynamic (a surface that ignores static spot
-            // lights is still lit by a torch).
+            // The shader masks bits 16 to 31 with svm_spot_bits' dynamic slots. A surface that ignores static spot
+            // lights is then still lit by a torch.
             frame.SpotBits[k] = spots < 0 ? spots : spots | (spots << 16);
             frame.DynBits[k] = dynamicBits;
         }
@@ -1017,8 +999,7 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// The slots that can light some point of the batch: on, its sphere and its frustum reach the batch's box, and its
-    /// own zone (when it has one) is among the batch's. Every other slot adds exactly nothing to every pixel of it.
+    /// The slots that are on and whose sphere, frustum and zone reach the batch. The others add exactly nothing to it.
     /// </summary>
     private int SpotsReaching(RdWorldGeometry.Batch batch)
     {
@@ -1047,10 +1028,8 @@ public partial class RdWorldRenderer : Node
     }
 
     /// <summary>
-    /// The rows that can light some point of the batch (svm_one_light, svm_mesh_light): bit i for row i below 32, and
-    /// whether any row can at all. A row is left out when its colour is black, its radius stops short of the batch's
-    /// light box (its own box, with the light spheres of its static meshes), its cone (a spot) misses that box's
-    /// sphere, or its own zone is not among the batch's: it adds exactly nothing then.
+    /// The dynamic light rows that can light the batch: bit i for row i below 32. Returns whether any row can. Left out
+    /// are black rows, and rows whose radius, cone or zone misses the batch's light box.
     /// </summary>
     private bool DynamicReaching(RdWorldGeometry.Batch batch, out int bits)
     {
@@ -1074,8 +1053,8 @@ public partial class RdWorldRenderer : Node
                     if (DistanceSquared(box, at) >= reach * reach) reaches = false;
                     else if (l.Spot.W > -1.5f && l.Spot.W > 0f && l.Spot.W < 1f)
                     {
-                        // A spot lights only inside its cone (half angle acos(spot.w), under 90 degrees here): the box's
-                        // sphere lies outside when its centre is further than its radius from the cone's side.
+                        // A spot lights only inside its cone (half angle acos(spot.w), under 90 degrees here). The
+                        // box's sphere is outside when its centre is further than its radius from the cone's side.
                         var axis = new Vector3(l.Spot.X, l.Spot.Y, l.Spot.Z);
                         Vector3 v = centre - at;
                         float along = v.Dot(axis);
@@ -1134,7 +1113,7 @@ public partial class RdWorldRenderer : Node
 
     private static Vector4 Row(in Projection m, int r) => new(m.X[r], m.Y[r], m.Z[r], m.W[r]);
 
-    // Stored as (normal, -w) so that Godot's Plane.D convention (normal . p = D on the plane) holds.
+    // Godot's Plane has normal . p = D on the plane, so store (normal, -w).
     private static Plane PlaneOf(Vector4 v) => new(new Vector3(v.X, v.Y, v.Z), -v.W);
 
     private static bool Inside(Plane[] planes, in Aabb box)

@@ -6,9 +6,9 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// A player who dropped out of a round (a crash, a lost connection, a quit), kept until the session goes back to the
-/// lobby so he can come back on his side (docs/ONLINE.md, "Rejoining a round"). He is known again by his account, or
-/// for a guest by his install id; the stats are those of the round he left (<see cref="Round"/>).
+/// A player who dropped out of a round, kept until the session goes back to the lobby so they can come back on their
+/// side (docs/ONLINE.md, "Rejoining a round"). Known again by account, or for a guest by install id. The stats are
+/// those of the round they left (<see cref="Round"/>).
 /// </summary>
 internal sealed record DroppedPlayer
 {
@@ -16,13 +16,13 @@ internal sealed record DroppedPlayer
 
     public string? InstallId { get; init; }
 
-    /// <summary>The guest's proven player key; when known, he is matched by it instead of his install id.</summary>
+    /// <summary>The guest's proven player key. When known, they are matched by it instead of the install id.</summary>
     public string? PublicKey { get; init; }
 
-    /// <summary>The token of the visit he was on: a game that lost its connection comes back with it.</summary>
+    /// <summary>The token of the visit they were on: a game that lost its connection comes back with it.</summary>
     public ulong Token { get; init; }
 
-    /// <summary>His player record of that visit (his account's name, rank and unlocks).</summary>
+    /// <summary>Their player record of that visit (the account's name, rank and unlocks).</summary>
     public SessionPlayer? Player { get; init; }
 
     public string Name { get; init; } = string.Empty;
@@ -30,10 +30,12 @@ internal sealed record DroppedPlayer
     /// <summary>The session side (0 spies, 1 mercs), as the lobby gave it (a revenge game's login swaps it).</summary>
     public byte Team { get; init; }
 
-    /// <summary>The round he left (<see cref="OnlineServer.RoundsStarted"/>); his stats count only in that round.</summary>
+    /// <summary>
+    /// The round they left (<see cref="OnlineServer.RoundsStarted"/>). The stats count only in that round.
+    /// </summary>
     public int Round { get; init; }
 
-    /// <summary>The stats below were read from his player (he left during the match).</summary>
+    /// <summary>The stats below were read from their player, because they left during the match.</summary>
     public bool HasStats { get; init; }
 
     public float Score { get; init; }
@@ -61,7 +63,7 @@ public sealed partial class OnlineServer
     private readonly List<DroppedPlayer> _dropped = new();
 
     /// <summary>
-    /// Keeps a person who leaves a round (loading, match or results) so he can rejoin on his side: not a bot, a
+    /// Keeps a person who leaves a round (loading, match or results) so they can rejoin on their side. Not a bot, a
     /// spectator, the listen host's own player, a kicked player, or anyone while the server closes.
     /// </summary>
     private void KeepDropped(SessionPlayer p, PlayerController? controller)
@@ -76,8 +78,8 @@ public sealed partial class OnlineServer
         PlayerReplicationInfo? pri = Phase == SessionPhase.Match ? controller?.PlayerReplicationInfo : null;
         bool waitForRespawn = pri is not null && Host.Game is { bGameEnded: false } game &&
             !OpenScct.Game.Modes.PracticeRules.IsOn(game);
-        // A reconnect starts a fresh pawn. Outside practice, abandoning a living pawn therefore spends that life;
-        // an already-dead player has paid it. Both use the normal respawn wait instead of a free immediate reset.
+        // A reconnect starts a fresh pawn. Outside practice, leaving a living pawn therefore spends that life. An
+        // already dead player has paid it. Both use the normal respawn wait.
         bool lostLife = waitForRespawn && controller?.Pawn is { Health: > 0, bDeleteMe: false } && pri!.NumLives > 0;
         _dropped.Add(new DroppedPlayer
         {
@@ -111,8 +113,8 @@ public sealed partial class OnlineServer
     }
 
     /// <summary>
-    /// A rejoining player restores round counters, including any life abandoned on disconnect. A competitive
-    /// same-round return uses the normal respawn wait; practice and a new round can spawn immediately.
+    /// A rejoining player gets the round counters back, including any life lost by disconnecting. A competitive return
+    /// to the same round uses the normal respawn wait. Practice and a new round can spawn at once.
     /// </summary>
     private void Rejoined(SessionPlayer p, PlayerSlot slot)
     {

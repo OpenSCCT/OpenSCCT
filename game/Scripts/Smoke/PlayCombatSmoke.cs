@@ -15,24 +15,16 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-combat</c>: weapons and gadgets through the player's real keys, as Ryan plays them: every press
-/// is a Godot input event (<see cref="Input.ParseInputEvent"/>) for the key the side's layout binds, read by
-/// <see cref="PlayInput"/>, applied to the client's controller and sent over loopback to the listen server. Four legs
-/// (SVM_COMBAT_LEGS picks some, by name):
+/// <c>--svm-smoke=play-combat</c>: weapons and gadgets through the player's real keys, sent over loopback to the listen
+/// server. SVM_COMBAT_LEGS picks legs by name:
 /// <list type="bullet">
-/// <item>spy (the launchers' settings: Play Level rules, server thread, 3 bots): night vision (F1), draw the Shocker (E),
-/// fire it (left mouse: the shot, the flash, the scorch and sparks), holster, select and fire a sticky cam (3, right
-/// mouse), look and zoom through it (mouse, Page Up), gas (Shift), leave (right mouse), then quick-throw a smoke
-/// grenade (1, left mouse while holstered).</item>
-/// <item>merc (same settings): fire the rifle (clip, HUD, flash, mark), hold fire until a tracer flies, rate of fire (F),
-/// reload (R), scope and zoom (B, Page Up), throw a frag (1, hold and release the right mouse).</item>
-/// <item>melee (merc, same settings): the berserk spin (Shift standing still) draws the merc's own body from the head
-/// camera, then the elbow whiff (Shift again within 3 s) plays the rifle butt strike on the view model.</item>
-/// <item>bot (the server inline, so a spy bot can be held in front): aim with the mouse and fire until the bot falls;
-/// the client sees its health drop, its pain clips and its death, the server counts the kill.</item>
-/// <item>shock (inline too): the spy shocks a merc bot held in front; the server must freeze it.</item>
+/// <item>spy: night vision, the Shocker, a sticky cam (look, zoom, gas) and a smoke grenade.</item>
+/// <item>merc: the rifle (HUD, flash, mark, tracer), rate of fire, reload, scope and a frag.</item>
+/// <item>melee: the berserk spin and the elbow.</item>
+/// <item>bot (server inline): shoot a spy bot until it falls and the server counts the kill.</item>
+/// <item>shock (server inline): the spy shocks a merc bot.</item>
 /// </list>
-/// With a window and SVM_PLAY_SHOTS naming a folder, each step and each step's first muzzle flash is saved there.
+/// Each step and its first muzzle flash are saved with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class PlayCombatSmoke : SmokeTest
 {
@@ -145,8 +137,8 @@ public sealed class PlayCombatSmoke : SmokeTest
             s.Tap("LeftMouse", 20, 3);
         }, s =>
         {
-            // The energy refills 7 a whole second, so the shot shows in the pistol's shot time and the server's count;
-            // the player sees the pistol's flash, then the shock's scorch and sparks on the wall.
+            // The energy refills 7 a second, so check the shot by the pistol's shot time and the server's count, then
+            // the flash, scorch and sparks.
             (float energy, int muzzle, float last, int flashes, int marks, int sparks) = ((float, int, float, int, int, int))s.Remember!;
             if (!(s.LastShot > last && s.MuzzleCount > muzzle))
             {
@@ -187,9 +179,9 @@ public sealed class PlayCombatSmoke : SmokeTest
                 s.Remember = s.PC?.Rotation ?? default;
             }
 
-            // Moved until the view turns (right, then left in case the cam's yaw window stops it on that side): the
-            // counts scale with the window size, and a headless run's is small. The step acts once a tick, and the
-            // cam ignores a tick's turn under its dead zone (K.CamInputDeadZone), so a tick's move is a brisk one.
+            // Move until the view turns: right, then left if the cam's yaw window stops it. Counts scale with the
+            // window size, and the cam ignores a turn under its dead zone (K.CamInputDeadZone), so each tick's move
+            // must be a brisk one.
             if (s.Remember is not null)
             {
                 s.MouseMove(s.Ticks < 50 ? 40f : -40f, 0f);
@@ -209,8 +201,7 @@ public sealed class PlayCombatSmoke : SmokeTest
             s.ClientCount<SStickyCamEmitter>() > 0 ? s.Detail("gas cloud on the client") : null);
         leg.Add("leave the cam (right mouse)", 300, s => s.Tap("RightMouse", 20, 4), s =>
             s.PC is { } pc && !GadgetStates.InStickyCamView(pc) ? s.Detail($"back in {pc.GetStateName()}") : null);
-        // Leaving the cam puts the Shocker away by itself; E is pressed only if it is still out (a press while
-        // holstered would draw it again).
+        // Leaving the cam holsters the Shocker. Press E only if it is still out, because E would draw it again.
         leg.Add("holstered after the cam (E if still drawn)", 400, s =>
         {
             if (s.Frame == 40)
@@ -307,9 +298,9 @@ public sealed class PlayCombatSmoke : SmokeTest
     // ---- the merc's melee -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// The merc's melee through the Use key (spec/combat/melee-elbow-charge-berserk.md rules 30 to 32): standing still,
-    /// Shift spins him (s_Berserk360) with the camera on his head and his own body drawn; Shift again within the 3 s
-    /// cooldown whiffs an elbow, the rifle butt clip FirstAtakCrFd2 on the view model's channel 0.
+    /// The merc's melee (spec/combat/melee-elbow-charge-berserk.md rules 30 to 32): Shift standing still spins
+    /// (s_Berserk360) with the merc's own body drawn. Shift again within the 3 s cooldown whiffs an elbow
+    /// (FirstAtakCrFd2 on channel 0).
     /// </summary>
     private static CombatLeg MeleeLeg(SmokeContext context)
     {
@@ -401,10 +392,8 @@ public sealed class PlayCombatSmoke : SmokeTest
     // ---- a merc against a spy bot -----------------------------------------------------------------------------
 
     /// <summary>
-    /// The merc shoots a spy bot through the keys: the listen server runs inline here so the test can hold the bot
-    /// still in front of the merc (setup only; the bot keeps its controller and reacts as usual). The aim is mouse
-    /// motion, the shots the held left button; the client must see the bot's health fall, its damage reactions and its
-    /// death, and the server must count the kill.
+    /// The merc shoots a spy bot with mouse and left button. The server runs inline only so the test can hold the bot
+    /// in front. The client must see its health, pain and death, and the server must count the kill.
     /// </summary>
     private static CombatLeg BotLeg(SmokeContext context)
     {
@@ -462,10 +451,7 @@ public sealed class PlayCombatSmoke : SmokeTest
         return leg;
     }
 
-    /// <summary>
-    /// The spy shocks a merc bot through the keys (inline host, the bot held in front as in <see cref="BotLeg"/>): the
-    /// Shocker is drawn with E, aimed with the mouse and fired with the left button; the server must shock the bot.
-    /// </summary>
+    /// <summary>The spy shocks a merc bot held in front (inline host, as in <see cref="BotLeg"/>).</summary>
     private static CombatLeg ShockBotLeg(SmokeContext context)
     {
         var leg = new CombatLeg(context, PlaySide.Spy, standoff: 300f, PlayHostMode.Inline, botCount: 1, walkToWall: false);
@@ -597,9 +583,8 @@ public sealed class PlayCombatSmoke : SmokeTest
     }
 
     /// <summary>
-    /// The server hook that holds the first spy bot <paramref name="distance"/> uu from the merc, in the first of eight
-    /// directions with a clear line from the merc's eyes, facing away; it lets go when <see cref="KeyState.Pinning"/>
-    /// is off or the bot dies.
+    /// Holds the first spy bot <paramref name="distance"/> uu from the merc, facing away, in the first of eight
+    /// directions with a clear line. Lets go when <see cref="KeyState.Pinning"/> is off or the bot dies.
     /// </summary>
     private static Action<PlaySession> PinBot(KeyState state, float distance, bool spy = true) => session =>
     {
@@ -620,8 +605,8 @@ public sealed class PlayCombatSmoke : SmokeTest
             return;
         }
 
-        // A held merc bot does not shoot the player before the shock can land: the Shocker's immunity covers the first
-        // 5 s of the level (RealTimeInvulSticky), and whether the bot killed the spy first depended on the match's timing.
+        // Keep a held merc bot from shooting first: the Shocker's immunity covers the first 5 s of the level
+        // (RealTimeInvulSticky).
         if (!spy)
         {
             foreach (OpenScct.Game.AI.AiController b in bots.Bots)
@@ -682,10 +667,7 @@ public sealed class PlayCombatSmoke : SmokeTest
         bot.Rotation = new FRotator(0, away.Rotation().Yaw, 0);
     };
 
-    /// <summary>
-    /// One play of SteeE on one side: the scripted pilot walks the pawn to a wall (setup only), then the steps press
-    /// the bound keys as Godot input events.
-    /// </summary>
+    /// <summary>One play of SteeE on one side. The pilot walks to a wall, then the steps press keys.</summary>
     private sealed class CombatLeg : IDisposable
     {
         private readonly List<(string Name, int TimeoutTicks, Action<KeyState> Act, Func<KeyState, string?> Done)> _steps = new();
@@ -880,9 +862,8 @@ public sealed class PlayCombatSmoke : SmokeTest
                 return SmokeResult.Fail($"step '{name}' had no result after {timeout} ticks ({_state.Describe()}) | done: {string.Join("; ", _results)}");
             }
 
-            // One step action a simulation tick: the steps count their key holds in frames and steer the view with mouse
-            // moves from the last tick's rotation; at a few hundred frames a second a three-frame tap could press and
-            // release between two ticks, and several moves a tick overshot the aim.
+            // Run one step action per simulation tick. At a high frame rate, a three-frame tap could fall between two
+            // ticks, and several mouse moves per tick overshoot the aim.
             if (session.TicksRun == _lastActTick)
             {
                 return null;
@@ -1053,10 +1034,10 @@ public sealed class PlayCombatSmoke : SmokeTest
                 return (int.MaxValue, int.MaxValue);
             }
 
-            // The merc aims from his eyes; the spy puts his behind camera's centre on the point.
+            // A merc aims from the eyes. A spy puts the camera's centre on the point.
             FVector eye = pawn is SPawnAttaque && Session.View.Valid ? Session.View.Location : pawn.Location + new FVector(0f, 0f, pawn.EyeHeight);
             FRotator want = (point - eye).Rotation();
-            // A merc aims with his desired rotation, a spy with his camera.
+            // A merc aims with the desired rotation, a spy with the camera.
             FRotator have = pawn is SPawnAttaque ? pc.Rotation : pc.MyDesiredRotation;
             int yaw = (short)(want.Yaw - have.Yaw);
             int pitch = (short)(want.Pitch - have.Pitch);

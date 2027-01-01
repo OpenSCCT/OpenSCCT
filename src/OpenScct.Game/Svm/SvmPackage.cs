@@ -3,13 +3,12 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Game.Svm;
 
 /// <summary>
-/// The Svm package: map classes that are OpenSCCT's own rather than ports of the original's (spec/additions). Maps name
-/// them <c>Svm.&lt;Class&gt;</c> in sim/gameplay.json like any other class.
+/// The Svm package: OpenSCCT's own map classes (spec/additions), <c>Svm.&lt;Class&gt;</c> in sim/gameplay.json.
 /// </summary>
 public static class SvmPackage
 {
     public static readonly UcPackageInfo Gadgets = new("Svm", [CloneGadget.ClassInfo, MineHackGadget.ClassInfo,
-        // Reserved in this order for older servers and replays (RetiredGunActors.cs).
+        // Older servers and replays need these in this order (RetiredGunActors.cs).
         M4A1S.ClassInfo, AK47.ClassInfo, Galil.ClassInfo, Famas.ClassInfo,
         M4A1SDummy.ClassInfo, AK47Dummy.ClassInfo, GalilDummy.ClassInfo, FamasDummy.ClassInfo,
         CompactSMG.ClassInfo, PumpShotgun.ClassInfo, BoltRifle.ClassInfo, DesignatedMarksman.ClassInfo,

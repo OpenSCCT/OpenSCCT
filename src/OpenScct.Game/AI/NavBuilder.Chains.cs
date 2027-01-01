@@ -28,7 +28,7 @@ public sealed partial class NavBuilder
                 FVector drop = far - direction * (AiK.HohEndStop + 8f);
                 if (!HangingClear(grab, drop)) continue;
 
-                // An ordinary jump onto the bar can continue onto a cable even when no floor lies under its end.
+                // A jump onto the bar can lead to a cable even without floor under the bar's end.
                 int entry = -1;
                 FVector start = default;
                 if (FloorNear(grab, grab.Z - AiK.HohJumpMin + 20f, grab.Z - AiK.HohJumpMax) is { } gz &&
@@ -50,7 +50,7 @@ public sealed partial class NavBuilder
                     }
                 }
 
-                // A pipe entry needs no top floor: its hands transfer directly onto the nearby end of the bar.
+                // A pipe entry needs no top floor: the hands move straight to the nearby end of the bar.
                 foreach (GERecord pipe in ges)
                 {
                     if (!Active(pipe, mask) || pipe.Kind != GEKind.PIPE || pipe.Points.Length < 3) continue;
@@ -65,7 +65,7 @@ public sealed partial class NavBuilder
                     approach.Z = bz;
                     int from = NearestTo(approach, 40f);
                     if (from < 0 || !_nodes[from].Standing || !HangingClear(near, grab)) continue;
-                    // Check the climb's occupied corridor, leaving the pipe itself in front of the body.
+                    // Check the space the climbing body takes up, which leaves out the pipe itself.
                     FVector low = new(hold.X, hold.Y, bz + _profile.StandingHeight + 2f);
                     FVector high = new(hold.X, hold.Y, near.Z - HohHandsOffset);
                     if (_world.LineCheck(out _, CollisionProbe, high, low,

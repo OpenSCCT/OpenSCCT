@@ -11,23 +11,17 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Content.Loading;
 
 /// <summary>
-/// Creates the OpenScct.Core actors of a map, the way a UE2 map load builds its level:
+/// Creates the actors of a map in the order a UE2 map load does:
 /// <list type="number">
-/// <item>The level's LevelInfo takes the map's LevelInfo record. Every other record becomes the C# class the
-/// <see cref="Registry"/> names (the generated class, with whatever is ported in its partial files), or an
-/// <see cref="UnportedActor"/> marker when the class has none.</item>
-/// <item>Class defaults: a new object already holds its generated defaults (SetDefaults). Where the map's class table
-/// (<c>sim/classes.json</c>) differs from them for the created C# class, the table's values are applied first; for a
-/// marker that is every Actor field its class sets.</item>
-/// <item>The record's props are copied onto members by UnrealScript name (<see cref="PropApplier"/>), the actors are
-/// spawned in level order between <see cref="Level.BeginLoad"/> and <see cref="Level.EndLoad"/>, and actor
-/// references (also inside structs and arrays) are applied once every actor exists. A stored <c>Base</c> or
-/// <c>Owner</c> is set as serialized data, with no events (<see cref="Actor.SetLoadedBase"/>).</item>
-/// <item>After the begin-play passes, actors with an <c>AttachTag</c> are based on the first actor in level order whose
-/// Tag or name is that tag (<see cref="MapLoadResult.AttachStartupBases"/>); the <c>bShouldBaseAtStartup</c> floor
-/// search needs a collision world and is left to <see cref="MapLoadResult.FindStartupBases"/>.</item>
+/// <item>Each record becomes the C# class the <see cref="Registry"/> names, or an <see cref="UnportedActor"/>.</item>
+/// <item>Where the map's class table differs from the object's generated defaults, the table wins.</item>
+/// <item>The record's props are applied by name (<see cref="PropApplier"/>) and the actors spawned in level order.
+/// Actor references follow once every actor exists. A stored <c>Base</c> or <c>Owner</c> fires no events
+/// (<see cref="Actor.SetLoadedBase"/>).</item>
+/// <item>After the begin-play passes, <see cref="MapLoadResult.AttachStartupBases"/> resolves <c>AttachTag</c>.
+/// <see cref="MapLoadResult.FindStartupBases"/> is the caller's job because it needs a collision world.</item>
 /// </list>
-/// Everything that could not be applied is counted per class and prop in the result.
+/// The result counts everything that could not be applied.
 /// </summary>
 public sealed class MapLoader
 {
@@ -35,8 +29,7 @@ public sealed class MapLoader
     private static readonly HashSet<string> s_loaderProps = new(AsciiCaseComparer.Instance) { "Base", "Owner", "Level" };
 
     /// <summary>
-    /// Class default values the loader never copies: identity and placement (set per actor), engine bookkeeping and
-    /// object internals.
+    /// Class defaults the loader never copies: placement (set per actor), engine bookkeeping and object internals.
     /// </summary>
     private static readonly HashSet<string> s_skipDefaults = new(AsciiCaseComparer.Instance)
     {
@@ -45,9 +38,8 @@ public sealed class MapLoader
     };
 
     /// <summary>
-    /// Class default plans by registry and class table. A plan depends only on the table, the class and a new object
-    /// from the registry's factory, so loaders sharing a registry and a map (server, client and bot navigation worlds
-    /// of one play session) reuse each other's plans. The entries live as long as the registry and the table.
+    /// Class default plans by registry and class table. Loaders that share both reuse each other's plans, such as the
+    /// server, client and bot worlds of one session.
     /// </summary>
     private static readonly ConditionalWeakTable<ActorClassRegistry, ConditionalWeakTable<ClassTable, PlanSet>> s_plans = new();
 
@@ -66,9 +58,7 @@ public sealed class MapLoader
     public bool ApplyClassDefaults { get; init; } = true;
 
     /// <summary>
-    /// Loads <paramref name="map"/> into the world's level, with its class table, and gives the level the map's rain
-    /// volumes (<see cref="RainVolumeLoader"/>), its match-size rules (<see cref="SvMap.Match"/>, none when it has none)
-    /// and its movers' own per-key timing (<see cref="SvMap.Movers"/>).
+    /// Loads <paramref name="map"/> into the world's level, with its rain volumes, match-size rules and mover timing.
     /// </summary>
     public MapLoadResult Load(World world, SvMap map)
     {
@@ -112,10 +102,9 @@ public sealed class MapLoader
     public MapLoadResult Load(Level level, GameplayDoc gameplay) => Load(level, gameplay, null);
 
     /// <summary>
-    /// Spawns the actors of <paramref name="gameplay"/> into <paramref name="level"/>, which must not have ticked.
-    /// When the level is not loading yet the loader begins and ends the load itself and attaches the AttachTag bases;
-    /// when the caller already began one, the loader only spawns, and the caller ends the load and then calls
-    /// <see cref="MapLoadResult.AttachStartupBases"/> (to add game actors first, for example).
+    /// Spawns the actors of <paramref name="gameplay"/> into <paramref name="level"/>, which must not have ticked. If
+    /// the caller already began the load, for example to add game actors first, it must end it and then call
+    /// <see cref="MapLoadResult.AttachStartupBases"/>. Otherwise this does both.
     /// </summary>
     public MapLoadResult Load(Level level, GameplayDoc gameplay, ClassTable? classes)
     {
@@ -283,10 +272,8 @@ public sealed class MapLoader
     }
 
     /// <summary>
-    /// What differs between the class table and a new object of the C# class (made by <paramref name="create"/>, the
-    /// factory the actor came from): table values that change a member, and script properties the table leaves at zero
-    /// that the object does not hold at zero. Members holding actor or other object references are left alone: class
-    /// defaults never name map actors, and map data creates no objects.
+    /// The table values that differ from a new object made by <paramref name="create"/>, including properties the table
+    /// leaves at zero. Object references are left alone because class defaults never name map actors.
     /// </summary>
     private ClassDefaultsPlan PlanFor(string classPath, Type type, PropBag defaults, Func<Actor> create)
     {
@@ -441,14 +428,15 @@ public enum MapClassKind : byte
     Marker,
 }
 
-/// <summary>One class a map uses: how many actors, the C# class created for them and what of the class table applied.</summary>
+/// <summary>One class a map uses and how much of its class table applied.</summary>
 /// <param name="ClassPath">The original <c>Package.Class</c>.</param>
-/// <param name="Count">Actors of the class (the LevelInfo counts for its class).</param>
+/// <param name="Count">Actors of the class.</param>
 /// <param name="CSharpType">The C# class created.</param>
 /// <param name="Kind">Generated, explicitly registered, marker, or the LevelInfo.</param>
-/// <param name="HasPortedCode">True when the C# class declares ported functions (<c>[Uc]</c> members), false for a bare generated class or marker.</param>
-/// <param name="DefaultsApplied">Class table values that differed from the C# class's own defaults and were applied.</param>
-/// <param name="DefaultsUnapplied">Class table values with no member in the C# class (or that did not fit it).</param>
+/// <param name="HasPortedCode">True when the C# class has ported functions (<c>[Uc]</c> members).</param>
+/// <param name="DefaultsApplied">Class table values that differed from the C# class's own defaults and were
+/// applied.</param>
+/// <param name="DefaultsUnapplied">Class table values with no member in the C# class, or that did not fit it.</param>
 public sealed record MapClassReport(string ClassPath, int Count, Type CSharpType, MapClassKind Kind, bool HasPortedCode,
     IReadOnlyList<string> DefaultsApplied, IReadOnlyList<string> DefaultsUnapplied);
 
@@ -537,8 +525,8 @@ public sealed class MapLoadResult
     public IReadOnlyList<MapClassReport> Classes { get; }
 
     /// <summary>
-    /// Props that found no matching member, did not fit it, or were applied with references left None, as
-    /// <c>Package.Class.Prop</c> with the number of actors affected. Shrinks as classes are ported.
+    /// Props with no matching member, that did not fit, or that lost a reference, as <c>Package.Class.Prop</c> with the
+    /// number of actors affected.
     /// </summary>
     public IReadOnlyList<KeyValuePair<string, int>> UnappliedProps { get; }
 
@@ -585,9 +573,9 @@ public sealed class MapLoadResult
     public Actor? Resolve(ActorRef? reference) => reference?.Target is { } record ? _actors[record.Index] : null;
 
     /// <summary>
-    /// The UE2 load-time AttachTag rule, after the begin-play passes: each actor of the level with an AttachTag is
-    /// based on the first actor in level order whose Tag equals it or whose name (map id) equals it, ignoring ASCII
-    /// case, without a BaseChange notification. Runs once; the loader calls it when it owns the load.
+    /// The UE2 load-time AttachTag rule: bases each actor with an AttachTag on the first actor in level order with that
+    /// tag or name, without a BaseChange notification. Runs once, after the begin-play passes. The loader calls it when
+    /// it owns the load.
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated,
         "UE2 map load 'find bases' pass after SetInitialState: AttachTag matches Tag or object name, SetBase without notify")]
@@ -633,9 +621,8 @@ public sealed class MapLoadResult
     }
 
     /// <summary>
-    /// Map actors that the UE2 load bases on what is under them (<c>bShouldBaseAtStartup</c> with <c>bCollideWorld</c>,
-    /// physics None or Rotating, no AttachTag). The floor search needs collision: pass them to
-    /// <see cref="FindStartupBases"/> with a trace.
+    /// Actors the UE2 load bases on what is under them: <c>bShouldBaseAtStartup</c> with <c>bCollideWorld</c>, physics
+    /// None or Rotating, and no AttachTag. Pass them to <see cref="FindStartupBases"/> with a trace.
     /// </summary>
     public List<Actor> StartupBaseCandidates()
     {
@@ -653,9 +640,8 @@ public sealed class MapLoadResult
     }
 
     /// <summary>
-    /// Runs the UE2 load-time floor search on <see cref="StartupBaseCandidates"/>: <paramref name="findBase"/> returns
-    /// what is under the actor (UE2 FindBase traces 8 uu down with the actor's cylinder), and the actor is based on it
-    /// with notification. Returns how many actors got a base.
+    /// Runs the UE2 load-time floor search on <see cref="StartupBaseCandidates"/>. <paramref name="findBase"/> returns
+    /// what is under the actor: UE2 traces 8 uu down with the actor's cylinder. Notifies. Returns how many got a base.
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated,
         "UE2 map load 'find bases' pass: bCollideWorld, bShouldBaseAtStartup, PHYS_None or PHYS_Rotating -> FindBase")]

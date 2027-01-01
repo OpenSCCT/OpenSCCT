@@ -3,8 +3,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Who a chat line is for, as the original's message types name it: <c>Say</c> reaches every player,
-/// <c>TeamSay</c> the players of the sender's team (Engine.BroadcastHandler.Broadcast and BroadcastTeam).
+/// Who a chat line is for: <c>Say</c> reaches every player, <c>TeamSay</c> the sender's team
+/// (Engine.BroadcastHandler.Broadcast and BroadcastTeam).
 /// </summary>
 public enum EChatScope : byte
 {
@@ -20,8 +20,8 @@ public readonly record struct ChatLine(EChatScope Scope, int SenderId, string Se
     public string Display => SenderName.Length > 0 ? SenderName + ": " + Text : Text;
 
     /// <summary>
-    /// A team line of the other team, which the server sends only to a player who has tapped its writer (ChatRelay.SayToTeam).
-    /// <paramref name="readerTeam"/> is the receiving player's team. Without a team (<see cref="ChatK.NoTeam"/>) nothing counts as hacked.
+    /// A team line of the other team, which the server sends only to a player who has tapped its writer
+    /// (ChatRelay.SayToTeam). Never true for a reader without a team (<see cref="ChatK.NoTeam"/>).
     /// </summary>
     public bool IsHackedFor(int readerTeam) => Scope == EChatScope.TeamSay && SenderTeam <= 1 && readerTeam is 0 or 1 && SenderTeam != readerTeam;
 }
@@ -37,8 +37,8 @@ public static class ChatK
     public const byte NoTeam = 255;
 
     /// <summary>
-    /// Characters every sender together may broadcast before the server's next one-second reset
-    /// (BroadcastHandler.AllowsBroadcast: SentText &lt; 260, cleared by UpdateSentText from the game timer).
+    /// Characters all senders together may broadcast before the server's next one-second reset
+    /// (BroadcastHandler.AllowsBroadcast: SentText &lt; 260).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Engine.BroadcastHandler.AllowsBroadcast SentText < 260; SGameInfo.Timer (1 s) calls UpdateSentText")]
     public const int BroadcastBudget = 260;

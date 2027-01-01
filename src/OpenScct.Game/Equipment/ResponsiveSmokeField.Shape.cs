@@ -9,7 +9,9 @@ public sealed partial class ResponsiveSmokeField
     private uint _shapeRevision, _shapeSnapshotRevision;
     private FVector _shapeExtents;
 
-    /// <summary>Geometry redirects the bloom into available axes, using the same published cells on clients.</summary>
+    /// <summary>
+    /// The cloud's extents. Walls push it into the open axes. Clients compute the same from the cells.
+    /// </summary>
     public FVector ShapeExtents
     {
         get
@@ -30,8 +32,8 @@ public sealed partial class ResponsiveSmokeField
         if (!Inside(x, y, z)) return DefaultShapeExtents;
         if (cells[Index(x, y, z)] == 0)
         {
-            // A grounded bloom's raised center can lie in a low ceiling. Measure confinement from the nearest
-            // reached air, never from an unconnected room above the ceiling or across a wall.
+            // A grounded bloom's raised center can lie inside a low ceiling. Measure from the nearest reached air,
+            // never from an unconnected room behind the ceiling or a wall.
             int best = -1, distance = int.MaxValue;
             for (int dz = -4; dz <= 4; dz++) for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++)
             {
@@ -64,7 +66,7 @@ public sealed partial class ResponsiveSmokeField
         return 1 - open / 12f;
     }
 
-    // Fast central release easing into a slower outer bloom. Evaluate the complete path once, without rounding
-    // each voxel step; openings and detours retain their real arrival delay.
+    // Seconds until the smoke has travelled this far: a fast release, then a slower outer bloom. Call it with the whole
+    // path length. Rounding each voxel step would lose the real delay of detours.
     internal static float BloomArrival(float distance) => distance / GrowthSpeed + .25f * (distance / Radius) * (distance / Radius);
 }

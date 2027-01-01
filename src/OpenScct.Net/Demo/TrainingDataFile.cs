@@ -123,8 +123,8 @@ public static class TrainingDataFile
         return options;
     }
 
-    // DTO property getters/converters can throw arbitrary exceptions while serializing. Keep those failures
-    // inside telemetry too; fatal runtime failures are not safe to recover from here.
+    // Property getters and converters can throw anything while serializing. Keep those failures inside telemetry. Fatal
+    // runtime failures are not safe to recover from.
     internal static bool TelemetryFailure(Exception error) => error is not (OutOfMemoryException or StackOverflowException or AccessViolationException);
 
     internal sealed class LimitedWriteStream(Stream inner, long limit) : Stream

@@ -103,8 +103,8 @@ internal sealed class DemoPresentationHistory
         }
     }
 
-    // The server cannot tell which converted sounds loop. Keep possible active starts after their stop and
-    // replacement events, with their original age so the rendering client can discard expired one-shots.
+    // The server cannot tell which converted sounds loop. Keep possible active starts after their stop and replacement
+    // events with their original age, so the rendering client can discard expired one-shots.
     private void FoldSound(Entry entry)
     {
         SimEvent e = entry.Sample.Event;
@@ -178,8 +178,8 @@ internal sealed class DemoPresentationHistory
         _write.AddRange(_audio);
         foreach (OldTriggers old in _oldTriggers.Values)
         {
-            // One old trigger for odd parity, two for even. Retaining the last trigger age also lets the
-            // renderer reproduce persistent toggles without serializing every elapsed burst.
+            // One old trigger for odd parity, two for even. The last trigger's age lets the renderer reproduce
+            // persistent toggles without every elapsed burst.
             if (!old.Odd) _write.Add(old.Previous);
             _write.Add(old.Last);
         }

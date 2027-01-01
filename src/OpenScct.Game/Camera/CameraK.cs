@@ -43,13 +43,11 @@ public static class CameraK
     /// <summary>Sticky camera view offset along the used object's forward axis.</summary>
     public const float StickyCamOffset = 3f;
 
-    /// <summary>Extra offset of the camera network view.</summary>
     public const float CamNetworkExtraOffset = 5f;
 
-    /// <summary>Smooth-to-sticky camera: the target is this far along the controller's forward axis from the object.</summary>
+    /// <summary>Smooth-to-sticky camera: the target is this far in front of the object.</summary>
     public const float SmoothStickyLead = 30f;
 
-    /// <summary>Smooth-to-sticky camera: approach speed.</summary>
     public const float SmoothStickySpeed = 2000f;
 
     /// <summary>Smooth-to-sticky camera: arrival distance from the used object.</summary>
@@ -59,7 +57,7 @@ public static class CameraK
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x1001a8ba: mov [0x1036ab90], 0x42c80000 (100.0)")]
     public const float SmoothStickySlowTimer = 100f;
 
-    /// <summary>Reloaded fly-in slow start: a new fly-in is a TimeSeconds gap over this many m_dT since the last call.</summary>
+    /// <summary>Reloaded fly-in slow start: a TimeSeconds gap over this many m_dT is a new fly-in.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x1001a8ad: m_dT x [0x10346630] (4.0)")]
     public const float SmoothStickySlowGap = 4f;
 
@@ -74,7 +72,7 @@ public static class CameraK
     /// <summary>The spy's first-person view on a bone is raised this far in world Z (game 0x10a98390).</summary>
     public const float SpyBoneLift = 15f;
 
-    /// <summary>ResettingRotation: done when pitch and yaw are each less than this from the target (game 0x10a96750).</summary>
+    /// <summary>ResettingRotation: done when pitch and yaw are each closer than this (game 0x10a96750).</summary>
     public const int ResetTolerance = 5;
 
     /// <summary>The ideal and previous distance a new camera starts from (SPlayerCam.PostBeginPlay).</summary>
@@ -89,10 +87,7 @@ public static class CameraK
     [Provenance(ProvenanceKind.Decoded, "SPlayerCam.ActivateSmooth: 15000 otherwise")]
     public const float MercSmoothDefault = 15000f;
 
-    /// <summary>
-    /// The target sweep (useCollTarget): the solver passes 0xdf and the sweep helper clears bit 0 (pawns), so 0xde:
-    /// the camera target is not stopped by other pawns.
-    /// </summary>
+    /// <summary>The target sweep (useCollTarget). The sweep helper clears bit 0, so pawns do not stop it.</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10a95427 loads 0xdf into EAX; the sweep helper 0x10a961c0 passes EAX & ~1")]
     public const ETraceFlags TargetTraceFlags = (ETraceFlags)0xde;
 

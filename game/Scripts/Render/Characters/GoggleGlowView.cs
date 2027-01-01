@@ -11,11 +11,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// The goggle glow of one drawn pawn (spec/equipment/goggle-glow.md rule 8): the pawn's SGoggleBeam mesh
-/// (SGoggle.ATT01_beams for a spy, DEF01_beams for a merc) at its bone with its relative rotation, wearing the beam's
-/// skin (Skins[0], or the mesh's own material). The skins are fullbright and two-sided: the spy's green is alpha
-/// blended through its opacity texture, the merc's orange, motion and EMF are screen-added. HeatOpacity and EMFOpacity
-/// 0 keep it out of thermal and EMF vision. Reads the simulation and never writes it.
+/// A pawn's goggle glow (spec/equipment/goggle-glow.md rule 8): its SGoggleBeam mesh at its bone, fullbright and
+/// two-sided. HeatOpacity and EMFOpacity 0 keep it out of thermal and EMF vision. Only reads the simulation.
 /// </summary>
 public sealed class GoggleGlowView
 {
@@ -49,7 +46,7 @@ public sealed class GoggleGlowView
         }
     }
 
-    /// <summary>The skin drawn (the material's package and name, without groups), or the mesh's own material's.</summary>
+    /// <summary>The skin drawn (package and name, without groups), or the mesh's own material's.</summary>
     public string? DrawnSkin => _model is null ? null : _skinOn;
 
     /// <summary>The mesh drawn (SGoggle.ATT01_beams or SGoggle.DEF01_beams), or null.</summary>
@@ -59,12 +56,11 @@ public sealed class GoggleGlowView
     public SkeletalModel? Model => _model;
 
     /// <summary>
-    /// A map outfit's model under the pawn (spec/additions/map-outfits.md): the bone the glow hangs from and the offset
-    /// in that bone's axes added to the beam's own, so the lights sit on the outfit's goggles. Null on the stock meshes.
+    /// A map outfit's glow bone and extra offset in its axes (spec/additions/map-outfits.md), or null.
     /// </summary>
     public (Name Bone, FVector Offset)? Outfit { get; init; }
 
-    /// <summary>Places the glow of <paramref name="pawn"/> for this frame, or hides it when the pawn has none.</summary>
+    /// <summary>Places the glow for this frame, or hides it when the pawn has none.</summary>
     public void Draw(SBasePawn pawn)
     {
         ArgumentNullException.ThrowIfNull(pawn);
@@ -101,8 +97,8 @@ public sealed class GoggleGlowView
         }
 
         _model.SetVision(new Vector4(beam.HeatIntensity, beam.HeatOpacity, 0f, beam.EMFOpacity));
-        // OpenSCCT's own: the player's light colour turns the beam's hue (its brightness stays retail). Only the
-        // normal glow: the merc's motion (red) and EMF (blue) beams keep their colours, which tell the spies his mode.
+        // OpenSCCT's own: the player's light colour turns only the normal glow. The merc's motion (red) and EMF (blue)
+        // beams keep their colours, which tell the spies the merc's mode.
         bool normal = skin.EndsWith("goggle_green", StringComparison.OrdinalIgnoreCase) ||
             skin.EndsWith("goggle_orange", StringComparison.OrdinalIgnoreCase);
         _model.SetGlowHue(normal ? PawnCosmetics.HueTurn(PawnCosmetics.LookOf(pawn)[OpenScct.Net.Cosmetics.CosmeticSlot.Light],
@@ -110,11 +106,7 @@ public sealed class GoggleGlowView
         _model.Root.Visible = true;
     }
 
-    /// <summary>
-    /// The glow as the cosmetic previews show it (OpenSCCT's own), with no simulated pawn: the side's beam on the head
-    /// bone at the side's relative rotation, in its normal skin (the spy's green, the merc's orange) turned by
-    /// <paramref name="hueTurn"/> as the game turns it for the player's light colour.
-    /// </summary>
+    /// <summary>The glow for cosmetic previews, with no simulated pawn: the side's beam on the head bone.</summary>
     public void DrawStill(bool merc, LightTurn? hueTurn)
     {
         if (!Load(merc ? "SGoggle.DEF01_beams" : "SGoggle.ATT01_beams"))
@@ -203,10 +195,7 @@ public sealed class GoggleGlowView
         });
     }
 
-    /// <summary>
-    /// The skin's material: textures/&lt;Package&gt;_&lt;Name&gt;.png next to the beam meshes (the chars step exports the four),
-    /// fullbright, two-sided, alpha blended for the TRA (opacity) skin and added for the TRD ones.
-    /// </summary>
+    /// <summary>Loads a skin from beside the beam meshes: alpha blended for TRA (opacity), added for TRD.</summary>
     [Provenance(ProvenanceKind.Decoded, "SGoggleTextures shaders: OutputBlending 3, TwoSided, SelfIllumination = Diffuse; TRA_goggle_green has Opacity = A_goggle_green")]
     [Provenance(ProvenanceKind.Estimated, "Blends as the material resolver maps them: OB_Translucent with Opacity alpha blended, without it screen-added (drawn additive)")]
     private Material? MaterialFor(string key)

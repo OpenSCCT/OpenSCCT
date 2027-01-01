@@ -7,10 +7,10 @@ using System.Net.Sockets;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// Which server a player means to join, as his game signs it into the answer to a join challenge
-/// (<see cref="PlayerKey"/>): the master's id of the server when he came through the master, and the IP address his
-/// game dialled. Without it a server could pass another server's challenge on to its own players and use their answer
-/// to log in there under their key. <see cref="None"/> stands for a part he does not know.
+/// Which server a player means to join, as their game signs it into the answer to a join challenge
+/// (<see cref="PlayerKey"/>): the master's id of the server, and the IP address the game dialled. Without it a server
+/// could pass another server's challenge on to its own players and log in there under their keys. <see cref="None"/>
+/// stands for an unknown part.
 /// </summary>
 public readonly record struct KeyAudience(string ServerId, string Address)
 {
@@ -38,8 +38,8 @@ public readonly record struct KeyAudience(string ServerId, string Address)
     /// False when this names another server: a master id <paramref name="isOurId"/> does not know, with an address that
     /// is not ours either (<paramref name="publicAddress"/>, null when not known, and <paramref name="own"/>), for a
     /// player who comes from <paramref name="remote"/> ("ip:port"). What cannot be judged counts as true. So does a
-    /// typed address without an id: a server behind a VPN, a tunnel or a container is reached by addresses it does not
-    /// know, and its players' keys must count.
+    /// typed address without an id, because a server behind a VPN, a tunnel or a container does not know the addresses
+    /// it is reached by.
     /// </summary>
     public bool Means(Func<string, bool> isOurId, string? publicAddress, IReadOnlyCollection<IPAddress> own, string? remote)
     {

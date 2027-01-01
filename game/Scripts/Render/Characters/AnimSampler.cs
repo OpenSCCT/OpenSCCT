@@ -4,7 +4,6 @@ using Godot;
 
 namespace OpenScctGame.Render.Characters;
 
-/// <summary>One sequence's bone tracks, bound to a skeleton.</summary>
 public sealed class AnimClip
 {
     internal AnimClip(string name, Animation animation, List<(int Bone, int Track, Animation.TrackType Type)> tracks)
@@ -46,9 +45,7 @@ public sealed class AnimClip
 }
 
 /// <summary>
-/// A simple stand-in for the core animation channels: plays one sequence by name at a rate, looping or once, and
-/// keeps the UE2 normalized frame (0 to 1). It only samples; <see cref="Ue2PoseApplier"/> writes the pose. Godot's
-/// AnimationPlayer and AnimationTree are never used to drive the skeleton.
+/// Plays one sequence by its UE2 normalized frame (0 to 1). <see cref="Ue2PoseApplier"/> writes the pose.
 /// </summary>
 public sealed class AnimSampler
 {
@@ -90,10 +87,7 @@ public sealed class AnimSampler
         _clips = clips;
     }
 
-    /// <summary>
-    /// A sampler of the same clips for <paramref name="skeleton"/>, a copy of this sampler's skeleton (same bones in
-    /// the same order): the clips' bone tracks are shared, only the playing state is new.
-    /// </summary>
+    /// <summary>A sampler for a copy of this skeleton (same bones, same order). Shares the clips' tracks.</summary>
     public AnimSampler For(Skeleton3D skeleton)
     {
         ArgumentNullException.ThrowIfNull(skeleton);
@@ -147,7 +141,7 @@ public sealed class AnimSampler
 
     public bool Has(string name) => _clips.ContainsKey(name);
 
-    /// <summary>The clip of a sequence by name, or null (for appliers that blend several channels).</summary>
+    /// <summary>The clip of a sequence, or null. For appliers that blend several channels.</summary>
     public AnimClip? Find(string name) => _clips.TryGetValue(name, out AnimClip? clip) ? clip : null;
 
     /// <summary>Starts <paramref name="name"/> at <paramref name="frame"/> (0 to 1). False when the mesh has no such sequence.</summary>

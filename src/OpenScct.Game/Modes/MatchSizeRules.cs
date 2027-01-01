@@ -8,20 +8,9 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.Modes;
 
 /// <summary>
-/// The map's match-size rules at a round start (spec/additions/match-size-rules.md). On the server it keeps the
-/// missions as the map authored them, so every round computes its layout from the same start with that round's
-/// player count (<see cref="MatchLayout"/>, shared with the editor), then:
-/// <list type="bullet">
-/// <item>sets each mission's objectives, MinimumObjectives and RandomObjectives;</item>
-/// <item>deactivates the objectives left out, which stay out of play for the round (<see cref="Actor.MatchExcluded"/>);</item>
-/// <item>holds gated movers at their key, locked so that no trigger or alarm moves them (<see cref="Mover.MatchLocked"/>);</item>
-/// <item>leaves other gated actors out (and "hidden" ones inside their range): hidden, without collision, deaf to
-/// events, not ticking and, for a player start, never chosen.</item>
-/// </list>
-/// A client lays out its own missions and leaves the same actors out from the replicated
-/// <see cref="GameReplicationInfo.MatchPlayers"/> (<see cref="ApplyOnClient"/>): mission lists do not replicate, a
-/// hidden actor's flags reach a client only in its first bunch, actors the client loads itself never hear from the
-/// server at all, and ticking is each world's own. A level service, made the first time it is needed.
+/// The map's match-size rules at a round start (spec/additions/match-size-rules.md), a level service. Every round's
+/// layout starts from the missions as the map authored them. A client repeats the layout from the replicated
+/// <see cref="GameReplicationInfo.MatchPlayers"/>, because mission lists do not replicate.
 /// </summary>
 public sealed class MatchSizeRules
 {
@@ -76,7 +65,7 @@ public sealed class MatchSizeRules
         return runner;
     }
 
-    /// <summary>Lays the round out for <paramref name="players"/> (everyone in the match, bots included), on the server.</summary>
+    /// <summary>Lays the round out on the server. <paramref name="players"/> includes bots.</summary>
     public void Apply(int players)
     {
         Players = players;
@@ -88,11 +77,8 @@ public sealed class MatchSizeRules
     }
 
     /// <summary>
-    /// A client's side of the layout for <paramref name="players"/> (the replicated count; 0 before the server has laid
-    /// a round out): the missions list the same objectives and targets as on the server (the mission status page reads
-    /// them), the same actors are left out, so they stop ticking and hearing events, and the hidden ones, movers held
-    /// hidden among them, lose their look and collision. Objectives come through replication already deactivated, and
-    /// movers held at a key already moving to it.
+    /// A client's side of the layout (0 players before the server has laid out a round). Deactivated objectives and
+    /// held movers arrive through replication.
     /// </summary>
     public void ApplyOnClient(int players)
     {
@@ -107,8 +93,8 @@ public sealed class MatchSizeRules
     }
 
     /// <summary>
-    /// A Disk Hunt mission's disks for this round: the author's target for the match size, as far as its disks reach,
-    /// else <paramref name="numDisks"/> (the host's Active Disks), which StartMatch sets just before.
+    /// The disks of a Disk Hunt mission this round: the author's target for the match size, else
+    /// <paramref name="numDisks"/> (the host's Active Disks).
     /// </summary>
     public int DiskHuntDisks(SMission mission, int numDisks)
     {
@@ -135,7 +121,7 @@ public sealed class MatchSizeRules
         return MatchLayout.Apply(missions, _rules.Rules, players);
     }
 
-    // Each mission's objectives, MinimumObjectives and RandomObjectives as laid out, or as authored without a layout.
+    // Gives each mission its objectives, MinimumObjectives and RandomObjectives, or the authored ones without a layout.
     private void LayMissions(MatchOutcome? outcome)
     {
         foreach ((SMission mission, SObjective?[] objectives, int minimum, int random) in _authored)
@@ -159,8 +145,8 @@ public sealed class MatchSizeRules
         }
     }
 
-    // Leaves the round's objectives and gated actors out. Only the server deactivates objectives and moves movers:
-    // clients get both through replication.
+    // Leaves the round's objectives and gated actors out. Only the server deactivates objectives and moves movers.
+    // Clients get both through replication.
     private void LeaveOut(MatchOutcome outcome, int players, bool server)
     {
         foreach (string id in outcome.LeftOut)
@@ -197,8 +183,8 @@ public sealed class MatchSizeRules
         }
     }
 
-    // An actor that is neither a mover nor an objective outside its range: "hidden", or a key position on an actor
-    // that is not a mover (which the validator rejects), takes it out.
+    // For an actor that is neither a mover nor an objective. A key position makes no sense there (the validator rejects
+    // it) and also takes the actor out.
     private static bool IsHidden(MatchRule rule, bool inside) =>
         (inside ? rule.InsideFor() : rule.OutsideFor(mover: false)).Kind != HoldKind.Normal;
 
@@ -242,19 +228,18 @@ public sealed class MatchSizeRules
         switch (hold.Kind)
         {
             case HoldKind.Hidden:
-                // Locked as well, so that nothing moves it while it is out of the round.
+                // Locked as well, so nothing moves it while it is out of the round.
                 Lock(mover);
                 Hide(mover);
                 break;
             case HoldKind.Key:
-                // Out of its trigger behaviour first, so the short leg runs alone; then locked where it stands.
+                // Leave the trigger behaviour first so the short leg runs alone. Then lock it where it stands.
                 mover.GotoState(Name.None);
                 int key = Math.Clamp(hold.Key, 0, mover.KeyCount - 1);
                 if (mover.bInterpolating || mover.CurrentKey != key)
                 {
-                    // A leg that starts "from" the key it goes to: KeyFrameReached carries a leg on through the keys
-                    // in its direction, and a leg with no direction stops at its key. A client starts the same leg
-                    // from SimInterpolate, which carries both keys, so it stops there too.
+                    // The leg starts from the key it goes to. Without a direction KeyFrameReached stops there, on
+                    // clients too (SimInterpolate carries both keys).
                     mover.CurrentKey = key;
                     mover.PreviousKey = key;
                     mover.InterpolateTo(key, 0f);

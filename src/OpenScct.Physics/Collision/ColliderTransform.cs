@@ -5,8 +5,8 @@ using OpenScct.Core;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// An actor transform as in spec/svmap/1.0/conventions.md: <c>world = ((local - PrePivot) * Scale) * M(Rotation) +
-/// Location</c>, with M the UE2 rotation matrix from the sim's sine table (rows are the rotator's X, Y, Z axes).
+/// An actor transform (spec/svmap/1.0/conventions.md): <c>world = ((local - PrePivot) * Scale) * M(Rotation) +
+/// Location</c>. M is the UE2 rotation matrix from the sim's sine table, whose rows are the rotator's X, Y, Z axes.
 /// </summary>
 internal readonly struct ColliderTransform
 {
@@ -87,8 +87,8 @@ internal static class HullCorners
     private const int MaxPlanes = 64;
 
     /// <summary>
-    /// Adds the hull's corners to <paramref name="output"/>: every point where three planes meet that lies inside
-    /// all planes, without near duplicates. False (nothing added) for hulls with too many planes.
+    /// Adds the hull's corners to <paramref name="output"/>: every point where three planes meet that lies inside all
+    /// planes. False and nothing added for a hull with too many planes.
     /// </summary>
     public static bool Compute(ReadOnlySpan<HullPlane> planes, List<FVector> output)
     {

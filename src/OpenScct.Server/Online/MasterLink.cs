@@ -38,8 +38,8 @@ public sealed record MasterLinkSettings
     public bool Relay { get; init; } = true;
 
     /// <summary>
-    /// The trusted-server key the master gave this server (one of the master's own servers): with it, the master's
-    /// admins are admins here and finished rounds count for the players' stats. Null for everyone else's servers.
+    /// The trusted-server key the master gave this server: the master's admins are admins here, and finished rounds
+    /// count for the players' stats. Null for everyone else's servers.
     /// </summary>
     public string? ServerKey { get; init; }
 
@@ -73,11 +73,10 @@ public sealed record DemoMeta
 }
 
 /// <summary>
-/// A host's registration with the master (docs/ONLINE.md, "Master"): the heartbeat with the server's info every
-/// 30 s, the NAT punch registration with the introducer every 10 s and the relay hello every 5 s, all from the game
-/// socket, so the introducer and the relay see the mapping players will use. HTTP calls run as tasks; their results
-/// are taken on the host's thread in <see cref="Tick"/>. Routine hosting details come out of <see cref="Diagnostic"/>
-/// for the log; warnings and update notices come out of <see cref="Notice"/> for players as well.
+/// A host's registration with the master (docs/ONLINE.md, "Master"): the heartbeat every 30 s, the introducer
+/// registration every 10 s and the relay hello every 5 s, all from the game socket, so the introducer and the relay see
+/// the mapping players will use. Results of HTTP calls are taken on the host's thread in <see cref="Tick"/>.
+/// <see cref="Diagnostic"/> is for the log, <see cref="Notice"/> for players as well.
 /// </summary>
 [PortOf("rl:net.master", Spec = "spec/native/reloaded-features-from-code.md#2-master-server")]
 public sealed class MasterLink : IDisposable
@@ -196,14 +195,14 @@ public sealed class MasterLink : IDisposable
 
     public event Action<IReadOnlyDictionary<long, LiveAccountAppearance>>? AccountAppearances;
 
-    /// <summary>
-    /// Posts a finished round to the master (trusted servers only), off the host's thread: three tries ten seconds
-    /// apart. A post that failed every try comes out of <see cref="Notice"/> at a later tick. The task ends with the
-    /// stored round's id (for <see cref="UploadDemo"/>), or null when the round was not taken or the master is older.
-    /// </summary>
     private readonly ConcurrentQueue<IReadOnlyDictionary<long, EquipmentAccountState>> _equipment = new();
     public bool TryTakeEquipment(out IReadOnlyDictionary<long, EquipmentAccountState> state) => _equipment.TryDequeue(out state!);
 
+    /// <summary>
+    /// Posts a finished round to the master (trusted servers only), off the host's thread: three tries ten seconds
+    /// apart. A failed post comes out of <see cref="Notice"/>. Ends with the stored round's id (for
+    /// <see cref="UploadDemo"/>), or null when the round was not taken or the master is older.
+    /// </summary>
     public Task<long?> ReportResults(ResultsReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -253,9 +252,9 @@ public sealed class MasterLink : IDisposable
 
     /// <summary>
     /// Uploads the demo file of round <paramref name="matchId"/> (trusted servers with
-    /// <see cref="MasterLinkSettings.UploadDemos"/>), off the host's thread: asks the master for a signed link, PUTs
-    /// the file straight to the bucket, then confirms; three tries ten seconds apart. The outcome comes out of
-    /// <see cref="Notice"/> at a later tick. The task ends true once the master lists the demo.
+    /// <see cref="MasterLinkSettings.UploadDemos"/>), off the host's thread: a signed link from the master, a PUT
+    /// straight to the bucket, then a confirmation. Three tries ten seconds apart. The outcome comes out of
+    /// <see cref="Notice"/>. Ends true once the master lists the demo.
     /// </summary>
     public Task<bool> UploadDemo(long matchId, string filePath, DemoMeta meta)
     {
@@ -400,7 +399,8 @@ public sealed class MasterLink : IDisposable
     private volatile bool _hidesAddresses;
 
     /// <summary>
-    /// An older master ignores the wish and hands the address to everybody, so nothing is registered with one.
+    /// An older master ignores the wish to hide the address and hands it to everybody, so nothing is registered with
+    /// one.
     /// </summary>
     private async Task<HeartbeatResponse> HeartbeatIfHidden(HeartbeatRequest request)
     {
@@ -415,9 +415,9 @@ public sealed class MasterLink : IDisposable
     }
 
     /// <summary>
-    /// Runs on a timer thread: while the server's own thread loads a map, the relay registration (30 s) and the
-    /// listing (90 s) are kept, or the relay would close the sessions of every relayed player. The answer to a
-    /// heartbeat waits for the next <see cref="Tick"/>.
+    /// Runs on a timer thread: keeps the relay registration (30 s) and the listing (90 s) while the server's own thread
+    /// loads a map, or the relay closes the sessions of every relayed player. The answer to a heartbeat waits for the
+    /// next <see cref="Tick"/>.
     /// </summary>
     private void KeepAlive()
     {
@@ -449,8 +449,8 @@ public sealed class MasterLink : IDisposable
     }
 
     /// <summary>
-    /// Follows the introducer and relay of a heartbeat answer. A new host token (the master restarted, or forgot this
-    /// server) registers with the relay again, or no relayed player could join until the server restarts.
+    /// Follows the introducer and relay of a heartbeat answer. A new host token (the master restarted or forgot this
+    /// server) registers with the relay again, or no relayed player can join until the server restarts.
     /// </summary>
     private void FollowUdp(HeartbeatResponse r, long now)
     {
@@ -690,9 +690,9 @@ public sealed class MasterLink : IDisposable
             Commands?.Invoke(commands);
         }
 
-        // While the master's probes still run, ask again soon so the host learns how players reach it.
-        // Roster/phase changes while this HTTP request was in flight still need a fresh heartbeat.
-        // Consuming its response must not overwrite their immediate refresh with the periodic deadline.
+        // While the master's probes still run, ask again soon so the host learns how players reach it. Roster or phase
+        // changes during this request still need a fresh heartbeat, so its response must not put the periodic deadline
+        // over their refresh.
         _nextHeartbeat = _heartbeatRequested ? now :
             now + (r.Reachability == Reachability.Unknown ? 5 : Math.Clamp(r.HeartbeatSeconds, 5, 300)) * 1_000_000L;
         FollowUdp(r, now);
@@ -726,10 +726,9 @@ public sealed class MasterLink : IDisposable
     }
 
     /// <summary>
-    /// The host's own addresses with the game port (for players behind the same router): its IPv4 addresses, then up
-    /// to two IPv6 ones (global or unique local, the stable ones before temporary privacy addresses; never link-local,
-    /// which needs the interface's scope). The game socket listens on both, so a player whose network has IPv6 can
-    /// reach the host on it without a NAT in the way.
+    /// The host's own addresses with the game port, for players behind the same router: its IPv4 addresses, then up to
+    /// two IPv6 ones (global or unique local, stable ones before temporary privacy addresses). Never link-local, which
+    /// needs the interface's scope.
     /// </summary>
     public static IReadOnlyList<string> LanAddresses(int port)
     {

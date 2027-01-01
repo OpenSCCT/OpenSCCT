@@ -8,7 +8,7 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>Shared geometry, exposure and server-authored smoke state. Disabled matches allocate no voxel grids.</summary>
+/// <summary>The smoke clouds of a level. Matches without the option allocate no voxel grids.</summary>
 public sealed partial class ResponsiveSmokeWorld
 {
     private const int GeometryQueriesPerTick = 1024;
@@ -41,7 +41,7 @@ public sealed partial class ResponsiveSmokeWorld
     {
         _level = level;
         _seedReachable = SeedReachable;
-        // Capture the existing map identity before a baseline is installed. Its first query is not a map replacement.
+        // Remember the map before a baseline is installed, or the first query would look like a map change.
         _collision = GadgetWorld.Collision(level.Info);
     }
     public static ResponsiveSmokeWorld For(Level level)
@@ -73,8 +73,8 @@ public sealed partial class ResponsiveSmokeWorld
         if (!IsEnabled(_level) || emitter.bDeleteMe || _fields.ContainsKey(emitter) || _level.Info.NetMode == ENetMode.NM_Client) return;
         long diagnosticStart = DiagnosticsStart(out long diagnosticAllocated);
         FVector center = emitter.Location;
-        // Grounded smoke blooms into the air above its source. The real emitter still seeds connectivity;
-        // moving the envelope must never teleport the release through a ceiling or nearby wall.
+        // Grounded smoke blooms into the air above its source. The emitter still seeds connectivity, because moving the
+        // cloud must never release smoke through a ceiling or a nearby wall.
         ICollisionWorld? collision = GadgetWorld.Collision(_level.Info);
         if (collision is not null && collision.LineCheck(out FCheckResult floor, _level.Info,
             center - new FVector(0, 0, 50), center, default, GadgetWorld.SightFlags) && floor.Normal.Z > .5f)
@@ -177,7 +177,7 @@ public sealed partial class ResponsiveSmokeWorld
         ApplyExposure(now);
     }
 
-    /// <summary>Called by client emitters too: the local owner uses the exact received field for cough and KO.</summary>
+    /// <summary>Applies the cough and knock-out from the received field. Client emitters call it too.</summary>
     public void ApplyLocalExposure()
     {
         if (!IsEnabled(_level)) return;
@@ -258,7 +258,7 @@ public sealed partial class ResponsiveSmokeWorld
     }
     public bool SmokeBetween(FVector start, FVector end) => OpticalDepth(start, end, 1.05f) >= 1.05f;
 
-    /// <summary>Integrates the shared density along a ray, optionally stopping once enough opacity is reached.</summary>
+    /// <summary>Integrates the density along a line. Stops early once <paramref name="stopAt"/> is reached.</summary>
     public float OpticalDepth(FVector start, FVector end, float stopAt = float.PositiveInfinity)
     {
         float length = FVector.Dist(start, end);
@@ -336,8 +336,8 @@ public sealed partial class ResponsiveSmokeWorld
         int budget = 343;
         if (CellFree(cell, ref budget)) return true;
         if (_collision is not null && _collision.PointCheck(out _, source, center, default, GadgetWorld.SightFlags)) return false;
-        // A resting frag or wall mine sits in air inside a voxel touching its support. Project only to a nearby
-        // free voxel reached by a real unobstructed trace. The blast shape retains its unmodified source center.
+        // A resting frag or a wall mine sits in a voxel that touches its support. Use a near free voxel that a real
+        // trace reaches. The blast shape keeps its own center.
         float best = ResponsiveSmokeField.CellSize * ResponsiveSmokeField.CellSize * 9f;
         bool found = false;
         for (int z = -3; z <= 3; z++) for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++)
@@ -346,7 +346,7 @@ public sealed partial class ResponsiveSmokeWorld
             FVector candidate = new((key.X + .5f) * ResponsiveSmokeField.CellSize,
                 (key.Y + .5f) * ResponsiveSmokeField.CellSize, (key.Z + .5f) * ResponsiveSmokeField.CellSize);
             float distance = FVector.DistSquared(candidate, center);
-            // Strict comparison and fixed z/y/x iteration give deterministic distance/index ties.
+            // The strict comparison and the fixed z/y/x order break distance ties deterministically.
             if (distance >= best || !CellFree(key, ref budget)) continue;
             if (_collision is not null && _collision.LineCheck(out _, source, candidate, center, default, GadgetWorld.SightFlags)) continue;
             best = distance; origin = candidate; found = true;
@@ -370,7 +370,7 @@ public sealed partial class ResponsiveSmokeWorld
         budget--; GeometryQueries++;
         float size = ResponsiveSmokeField.CellSize;
         FVector center = new((key.X + .5f) * size, (key.Y + .5f) * size, (key.Z + .5f) * size);
-        // Overlap adjacent cell boxes slightly: a zero-thickness wall exactly on a grid plane must block both.
+        // Cell boxes overlap slightly, so a zero-thickness wall exactly on a grid plane blocks both sides.
         var extent = new FVector(12.55f, 12.55f, 12.55f);
         GeometryCell result;
         if (_collision is CollisionWorld collision)
@@ -420,7 +420,7 @@ public sealed partial class ResponsiveSmokeWorld
             float next = Math.Min(tx, Math.Min(ty, tz));
             if (next > 1f) return true;
             bool x = tx <= next + .000001f, y = ty <= next + .000001f, z = tz <= next + .000001f;
-            // A ray exactly on an edge checks all touched cells instead of tunnelling diagonally through it.
+            // A ray exactly on an edge checks all touched cells, so it cannot slip through diagonally.
             for (int ix = 0; ix <= (x ? 1 : 0); ix++) for (int iy = 0; iy <= (y ? 1 : 0); iy++) for (int iz = 0; iz <= (z ? 1 : 0); iz++)
                 if (!CellFree(new CellKey(cell.X + ix * sx, cell.Y + iy * sy, cell.Z + iz * sz), ref budget)) return false;
             cell = new CellKey(cell.X + (x ? sx : 0), cell.Y + (y ? sy : 0), cell.Z + (z ? sz : 0));
@@ -457,7 +457,7 @@ public sealed partial class ResponsiveSmokeWorld
     private void Invalidate(FVector min, FVector max)
     {
         const float pad = ResponsiveSmokeField.CellSize;
-        // Blast visibility may have cached cells outside every cloud's box. Those cells must follow doors too.
+        // Blast visibility may have cached cells outside every cloud's box. Those must follow doors too.
         CellKey low = Key(min - new FVector(pad, pad, pad)), high = Key(max + new FVector(pad, pad, pad));
         _invalidGeometryKeys.Clear();
         foreach (CellKey key in _geometry.Keys)
@@ -474,7 +474,7 @@ public sealed partial class ResponsiveSmokeWorld
                 FVector p = field.CellCenter(i);
                 if (p.X < min.X - pad || p.X > max.X + pad || p.Y < min.Y - pad || p.Y > max.Y + pad || p.Z < min.Z - pad || p.Z > max.Z + pad) continue;
                 _geometry.Remove(Key(p));
-                // Unknown cells immediately stop density and propagation while their replacement is classified.
+                // An unknown cell stops density and growth at once, until it is classified again.
                 field.Cells[i] = 0; field.InvalidateFront();
                 field.SetBoundary(i, null);
                 if (_pendingDirtyCells.Add((field, i))) _dirtyCells.Enqueue((field, i));

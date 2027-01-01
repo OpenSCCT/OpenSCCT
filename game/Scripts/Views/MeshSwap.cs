@@ -3,9 +3,7 @@ using System;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// When a gameplay mesh node must change what it draws (Godot-free, so the logic tests run it): whenever the actor's
-/// StaticMesh differs from the one the node shows, a change to None included (a broken SVitre pane hides,
-/// spec/devices/vitre.md rule 2). Asset paths compare without case, as package paths do.
+/// Whether a mesh node must change its mesh, None included (spec/devices/vitre.md rule 2). Godot-free.
 /// </summary>
 public static class MeshSwap
 {

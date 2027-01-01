@@ -6,10 +6,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.GameFlow;
 
 /// <summary>
-/// The round travel decided by the host's end menu (GUI.Ending_Menu and its GUIComponent helpers): once every
-/// player confirmed, the next game of a series on the same map (revenge points carried swapped, one game less),
-/// or the lobby when the series is over or a side is empty. Only the decision is ported; random maps and the stats
-/// pages are UI.
+/// Where the host's end menu travels next (GUI.Ending_Menu): the next game of a series, or the lobby.
 /// </summary>
 public static class EndingMenuRules
 {
@@ -29,8 +26,7 @@ public static class EndingMenuRules
     }
 
     /// <summary>
-    /// Players of one side in the PRI list, skipping the first entry when the host does not play; a team-less PRI
-    /// counts as side 0.
+    /// Players of one side. Skips the first entry when the host does not play. No team counts as side 0.
     /// </summary>
     [PortOf("uc:GUI.GUIComponent:HowManyPlayersInTeam", Spec = "spec/game/round-travel.md#rules")]
     public static int HowManyPlayersInTeam(GameReplicationInfo gri, int NumTeam)
@@ -48,9 +44,8 @@ public static class EndingMenuRules
     }
 
     /// <summary>
-    /// The URL of the next round. The lobby (GamesInARow set back to <paramref name="lobbyGamesInARow"/>) when the
-    /// series is over or a side is empty; otherwise the host's map with the match options, the swapped team points
-    /// in a revenge pair, and GamesInARow one lower (so the URL holds GamesInARow twice).
+    /// The URL of the next round, or the lobby when the series is over or a side is empty. A revenge pair swaps the
+    /// team points. GamesInARow appears twice in the URL.
     /// </summary>
     [PortOf("uc:GUI.Ending_Menu:Timer", Spec = "spec/game/round-travel.md#rules")]
     public static string NextRoundUrl(SGameInfo game, int lobbyGamesInARow)
@@ -79,8 +74,7 @@ public static class EndingMenuRules
     }
 
     /// <summary>
-    /// The host's end menu timer: when every player is ready, travel to <see cref="NextRoundUrl"/>. Returns true
-    /// when the travel started. The native travel handshake (canStartTravelOnServer) is taken as allowing it.
+    /// Travels to <see cref="NextRoundUrl"/> when every player is ready. True when the travel started.
     /// </summary>
     [PortOf("uc:GUI.Ending_Menu:Timer", Spec = "spec/game/round-travel.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "canStartTravelOnServer and refuseClientsConnections are natives of the travel handshake, not ported")]

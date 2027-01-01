@@ -105,8 +105,8 @@ public readonly record struct CollisionBspNode(CollisionPlane Plane, int Front, 
     uint TriStart, uint TriCount, ushort NodeFlags, byte ZoneFront, byte ZoneBack);
 
 /// <summary>
-/// A collider (<c>COLL</c>): geometry ranges in the shared chunks, the owning actor and the initial transform.
-/// Vertices, planes and hull bounds are in the collider's local space.
+/// A collider (<c>COLL</c>): its ranges in the shared chunks, its actor and initial transform. Geometry is in local
+/// space.
 /// </summary>
 public readonly record struct Collider(
     ColliderKind Kind,

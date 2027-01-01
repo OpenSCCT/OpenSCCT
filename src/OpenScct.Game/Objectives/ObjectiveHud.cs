@@ -5,14 +5,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
-/// <summary>
-/// The HUD lists objective code feeds (spec/objectives/messages.md rules 8 and 9): <c>SHud.ActorToDraw</c> and the
-/// merc radar list <c>SHud.ObjectivesList</c>. Drawing them belongs to the HUD port.
-/// </summary>
+/// <summary>The HUD lists the objective code fills (spec/objectives/messages.md rules 8 and 9).</summary>
 public static class ObjectiveHud
 {
-    /// <summary>Use the replicated backlink when PS2 map triggers have been replaced by dynamic channels.</summary>
-    /// <remarks>The HUD asks for every objective each frame, so the usual answer is the objective's own array.</remarks>
+    /// <summary>
+    /// An objective's triggers. Dynamic channels can replace PS2 map triggers, so those are found through their
+    /// replicated link. The HUD asks every frame, so the usual answer is the objective's own array.
+    /// </summary>
     public static IReadOnlyList<SObjectiveTrigger?> PresentationTriggers(SObjective objective)
     {
         bool ps2 = false;
@@ -28,15 +27,12 @@ public static class ObjectiveHud
         return shown;
     }
 
-    /// <summary>PS2 delivery volumes implement Touch rather than the PC suitcase's triggering state.</summary>
+    /// <summary>True when <paramref name="zone"/> takes the carrier's PS2 disk on touch.</summary>
     public static bool IsPs2DeliveryDestination(SFlagDropZone zone, SBasePawn? carrier) =>
         !zone.bDeleteMe && carrier is { SPawnType: PawnType.SPAWNOFFENSE, CarriedFlag: { bPS2Objective: true } flag } &&
         flag.Objective is not { ObjectiveTaken: true } && System.Array.IndexOf(flag.DropZone, zone) >= 0;
 
-    /// <summary>
-    /// <c>SHud.AddRemoveActorOnHud(A, bAdd)</c>: an add puts the actor at the front once; a remove takes out every
-    /// copy.
-    /// </summary>
+    /// <summary>SHud.AddRemoveActorOnHud: adds the actor at the front once, or removes every copy.</summary>
     [Provenance(ProvenanceKind.Decoded, "messages.md rule 8: ActorToDraw added at the front, removed by every match")]
     public static void AddRemoveActorOnHud(SHud hud, Actor A, bool bAdd)
     {

@@ -6,10 +6,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// The movement calls a client sends to the server (state-and-network.md, "Traversal data to the server" and the
-/// action stream). They are only made where the pawn's Role is below Authority, so a standalone game or a listen
-/// host never makes them; the network layer implements this as level service and delivers each call to the
-/// server's copy of the controller, which then runs the matching Server* function.
+/// The movement calls a client sends to the server (state-and-network.md, "Traversal data to the server").
 /// </summary>
 public interface IMovementNet
 {
@@ -31,40 +28,30 @@ public interface IMovementNet
     /// <summary>UpdateDesiredRotation(Rot), unreliable.</summary>
     void UpdateDesiredRotation(SPlayerController PC, FRotator Rot);
 
-    /// <summary>ReplicateActionToServer / ReplicateActionToServerWithVelocity with the queued actions, reliable.</summary>
+    /// <summary>ReplicateActionToServer or ReplicateActionToServerWithVelocity, reliable.</summary>
     void ReplicateActionToServer(SPlayerController PC, int[] Actions, int Count, bool bWithVelocity);
 
     /// <summary>ServerPlayLandingSound, unreliable.</summary>
     void ServerPlayLandingSound(SPlayerController PC);
 
-    /// <summary>
-    /// MyReplicateMove (native): the client saves the move, moves its own pawn with it (autonomous physics) and
-    /// sends it to the server.
-    /// </summary>
+    /// <summary>MyReplicateMove (native): saves the move, applies it to the own pawn and sends it.</summary>
     void MyReplicateMove(SPlayerController PC, float DeltaTime, FVector NewAccel);
 
     /// <summary>MyReplicateMoveWithoutMoving (native): the client flushes the move so far at a physics event.</summary>
     void MyReplicateMoveWithoutMoving(SPlayerController PC, float LeftTime, FVector NewAccel);
 
-    /// <summary>
-    /// SetMateTarget(tgt), reliable: the server runs <see cref="SPlayerController.SetMateTarget"/> on its copy of the
-    /// controller. Without a network layer the call is dropped.
-    /// </summary>
+    /// <summary>SetMateTarget(tgt), reliable. Dropped without a network layer.</summary>
     void SetMateTarget(SPlayerController PC, SBasePawn? Target)
     {
     }
 
-    /// <summary>
-    /// AskServerToStartCoopInteraction(), reliable: the server runs
-    /// <see cref="SPlayerController.AskServerToStartCoopInteraction"/> on its copy. Without a network layer it is dropped.
-    /// </summary>
+    /// <summary>AskServerToStartCoopInteraction(), reliable. Dropped without a network layer.</summary>
     void AskServerToStartCoopInteraction(SPlayerController PC)
     {
     }
 
     /// <summary>
-    /// UpdatePositionForServer(NewLocation, NewRotation), unreliable: the server runs
-    /// <see cref="SPlayerController.UpdatePositionForServer"/> on its copy. Without a network layer it is dropped.
+    /// UpdatePositionForServer(NewLocation, NewRotation), unreliable. Dropped without a network layer.
     /// </summary>
     void UpdatePositionForServer(SPlayerController PC, FVector NewLocation, FRotator NewRotation)
     {

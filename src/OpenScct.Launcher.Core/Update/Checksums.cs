@@ -10,9 +10,8 @@ namespace OpenScct.Launcher.Update;
 public static class Checksums
 {
     /// <summary>
-    /// The expected hash of <paramref name="fileName"/> in a checksum file. Accepts the sha256sum format
-    /// (<c>&lt;hex&gt;  name</c> or <c>&lt;hex&gt; *name</c>, one per line) and a bare hash (a single-file .sha256).
-    /// Returns null when the file names other files only or has no valid hash.
+    /// The expected hash of <paramref name="fileName"/> in a checksum file, in sha256sum format or as one bare hash.
+    /// Null when the file has no valid hash for it.
     /// </summary>
     public static string? FindExpected(string checksumText, string fileName)
     {

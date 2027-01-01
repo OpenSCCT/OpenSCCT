@@ -29,7 +29,7 @@ public enum MaterialBlend
 
 /// <summary>
 /// An animated texture coordinate modifier (TexPanner, TexFriendlyPanner, TexOscillator, TexRotator). C is the
-/// oscillator's (U phase, V phase, UOffset, VOffset): the phases in cycles, the stretch pivot in texels.
+/// oscillator's U phase, V phase (cycles), UOffset and VOffset (the stretch pivot, texels).
 /// </summary>
 public sealed record UvAnim(string Type, Vector4 A, Vector4 B, Vector4 C = default)
 {
@@ -54,7 +54,7 @@ public sealed record UvAnim(string Type, Vector4 A, Vector4 B, Vector4 C = defau
         {
             case "panner":
                 {
-                    // PanDirection is a rotator; the pan is its unit vector's X and Y times PanRate per second.
+                    // PanDirection is a rotator. The pan is its unit vector's X and Y times PanRate per second.
                     JsonElement d = e.GetProperty("direction");
                     float pitch = RotatorRadians(d[0].GetInt32());
                     float yaw = RotatorRadians(d[1].GetInt32());
@@ -97,8 +97,7 @@ public sealed record UvAnim(string Type, Vector4 A, Vector4 B, Vector4 C = defau
 }
 
 /// <summary>
-/// A static texture-coordinate transform (TexScaler, fixed TexRotator): u' = a u + c v + e, v' = b u + d v + f, kept as
-/// the rows (a, c, e) and (b, d, f) the shader dots with (u, v, 1).
+/// A static texture-coordinate transform: u' = a u + c v + e, v' = b u + d v + f, as the rows (a, c, e) and (b, d, f).
 /// </summary>
 public readonly record struct UvAffine(Vector3 RowU, Vector3 RowV)
 {
@@ -142,16 +141,15 @@ public readonly record struct UvAffine(Vector3 RowU, Vector3 RowV)
 }
 
 /// <summary>
-/// One input of a material evaluated on its own: its texture, the static transform before its animated modifier, the
-/// modifier, and the static transform after it (<paramref name="Post"/>, self-illumination layers only).
+/// One input of a material that is evaluated on its own. <paramref name="Matrix"/> applies before the animation,
+/// <paramref name="Post"/> after it (self-illumination layers only).
 /// </summary>
 public sealed record MaterialLayer(string Texture, UvAnim? Anim, UvAffine? Matrix, UvAffine? Post = null);
 
 /// <summary>
-/// A UE2 Combiner whose inputs move on their own (materials.json flags "combine"): Material1, Material2 and the Mask with
-/// their own modifiers, combined per pixel by CombineOperation / AlphaOperation (docs/RENDERING.md#materials).
-/// <see cref="Env2"/>: Material2 is a TexEnvMap, looked up by the reflection; <see cref="Flip2"/> its AnimNext chain as
-/// an atlas (Second.Texture is then the atlas).
+/// A UE2 Combiner whose inputs move on their own (docs/RENDERING.md#materials). <see cref="Env2"/>: Material2 is a
+/// TexEnvMap, looked up by the reflection. <see cref="Flip2"/>: its AnimNext chain as an atlas, which is then
+/// Second.Texture.
 /// </summary>
 public sealed record CombineEntry(int Op, int AlphaOp, float Modulate, bool InvertMask, MaterialLayer First, MaterialLayer Second,
     MaterialLayer? Mask, bool Env2 = false, FlipbookEntry? Flip2 = null)
@@ -238,10 +236,10 @@ public sealed class MaterialEntry
 
     public UvAnim? UvAnim { get; init; }
 
-    /// <summary>The static transform the exporter baked into the mesh UVs; separate layers undo it.</summary>
+    /// <summary>The static transform the exporter baked into the mesh UVs. Separate layers undo it.</summary>
     public UvAffine? UvMatrix { get; init; }
 
-    /// <summary>A Shader.Opacity that moves on its own, sampled apart from the Diffuse (alpha, or luminance when OpacityLum).</summary>
+    /// <summary>A Shader.Opacity with its own motion (alpha, or luminance with OpacityLum).</summary>
     public MaterialLayer? Opacity { get; init; }
 
     public bool OpacityLum { get; init; }
@@ -249,15 +247,12 @@ public sealed class MaterialEntry
     /// <summary>The SpecularityMask's own modifiers when they differ from the Diffuse's (the mask texture is SpecMask).</summary>
     public MaterialLayer? SpecMaskLayer { get; init; }
 
-    /// <summary>
-    /// The SelfIllumination's and its mask's own modifier chains ("self_illum_layer", "self_illum_mask_layer"), from the
-    /// mesh's own UVs; null: both follow the Diffuse.
-    /// </summary>
+    /// <summary>The modifier chains of the self-illumination and its mask, or null to follow the Diffuse.</summary>
     public MaterialLayer? SelfIllumLayer { get; init; }
 
     public MaterialLayer? SelfIllumMaskLayer { get; init; }
 
-    /// <summary>The env map's 2D texture, looked up by the camera-space reflection; null keeps EnvColor.</summary>
+    /// <summary>The env map's texture, looked up by the camera-space reflection. Null keeps EnvColor.</summary>
     public string? EnvTexture { get; init; }
 
     /// <summary>"env_world": the TexEnvMap is world space (TCS_WorldEnvMapCoords): looked up by the world-space reflection.</summary>
@@ -294,7 +289,6 @@ public sealed class MaterialEntry
         ListBlend ?? (Translucent ? MaterialBlend.Translucent : Masked ? MaterialBlend.Masked : MaterialBlend.Opaque);
 }
 
-/// <summary>render/materials.json.</summary>
 public sealed class MaterialsDoc
 {
     private readonly Dictionary<string, MaterialEntry> _byName = new(StringComparer.Ordinal);
@@ -313,9 +307,8 @@ public sealed class MaterialsDoc
     }
 
     /// <summary>
-    /// The texture behind a material of the graph for one input (Diffuse, SelfIllumination, SelfIlluminationMask,
-    /// SpecularityMask): Shaders and lit materials name it, modifiers and FinalBlends wrap a Material, Combiners take
-    /// their first material. Null when the graph does not lead to a Texture.
+    /// The texture behind one input of a material, through any modifiers and FinalBlends. Combiners use their first
+    /// material. Null when none is found.
     /// </summary>
     public string? TextureOf(string? materialPath, string input = "Diffuse")
     {
@@ -375,8 +368,8 @@ public sealed class MaterialsDoc
                 JsonElement f = m.Value.TryGetProperty("flags", out JsonElement flags) ? flags : default;
                 bool has = f.ValueKind == JsonValueKind.Object;
                 string? source = m.Value.TryGetProperty("source", out JsonElement s) ? s.GetString() : null;
-                // Older exporters omitted the emissive layers on bUnlit mesh variants. Recover them from
-                // the same source material; keep every other flag on the variant unchanged.
+                // Older exporters left the emissive layers off bUnlit variants. Take only those from the source
+                // material.
                 JsonElement illumination = f;
                 if (has && Str(f, "self_illum") is null && m.Name.EndsWith("__unlit", StringComparison.Ordinal) &&
                     source is not null && materials.TryGetProperty(m.Name[..^7], out JsonElement original) &&
@@ -402,9 +395,8 @@ public sealed class MaterialsDoc
         bool has = f.ValueKind == JsonValueKind.Object;
         if (illumination.ValueKind != JsonValueKind.Object) illumination = f;
         string? texture = has ? Str(f, "texture") : null;
-        // The LED shaders use OB_Translucent (native SetShaderMaterial 0x1096eac0, case 3: ONE/ONE).
-        // Packs mark these as alpha-blended because they have an Opacity input. That makes the black
-        // around the glow and the black frame between blinks cover the mesh instead of adding zero.
+        // The LED shaders are OB_Translucent (native SetShaderMaterial 0x1096eac0, case 3: ONE/ONE), but packs mark
+        // them alpha-blended. Their black would then cover the mesh instead of adding zero.
         bool additiveLed = texture is
             "textures/SGameplayObjectsTex_led_heat_SI_alarm_greenA__op.png" or
             "textures/SGameplayObjectsTex_led_heat_SI_alarm_green_cligA__op.png" or
@@ -466,9 +458,8 @@ public sealed class MaterialsDoc
 
     private bool IsBareCombiner(string? path)
     {
-        // Older packs inferred framebuffer alpha blending from either Combiner input. Native 0x10970ad0 only
-        // inherits bAlphaTexture for a root Texture; 0x1096d9d0 uses input alpha within the combination itself.
-        // Follow coordinate modifiers only: Shader / FinalBlend and other explicit material states keep their blend.
+        // Native 0x10970ad0 only inherits bAlphaTexture from a root Texture, while 0x1096d9d0 uses input alpha within
+        // the combination. Older packs blend for either input. Follow coordinate modifiers only.
         for (int depth = 0; path is not null && depth < 16 && _graph.TryGetValue(path, out var node); depth++)
         {
             string cls = node.Class[(node.Class.LastIndexOf('.') + 1)..];
@@ -489,7 +480,7 @@ public sealed class MaterialsDoc
         return false;
     }
 
-    /// <summary>A layer of the flags: the texture plus "&lt;prefix&gt;_anim" and "&lt;prefix&gt;_matrix".</summary>
+    /// <summary>A layer from the flags "&lt;prefix&gt;_anim" and "&lt;prefix&gt;_matrix".</summary>
     private static MaterialLayer? LayerOf(JsonElement f, string prefix, string? texture) =>
         texture is null
             ? null
@@ -497,7 +488,7 @@ public sealed class MaterialsDoc
                 f.TryGetProperty(prefix + "_anim", out JsonElement a) ? UvAnim.From(a) : null,
                 f.TryGetProperty(prefix + "_matrix", out JsonElement m) ? UvAffine.From(m) : null);
 
-    /// <summary>A layer written as one object: {"anim", "matrix" (before the anim), "post" (after it)}.</summary>
+    /// <summary>A layer written as one object: "anim", "matrix" (before it) and "post" (after it).</summary>
     private static MaterialLayer? ChainLayerOf(JsonElement f, string name, string? texture) =>
         texture is null || !f.TryGetProperty(name, out JsonElement l) || l.ValueKind != JsonValueKind.Object
             ? null
@@ -575,7 +566,7 @@ public sealed record LightEntry(
     float Phase,
     bool OwnZoneOnly)
 {
-    /// <summary>The light's BSP point-region zone number, falling back to <see cref="Zone"/>; -1 when unknown.</summary>
+    /// <summary>The light's BSP zone number, falling back to <see cref="Zone"/>. -1 when unknown.</summary>
     public int ZoneIndex { get; set; } = -1;
 
     /// <summary>A number made from the name, for per-light noise (the flicker).</summary>
@@ -594,10 +585,7 @@ public sealed record LightEntry(
     public bool SpecialLit { get; init; }
 }
 
-/// <summary>
-/// The Echelon light values of an LE_ESpotShadow map light: EchelonRange, SpotWidth / SpotHeight at that range,
-/// NearPlaneRatio, EchelonNormalInfluence, and its EchelonLightingMaterial (ProjectedLightingTexture, AttenuationType).
-/// </summary>
+/// <summary>The Echelon values of an LE_ESpotShadow map light. Width and height are at the range.</summary>
 public sealed record EchelonSpot(float Range, float Width, float Height, float NearPlaneRatio, float NormalInfluence, string? Texture,
     int Attenuation);
 
@@ -639,7 +627,6 @@ public sealed record ZoneEntry(
     public bool ClearToFog { get; init; }
 }
 
-/// <summary>render/lighting.json.</summary>
 public sealed class LightingDoc
 {
     public List<Post.FogPortal> FogPortals { get; } = [];
@@ -841,9 +828,8 @@ public sealed class LightingDoc
 
     private static int LightZoneOf(JsonElement light)
     {
-        // Zone actors do not uniquely identify BSP zones: regions without a ZoneInfo share LevelInfo0.
-        // ShipD's elevator light uses zone 7 with that default actor. Resolving by actor name alone loses its
-        // bAffectOwnZoneOnly restriction and lets the flashing red light illuminate the yard above the shaft.
+        // Use the BSP zone number. Regions without a ZoneInfo share LevelInfo0, so by actor name ShipD's elevator light
+        // loses its bAffectOwnZoneOnly limit and lights the yard.
         if (light.TryGetProperty("props", out JsonElement props) && props.ValueKind == JsonValueKind.Object &&
             props.TryGetProperty("Region", out JsonElement region) && region.ValueKind == JsonValueKind.Object &&
             region.TryGetProperty("ZoneNumber", out JsonElement number) && number.ValueKind == JsonValueKind.Number &&
@@ -874,7 +860,7 @@ public sealed class LightingDoc
         LightFlags Resolve(string cls, int depth = 0)
         {
             if (result.TryGetValue(cls, out LightFlags found)) return found;
-            // Older packs omit render-only Light defaults. Light is static, Actor is not; both cast actor shadows.
+            // Older packs omit render-only Light defaults. Light is static and Actor is not. Both cast actor shadows.
             var value = new LightFlags(IsLightClass(cls), true, false);
             if (depth < 32 && classes.TryGetProperty(cls, out JsonElement entry))
             {
@@ -904,9 +890,7 @@ public sealed class LightingDoc
     }
 
     /// <summary>
-    /// The Echelon values of an LE_ESpotShadow light, with the Actor defaults (EchelonRange 1000, SpotWidth and
-    /// SpotHeight 250, NearPlaneRatio 0.1, EchelonNormalInfluence 1) and EchAtten_Linear (EchelonLightingMaterial
-    /// default) where absent.
+    /// The Echelon values of an LE_ESpotShadow light, with the original's class defaults where absent.
     /// </summary>
     private static EchelonSpot? EchelonOf(JsonElement l)
     {

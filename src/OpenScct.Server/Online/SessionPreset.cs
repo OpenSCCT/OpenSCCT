@@ -7,9 +7,9 @@ using OpenScct.Core;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// A named setup of Create a session (docs/MENUS.md, "Session presets"): map and mode, rules, alternate rules, bots and
-/// playlist. It has no place for the password, the port, the server's name or anything about the player. Everything in it
-/// is checked and in range. A preset without a map (<see cref="HasMap"/>) is for any map and mode.
+/// A named setup of Create a session (docs/MENUS.md, "Session presets"). It has no place for the password, the port,
+/// the server's name or anything about the player. Everything in it is checked and in range. A preset without a map
+/// (<see cref="HasMap"/>) is for any map and mode.
 /// </summary>
 public sealed record SessionPreset
 {
@@ -59,8 +59,8 @@ public sealed record SessionPreset
         "title " + Uri.EscapeDataString(Title), "setup " + Setup.ToOptions(), "plan " + Plan.ToText(), "bots " + Bots.ToText(), "slots " + (PlayersChosen ? "1" : "0"));
 
     /// <summary>
-    /// Reads one preset, or null for a text without a title or a setup. <paramref name="notes"/> gets what this version left
-    /// out or changed, in words. The text itself is never shown.
+    /// Reads one preset, or null for a text without a title or a setup. <paramref name="notes"/> gets what this version
+    /// left out or changed, in words. The text itself is never shown.
     /// </summary>
     public static SessionPreset? Parse(string? text, ICollection<string>? notes = null)
     {
@@ -175,8 +175,8 @@ public sealed class SessionPresetLibrary : IEquatable<SessionPresetLibrary>
     public SessionPresetLibrary Remove(string title) => new(_presets.Where(p => !Same(p.Title, title)));
 
     /// <summary>
-    /// Adds shared presets. One with the title and the settings of one already here is left out. One that only shares the
-    /// title gets a new title, so an import never changes a preset the player has.
+    /// Adds shared presets. One with the title and the settings of one already here is left out. One that only shares
+    /// the title gets a new title, so an import never changes a preset the player has.
     /// </summary>
     public PresetImport Import(IEnumerable<SessionPreset> presets)
     {

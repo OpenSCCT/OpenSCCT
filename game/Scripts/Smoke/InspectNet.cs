@@ -9,10 +9,9 @@ using OpenScct.Server;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Counts the move protocol's corrections that reach the local player's client: the server's
-/// <c>MyShortClientAdjustPosition</c>, <c>MyClientAdjustPosition</c> and <c>ClientReinitPawnBecauseOfDivergences</c>
-/// calls, by wrapping their receive handlers on the client driver (the wrapped handler still runs first), and the
-/// corrections the client applied (<see cref="ClientMoves.CorrectionsApplied"/>).
+/// Counts the movement corrections that reach the local client (<c>MyShortClientAdjustPosition</c>,
+/// <c>MyClientAdjustPosition</c>, <c>ClientReinitPawnBecauseOfDivergences</c>) by wrapping their receive handlers, and
+/// those it applied (<see cref="ClientMoves.CorrectionsApplied"/>).
 /// </summary>
 public sealed class InspectNet
 {

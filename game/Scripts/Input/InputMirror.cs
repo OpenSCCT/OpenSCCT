@@ -15,18 +15,19 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// Plays keyboard and mouse input sent by a mirror tool (kept in the private OpenSCCT-DevTools repo) as if it came
-/// from this machine, so the original game and OpenSCCT can be driven side by side with one set of inputs. Started with <c>--svm-mirror</c> (port
-/// <see cref="DefaultPort"/>) or <c>--svm-mirror=port</c>. While mirroring, the window never takes focus or the real
-/// pointer (the original game has both), and every input goes through Godot's own input path.
-/// <para>
-/// Packets on 127.0.0.1 UDP, little-endian, one input each: 1 key (u16 scancode, u8 flags: 1 E0 prefix, 2 pressed);
-/// 2 mouse motion (i32 dx, i32 dy, f32 x, f32 y: the pointer within the original's window, 0..1, or -1 when
-/// unknown); 3 mouse button (u8 button: 1 left, 2 right, 3 middle, 4 X1, 5 X2, 6 wheel up, 7 wheel down; u8 pressed;
-/// f32 x, f32 y); 4 release everything (the original lost focus); 5 reset (f32 x, y, z, i32 pitch, i32 yaw in
-/// rotator units): every input is released and the local player's pawn is put there, facing that way, on the listen
-/// server and on the client (kept until a pawn exists, so a reset sent at start lands once the map has loaded).
-/// </para>
+/// Plays input sent by a mirror tool (private OpenSCCT-DevTools repo), so the original and OpenSCCT can be driven side
+/// by side. Start with <c>--svm-mirror</c> (port <see cref="DefaultPort"/>) or <c>--svm-mirror=port</c>. The window
+/// never takes focus or the real pointer.
+/// <para>One input per UDP packet on 127.0.0.1, little-endian. The first byte is the kind:</para>
+/// <list type="bullet">
+/// <item>1 key: u16 scancode, u8 flags (1 E0 prefix, 2 pressed).</item>
+/// <item>2 mouse motion: i32 dx, i32 dy, f32 x, f32 y (pointer in the original's window, 0..1, -1 when unknown).</item>
+/// <item>3 mouse button: u8 button (1 left, 2 right, 3 middle, 4 X1, 5 X2, 6 wheel up, 7 wheel down), u8 pressed,
+/// f32 x, f32 y.</item>
+/// <item>4 release everything.</item>
+/// <item>5 reset: f32 x, y, z, i32 pitch, i32 yaw (rotator units). Releases every input and moves the local pawn there
+/// on server and client. Kept until a pawn exists.</item>
+/// </list>
 /// </summary>
 public sealed partial class InputMirror : Node
 {
@@ -180,8 +181,8 @@ public sealed partial class InputMirror : Node
     private readonly ConcurrentQueue<ResetResult> _resetResults = new();
 
     /// <summary>
-    /// Resolve the reset on the listen server's thread, then use its accepted location on the client. A new
-    /// movement lifetime clears old commands and prediction while keeping the player's current stance.
+    /// Applies the reset on the listen server's thread, then uses its accepted location on the client. A new movement
+    /// lifetime clears old commands and prediction. The stance is kept.
     /// </summary>
     private void ApplyReset()
     {
@@ -296,9 +297,8 @@ public sealed partial class InputMirror : Node
     }
 
     /// <summary>
-    /// The play input reads keys only while the pointer is captured, which the first click in the window does. The
-    /// original game has the pointer from the start, so mirrored play takes it the same way pad play does (Escape
-    /// is left to free it, and an open in-game menu disables the play input, so nothing is taken then).
+    /// Captures the pointer without the first click, because the original has it from the start. Escape still frees it,
+    /// and nothing is taken while an in-game menu is open.
     /// </summary>
     private void Capture(byte[] p)
     {

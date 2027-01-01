@@ -7,41 +7,31 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Chooses, per merged map mesh and frame, between six sets of materials. For each of three light states: the full ones,
-/// their twins without the spot shadow light term, and their twins without the spot term and the dynamic world light term
-/// (<see cref="MaterialCompiler.GetUnreached"/>); each with the thermal and EMF code, or while the vision is neither,
-/// without it (<see cref="MaterialCompiler.GetNormalVision"/>). A mesh drops a light term only while no light of that
-/// kind that is on can reach any point of its world box: there the term is exactly zero, so the pixels stay the same and
-/// the GPU runs a smaller shader. The spot code is the expensive part to have in the shader and spot slots reach few
-/// meshes, so most meshes draw without it even where dynamic lights (large radii) reach them. Each light keeps the list
-/// of meshes it reaches and works it out again only when it moves or switches; a mesh changes its materials only when its
-/// count of reaching spots or of reaching dynamic lights goes to or from zero, or the vision goes to or from thermal or
-/// EMF. Runs on <see cref="RenderingServer.FramePreDraw"/>, after every node has moved, every light was written and the
-/// frame's vision was set (<see cref="MaterialCompiler.Vision"/>), so the first frame drawn in a vision has its materials.
+/// Gives each merged map mesh the smallest materials that draw the same pixels. A mesh drops the spot shadow term, or
+/// that and the dynamic light term, while no such light that is on can reach its world box
+/// (<see cref="MaterialCompiler.GetUnreached"/>). It also drops the thermal and EMF code outside those visions
+/// (<see cref="MaterialCompiler.GetNormalVision"/>).
 /// </summary>
 /// <remarks>
-/// The tests, against what the template reads (svm_world.gdshaderinc):
-/// <list type="bullet">
-/// <item>a spot slot adds nothing at a point outside its row 8 sphere (svm_spot_slot's first test), and nothing at all
-/// while svm_spot_bits leaves it out (<see cref="SpotShadowLight.ReachSphere"/>);</item>
-/// <item>a dynamic world light adds nothing at a point as far from it as its radius x svm_dyn_tune.y (svm_one_light's
-/// attenuation and ambient are both 0 there), except on a static mesh with a light sphere: there it adds nothing only
-/// while its centre is as far as that radius from the sphere (svm_mesh_light), so a mesh is tested by its own box
-/// merged with the box around its instances' spheres; a sun (w below 0) reaches everything. A map light counts while it is
-/// switched on, whatever its light type does to its brightness, so pulsing, blinking and flickering lights never swap
-/// materials; lights spawned during play (flashes) count while they have a row.</item>
-/// </list>
-/// Anything that cannot be decided (non-finite rows) reaches everything. SVM_REACH_STATS=1 prints the meshes in each
+/// Runs on <see cref="RenderingServer.FramePreDraw"/>, after every node has moved and every light and the vision are
+/// set. A light finds its meshes again only when it moves or switches. SVM_REACH_STATS=1 prints the meshes in each
 /// state and the lights on, at most once a second.
+/// <para>The tests must match svm_world.gdshaderinc:</para>
+/// <list type="bullet">
+/// <item>A spot slot reaches its row 8 sphere (<see cref="SpotShadowLight.ReachSphere"/>), and nothing while
+/// svm_spot_bits leaves it out.</item>
+/// <item>A dynamic light reaches its radius x svm_dyn_tune.y. A static mesh with a light sphere is lit by that sphere,
+/// so its box is merged with the box around its instances' spheres. A sun reaches everything.</item>
+/// <item>A map light counts while it is switched on, whatever its light type does to its brightness. Blinking lights
+/// then never swap materials. Spawned lights count while they have a row.</item>
+/// <item>Non-finite rows reach everything.</item>
+/// </list>
 /// </remarks>
 public sealed class LightReach
 {
     /// <summary>
-    /// The twins of one surface's material, each null where the surface keeps its own material in that state. With the
-    /// thermal and EMF code: without the spot term (<see cref="NoSpot"/>), and without the spot and dynamic terms
-    /// (<see cref="Neither"/>; the same material where the surface has no dynamic term). Without it, for the other
-    /// visions: every term (<see cref="Normal"/>), no spot (<see cref="NormalNoSpot"/>) and neither
-    /// (<see cref="NormalNeither"/>).
+    /// Reduced twins of a surface's material, null where it keeps its own. The Normal ones drop the thermal and EMF
+    /// code. <see cref="Neither"/> has no spot and no dynamic term.
     /// </summary>
     public readonly record struct Twins(Material? NoSpot, Material? Neither, Material? Normal = null, Material? NormalNoSpot = null,
         Material? NormalNeither = null)
@@ -72,8 +62,7 @@ public sealed class LightReach
 
     private const int States = 6;
 
-    // Float noise between this test and the template's (positions interpolated across triangles, sums in float): far
-    // below the size of any light, far above the error.
+    // Covers float noise between this test and the template's: far below the size of any light, far above the error.
     private const float Margin = 0.01f;
     private const float RelativeMargin = 1e-4f;
 
@@ -87,12 +76,12 @@ public sealed class LightReach
         /// <summary>A spot shadow slot; otherwise a dynamic world light.</summary>
         public readonly bool Spot = spot;
 
-        /// <summary>The light as last placed: sphere centre and radius (a sun: w below 0); unused while off.</summary>
+        /// <summary>The sphere's centre and radius as last placed (a sun: w below 0). Unused while off.</summary>
         public Vector4 Key;
 
         public bool On;
 
-        /// <summary>A sun, or a row that cannot be decided: it reaches every mesh.</summary>
+        /// <summary>A sun, or a row that cannot be decided. It reaches every mesh.</summary>
         public bool Everywhere;
 
         public readonly List<int> Hits = [];
@@ -103,13 +92,13 @@ public sealed class LightReach
     private readonly List<MeshInstance3D> _nodes = [];
     private readonly List<Rid> _instances = [];
 
-    // Per mesh, per surface: the twins (held so their RIDs stay valid) and, at surface x States + state, the RID drawn
-    // in each state, default where the surface keeps its own material.
+    // Per mesh and surface: the twins, which keep their RIDs valid, and the RID drawn in each state (surface x States +
+    // state).
     private readonly List<Twins[]> _twins = [];
     private readonly List<Rid[]> _rids = [];
     private Aabb[] _boxes = [];
-    // Per mesh: the box around the light spheres of its instances in its own space (null without any), and the world
-    // box dynamic lights are tested against (the mesh's box merged with it).
+    // Per mesh: the box around its instances' light spheres (own space), and the world box for dynamic lights (both
+    // merged).
     private readonly List<Aabb?> _spheres = [];
     private Aabb[] _dynBoxes = [];
     private bool[] _placed = [];
@@ -153,22 +142,17 @@ public sealed class LightReach
     /// <summary>Meshes drawing their twins without the spot and dynamic terms this frame.</summary>
     public int NeitherMeshes => _inState[(int)State.Neither] + _inState[(int)State.NormalNeither];
 
-    /// <summary>
-    /// True until every registered mesh has drawn one frame in each state after a build or <see cref="Warm"/>: loading
-    /// waits for it (GameplayFxWarmup) behind its cover.
-    /// </summary>
+    /// <summary>True until every mesh has drawn one frame in each state. Loading waits for it.</summary>
     public bool Warming => _subscribed && _warm > 0;
 
-    /// <summary>
-    /// Registers a merged map mesh (static: it never moves) with the twins of each surface's material (none for a
-    /// surface that keeps its own). A mesh without any twin is left alone.
-    /// </summary>
-    /// <param name="spheres">The box around the light spheres of the mesh's instances, in the mesh's space (SurfaceBuilder.SphereBounds).</param>
+    /// <summary>Registers a static map mesh with its twins. A mesh without any is ignored.</summary>
+    /// <param name="spheres">The box around the light spheres of the mesh's instances, in the mesh's space
+    /// (SurfaceBuilder.SphereBounds).</param>
     public void Add(MeshInstance3D node, IReadOnlyList<Twins> twins, Aabb? spheres = null)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(twins);
-        // Headless draws nothing and emits no FramePreDraw, so the registry would never see its map freed: none there.
+        // Headless emits no FramePreDraw, so the registry would never see its map freed.
         if (node.Mesh is not { } mesh || mesh.GetSurfaceCount() != twins.Count || !HasAny(twins)
             || DisplayServer.GetName() == "headless")
         {
@@ -201,11 +185,8 @@ public sealed class LightReach
     }
 
     /// <summary>
-    /// Draws every registered mesh in each state for one frame (full, no spot, neither, then each again without the
-    /// thermal and EMF code), so the pipelines of all six are made while loading (and instanced, for the meshes out of
-    /// view). Those frames draw wrong light where a reaching term is left out: whoever shows the view covers it while
-    /// <see cref="Warming"/> (PlayRoot's loading cover). Runs on its own after the map is built; call again when the
-    /// shaders' code changes (a late responsive smoke switch).
+    /// Draws every mesh in each state for one frame, so the pipelines are made while loading. Cover the view while
+    /// <see cref="Warming"/>: those frames draw wrong light. Call it again when the shaders' code changes.
     /// </summary>
     public void Warm() => _warm = WarmFrames;
 
@@ -236,7 +217,7 @@ public sealed class LightReach
         PlaceBoxes();
         if (_warm > 0)
         {
-            // Full first (as built), then each set of twins; the frame after picks per mesh again.
+            // The full materials first, then each set of twins. The frame after picks per mesh again.
             var state = (State)(WarmFrames - _warm--);
             for (int i = 0; i < _boxed; i++) SetState(i, state);
             _markedAll = true;
@@ -307,17 +288,14 @@ public sealed class LightReach
             $"SVM_REACH meshes={_boxed} full={full} noSpot={NoSpotMeshes} neither={NeitherMeshes} normalVision={_normal} spots={spots} dynamic={dynamic}"));
     }
 
-    /// <summary>
-    /// A dynamic light row as the template reaches with it: the radius scaled by svm_dyn_tune.y and kept above 1e-5, or
-    /// w below 0 (a sun) when the scaled radius is below 0 or not finite.
-    /// </summary>
+    /// <summary>A light's reach: radius x svm_dyn_tune.y, at least 1e-5. W is below 0 for a sun.</summary>
     private static Vector4 DynamicKey(Vector4 row, float tune)
     {
         float radius = row.W * tune;
         return new Vector4(row.X, row.Y, row.Z, float.IsFinite(radius) && radius >= 0f ? MathF.Max(radius, 1e-5f) : -1f);
     }
 
-    /// <summary>Moves a light (centre and radius; w below 0 or anything not finite reaches everything) or switches it.</summary>
+    /// <summary>Moves a light or switches it. W below 0 or anything not finite reaches everything.</summary>
     private void Place(Source source, Vector4 key, bool on)
     {
         if (source.On == on && (!on || source.Key == key))
@@ -387,10 +365,7 @@ public sealed class LightReach
         return (dx * dx) + (dy * dy) + (dz * dz);
     }
 
-    /// <summary>
-    /// World boxes of the meshes registered since the last frame (the map is in the tree now). New boxes make every
-    /// light look at the meshes again.
-    /// </summary>
+    /// <summary>Finds the world boxes of newly registered meshes, now the map is in the tree.</summary>
     private void PlaceBoxes()
     {
         int count = _nodes.Count;
@@ -466,8 +441,8 @@ public sealed class LightReach
         _state[i] = state;
         _inState[(int)was]--;
         _inState[(int)state]++;
-        // The instance's own override, not the node's: the node keeps reporting the materials it was built with. A
-        // surface with the same material in both states (an actor-lit one between its two twins) is left as it is.
+        // Set the instance's override, as the node keeps reporting the materials it was built with. Skip unchanged
+        // ones.
         Rid instance = _instances[i];
         Rid[] rids = _rids[i];
         for (int at = 0, s = 0; at < rids.Length; at += States, s++)

@@ -20,12 +20,9 @@ public readonly record struct ViewSample(long Tick, FVector Location, FRotator R
     bool SpyFirstPerson = false);
 
 /// <summary>
-/// An offline match through the online path: a listen <see cref="ServerHost"/> with the map (loaded by
-/// <see cref="PlayMapLoader"/> through a <see cref="MapCatalog"/>) and the SBase game rules, and the local player as a
-/// <see cref="ClientSession"/> over loopback. The server logs the player in through the ported game flow (Login,
-/// team, spawn selection) when the connection joins, and a network match is started by its host as the lobby
-/// does. The client runs the local controller with the input of each tick and the calc view after it.
-/// <para>Godot-free: the game's play scene, the smoke tests and tools drive it the same way.</para>
+/// An offline match through the online path: a listen <see cref="ServerHost"/> and the local player as a
+/// <see cref="ClientSession"/> over loopback, logged in through the ported game flow. Godot-free: the play scene, smoke
+/// tests and tools all use it.
 /// </summary>
 public sealed class PlaySession : IDisposable
 {
@@ -89,12 +86,12 @@ public sealed class PlaySession : IDisposable
             Maps = Catalog,
             SpawnWalkers = false,
         };
-        // The client's gameplay calls as online (other players' pawns, device events, objectives); the map loader
-        // installs the gameplay services itself.
+        // The client's gameplay calls work as online (other pawns, device events, objectives). The map loader installs
+        // the gameplay services.
         var client = new ClientSettings { PlayerName = settings.PlayerName, Maps = Catalog, Gameplay = true, InstallGameplayServices = false };
 
-        // The bots' navigation is built (or loaded from its cache) before the host starts ticking. The loader's map is
-        // what the catalog loads for map.Id, so its manifest finds the stored graphs without a scratch world.
+        // Build or load the bots' navigation before the host ticks. The manifest finds stored graphs without a scratch
+        // world.
         AiNavCache? nav = null;
         if (settings.Bots > 0 || settings.Route is not null || settings.UnlimitedGear)
         {
@@ -149,10 +146,7 @@ public sealed class PlaySession : IDisposable
 
     private static int s_replicationPrepared;
 
-    /// <summary>
-    /// Compiles the readers and writers of replicated values beside the first map load of the process. Otherwise the
-    /// first grenade, mine or device of its class stops the match for its own.
-    /// </summary>
+    /// <summary>Compiles the replication code during the first load, so the first grenade does not stall.</summary>
     private static void PrepareReplication()
     {
         if (System.Threading.Interlocked.Exchange(ref s_replicationPrepared, 1) != 0) return;
@@ -165,10 +159,7 @@ public sealed class PlaySession : IDisposable
     /// <summary>The demo file this match records into (<see cref="PlaySettings.DemoFolder"/>), or null.</summary>
     public string? DemoPath { get; private set; }
 
-    /// <summary>
-    /// Records the match as a demo (docs/DEMOS.md) from the host's first tick that has the game rules, on the host's
-    /// thread; the host finishes the file when it is disposed.
-    /// </summary>
+    /// <summary>Records the match as a demo (docs/DEMOS.md) on the host's thread.</summary>
     private void RecordDemo(string folder, string mapId)
     {
         DateTimeOffset start = DateTimeOffset.UtcNow;
@@ -212,10 +203,9 @@ public sealed class PlaySession : IDisposable
     }
 
     /// <summary>
-    /// The combat and equipment calls between the host and the local player (inventory, gadgets, damage). The host's
-    /// game rules come from the map loader rather than the server's own options, so neither session installed the
-    /// bridge: it is added on both machines here and pumped once a tick. The server's is installed on its own first
-    /// tick (a listen server thread is already running), before any player can log in.
+    /// Adds the combat and equipment calls between host and player. The host's rules come from the map loader, so
+    /// neither session has the bridge yet. The server's goes in on its own first tick, because its thread is already
+    /// running.
     /// </summary>
     private void InstallCombatNet()
     {
@@ -237,10 +227,7 @@ public sealed class PlaySession : IDisposable
         InstallClientCalls(Client);
     }
 
-    /// <summary>
-    /// The server's calls to the local controller that the play client runs itself: ClientSetHUD gives the player
-    /// its SHud (the gadget views, HUD messages and perturbation live on it). Other calls go on to the fallback.
-    /// </summary>
+    /// <summary>Server calls the play client handles itself: ClientSetHUD gives the player its SHud.</summary>
     private static void InstallClientCalls(ClientSession client)
     {
         NetFunctionHandler? previous = client.Driver.Functions.Fallback;
@@ -258,10 +245,8 @@ public sealed class PlaySession : IDisposable
     }
 
     /// <summary>
-    /// A round on a remote server (online play): <paramref name="client"/> is the online visit's session of the map in
-    /// <paramref name="mapFolder"/>, loaded through <paramref name="catalog"/>. This session ticks it with the local
-    /// input and the calc view as for an offline match, has no host of its own, and leaves the client session to the
-    /// visit when disposed.
+    /// A round on a remote server. <paramref name="client"/> is the online visit's session, which the visit still owns
+    /// when this is disposed. Ticks it like an offline match, without a host.
     /// </summary>
     public PlaySession(PlaySettings settings, IClock clock, ClientSession client, MapCatalog catalog, string mapFolder,
         PlayMapLoader loader, Action<long>? stepPeers = null)
@@ -298,8 +283,8 @@ public sealed class PlaySession : IDisposable
     public PlayMapLoader Loader { get; }
 
     /// <summary>
-    /// The server. With <see cref="PlayHostMode.Thread"/> it belongs to its thread: read it only through
-    /// <see cref="ServerSnapshot"/> or after <see cref="Stop"/>. Null for a remote round.
+    /// The server, null for a remote round. With <see cref="PlayHostMode.Thread"/> read it only through
+    /// <see cref="ServerSnapshot"/> or after <see cref="Stop"/>.
     /// </summary>
     public ServerHost Host { get; } = null!;
 
@@ -335,8 +320,8 @@ public sealed class PlaySession : IDisposable
     public Action<PlaySession, long>? AfterClientTick { get; set; }
 
     /// <summary>
-    /// Updates the local spy's logical shadow after simulation and before calc view. Called every tick so the
-    /// original light visibility cache is warm when a sticky-camera transition starts; true adds its shadow view solve.
+    /// Updates the local spy's logical shadow before the calc view, every tick, so the light cache is warm when a
+    /// sticky-camera transition starts. True also solves the shadow view.
     /// </summary>
     public Func<SPlayerController, bool>? StickyCamShadowUpdate { get; set; }
 
@@ -352,16 +337,10 @@ public sealed class PlaySession : IDisposable
     /// <summary>Client ticks run so far.</summary>
     public long TicksRun => _ticks;
 
-    /// <summary>
-    /// Replaces the calc view after each client tick when set (demo playback's cameras, docs/DEMOS.md): it gets the
-    /// calc view (invalid when there is no local controller) and returns the view to draw.
-    /// </summary>
+    /// <summary>Replaces the calc view after each client tick (demo cameras). May get an invalid view.</summary>
     public Func<ViewSample, ViewSample>? ViewOverride { get; set; }
 
-    /// <summary>
-    /// When set, the pawn drawn as seen from inside (body hidden) instead of the local first-person pawn: demo
-    /// playback's first-person view of another player. Returns null for none.
-    /// </summary>
+    /// <summary>The pawn to draw from inside instead of the local one (a demo's first-person view), or null.</summary>
     public Func<SBasePawn?>? FirstPersonOverride { get; set; }
 
     /// <summary>Draws <paramref name="view"/> from now on without waiting for a tick (a paused demo's free camera).</summary>
@@ -605,10 +584,9 @@ public sealed class PlaySession : IDisposable
     }
 
     /// <summary>
-    /// The view mode of a new possession, as ClientRestart sets it (bBehindView = Pawn.PointOfView()). Over loopback
-    /// the restart call reaches the client before the pawn's channel, so the controller waits for its pawn and
-    /// WaitingForPawn.EndState clears the flag right after the late restart set it; the spy would then be drawn in
-    /// first person. Applied once per possession on the client.
+    /// Sets a new possession's view mode as ClientRestart does (bBehindView = Pawn.PointOfView()), once. Over loopback
+    /// the restart arrives before the pawn, and WaitingForPawn.EndState then clears the flag: the spy would be in first
+    /// person.
     /// </summary>
     private void RestoreBehindView()
     {
@@ -631,10 +609,7 @@ public sealed class PlaySession : IDisposable
         pc.bBehindView = pawn.PointOfView();
     }
 
-    /// <summary>
-    /// The server-side bots of <see cref="PlaySettings.Bots"/> (docs/AI.md): they log in before the local player,
-    /// whose login starts the match, and play through the same input path. Server thread data.
-    /// </summary>
+    /// <summary>The server's bots (docs/AI.md). They log in before the local player. Server thread data.</summary>
     public ServerBots? Bots { get; private set; }
 
     private void AddBots(AiNavCache? nav)
@@ -695,8 +670,8 @@ public sealed class PlaySession : IDisposable
         }
         if (verb == "lagcomp")
         {
-            // ChatFilter executes on the host's simulation thread, including a threaded listen host.
-            // Keep the same parser and reply wording as an online server; no client-side state is changed.
+            // Runs on the host's simulation thread. Keep the parser and the wording of an online server. No client
+            // state changes.
             Reply(Host.LagCompensation.Command(parts.Length > 1 ? parts[1] : string.Empty) ??
                 "lagcomp: !lagcomp [on|off|reset|<ceiling>]");
             return true;
@@ -725,10 +700,7 @@ public sealed class PlaySession : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// The route bot: its stops found on the host's map (a stop naming no actor is reported by the walk), and with a
-    /// start given, every other start of its side switched off so it starts there (<see cref="RouteAi"/>).
-    /// </summary>
+    /// <summary>The route bot (<see cref="RouteAi"/>). A given start switches its side's other starts off.</summary>
     private ServerBotSpec RouteBot(PlayRoute route, AiDifficulty difficulty)
     {
         int team = route.Side == PlaySide.Spy ? 0 : 1;

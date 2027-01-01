@@ -6,11 +6,7 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// The script notifies of the movement clips (AnimNotify_Script NotifyName to the SBasePawn function), registered
-/// with the level's <see cref="AnimNotifyHandlers"/>: the split jump's push, the Vandamme pistol draw and the
-/// hand-over-hand fire poses, the root-motion collision switch and the noise notify (SBasePawn.Movement.Notifies.cs),
-/// the back-to-wall draw and the hand-item throw (SBasePawn.BtwFireNotifies.cs), the shotgun's per-shell reload
-/// notifies (SBasePawn.ReloadNotifies.cs) and the pickup clips' hand notify (Objectives/DiskCarryRules.cs).
+/// Registers the script notifies of the movement clips with the level's <see cref="AnimNotifyHandlers"/>.
 /// </summary>
 public static class MovementNotifies
 {
@@ -54,9 +50,8 @@ public static class MovementNotifies
         handlers.Register(NotifyTakeArmControlForBTWFireLeft, a => (a as SBasePawn)?.NotifyTakeArmControlForBTWFireLeft());
         handlers.Register(NotifyTakeArmControlForBTWFireRight, a => (a as SBasePawn)?.NotifyTakeArmControlForBTWFireRight());
 
-        // Merc death, wake and traversal clips lower/raise the rifle at their authored notify frame.
-        // Split jumps and pipe hangs draw at the authored frame. The pipe's armed drop also holsters there.
-        // Other traversal notifies retain their action-specific handling; BTW is filtered by its draw clip.
+        // Merc clips raise and lower the rifle at this notify. Of the spy's, split jumps and pipe hangs draw here, and
+        // the pipe's armed drop holsters. Everything else is back to wall, which checks its own draw clip.
         handlers.Register(NotifyDrawUndrawWeapon, a =>
         {
             if (a is SPAWNDEFENSE merc) Equipment.PawnWeapons.MercNotifyDrawUndrawWeapon(merc);
@@ -78,7 +73,7 @@ public static class MovementNotifies
         handlers.Register(RMColOn, a => (a as SBasePawn)?.RMColOn());
         handlers.Register(AnimNotifyNoise, a => (a as SBasePawn)?.AnimNotifyNoise());
 
-        // The pickup clips: the picked object (or the Story disk) goes to the hand; a Disk Hunt disk frees the hand.
+        // The picked object (or the Story disk) goes to the hand. A Disk Hunt disk frees the hand.
         handlers.Register(AnimNotifyPickup, a =>
         {
             if (a is SBasePawn pawn)
@@ -87,14 +82,14 @@ public static class MovementNotifies
             }
         });
 
-        // The shotgun's body reload clip: one notify per shell; the last shell loaded skips to the clip's end.
+        // The shotgun's reload clip: one notify per shell. The last shell loaded skips to the clip's end.
         handlers.Register(EventReloadAmmoNb[0], a => (a as SBasePawn)?.EventReloadAmmoNb1());
         handlers.Register(EventReloadAmmoNb[1], a => (a as SBasePawn)?.EventReloadAmmoNb2());
         handlers.Register(EventReloadAmmoNb[2], a => (a as SBasePawn)?.EventReloadAmmoNb3());
         handlers.Register(EventReloadAmmoNb[3], a => (a as SBasePawn)?.EventReloadAmmoNb4());
         handlers.Register(EventReloadAmmoNb[4], a => (a as SBasePawn)?.EventReloadAmmoNb5());
 
-        // The spy's draw clips (DrawStSpBg2, DrawCrSpBg2): the pistol goes to the hand and plays its own draw (3), its
+        // The spy's draw clips (DrawStSpBg2, DrawCrSpBg2): the pistol goes to the hand and plays its own draw (3). Its
         // AnimEnd arms it (2) (spy-shocker.md rule 4).
         handlers.Register(NotifyDrawWeapon, a =>
         {
@@ -104,7 +99,7 @@ public static class MovementNotifies
             }
         });
 
-        // The spy's holster clips (DrawStSpEd2, DrawCrSpEd2): the pistol goes away (4), its AnimEnd unloads it (0).
+        // The spy's holster clips (DrawStSpEd2, DrawCrSpEd2): the pistol is put away (4). Its AnimEnd unloads it (0).
         handlers.Register(NotifyUndrawWeapon, a =>
         {
             if (a is SPawnAttaque spy)

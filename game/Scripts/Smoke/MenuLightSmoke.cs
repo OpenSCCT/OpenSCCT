@@ -12,12 +12,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=menu-light</c>: the main menu in the "In the light" look (docs/MENUS.md) with sessions waiting, with
-/// nobody waiting, while the list loads, with the session server out of reach or not set, with a round to rejoin and with
-/// very long names, from 800 x 600 to 4K. It checks what
-/// the large action offers, that one item is lit, that every destination is there and fits, that keys move through the
-/// rows, that a list change cannot redirect a press and that "Play against bots" opens a lobby. With SVM_PLAY_SHOTS and
-/// a window it saves every page.
+/// <c>--svm-smoke=menu-light</c>: the light main menu (docs/MENUS.md) in every session-list state, with a round to
+/// rejoin and with very long names, from 800 x 600 to 4K. A list change must not redirect a press, and "Play against
+/// bots" must open a lobby. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class MenuLightSmoke : SmokeTest
 {

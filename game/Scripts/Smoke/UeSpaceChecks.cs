@@ -4,10 +4,7 @@ using OpenScct.Core;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// Checks of <see cref="UeSpace"/>: axis mapping, handedness (UE right stays right), rotations, the full actor
-/// transform and the triangle winding rule. Returns the first failure, or null.
-/// </summary>
+/// <summary>Checks <see cref="UeSpace"/>: axes, rotations, transform, winding. Returns the first failure.</summary>
 public static class UeSpaceChecks
 {
     private const float Epsilon = 1e-4f;

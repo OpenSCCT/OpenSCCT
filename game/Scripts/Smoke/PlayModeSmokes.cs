@@ -8,9 +8,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-diskhunt</c>: SteeE in Disk Hunt with the untouched menu settings (20 of 30 disks in play,
-/// 10 to take). The spy walks to the nearest disk the client shows and picks it up through the Use menu; the server
-/// must count it as carried by him.
+/// <c>--svm-smoke=play-diskhunt</c>: SteeE in Disk Hunt with default settings (20 of 30 disks in play, 10 to take). The
+/// spy picks up the nearest disk through the Use menu, and the server must count it as carried.
 /// </summary>
 public sealed class PlayDiskHuntSmoke : PlaySmoke
 {
@@ -108,9 +107,8 @@ public sealed class PlayDiskHuntSmoke : PlaySmoke
 }
 
 /// <summary>
-/// <c>--svm-smoke=play-deathmatch</c>: SteeE in Deathmatch with the untouched menu settings (8 spy and 4 merc lives,
-/// 5 s respawn). Once the spy plays, the server's Deathmatch mission is live and the Story mission is not; the spy
-/// is then killed on the server and must come back with one life less.
+/// <c>--svm-smoke=play-deathmatch</c>: SteeE in Deathmatch with default settings (8 spy and 4 merc lives, 5 s respawn).
+/// Only the Deathmatch mission may be live. A killed spy must come back with one life less.
 /// </summary>
 public sealed class PlayDeathmatchSmoke : PlaySmoke
 {

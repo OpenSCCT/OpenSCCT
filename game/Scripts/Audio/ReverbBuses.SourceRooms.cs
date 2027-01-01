@@ -9,10 +9,8 @@ public readonly record struct SourceRoomSnapshot(string Zone, string Bus, float 
 
 public sealed partial class ReverbBuses
 {
-    // Reflected world audio belongs to the emitting room. Keep its network alive as
-    // the camera crosses the doorway, and transmit its output through that opening.
-    // Four preallocated networks share existing wet players; no extra decoders or
-    // mixer-thread creation are needed. Saturation falls back to the listener room.
+    // Reflected sound belongs to the emitting room, so its reverb stays alive while the camera crosses the doorway.
+    // When all four are in use, the listener's room is used.
     private const int MaxSourceRooms = 4;
     private readonly List<SourceRoomField> _sourceRooms = [];
     private double _sourceRoomClock;

@@ -30,10 +30,9 @@ public interface IMoveEndpointSource
 }
 
 /// <summary>
-/// The move protocol's messages as the replicated functions of SBase.SPlayerController, sent through
-/// <see cref="NetDriver.ProcessRemoteFunction"/> (so their conditions, reliability and encoding are the generated
-/// ones: vectors rounded, floats exact), and the receive handlers that hand them to the
-/// <see cref="ServerMoves"/> or <see cref="ClientMoves"/> of the controller.
+/// Sends the move protocol's messages as the replicated functions of SBase.SPlayerController
+/// (<see cref="NetDriver.ProcessRemoteFunction"/>), and hands received ones to the controller's
+/// <see cref="ServerMoves"/> or <see cref="ClientMoves"/>.
 /// </summary>
 public sealed class NetMoveTransport : IMoveTransport
 {
@@ -262,9 +261,8 @@ public sealed class NetMoveTransport : IMoveTransport
     // ---- receiving ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Routes the move functions received on <paramref name="driver"/> for SPlayerController (and subclasses) to
-    /// the endpoint <paramref name="resolve"/> gives for the controller; calls for a controller without one are
-    /// dropped.
+    /// Routes the move functions <paramref name="driver"/> receives for SPlayerController and its subclasses to the
+    /// endpoint <paramref name="resolve"/> gives. Calls for a controller without one are dropped.
     /// </summary>
     public static void Register(NetDriver driver, Func<Actor, MoveEndpoint?> resolve, string controllerClass = ControllerClass)
     {
@@ -306,8 +304,8 @@ public sealed class NetMoveTransport : IMoveTransport
     {
         ServerMoves? s = endpoint.Server;
         ClientMoves? c = endpoint.Client;
-        // A server that takes sequenced commands has its stamp, time-margin and physics checks there: the original's
-        // move calls would run past all of them, and no client of ours sends them.
+        // The sequenced commands have their own stamp, time-margin and physics checks. The original's move calls would
+        // run past all of them, and none of our clients sends them.
         if (s is not null && endpoint.Sequenced is not null && name is "MyServerMove" or "MyShortServerMove" or
             "MyServerMoveWithPCRot" or "BigServerMove" or "UnreliableReplicateBigServerMove")
         {

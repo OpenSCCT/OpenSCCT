@@ -10,9 +10,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The SBasePawn inventory functions (spec/equipment/inventory-selection.md, loadouts.md): the gadget list
-/// (MyGadget, then each gadget's MyGadget link), the selected gadget, the weapon, adding, removing, selecting and
-/// cycling. They are SBasePawn units kept with the equipment port.
+/// The SBasePawn inventory functions (inventory-selection.md, loadouts.md). Gadgets are a linked list from MyGadget.
 /// </summary>
 public static class PawnInventory
 {
@@ -52,7 +50,7 @@ public static class PawnInventory
     public static bool IsSelectable(SGadget g) => g is not SGadCloak && g.bActivatable && !g.IsAPadUpGadget &&
         (!IsA(g, GadBombClass) || IsPs2Modem(g));
 
-    /// <summary>Expose the PS2 modem through gadget selection on maps using its original placement rules.</summary>
+    /// <summary>True for the PS2 modem, which is selectable on maps that use its original placement rules.</summary>
     public static bool IsPs2Modem(SGadget gadget)
     {
         if (gadget is not SGadBomb bomb || gadget.XLevel is null) return false;
@@ -97,7 +95,7 @@ public static class PawnInventory
         Pawn.replicateGadgets = true;
     }
 
-    /// <summary>Unlinks a gadget (clearing the selection when it was selected), drops its owner and destroys it.</summary>
+    /// <summary>Unlinks and destroys a gadget. Clears the selection when it was selected.</summary>
     [Uc("SBase.SBasePawn.DeleteGadget", Sha1 = "f4a783bdccb57d202347765c2f5d57b5e9cd1f90")]
     [PortOf("uc:SBase.SBasePawn:DeleteGadget", Spec = "spec/equipment/inventory-selection.md#rules")]
     public static void DeleteGadget(SBasePawn Pawn, SGadget? Gadget)
@@ -143,7 +141,6 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>Destroys the pawn's weapon.</summary>
     [Uc("SBase.SBasePawn.DeleteWeapon", Sha1 = "f7a7d1dbd0f292a6064ed6b387c0f5c10b2e1d89")]
     [PortOf("uc:SBase.SBasePawn:DeleteWeapon", Spec = "spec/equipment/inventory-selection.md#rules")]
     public static void DeleteWeapon(SBasePawn Pawn)
@@ -155,7 +152,7 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>Deletes up to 16 gadgets, the weapon, and a merc's third-person weapon dummy (inventory rule 12).</summary>
+    /// <summary>Deletes up to 16 gadgets, the weapon and a merc's third-person dummy (inventory rule 12).</summary>
     [Uc("SBase.SBasePawn.DeleteAllInventory", Sha1 = "ecb62d6f6fe3001b6dd06e189c1b8c160c568ae4")]
     [PortOf("uc:SBase.SBasePawn:DeleteAllInventory", Spec = "spec/equipment/inventory-selection.md#rules")]
     public static void DeleteAllInventory(SBasePawn Pawn)
@@ -186,9 +183,7 @@ public static class PawnInventory
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.uc GetFirstGagdet: return MyGadget.SelectNext()")]
     public static SGadget? GetFirstGagdet(SBasePawn Pawn) => Pawn.MyGadget?.SelectNext();
 
-    /// <summary>
-    /// FindGadgetType (native): the pawn's first gadget of <paramref name="GadgetClass"/> or a subclass, or None.
-    /// </summary>
+    /// <summary>FindGadgetType (native): the first gadget of <paramref name="GadgetClass"/> or a subclass.</summary>
     [UcNative("ASBasePawn::execFindGadgetType")]
     [PortOf("nat:SBase.SBasePawn.FindGadgetType", Spec = "spec/equipment/inventory-selection.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Native contract: first gadget of the class in list order")]
@@ -219,8 +214,7 @@ public static class PawnInventory
     }
 
     /// <summary>
-    /// The next selectable gadget after the selection, wrapping to the first; refused when dead or knocked down
-    /// (inventory rule 5). It does not Load the gadget.
+    /// Selects the next selectable gadget, wrapping to the first (inventory rule 5). Does not Load it.
     /// </summary>
     [Uc("SBase.SBasePawn.NextGadget", Sha1 = "01b8fe64fa1ab372b2de209d712352c249375b83")]
     [PortOf("uc:SBase.SBasePawn:NextGadget", Spec = "spec/equipment/inventory-selection.md#rules")]
@@ -252,8 +246,7 @@ public static class PawnInventory
     }
 
     /// <summary>
-    /// The closest selectable gadget before the selection, else the last one after it (wrap), each scan at most 10
-    /// items; the result is loaded (inventory rule 6).
+    /// Selects and loads the closest selectable gadget before the selection, else the last one (rule 6).
     /// </summary>
     [Uc("SBase.SBasePawn.PrevGadget", Sha1 = "4edcb44b00884af214507a1345b70758bc2f3827")]
     [PortOf("uc:SBase.SBasePawn:PrevGadget", Spec = "spec/equipment/inventory-selection.md#rules")]
@@ -303,10 +296,7 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>
-    /// SelectGagdet(num) (an event used by code): the first selectable gadget, then num steps of NextGadget, then
-    /// Load; only when num is below the team's slot count.
-    /// </summary>
+    /// <summary>SelectGagdet(num): the first selectable gadget, then num steps of NextGadget, then Load.</summary>
     [Uc("SBase.SBasePawn.SelectGagdet", Sha1 = "56781050c9d42e9252e9f0d4b7ee9537c1871e55")]
     [PortOf("uc:SBase.SBasePawn:SelectGagdet", Spec = "spec/equipment/inventory-selection.md#rules")]
     public static void SelectGagdet(SBasePawn Pawn, int num)
@@ -319,7 +309,7 @@ public static class PawnInventory
         SelectSlot(Pawn, num);
     }
 
-    /// <summary>The actual gadget in a slot, without wrapping empty slots to a different item.</summary>
+    /// <summary>The gadget in a slot, or null for an empty slot. Does not wrap.</summary>
     public static SGadget? GadgetInSlot(SBasePawn pawn, int slot)
     {
         if (slot < 0 || slot >= TeamSlots(pawn)) return null;
@@ -354,10 +344,7 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>
-    /// Selects one carried gadget at once (OpenSCCT: the PS2 modem has no slot key). It goes to the server as every other
-    /// selection does. False when it is selected already or may not be now.
-    /// </summary>
+    /// <summary>Selects one carried gadget at once. OpenSCCT's own: the PS2 modem has no slot key.</summary>
     internal static bool SelectCarried(SBasePawn Pawn, SGadget gadget)
     {
         if (Pawn.Health <= 0 || ReferenceEquals(Pawn.SelectedGadget, gadget) || !IsSelectable(gadget) || SelectionRefused(Pawn, true)) return false;
@@ -391,7 +378,7 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>B5 selection synchronization, accepting only a selectable item in the current living pawn's inventory.</summary>
+    /// <summary>The server's side of a selection. Only accepts a selectable gadget the living pawn carries.</summary>
     public static void ReceiveSelection(SBasePawn pawn, SGadget? selected)
     {
         if (pawn.Role != ENetRole.ROLE_Authority || pawn is not { Health: > 0, bDeleteMe: false, Controller: { } pc } ||
@@ -410,10 +397,7 @@ public static class PawnInventory
         (Pawn.PlayerReplicationInfo?.Team as STeamInfo ?? Pawn.Controller?.PlayerReplicationInfo?.Team as STeamInfo)?.iNBGadgets ??
         K.GadgetSlots;
 
-    /// <summary>
-    /// The generic pad-up switch (spies; inventory rule 10): the same class again unloads it, another class is found,
-    /// loaded and used; refused when scoped with the laser class, while interacting, or for the torch in a vision mode.
-    /// </summary>
+    /// <summary>The pad-up switch (inventory rule 10). The same class again unloads the gadget.</summary>
     [Uc("SBase.SBasePawn.PadUpGadgetSwitch", Sha1 = "82d80e2118b635ecab59c767d0fc0b2c1062ea6d")]
     [PortOf("uc:SBase.SBasePawn:PadUpGadgetSwitch", Spec = "spec/equipment/inventory-selection.md#rules")]
     public static void PadUpGadgetSwitch(SBasePawn Pawn, ClassRef GadgetClass)
@@ -449,9 +433,7 @@ public static class PawnInventory
         }
     }
 
-    /// <summary>
-    /// SGadget.SelectNext (native): this gadget or the first selectable one after it along the list, or None.
-    /// </summary>
+    /// <summary>SGadget.SelectNext (native): this gadget or the first selectable one after it, or None.</summary>
     [UcNative("ASGadget::execSelectNext", Exe = 0x10a9f970)]
     [PortOf("nat:SBase.SGadget.SelectNext", Spec = "spec/equipment/gadget-natives.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "gadget-natives.md rule 5: bActivatable, not IsAPadUpGadget, not an SGadBomb, along MyGadget")]

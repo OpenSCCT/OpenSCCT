@@ -12,10 +12,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Plays SteeE offline through the play scene with a <see cref="ScriptedPilot"/> at the keys: the spy spawns
-/// through the game flow, walks a planned route to a use spot, presses and releases Use, and the test watches the
-/// server and the client views for the result. The listen server runs inline, so each frame runs a fixed number of
-/// ticks and server state is read between them. Reports the frame costs.
+/// Plays SteeE offline with a <see cref="ScriptedPilot"/>: the spy walks to a use spot and presses Use, and the test
+/// watches the server and the client views. The server runs inline, so its state can be read between ticks.
 /// </summary>
 public abstract class PlaySmoke : SmokeTest
 {
@@ -149,10 +147,7 @@ public abstract class PlaySmoke : SmokeTest
             $"tick={root.Stats.Ticks} pilot={_pilot?.Phase} wp={_pilot?.Waypoint} client={pc?.GetStateName()} server={s?.ServerController?.GetStateName()} pawn={s?.LocalPawn?.Location}");
     }
 
-    /// <summary>
-    /// With a renderer and <c>SVM_PLAY_SHOTS</c> naming a folder (keep it under local/), saves the window now and
-    /// then for a look at the run.
-    /// </summary>
+    /// <summary>Saves the window when <c>SVM_PLAY_SHOTS</c> names a folder (keep it under local/).</summary>
     private void SaveShot(SmokeContext context) => SaveShot("");
 
     /// <summary>Saves the window now (as <see cref="SaveShot(SmokeContext)"/>), the tag added to the file name.</summary>
@@ -292,9 +287,8 @@ public sealed class PlaySpySmoke : PlaySmoke
 }
 
 /// <summary>
-/// <c>--svm-smoke=play-crane</c>: the spy activates SteeE's crane switch (Event blast). The crane plays its
-/// sequence, whose blast01 notify swaps the courtyard wall (sqt_murkc_avant to sqt_murkc_apres) and shows the
-/// collapsing wall; the server and the client's views must both show it.
+/// <c>--svm-smoke=play-crane</c>: the spy activates SteeE's crane switch (Event blast). The server and the client's
+/// views must show the blast01 notify swap the courtyard wall (sqt_murkc_avant to sqt_murkc_apres).
 /// </summary>
 public sealed class PlayCraneSmoke : PlaySmoke
 {

@@ -4,7 +4,7 @@ using OpenScct.Game.Equipment;
 
 namespace OpenScctGame.Render;
 
-/// <summary>Tracks when the analytic activation atlas can change; carves are a separate shader input.</summary>
+/// <summary>Tracks when the growth atlas can change. Carves are a separate shader input.</summary>
 internal sealed class SmokeGrowthCache
 {
     private sealed class Layer(SmokeRenderCloud cloud, float now, float matureAge)
@@ -27,8 +27,8 @@ internal sealed class SmokeGrowthCache
         Layer? old = _layers[layer];
         bool geometry = old is null || !ReferenceEquals(old.Cloud.Identity,cloud.Identity)
             || old.Cloud.SnapshotRevision != cloud.SnapshotRevision || old.Cloud.CreatedAt != cloud.CreatedAt
-            // Authority/standalone fields have no received-baseline stamp. Compare immutable spans only on
-            // a replacement snapshot; fast carve-only copies compare equal and never rebuild the atlas.
+            // Fields without a received baseline have no stamp. Compare their cells only when the snapshot was
+            // replaced.
             || !ReferenceEquals(old.Cloud,cloud) && (!old.Cloud.Cells.SequenceEqual(cloud.Cells)
                 || !old.Cloud.ActivationTicks.SequenceEqual(cloud.ActivationTicks));
         float matureAge = old?.MatureAge ?? float.NegativeInfinity;
@@ -41,8 +41,8 @@ internal sealed class SmokeGrowthCache
                 if (cells[i] != 0 && activation[i] != ResponsiveSmokeField.Unreached)
                     matureAge = Math.Max(matureAge,MathF.BitIncrement(activation[i]/ResponsiveSmokeField.TickRate+ResponsiveSmokeField.GrowthFade));
         }
-        // Compare in the same age coordinates as the atlas writer. Adding a short ramp to a large absolute
-        // server time can round its end down and freeze a not-quite-mature density on long-running servers.
+        // Compare ages as the atlas writer does. Added to a large server time, a short ramp can round down and freeze
+        // unfinished.
         bool changed = _layoutChanged || geometry || old is not null &&
             (now < old.Time || now != old.Time && (now-cloud.CreatedAt < matureAge || old.Time-cloud.CreatedAt < matureAge));
         if (old is null) _layers[layer] = new(cloud,now,matureAge);

@@ -8,10 +8,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// A map light of the actor light set (render/lighting.json, docs/RENDERING.md#actor-lighting): kept for run time
-/// (bApplyToInGameLighting or bDynamicLight), with a light type, not LE_ESpotShadow.
-/// </summary>
+/// <summary>A map light that lights actors (render/lighting.json, docs/RENDERING.md#actor-lighting).</summary>
 public readonly record struct AiLight(
     FVector Location,
     FRotator Rotation,
@@ -30,8 +27,8 @@ public readonly record struct AiLight(
     bool InitiallyOn = true);
 
 /// <summary>
-/// A map LE_ESpotShadow light (window and sun projectors, searchlight patches: docs/RENDERING.md#spot-shadow-lights).
-/// It lights a pawn inside its frustum where the line from the light is open; own-zone limits do not apply to actors.
+/// A map LE_ESpotShadow light (docs/RENDERING.md#spot-shadow-lights). It lights a pawn in its frustum on an open line,
+/// whatever the zone.
 /// </summary>
 public readonly record struct AiSpotLight(
     FVector Location,
@@ -64,14 +61,8 @@ public readonly record struct AiRgb(float R, float G, float B)
 }
 
 /// <summary>
-/// How lit a pawn is, by the rules the renderer lights pawns with (<see cref="ActorLightRules"/>, docs/RENDERING.md
-/// "Actor lighting" and "Spot shadow lights"): the zone ambient plus the four strongest map lights (in-game or
-/// dynamic, on, own-zone lights only in their zone, scaled by their light type), saturating at 2, plus every spot
-/// shadow light whose frustum holds the pawn and whose line to it is open (the map's projectors and the merc torches),
-/// saturating at 2 again. The level is the luminance of that term on the side of the target that faces the viewer, so
-/// a spy lit from behind stays dark to a merc in front of it. Map lights follow their STriggerLight switches.
-/// <para>Godot-free and deterministic: the renderer's <c>ActorLighting</c> and <c>SpotShadowLight</c> use the same
-/// <see cref="ActorLightRules"/>.</para>
+/// How lit a pawn is, by the <see cref="ActorLightRules"/> that the renderer uses (docs/RENDERING.md "Actor lighting").
+/// Measured on the side facing the viewer, so a spy lit from behind stays dark to a merc in front.
 /// </summary>
 [PortOf("eng:Render.ActorLighting", Spec = "docs/RENDERING.md#actor-lighting")]
 public sealed class AiLightField
@@ -87,10 +78,8 @@ public sealed class AiLightField
     private readonly List<(STriggerLight Actor, string Name, bool? Shown)> _switches = [];
 
     /// <summary>
-    /// A field over <paramref name="lights"/> (the actor light set's lights) and the zone ambients by zone index
-    /// (display units, 0 to 1). <paramref name="zoneOf"/> gives a point's zone index (the collision BSP), or null when
-    /// unknown. <paramref name="spots"/> are the map's spot shadow lights, <paramref name="lineOpen"/> their shadow test
-    /// (from, to: true when no geometry blocks the line); without it spot shadow lights are not shadowed.
+    /// Makes a field from the actor lights and zone ambients (0 to 1). <paramref name="lineOpen"/> is the shadow test
+    /// for <paramref name="spots"/>. Without it they cast no shadows.
     /// </summary>
     public AiLightField(IReadOnlyList<AiLight> lights, IReadOnlyDictionary<int, AiRgb>? zoneAmbient = null, Func<FVector, int>? zoneOf = null,
         IReadOnlyList<AiSpotLight>? spots = null, Func<FVector, FVector, bool>? lineOpen = null)
@@ -131,7 +120,7 @@ public sealed class AiLightField
     /// <summary>A field without light data: every point reads <see cref="UnknownLevel"/>.</summary>
     public static AiLightField Unknown { get; } = new([]);
 
-    /// <summary>The level of a point when the map has no light data (a server with only the sim part).</summary>
+    /// <summary>Level of every point when the map has no light data, as on a server with only the sim part.</summary>
     public const float UnknownLevel = 0.6f;
 
     /// <summary>True when the map's lights or zone ambients were read.</summary>
@@ -139,16 +128,13 @@ public sealed class AiLightField
 
     public int LightCount => _lights.Length;
 
-    /// <summary>
-    /// The burning flares (SFlareEmitter), set once a tick by the world: point ambient lights that light every zone
-    /// they have an open line to, as the renderer draws them (FlareLights).
-    /// </summary>
+    /// <summary>The burning flares (SFlareEmitter), set once a tick. They light every zone in an open line.</summary>
     public List<AiLight> Flares { get; } = [];
 
-    /// <summary>The flares' shadow test (from, to), where the field was read without one of its own.</summary>
+    /// <summary>The flares' shadow test (from, to), used when the field has none of its own.</summary>
     public Func<FVector, FVector, bool>? FlareLine { get; set; }
 
-    /// <summary>The luminance the burning flares give a point (0 out of their reach or behind something).</summary>
+    /// <summary>Luminance from the burning flares at a point. 0 out of their reach or behind something.</summary>
     public float FlareLevel(FVector point) => Flares.Count == 0 ? 0f
         : SvmMath.Min(ActorLightRules.LightCap, FlareTerm(point, null).Luminance);
 
@@ -188,10 +174,7 @@ public sealed class AiLightField
         }
     }
 
-    /// <summary>
-    /// Follows the trigger light <paramref name="actor"/> (map light name <paramref name="name"/>, its actor id): on
-    /// while it lives and its LightType is not LT_None, as the client's DeviceViews switches the drawn light.
-    /// </summary>
+    /// <summary>Follows a trigger light: on while its actor lives with a LightType other than LT_None.</summary>
     public void AddSwitch(STriggerLight actor, string name)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -199,7 +182,7 @@ public sealed class AiLightField
         _switches.Add((actor, name, null));
     }
 
-    /// <summary>Applies the followed trigger lights' state (once a tick).</summary>
+    /// <summary>Applies the state of the followed trigger lights. Call once a tick.</summary>
     public void FollowSwitches()
     {
         for (int i = 0; i < _switches.Count; i++)
@@ -214,12 +197,7 @@ public sealed class AiLightField
         }
     }
 
-    /// <summary>
-    /// The light level (luminance of the term) on the side of a target at <paramref name="center"/> (bounding radius
-    /// <paramref name="radius"/>) that faces <paramref name="viewer"/>, now. <paramref name="torches"/> are merc torches
-    /// that are on (the light's place and aim, and whether the line from it to the target is open; the caller leaves out the
-    /// target's own).
-    /// </summary>
+    /// <summary>Light level on the side facing <paramref name="viewer"/>. Leave out the target's own torch.</summary>
     public float LevelAt(FVector center, float radius, FVector viewer, IReadOnlyList<(FVector Location, FRotator Aim, bool Clear)>? torches = null)
     {
         FVector toViewer = viewer - center;
@@ -242,10 +220,7 @@ public sealed class AiLightField
         return Evaluate(center, radius, normal, mean: false, torches).Luminance;
     }
 
-    /// <summary>
-    /// The light level a point receives from every side at once (the brightest side), its animated lights at their
-    /// mean, for route costs and hiding spots.
-    /// </summary>
+    /// <summary>Brightest level from any side, animated lights at their mean. For route costs and hiding.</summary>
     public float LevelAround(FVector center, float radius)
     {
         if (!HasData)
@@ -256,7 +231,7 @@ public sealed class AiLightField
         return Evaluate(center, radius, null, mean: true, null).Luminance;
     }
 
-    /// <summary>The term at the point now; <paramref name="normal"/> null counts every light as facing.</summary>
+    /// <summary>The light term at the point now. With a null normal every light counts as facing.</summary>
     public AiRgb Term(FVector center, float radius, FVector? normal) => Evaluate(center, radius, normal, mean: false, null);
 
     private LightRgb Evaluate(FVector center, float radius, FVector? normal, bool mean, IReadOnlyList<(FVector Location, FRotator Aim, bool Clear)>? torches)
@@ -284,7 +259,7 @@ public sealed class AiLightField
             }
         }
 
-        // Suns first, then by score; ties keep the map order (insertion sort: stable and allocation free).
+        // Suns first, then by score. Ties keep the map order: insertion sort is stable and does not allocate.
         for (int i = 1; i < n; i++)
         {
             (float Score, int Index) item = _ranked[i];
@@ -343,7 +318,7 @@ public sealed class AiLightField
 
     private bool Open(FVector from, FVector to) => _lineOpen is null || _lineOpen(from, to);
 
-    // Flicker and strobe are per-frame noise on screen; the bots take their steady part (flicker at its mean, strobe on).
+    // Flicker and strobe are per-frame noise on screen. Bots use flicker at its mean and strobe as on.
     private float Modulation(int lightType, float period, float phase) => lightType == 4
         ? ActorLightRules.MeanModulation(4)
         : ActorLightRules.Modulation(lightType, period, phase, Time);
@@ -360,7 +335,7 @@ public sealed class AiLightField
         return a.Score > b.Score;
     }
 
-    /// <summary>LightBrightness x (1 - |L - C|^2 / (R + r)^2); spots outside their cone score 0.</summary>
+    /// <summary>LightBrightness x (1 - |L - C|^2 / (R + r)^2). Spots outside their cone score 0.</summary>
     public static float Score(in AiLight l, FVector center, float radius) =>
         ActorLightRules.Score(l.Effect, l.Location, l.Rotation, l.Brightness, l.Radius, l.Cone, center, radius);
 
@@ -369,15 +344,13 @@ public sealed class AiLightField
         ActorLightRules.Term(l.Effect, l.Location, l.Rotation, ActorLightRules.Colour(l.Hue, l.Saturation, l.Brightness), l.Radius, l.Cone,
             center, normal);
 
-    /// <summary>The merc torch's frustum (SGadTorche, spec/equipment/merc-flashlight.md): linear, no normal influence.</summary>
+    /// <summary>
+    /// The merc torch's frustum (SGadTorche, spec/equipment/merc-flashlight.md). Linear, no normal influence.
+    /// </summary>
     public static SpotShadowFrustum TorchFrustum { get; } =
         new(AiK.TorchRange, AiK.TorchSpotSize, AiK.TorchSpotSize, AiK.TorchNearPlaneRatio, 0f, 1);
 
-    /// <summary>
-    /// The merc torch's light on a target as the spot shadow light draws it: its capped colour x 2 x the linear
-    /// attenuation inside its frustum (+-400 uu at 1500 uu), when <paramref name="clear"/> (the shadow test) says the
-    /// line is open.
-    /// </summary>
+    /// <summary>The merc torch's light on a target: colour x 2 x linear attenuation inside its frustum.</summary>
     public static AiRgb TorchTerm(FVector torch, FRotator aim, FVector target, FVector? normal, bool clear)
     {
         if (!clear)

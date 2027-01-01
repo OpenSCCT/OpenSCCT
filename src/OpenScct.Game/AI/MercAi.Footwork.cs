@@ -6,10 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The merc's feet in a fight: side-steps of changing length on floor he has checked, and a step or a walk to where no
-/// team mate stands in his line of fire. The same walk takes him round a spy who holds a mate in front of him.
-/// </summary>
+/// <summary>A merc's steps in a fight: to the side, out of a teammate's way and around a spy who holds one.</summary>
 public sealed partial class MercAi
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: how far ahead a side-step looks for floor and walls")]
@@ -29,10 +26,7 @@ public sealed partial class MercAi
     private FVector _lane;
     private float _laneUntil = -100f, _laneSearchNext = -100f;
 
-    /// <summary>
-    /// A side-step at range: each leg lasts a different time, now and then the same way again or a moment's stand.
-    /// A leg ends early at a wall, a mate or an edge.
-    /// </summary>
+    /// <summary>Side-steps at range in legs of varying length. A wall, teammate or edge ends one early.</summary>
     private void Strafe(float now, ref AiPlan plan)
     {
         if (now >= _strafeUntil)
@@ -49,7 +43,7 @@ public sealed partial class MercAi
             _strafeCheckAt = now + 0.15f;
             if (!OpenStep(SideYaw(_strafeSide), StrafeLook))
             {
-                // The other way if that is open, else he stands and shoots.
+                // Go the other way if that is open, else stand and shoot.
                 _strafeSide = OpenStep(SideYaw(-_strafeSide), StrafeLook) ? -_strafeSide : 0;
                 if (_strafeSide == 0) _strafeUntil = now + 0.5f;
             }
@@ -61,7 +55,7 @@ public sealed partial class MercAi
 
     private int SideYaw(int side) => (Pc.Rotation.Yaw + (side * 16384)) & 0xFFFF;
 
-    /// <summary>His body has room and floor for <paramref name="length"/> uu along <paramref name="yaw"/>.</summary>
+    /// <summary>True when the body has room and floor for <paramref name="length"/> uu along a yaw.</summary>
     private bool OpenStep(int yaw, float length)
     {
         FVector to = Feet + (new FRotator(0, yaw & 0xFFFF, 0).Vector() * length);
@@ -69,10 +63,7 @@ public sealed partial class MercAi
         return Follower.Clear(Feet, to, crouched: false) && !MateNearLine(Pawn.Location, Pawn.Location + (to - Feet), AiK.PawnRadius * 2f);
     }
 
-    /// <summary>
-    /// A mate is in the line to <paramref name="target"/>: the shortest step to a side, else the nearest floor on foot,
-    /// from where the line is clear. The eyes stay on the spy. True while it has the keys.
-    /// </summary>
+    /// <summary>Moves when a teammate blocks the line to <paramref name="target"/>. True if it used the keys.</summary>
     private bool ClearLane(FVector target, float now, ref AiPlan plan)
     {
         if (!TeammateInTheWay(target))

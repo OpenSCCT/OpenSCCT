@@ -9,25 +9,25 @@ namespace OpenScct.TestBots;
 /// <summary>Where a merc patrols.</summary>
 public enum EPatrol : byte
 {
-    /// <summary>Stays at the spawn.</summary>
+    /// <summary>Stay at the spawn.</summary>
     None,
 
-    /// <summary>Between the map's terminals, in walking order from the spawn.</summary>
+    /// <summary>Walk between the map's terminals, in walking order from the spawn.</summary>
     Terminals,
 
-    /// <summary>To the spies' spawn points and back to the terminals (hunting).</summary>
+    /// <summary>Hunt: walk to the spies' spawn points and back to the terminals.</summary>
     SpySpawns,
 }
 
-/// <summary>A merc's route script: the patrol, which part of it this merc takes, and whether it shoots on sight.</summary>
+/// <summary>A merc's script: where it patrols, where it starts and whether it shoots on sight.</summary>
 public sealed record MercScript
 {
     public EPatrol Patrol { get; init; } = EPatrol.Terminals;
 
-    /// <summary>The first patrol point (so two mercs walk different legs).</summary>
+    /// <summary>The first patrol point, so that two mercs walk different legs.</summary>
     public int Offset { get; init; }
 
-    /// <summary>Never fires (a merc that only walks its patrol).</summary>
+    /// <summary>True for a merc that only walks its patrol and never fires.</summary>
     public bool HoldFire { get; init; }
 
     public static MercScript Guard(int offset, bool holdFire = false) => new() { Patrol = EPatrol.Terminals, Offset = offset, HoldFire = holdFire };
@@ -36,16 +36,11 @@ public sealed record MercScript
 
     public static MercScript StayHome => new() { Patrol = EPatrol.None, HoldFire = true };
 
-    /// <summary>Stays at the spawn and shoots on sight.</summary>
+    /// <summary>Stay at the spawn and shoot on sight.</summary>
     public static MercScript HoldGround => new() { Patrol = EPatrol.None };
 }
 
-/// <summary>
-/// A merc bot: walks its patrol and, unless it holds fire, stops and shoots at the nearest spy it can see (a line of
-/// sight test over the map's geometry, within <see cref="BotK.MercEngageRange"/> for a spy standing still and
-/// <see cref="BotK.MercMovingTargetRange"/> for a walking one), aiming at the spy's chest and firing the rifle in
-/// bursts.
-/// </summary>
+/// <summary>A merc bot: patrols and, unless it holds fire, stops to shoot at the nearest spy in sight.</summary>
 public sealed class MercBrain : BotBrain
 {
     private readonly MercScript _script;
@@ -65,10 +60,10 @@ public sealed class MercBrain : BotBrain
     /// <summary>Bursts started at a visible spy.</summary>
     public int Bursts { get; private set; }
 
-    /// <summary>Frames a spy was in sight.</summary>
+    /// <summary>Frames with a spy in sight.</summary>
     public int SightFrames { get; private set; }
 
-    /// <summary>Times the merc gave way to another pawn (backed off and waited, then went on to the same post).</summary>
+    /// <summary>Times the merc gave way to another pawn.</summary>
     public int GiveWays => _nav?.GiveWays ?? 0;
 
     public override string Status => string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -83,7 +78,7 @@ public sealed class MercBrain : BotBrain
     public override BotInput Think(BotContext context)
     {
         _grid ??= context.Nav.Get(context.Map, spy: false);
-        // A merc gives way at the first stuck spell blamed on a pawn: in a doorway he backs out before a spy does.
+        // Give way at the first pawn in the way, so that in a doorway the merc backs out before a spy.
         _nav ??= new BotNavigator(_grid, BotNavigator.Seed(context.Session.Settings.PlayerName)) { GiveWayAfter = 1 };
         if (!ReferenceEquals(_pawn, context.Pawn))
         {
@@ -118,9 +113,8 @@ public sealed class MercBrain : BotBrain
             return BotInput.Idle;
         }
 
-        // A merc held up by another pawn gives way (the navigator backs him off and waits) and then goes on to the
-        // same post. Turning back to the previous post instead made two mercs in one doorway turn at different
-        // times, each into the other, and stay there.
+        // After giving way continue to the same post. Turning back would let two mercs in a doorway keep turning into
+        // each other.
         BotInput walk = _nav.Steer(context.Pawn, now);
         if (_nav.Arrived || _nav.Failed)
         {
@@ -156,7 +150,7 @@ public sealed class MercBrain : BotBrain
             }
         }
 
-        // Keep the points the merc can walk to, in the order they were found.
+        // Keep the points the merc can walk to, in order.
         var scratch = new List<FVector>();
         foreach (FVector p in points)
         {
@@ -167,7 +161,7 @@ public sealed class MercBrain : BotBrain
         }
     }
 
-    // A guard post beside a use spot (150 to 300 uu from it, on its floor), so the merc does not stand on it.
+    // A guard post 150 to 300 uu from a use spot, on its floor. The merc must not stand on the spot.
     private FVector? Beside(FVector spot)
     {
         FVector? best = null;
@@ -226,7 +220,7 @@ public sealed class MercBrain : BotBrain
         return best;
     }
 
-    // A merc does not fire through another merc: one standing within 60 uu of the line, nearer than the target.
+    // Do not fire through another merc who is within 60 uu of the line and nearer than the target.
     private static bool TeammateInTheWay(BotContext context, FVector eye, FVector target)
     {
         FVector d = target - eye;

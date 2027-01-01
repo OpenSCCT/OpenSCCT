@@ -7,9 +7,8 @@ using OpenScct.Core;
 namespace OpenScctGame.Render.LightBeams;
 
 /// <summary>
-/// One light with a beam (UsesLightBeam and a LightBeamMesh) of render/lightbeams.json, with the beam values as
-/// placed (stored, else the class default). <see cref="LightOn"/> is LightType != LT_None, <see cref="InitiallyOn"/>
-/// STriggerLight.bInitialyOn (true for other classes). docs/RENDERING.md#light-beams.
+/// A light with a beam in render/lightbeams.json. <see cref="LightOn"/> is LightType != LT_None.
+/// <see cref="InitiallyOn"/> is STriggerLight.bInitialyOn, true for other classes. docs/RENDERING.md#light-beams.
 /// </summary>
 public sealed record LightBeamEntry(
     string Name,

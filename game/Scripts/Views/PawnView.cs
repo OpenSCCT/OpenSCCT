@@ -17,10 +17,8 @@ public enum PawnMesh
 }
 
 /// <summary>
-/// Draws one pawn with the Faithful renderer: the character mesh posed by <see cref="Ue2PoseApplier"/> from an
-/// <see cref="AnimSampler"/> that plays one sequence by name at a rate, placed at Location + PrePivot with the
-/// pawn's yaw, and lit by the map's actor lighting where it stands. Views read the simulation; they never write it.
-/// Until the core animation channels exist, callers pick the sequence (<see cref="Play"/>).
+/// Draws one pawn that plays a single sequence chosen by the caller (<see cref="Play"/>). <see cref="SimPawnView"/> is
+/// the one used in play. Only reads the simulation.
 /// </summary>
 public partial class PawnView : Node3D
 {

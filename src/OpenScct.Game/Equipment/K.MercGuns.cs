@@ -25,13 +25,12 @@ public static partial class K
     public static readonly ClipData FirstReloStFd2S = new(46, 15f);
 
     /// <summary>
-    /// The shell notifies of FirstReloStFd2S (EventReloadFirst1 to 5), in seconds into the clip: after shell n the
-    /// reload of n shells jumps to frame 39 (EndOfReloadFrame).
+    /// Seconds of the shell notifies in FirstReloStFd2S. A reload of n shells jumps to its end after the nth.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SWeaponFirst.ukx FirstReloStFd2S AnimNotify_Script times 0.25695655, 0.3619565, 0.47000003, 0.6258696, 0.74326086 of 46 frames")]
     public static ReadOnlySpan<float> ShotgunShellNotifySeconds => [0.7880001f, 1.11f, 1.4413334f, 1.9193333f, 2.2793334f];
 
-    /// <summary>The pump sound of FirstShooStFd2S (AnimNotify_Sound Reload_Def_Pump), in seconds into the clip.</summary>
+    /// <summary>Seconds of the pump sound in FirstShooStFd2S (AnimNotify_Sound Reload_Def_Pump).</summary>
     [Provenance(ProvenanceKind.Decoded, "SWeaponFirst.ukx FirstShooStFd2S AnimNotify_Sound time 0.5 of 16 frames, Volume 100, Radius 100")]
     public const float ShotgunPumpNotifySeconds = 0.53333336f;
 

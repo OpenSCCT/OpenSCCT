@@ -6,34 +6,28 @@ using OpenScct.Physics.Movement;
 
 namespace OpenScct.Game.Camera;
 
-/// <summary>The optional spy eye view, constrained by the live body's size and the actual collision world.</summary>
+/// <summary>The optional first-person view of a spy, kept inside the body and out of walls.</summary>
 public static class SpyPerspectiveCamera
 {
-    /// <summary>Conservative default for the renderer's 2 uu near plane. Renderers can supply their frustum radius.</summary>
+    /// <summary>Default clearance for the renderer's 2 uu near plane. Renderers can pass their own.</summary>
     public const float DefaultClearance = 8f;
 
-    // Include moving doors and blocking props, but not other players. Do not require bBlockCamera: a player-blocking
-    // wall remains a visibility barrier even when its ordinary third-person camera flag is disabled. Queries use
-    // no source actor so traversal's temporary bCollideWorld/bBlockActors changes cannot disable their barriers.
-    // Pawns (including the owner) are excluded by the mask; ordinary triggers do not satisfy TRACE_Blocking.
+    // Blocks on moving doors and props, but not on pawns or triggers. Does not ask for bBlockCamera: a wall that blocks
+    // players must hide the view too. Queries pass no source actor, because traversal switches its collision off.
     private const ETraceFlags TraceFlags = CameraK.CameraTraceFlags;
 
-    /// <summary>A stable eye inside the current collision body, including immediately after entering a low vent.</summary>
+    /// <summary>An eye inside the current collision body, also right after entering a low vent.</summary>
     public static FVector EyeLocation(SPawnAttaque pawn, float clearance = DefaultClearance)
     {
         float height = MathF.Max(0f, pawn.CollisionHeight - clearance);
-        // EyeHeight belongs to the original camera's vertical smoothing. After a climb or position
-        // correction it may preserve the old world height below the body's centre. Entering the
-        // optional eye view must start at the current stance's eyes, not inherit that stale offset.
-        // Rendering already interpolates successive eye samples; collision constrains the final view.
+        // Not EyeHeight: the original camera's vertical smoothing can leave it below the body's centre after a climb or
+        // a correction. Rendering already interpolates between eye samples.
         return pawn.Location + new FVector(0f, 0f, Math.Clamp(pawn.BaseEyeHeight, 0f, height));
     }
 
     /// <summary>
-    /// Checks the final camera after interpolation and look-ahead. The clearance box encloses the near plane at any
-    /// rotation. First-person placement stays inside the live collision body; a following view sweeps from a safe
-    /// eye. False means that no safe anchor exists (or no collision world is installed), so callers must obscure
-    /// the world rather than draw a camera inside solid geometry.
+    /// Checks the final camera against walls. <paramref name="withinBody"/> keeps it inside the collision body, else it
+    /// sweeps from a safe eye. False means no safe place exists and the caller must hide the world.
     /// </summary>
     public static bool TryConstrain(SPawnAttaque pawn, FVector desired, out FVector safe,
         float clearance = DefaultClearance, bool withinBody = true)
@@ -49,7 +43,7 @@ public static class SpyPerspectiveCamera
 
         if (withinBody)
         {
-            // The square sweep footprint must fit inside the pawn's horizontal cylinder even at a corner.
+            // The square sweep box must fit inside the pawn's cylinder even at a corner.
             float radius = MathF.Max(0f, pawn.CollisionRadius - clearance * MathF.Sqrt(2f));
             float height = MathF.Max(0f, pawn.CollisionHeight - clearance);
             FVector offset = desired - pawn.Location;
@@ -76,7 +70,7 @@ public static class SpyPerspectiveCamera
         if (start == end || !world.LineCheck(out FCheckResult hit, null, end, start, extent, TraceFlags)) return end;
         FVector delta = end - start;
         float distance = delta.Size();
-        // Pull back slightly from contact even for collision providers whose hit time has no built-in margin.
+        // Pull back slightly from contact. Not every collision provider has a margin in its hit time.
         float fraction = Math.Clamp(hit.Time - (distance > 0f ? 0.1f / distance : 0f), 0f, 1f);
         return start + delta * fraction;
     }

@@ -8,8 +8,8 @@ using OpenScct.Game.SBase;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// A spectator recording has the merc's third-person weapon, but not its owner's view-model channels.
-/// Builds a detached presentation weapon from that recorded attachment without changing the replay world.
+/// Builds a view-model weapon for an observed merc from the recorded third-person attachment, because a spectator
+/// recording has no view-model channels. The replay world is not changed.
 /// </summary>
 public sealed class ObservedWeaponViewModel
 {

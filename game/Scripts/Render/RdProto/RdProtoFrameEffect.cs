@@ -3,8 +3,8 @@ using Godot;
 namespace OpenScctGame.Render.RdProto;
 
 /// <summary>
-/// SVM_RD_PROTO=frame: the main camera's compositor hook. Before Godot's opaque pass it hands the frame's colour and
-/// depth buffers and scene data to <see cref="RdProtoGpu.RenderInFrame"/>, which draws the merged cells into them.
+/// SVM_RD_PROTO=frame: hands the frame's buffers and scene data to <see cref="RdProtoGpu.RenderInFrame"/> before
+/// Godot's opaque pass.
 /// </summary>
 internal sealed partial class RdProtoFrameEffect : CompositorEffect
 {

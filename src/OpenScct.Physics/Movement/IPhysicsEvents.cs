@@ -4,10 +4,9 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Physics.Movement;
 
 /// <summary>
-/// Script events the native movement raises on a pawn's controller (SPlayerController in SCCT). The physics looks
-/// for this interface on the pawn's Controller, then on the pawn itself; without it the stock Actor events are
-/// used (Falling, Landed, HitWall, Bump). Events run immediately, so a state or physics change made in one takes
-/// effect for the rest of the frame (spec/movement/native-contracts.md, "Events the natives raise").
+/// Script events the native movement raises (spec/movement/native-contracts.md, "Events the natives raise"). Looked for
+/// on the pawn's Controller, then on the pawn. Without it the stock Actor events are used. Events run immediately, so a
+/// physics change made in one applies to the rest of the frame.
 /// </summary>
 public interface IPhysicsEvents
 {
@@ -37,8 +36,7 @@ public interface IPawnPhysicsStateOwner
 }
 
 /// <summary>
-/// Optional actor-side encroachment events (UE2 EncroachingOn / EncroachedBy). A mover port implements
-/// <see cref="eventEncroachingOn"/> with its MoverEncroachType rules; without it a blocked mover stops.
+/// Optional encroachment events (UE2 EncroachingOn / EncroachedBy). Without it a blocked mover stops.
 /// </summary>
 public interface IEncroacher
 {

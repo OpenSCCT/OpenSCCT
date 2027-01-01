@@ -17,9 +17,8 @@ public sealed record DownloadProgress(long Received, long Total, double BytesPer
 public sealed record DownloadIdentity(long AssetId, long Size, DateTimeOffset? UpdatedAt);
 
 /// <summary>
-/// Downloads to <c>&lt;target&gt;.partial</c> next to a small identity file, resumes with an HTTP Range request
-/// when the partial belongs to the same asset, starts over when the server ignores the range, and only moves the
-/// file to its final name once it has its full size. Checking the hash is the caller's job.
+/// Downloads to <c>&lt;target&gt;.partial</c> and resumes with an HTTP Range request when a small identity file says it
+/// is the same asset. The file gets its final name at full size. The caller checks the hash.
 /// </summary>
 public sealed class ResumableDownloader
 {

@@ -11,10 +11,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// A skeletal mesh of the shared packs (.content/shared/chars: the spy ATT_01, the merc DEF_01, animated props such
-/// as SteeE's crane) with its sequences, drawn with the actor-lit Faithful material and posed by
-/// <see cref="Ue2PoseApplier"/>. Placement follows UE2: world = Location + PrePivot, then Rotation, then the mesh's
-/// RotOrigin and scale. docs/RENDERING.md#characters.
+/// A skeletal mesh of the shared packs with its sequences, actor-lit and posed by <see cref="Ue2PoseApplier"/>. Placed
+/// as in UE2: Location + PrePivot, Rotation, then the mesh's RotOrigin and scale. docs/RENDERING.md#characters.
 /// </summary>
 public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
 {
@@ -94,9 +92,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// A skeletal mesh a map places (an SAnimatedMesh prop, a DT_Mesh fish): the map's own copy
-    /// (<c>render/chars/&lt;Package&gt;/&lt;Mesh&gt;.glb</c>, which the converter writes so a downloaded map does not need its
-    /// anim package in the player's install), else the shared one.
+    /// Finds a mesh the map places: its own copy (<c>render/chars/&lt;Package&gt;/&lt;Mesh&gt;.glb</c>), else the
+    /// shared one.
     /// </summary>
     public static string? FindMapGlb(string asset, string? mapFolder, string? sharedRoot = null)
     {
@@ -130,11 +127,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// A model of <paramref name="glbPath"/>. The file is read, its scene generated and its materials compiled once per
-    /// path; later loads duplicate that scene and share its meshes, materials and clips. Reading the glTF again for
-    /// every pawn view took half a second each time a pawn respawned (the drawn pawn is made anew).
-    /// With <paramref name="animationsFrom"/> (a map outfit's model) the model plays that mesh's clips instead of its
-    /// own, matched by bone name, and is drawn warm like the pawns it stands in for.
+    /// Loads a model. Each file is read once. Later loads copy its scene and share its meshes, materials and clips.
+    /// <paramref name="animationsFrom"/> gives an outfit's model another mesh's clips, matched by bone name.
     /// </summary>
     public static SkeletalModel Load(string glbPath, string? animationsFrom = null)
     {
@@ -173,7 +167,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             }
         }
 
-        // Characters are warm (HeatIntensity 1 for both sides); views set the EMF values from the pawn's state.
+        // Characters are warm (HeatIntensity 1). Views set the EMF values from the pawn's state.
         if (template.Warm)
         {
             model.SetVision(new Vector4(RenderK.PawnHeatIntensity, RenderK.DefaultHeatOpacity, 0f, 1f));
@@ -197,10 +191,9 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return template;
     }
 
-    /// <summary>Model files read (main thread; for the frame-time smoke's report).</summary>
+    /// <summary>Model files read, for the frame-time smoke. Main thread.</summary>
     public static int FilesRead { get; private set; }
 
-    /// <summary>Models made from a scene already read.</summary>
     public static int Reused { get; private set; }
 
     /// <summary>The bone names of <paramref name="glbPath"/>'s package, in its order (read once, as <see cref="Load"/> does).</summary>
@@ -210,13 +203,10 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return TemplateOf(glbPath, null).PackageBones;
     }
 
-    /// <summary>
-    /// Models read so far, by full path (and the clips' mesh for a model playing another's): the generated scene (never
-    /// in the tree) with its materials, and its clips.
-    /// </summary>
+    /// <summary>Models read so far, by full path and the path of the mesh whose clips they play.</summary>
     private static readonly Dictionary<string, Template> s_templates = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Frees the kept scenes (at exit; a later load reads the file again).</summary>
+    /// <summary>Frees the kept scenes at exit.</summary>
     public static void ReleaseTemplates()
     {
         foreach (Template t in s_templates.Values)
@@ -235,18 +225,16 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         string Folder, MaterialCompiler Compiler, Dictionary<string, MaterialEntry> Materials)
     {
         public string[] PackageBones { get; init; } = [];
-        /// <summary>The model's file.</summary>
         public string Glb { get; init; } = "";
-        /// <summary>The textures its materials draw (by URI under <see cref="Folder"/>, or a full path).</summary>
+        /// <summary>The materials' textures, by URI under <see cref="Folder"/> or full path.</summary>
         public TextureCache? Textures { get; init; }
         /// <summary>Materials made for skins (UE2 Skins[]) over a slot, by the slot's own material and the skin.</summary>
         public Dictionary<(string Own, string Skin), Material?> Swaps { get; } = new();
         public AnimatedCullBounds? CullBounds { get; set; }
 
         /// <summary>
-        /// <paramref name="own"/>'s material drawing the texture of the material <paramref name="skin"/> (package and
-        /// name, as the mesh export names materials) instead: textures/Package_Name.png next to the model. Null when
-        /// the chars step did not export that texture.
+        /// <paramref name="own"/>'s material with the texture of material <paramref name="skin"/>
+        /// (textures/Package_Name.png). Null when that was not exported.
         /// </summary>
         public Material? Swap(string own, string skin)
         {
@@ -255,8 +243,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 return made;
             }
 
-            // Map-authored skeletal skins can carry their own complete shader,
-            // including the PS2 terminal's moving liquid and emissive mask.
+            // Map-authored skins can carry a complete shader, such as the PS2 terminal's moving liquid.
             Materials.TryGetValue(skin, out MaterialEntry? authoredSkin);
             if (authoredSkin is null)
                 foreach (MaterialEntry candidate in Materials.Values)
@@ -297,9 +284,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
 
         /// <summary>
-        /// <paramref name="own"/>'s material drawing the image at <paramref name="texturePath"/> (a full path: a map
-        /// outfit's slot texture) as its diffuse, keeping everything else, its name too, so the vision lookup still finds
-        /// the slot's heat and EMF skins. Null when the slot has no material or the file is missing.
+        /// <paramref name="own"/>'s material with a map outfit's texture (full path) as its diffuse. Keeps the name, so
+        /// the vision lookup still finds its heat and EMF skins. Null when the slot or file is missing.
         /// </summary>
         public Material? Outfit(string own, string texturePath)
         {
@@ -309,7 +295,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 return made;
             }
 
-            // The texture cache resolves URIs under the model's folder; a full path stays as it is.
+            // The texture cache resolves URIs under the model's folder. A full path stays as it is.
             made = Materials.TryGetValue(own, out MaterialEntry? e) && (File.Exists(texturePath) || Textures?.Holds(texturePath) == true)
                 ? Compiler.Build(new MaterialEntry
                 {
@@ -324,9 +310,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
 
         /// <summary>
-        /// <paramref name="own"/>'s material with its diffuse replaced by the content builder's camo version
-        /// (textures/cosmetic_&lt;pattern&gt;_&lt;own texture file&gt;), keeping everything else (self-illumination,
-        /// blending). Null when that file was not built.
+        /// <paramref name="own"/>'s material with its camo diffuse (textures/cosmetic_&lt;pattern&gt;_&lt;own texture
+        /// file&gt;). Null when that was not built.
         /// </summary>
         public Material? Cosmetic(string own, string pattern)
         {
@@ -352,8 +337,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                     }, LightSource.Actor);
                     if (made is ShaderMaterial shiny)
                     {
-                        // Painted in screen colours: the world shader brings its texels into the retail range
-                        // (svm_cosmetic_level) so pale camos light up without clipping to white.
+                        // Camos are painted in screen colours. svm_cosmetic_level brings them into the retail range, so
+                        // pale ones do not clip.
                         shiny.SetShaderParameter(CamoParameter, true);
                         string maskPath = Path.ChangeExtension(Path.Combine(Folder, uri), ".mask.png");
                         if (File.Exists(maskPath))
@@ -369,9 +354,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                             shiny.SetShaderParameter("svm_finish_mask", ImageTexture.CreateFromImage(mask));
                         }
 
-                        // The world shader's sheen (svm_sheen): on the golden and mastercraft camos a full gold mirror that stays bright
-                        // in any light (a special finish), on the pyre camo glossy black lacquer with near-white
-                        // highlights that darkens in shadow like everything else.
+                        // svm_sheen: a gold mirror that stays bright in any light for golden and mastercraft, and
+                        // glossy black lacquer that darkens in shadow for pyre.
                         if (pattern is "golden" or "mastercraft")
                         {
                             shiny.SetShaderParameter(SheenParameter, 1f);
@@ -391,7 +375,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             return made;
         }
 
-        /// <summary>The merc's face (<paramref name="own"/>) with another balaclava painted on, or null when this model has no such face.</summary>
+        /// <summary>The merc's face with another balaclava painted on. Null when this model has no such face.</summary>
         public Material? Headwear(string own, string cut)
         {
             string key = "balaclava:" + cut;
@@ -404,7 +388,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 textures.Add(key, ImageTexture.CreateFromImage(painted));
                 made = Compiler.Build(new MaterialEntry
                 {
-                    // The name keeps the face's heat and EMF skins. The EMF one shows no holes, so it stays as it is.
+                    // The name keeps the face's heat and EMF skins. The EMF one shows no holes.
                     Name = e.Name + "+" + cut, Source = e.Source, Texture = key, NormalTexture = e.NormalTexture, Masked = e.Masked, Translucent = e.Translucent,
                     TwoSided = e.TwoSided, Unlit = e.Unlit, SelfIllum = e.SelfIllum, SelfIllumMask = e.SelfIllumMask, SpecMask = e.SpecMask,
                     EnvColor = e.EnvColor, EnvTexture = e.EnvTexture, EnvWorld = e.EnvWorld, UvAnim = e.UvAnim, ListBlend = e.ListBlend,
@@ -427,9 +411,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         private Dictionary<(Mesh, string), MeshSplit?> Splits { get; } = new();
 
         /// <summary>
-        /// <paramref name="mesh"/> cut in two: the surfaces drawing <paramref name="material"/> and the rest, each a mesh
-        /// of its own (made once and shared by every model of this file). Null when no surface draws it or every
-        /// surface does.
+        /// Cuts a mesh in two: the surfaces drawing <paramref name="material"/>, and the rest. Made once per file. Null
+        /// when either half would be empty.
         /// </summary>
         public MeshSplit? Split(Mesh? mesh, string material)
         {
@@ -481,17 +464,14 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     /// <summary>A mesh cut in two by material: each half with the source surface index of each of its surfaces.</summary>
     private sealed record MeshSplit(ArrayMesh Rest, int[] RestSurfaces, ArrayMesh Part, int[] PartSurfaces);
 
-    // The per-mesh shader values a split-off part takes over from its source mesh.
-    // (A property: the parameter names are static fields declared further down, not yet set while this one would be.)
+    // The per-mesh shader values a split-off part takes from its source. A property, because the static names below are
+    // not set yet when a field here would be.
     private static StringName[] InstanceParameters => [TintParameter, GlowHueParameter, GameplayObjects.VisionActorParameter];
 
     /// <summary>
-    /// Moves the surfaces drawing <paramref name="material"/> (as the mesh export names it, such as SWeaponTex.1DEF_01)
-    /// into mesh instances of their own, on the same skeleton and skin with the same materials, so a camo or tint can
-    /// be put on them apart from the rest (<see cref="SetCosmetic(MeshInstance3D, string?)"/>,
-    /// <see cref="SetTint(MeshInstance3D, Vector3, float)"/>). Returns those instances (a mesh drawing nothing but
-    /// that material is returned as it is); empty when no surface draws it. Material slots (<see cref="Slots"/>) keep
-    /// their order. Call it right after <see cref="Load"/>, before any skin.
+    /// Moves the surfaces drawing <paramref name="material"/> (such as SWeaponTex.1DEF_01) into their own mesh
+    /// instances, so they can take a camo or tint apart from the rest. Returns those. Material slots keep their order.
+    /// Call it right after <see cref="Load"/>, before any skin.
     /// </summary>
     public IReadOnlyList<MeshInstance3D> SplitPart(string material)
     {
@@ -547,7 +527,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 }
             }
 
-            // Each surface's override material by its index in the source mesh, then laid on the two halves.
+            // Overrides by surface index in the source mesh, to lay on the two halves.
             var overrides = new Material?[mesh.Mesh.GetSurfaceCount()];
             for (int s = 0; s < overrides.Length; s++)
             {
@@ -568,7 +548,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 moved[split.PartSurfaces[i]] = (part, i);
             }
 
-            // The surface list in place, so the material slots keep their order (UE2 Skins indices).
+            // Update the list in place, so material slots keep their order (UE2 Skins indices).
             for (int e = 0; e < _surfaces.Count; e++)
             {
                 (MeshInstance3D m, int s, string name, Material? own) = _surfaces[e];
@@ -595,10 +575,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private static readonly bool s_prefetchThreads = System.Environment.GetEnvironmentVariable("SVM_MODEL_THREADS") != "0";
 
     /// <summary>
-    /// Starts reading the model files of <paramref name="glbPaths"/> on worker threads: the file, its JSON and the scene
-    /// Godot makes of it, which is most of a model's load (half a second to a second each for the first-person pistols
-    /// on a laptop). <see cref="Load"/> then takes each one as it is asked for and builds its materials on the main
-    /// thread as before. Paths already loaded, already asked for or missing are skipped.
+    /// Starts reading model files on worker threads, which is most of a load. <see cref="Load"/> takes each and builds
+    /// its materials on the main thread. Known and missing paths are skipped.
     /// </summary>
     public static void Prefetch(IEnumerable<string?> glbPaths)
     {
@@ -667,7 +645,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
 
         if (clipsFrom is not null)
         {
-            // The team's clips drive an outfit's model; its own (if any) are not the team's moves.
+            // The team's clips drive an outfit's model. Its own are not the team's moves.
             animations.Clear();
             foreach (string clip in clipsFrom.Sampler.ClipNames)
             {
@@ -700,11 +678,10 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             VisionLookup = VisionLookup.SkinBase,
             // Character models carry OpenSCCT's cosmetics (tints, light hues, camos).
             Cosmetics = true,
-            // An outfit's own materials have no heat or EMF skins: masks made from the stock mesh it stands in for.
-            // Any other model's are in the pack.
+            // An outfit's materials have no heat or EMF skins, so make masks from the stock mesh it stands in for.
             OwnVision = clipsFrom is null ? null : name => OutfitSkins.For(glbPath, clipsFrom.Glb)?.Vision(name),
-            // Stock first-person sleeves share an all-black EMF modifier with the weapon.
-            // Cloth must not become another white weapon silhouette. Keep its thermal mask.
+            // Stock first-person sleeves share the weapon's all-black EMF modifier. Without this, cloth would show as a
+            // white weapon silhouette.
             EmfOverride = glbPath.Replace('\\', '/').Contains("/SWeaponFirst/", StringComparison.OrdinalIgnoreCase)
                 ? name => name.StartsWith("SWeaponTex.1DEF_", StringComparison.OrdinalIgnoreCase)
                     ? (s_fabricVision ??= new VisionMasks(Flat(.25f), Flat(1f))).Emf : null
@@ -730,8 +707,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         textures.Prefetch(wanted);
         foreach (MeshInstance3D mesh in FindAll<MeshInstance3D>(scene))
         {
-            // The pose moves skinned vertices far from the rest pose the culling box is made of (SteeE's crane, drawn
-            // at DrawScale 10, was culled out of views it fills): cull by a generous box instead.
+            // The pose moves vertices far from the rest pose the box is made of. Without a margin SteeE's crane is
+            // culled while in view.
             mesh.ExtraCullMargin = CullMargin;
             if (mesh.Mesh is null)
             {
@@ -767,11 +744,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// The glTF scene of <paramref name="glbPath"/>. Godot's importer reads, decodes and uploads every image the file
-    /// names, yet every surface with a named material draws a Faithful material made from the same PNGs instead. So the
-    /// file is read with a 1x1 stand-in for each image (nothing else in it changes: names, texture indices and texCoord
-    /// sets stay, so meshes and UVs come out the same), and read again as it is if any surface would keep the
-    /// importer's own material.
+    /// Imports the glTF scene with a 1x1 stand-in for each image, since our materials load the same PNGs themselves.
+    /// Imports it again unchanged if a surface would keep the importer's own material.
     /// </summary>
     private static Node3D ImportScene(string glbPath, JsonElement root, Dictionary<string, MaterialEntry> materials, bool authored)
     {
@@ -794,8 +768,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private static Node3D? Import(string glbPath, byte[]? bytes, bool authored, out Error error)
     {
         using var document = new GltfDocument();
-        // Converted clips already contain the original key times. The default 30 Hz bake misses
-        // their sharp changes (including 8 Hz death clips), shifting limbs between authored keys.
+        // Clips already have the original key times. Godot's 30 Hz bake would miss their sharp changes (8 Hz death
+        // clips).
         using var state = new GltfState { CreateAnimations = !authored };
         if (bytes is null)
         {
@@ -803,8 +777,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
         else
         {
-            // What AppendFromFile sets besides: the name the scene and meshes are named from (the file's base name).
-            // The base path is the file's folder in both.
+            // AppendFromFile also sets this name, from which the scene and meshes are named.
             state.FileName = Path.GetFileNameWithoutExtension(glbPath);
             error = document.AppendFromBuffer(bytes, Path.GetDirectoryName(glbPath) ?? "", state);
         }
@@ -844,11 +817,9 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private static string? s_pixelUri;
 
     /// <summary>
-    /// The .glb as Godot's importer needs it, every other byte as it is: its "images" array replaced by 1x1 PNGs (same
-    /// count, order and names; left alone when the file names an image format extension), and, for a file whose clips
-    /// are read here (<paramref name="authored"/>), without its "animations" and the accessors and buffer views after
-    /// the last one a mesh or skin uses. The importer decodes every clip's keys while it parses, wanted or not: the
-    /// stock spy's 339 clips cost half a second a load. Null when nothing is to change.
+    /// The .glb stripped for Godot's importer: 1x1 images (left alone when the file names an image format extension)
+    /// and, with <paramref name="authored"/>, no animations or data behind the last mesh or skin accessor. The importer
+    /// would decode every clip (339 for the stock spy). Null when nothing changes.
     /// </summary>
     private static byte[]? ForImport(string glbPath, JsonElement root, bool authored)
     {
@@ -875,8 +846,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             return null;
         }
 
-        // What a mesh or skin reads comes first in the files the converter writes; the clips' data follows. An image
-        // kept in the file may name a buffer view, and an extension anything: nothing is cut then.
+        // The converter writes mesh and skin data first and clips last. Cut nothing when a kept image or an extension
+        // could use the rest.
         int keepAccessors = -1, keepViews = -1;
         if (clips && !extensions && (images || !root.TryGetProperty("images", out _)))
         {
@@ -973,10 +944,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return result;
     }
 
-    /// <summary>
-    /// How many accessors, and buffer views, from the first to the last one a mesh or skin reads (-1 each when the
-    /// file is not laid out as expected).
-    /// </summary>
+    /// <summary>How many accessors and buffer views the meshes and skins use, or -1 for an unexpected layout.</summary>
     private static void UsedByGeometry(JsonElement root, out int accessors, out int views)
     {
         accessors = views = -1;
@@ -1065,11 +1033,9 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return stub.ToArray();
     }
 
-    /// <summary>UE2 placement: Location + PrePivot, the actor rotation, and DrawScale on the mesh.</summary>
     /// <summary>
-    /// Puts skins over the mesh's own materials (UE2 Skins[]): <paramref name="skin"/> gives, for a surface's material
-    /// name (the package and texture name, as the mesh export names it), the material to draw instead, or null for
-    /// the mesh's own. A null <paramref name="skin"/> puts every surface back.
+    /// Puts skins over the mesh's own materials (UE2 Skins[]). <paramref name="skin"/> maps a surface's material name
+    /// to its replacement, or null to keep it. A null <paramref name="skin"/> restores every surface.
     /// </summary>
     public int SetSkins(Func<string, Material?>? skin)
     {
@@ -1104,10 +1070,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private Material? Base(MeshInstance3D mesh, int surface, Material? own) =>
         _cosmetic.TryGetValue((mesh, surface), out Material? camo) ? camo : own;
 
-    /// <summary>
-    /// Draws the camo <paramref name="pattern"/> (CosmeticItem.Pattern; null for none) on every surface the content
-    /// builder made a camo texture for. Skins (Sticky shock, Skins[]) still draw over it and give it back when they end.
-    /// </summary>
+    /// <summary>Draws a camo on every surface that has a texture for it. Skins still draw over it.</summary>
     public void SetCosmetic(string? pattern)
     {
         foreach (MeshInstance3D mesh in _meshes)
@@ -1116,10 +1079,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
     }
 
-    /// <summary>
-    /// Paints another balaclava (<see cref="BalaclavaPaint"/>; null for the model's own) on the merc's face. It goes over the
-    /// armour's finish, and skins go over it.
-    /// </summary>
+    /// <summary>Paints another balaclava (<see cref="BalaclavaPaint"/>) on the merc's face. Null restores it.</summary>
     public void SetHeadwear(string? cut)
     {
         if (_template is null || _headwear == cut) return;
@@ -1127,7 +1087,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         foreach (MeshInstance3D mesh in _meshes) Redress(mesh);
     }
 
-    /// <summary><see cref="SetCosmetic(string?)"/> on one mesh of the model only (a part made by <see cref="SplitPart"/>, or the rest).</summary>
+    /// <summary><see cref="SetCosmetic(string?)"/> on one mesh of the model.</summary>
     public void SetCosmetic(MeshInstance3D only, string? pattern)
     {
         if (_template is null || _cosmeticPatterns.GetValueOrDefault(only) == pattern)
@@ -1172,10 +1132,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
     }
 
-    /// <summary>
-    /// Multiplies <paramref name="rgb"/> over the finish on every mesh, on its painted parts only (svm_finish_mask):
-    /// lenses, skin and gear keep their colours. <paramref name="strength"/> 0 is none.
-    /// </summary>
+    /// <summary>Multiplies a colour over the painted parts of every mesh (svm_finish_mask). 0 is none.</summary>
     public void SetTint(Vector3 rgb, float strength)
     {
         foreach (MeshInstance3D mesh in _meshes)
@@ -1192,8 +1149,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// Gives the self-illumination (goggle lenses, lamps) the colour of <paramref name="turn"/>, keeping its
-    /// brightness; with <paramref name="diffuse"/> the textures too (the goggle beams). Null puts the retail colour back.
+    /// Recolours the self-illumination, keeping its brightness. <paramref name="diffuse"/> includes the textures (the
+    /// goggle beams). Null restores the retail colour.
     /// </summary>
     public void SetGlowHue(LightTurn? turn, bool diffuse = false)
     {
@@ -1250,9 +1207,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// Puts the material <paramref name="skin"/> (a package path such as SWeaponTex.Armes.SI_rof_auto; null or the
-    /// slot's own material: none) over material slot <paramref name="slot"/>, as UE2 Skins[slot]. False when the
-    /// skin's texture was not exported (the slot keeps its own material).
+    /// Puts a skin (such as SWeaponTex.Armes.SI_rof_auto) over a material slot, as UE2 Skins[slot]. Null restores the
+    /// slot. False when its texture was not exported.
     /// </summary>
     public bool SetSlotSkin(int slot, string? skin)
     {
@@ -1302,13 +1258,12 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return over is not null || key is null;
     }
 
-    /// <summary>The skin key over material slot <paramref name="slot"/> (package and name), or null for the mesh's own.</summary>
+    /// <summary>The skin over a material slot (package and name), or null for the mesh's own.</summary>
     public string? SlotSkin(int slot) => _slotSkins.TryGetValue(slot, out string? key) ? key : null;
 
     /// <summary>
-    /// Makes the image at <paramref name="texturePath"/> (a full path) the diffuse of the surfaces drawing
-    /// <paramref name="surfaceMaterial"/>: a map outfit's slot texture. It becomes those surfaces' own material, so
-    /// skins and camo still draw over it and give it back. False when the mesh has no such surface or no such file.
+    /// Makes a map outfit's texture (full path) the surfaces' own diffuse. Skins and camo still draw over it. False
+    /// when the surface or file is missing.
     /// </summary>
     public bool SetOutfitTexture(string surfaceMaterial, string texturePath)
     {
@@ -1336,8 +1291,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// <see cref="SetOutfitTexture(string, string)"/> with a texture made in memory, kept under <paramref name="key"/>
-    /// (a name no file has): the first-person arms redrawn in the merc's outfit.
+    /// <see cref="SetOutfitTexture(string, string)"/> with a texture made in memory. No file may be named
+    /// <paramref name="key"/>.
     /// </summary>
     public bool SetOutfitTexture(string surfaceMaterial, string key, Texture2D texture)
     {
@@ -1355,16 +1310,14 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         Place(location, rotation, prePivot, new FVector(drawScale, drawScale, drawScale));
 
     /// <summary>
-    /// Places the model with the actor's scale per axis, <paramref name="actorScale"/> = DrawScale x DrawScale3D (UE2's
-    /// actor LocalToWorld scales in the actor's own axes, after the mesh's RotOrigin; Polar's wind sock has DrawScale3D
-    /// 1, 1.5, 1).
+    /// Places the model. <paramref name="actorScale"/> = DrawScale x DrawScale3D, in the actor's own axes after the
+    /// mesh's RotOrigin (Polar's wind sock has DrawScale3D 1, 1.5, 1).
     /// </summary>
     public void Place(FVector location, FRotator rotation, FVector prePivot, FVector actorScale)
     {
         Transform3D root = UeSpace.TransformToGodot(location + prePivot, rotation);
         if (Root.Transform != root) Root.Transform = root;
-        // Scaled multiplies in the parent's (actor's) axes, so the UE axes of DrawScale3D map to Godot X, Z, Y as any
-        // direction does.
+        // Scaled multiplies in the actor's axes, so DrawScale3D maps to Godot X, Z, Y as any direction does.
         Transform3D pivot = new Transform3D(UeSpace.RotationToGodot(RotOrigin), Vector3.Zero)
             .Scaled(UeSpace.DirectionToGodot(new FVector(MeshScale.X, MeshScale.Y, MeshScale.Z)))
             .Scaled(UeSpace.DirectionToGodot(actorScale));
@@ -1378,13 +1331,11 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private int _visionMeshCount;
 
     /// <summary>
-    /// The actor's vision values on every mesh: HeatIntensity, HeatOpacity, EMF glow (EMFIntensity while bEMFIsOn) and
-    /// EMFOpacity (0 hides the pawn in EMF vision). docs/RENDERING.md#vision-modes.
+    /// Sets HeatIntensity, HeatOpacity, EMF glow and EMFOpacity on every mesh. docs/RENDERING.md#vision-modes.
     /// </summary>
     public void SetVision(Vector4 vision)
     {
-        // SplitPart can add a cosmetic mesh after the first vision update. A changed count resubmits to every
-        // mesh, while an unchanged model/value avoids redundant native instance-parameter calls.
+        // SplitPart can add a mesh after the first update, so a changed count resubmits to all.
         if (_visionDrawn == vision && _visionMeshCount == _meshes.Count)
         {
             return;
@@ -1409,10 +1360,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         mesh.SetSurfaceOverrideMaterial(surface, _glass > 0f && material is not null ? _cloakMaterials.Get(material) : material);
     }
 
-    /// <summary>
-    /// The camo suit on every mesh (docs/RENDERING.md#cloak): <paramref name="amount"/> is GlassEffect / 255, 0 draws
-    /// the model as usual.
-    /// </summary>
+    /// <summary>Draws the camo suit (docs/RENDERING.md#cloak). The amount is GlassEffect / 255. 0 is off.</summary>
     public void SetGlass(float amount)
     {
         amount = Math.Clamp(amount, 0f, 1f);
@@ -1442,7 +1390,6 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         _cloakMaterials.SetAmount(amount);
     }
 
-    /// <summary>Lights every mesh of the model with one actor light set.</summary>
     public void Light(ActorLightSet set)
     {
         foreach (MeshInstance3D mesh in _meshes)
@@ -1527,8 +1474,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 Source = hasEx ? MaterialsDoc.Str(ex, "scct_vision_source") : null,
                 Texture = texture,
                 NormalTexture = normalTexture,
-                // Older shared packs contain only the ROF screen's diffuse image. These three known display
-                // materials are self-illuminated even in a room with no actor lights (including the own slot).
+                // Older packs have only the diffuse of the three fire mode screens, which must glow without any light.
                 SelfIllum = (hasEx ? MaterialsDoc.Str(ex, "scct_self_illum") : null)
                     ?? (IsFireModeScreen(name) ? texture : null),
                 SelfIllumMask = hasEx ? MaterialsDoc.Str(ex, "scct_self_illum_mask") : null,

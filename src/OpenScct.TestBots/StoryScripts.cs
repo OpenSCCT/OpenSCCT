@@ -5,13 +5,11 @@ using OpenScct.Game.SBase;
 namespace OpenScct.TestBots;
 
 /// <summary>
-/// The SteeE Story 2v2 bot scripts and the round end each one leads to:
+/// The 2v2 bot scripts for SteeE Story and the round end each leads to:
 /// <list type="bullet">
-/// <item><c>spies</c>: the spies split the terminals and hack them while the mercs patrol the terminals without
-/// firing: the spies win on objectives (END_STORY).</item>
-/// <item><c>mercs</c>: the spies walk to the mercs' starts again and again while the mercs hold their ground and shoot
-/// on sight: the mercs win when the spies are out of lives (END_TEAMDEATH).</item>
-/// <item><c>timeout</c>: both sides stay home: the mercs win when the clock runs out (END_TIMEOUT).</item>
+/// <item><c>spies</c>: the spies hack every terminal and the mercs never fire. Spies win (END_STORY).</item>
+/// <item><c>mercs</c>: the spies keep walking to the mercs, who shoot on sight. Mercs win (END_TEAMDEATH).</item>
+/// <item><c>timeout</c>: both sides stay at their spawns. Mercs win (END_TIMEOUT).</item>
 /// </list>
 /// </summary>
 public static class StoryScripts

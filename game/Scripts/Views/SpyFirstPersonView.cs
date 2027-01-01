@@ -153,8 +153,8 @@ public sealed partial class SpyFirstPersonView : Node3D
 
     public void Draw(SPlayerController? pc, SPawnAttaque? pawn, FVector eye, FRotator look, float dt, float alpha)
     {
-        // A round not expected to show the eye view (FirstPersonNeeds) reads it on first use. This node has not
-        // moved yet (only a drawn view places it), so the grip is solved as at map load.
+        // Preload now when FirstPersonNeeds did not expect this view. The node has not moved yet, so the grip is solved
+        // as at map load.
         if (!_preloaded && pawn is not null && pc is not null && ReferenceEquals(pc.Pawn, pawn)) Preload();
 
         if (ArmsModel is not { } arms || WeaponModel is not { } model || pc is null ||

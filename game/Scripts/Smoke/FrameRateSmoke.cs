@@ -14,20 +14,12 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=frame-rate</c>: the player's frame rate settings and what they see at each (docs/RENDERING.md, frame
-/// pacing). The spy plays SteeE as the launchers run it (wall clock, listen server on its own thread, HUD). For each
-/// case of SVM_FRAMERATE_CASES (default <c>monitor,60,144,165,240,unlimited,monitor-vsync,monitor-move,monitor-mode-change</c>; a number is a cap,
-/// <c>-vsync</c> turns vertical sync on) the settings are saved and applied as the options screen does
-/// (<see cref="SettingsStore.Save"/>, <see cref="SettingsApplier.ApplyPacing"/>), <see cref="KeyPilot"/> walks the spy forward
-/// or back and then turns the mouse steadily, and every frame the drawn camera, the spy's drawn pawn, the scene time
-/// of the map (materials, lights), its emitters and the HUD's effects are read after every view has drawn. Checks:
-/// <list type="bullet">
-/// <item>the frame rate is the one the settings ask for (the monitor's refresh rate by default);</item>
-/// <item>each of those moves in every frame (nothing steps at the 60 Hz tick rate) and evenly: the step jitter
-/// (<see cref="FrameMotion.Motion"/>) stays under <see cref="JitterLimit"/>.</item>
-/// </list>
-/// SVM_FRAMERATE_CSV names a folder under local/ for the per-frame values; with a window and SVM_PLAY_SHOTS the frame
-/// at the end of each case is saved. Run it with a window (headless has no frame cap or refresh rate).
+/// <c>--svm-smoke=frame-rate</c>: each frame rate setting gives its rate, and the camera, pawn, map time, emitters and
+/// HUD effects move evenly in every frame (jitter under <see cref="JitterLimit"/>, docs/RENDERING.md, frame pacing).
+/// SVM_FRAMERATE_CASES lists the cases (default
+/// <c>monitor,60,144,165,240,unlimited,monitor-vsync,monitor-move,monitor-mode-change</c>): a number is a cap,
+/// <c>-vsync</c> turns vertical sync on. SVM_FRAMERATE_CSV names a folder under local/ for per-frame values.
+/// SVM_PLAY_SHOTS saves the last frame of each case. Needs a window.
 /// </summary>
 public sealed class FrameRateSmoke : SmokeTest
 {
@@ -40,8 +32,8 @@ public sealed class FrameRateSmoke : SmokeTest
     public const double SpreadLimit = 1.3;
 
     /// <summary>
-    /// The frame times are even enough (90th over 10th percentile) for the turn speed's spread to show a tick-rate beat;
-    /// above it (uncapped) the spread is the frames' own and the step jitter is checked instead.
+    /// Below this spread of frame times (90th over 10th percentile) the turn speed's spread can show a tick-rate beat.
+    /// Above it only the step jitter is checked.
     /// </summary>
     public const double PacedSpread = 1.1;
 
@@ -231,7 +223,7 @@ public sealed class FrameRateSmoke : SmokeTest
 
                 break;
             case Phase.Walk:
-                // Forward, back, left or right: the first way the spy can walk (a wall may be in front of him).
+                // The first way the spy can walk: forward, back, left or right.
                 string walk = Walks[_walk % Walks.Length];
                 if (_stepFrames == 0)
                 {
@@ -595,8 +587,8 @@ public sealed class FrameRateSmoke : SmokeTest
             int expected = asked.Fps;
             _lines.Add(string.Create(CultureInfo.InvariantCulture,
                 $"[{c.Label}] asks {(expected == 0 ? "no limit" : expected + " fps")}, screen {asked.Hz:F2} Hz, max_fps {asked.MaxFps}: {times.Fps:F1} fps, frame {times.MedianMs:F2} ms (p1 {times.P1Ms:F2}, p99 {times.P99Ms:F2}, sd {times.StdDevMs:F2}, p90/p10 {times.Spread:F2}), {times.Slow} slow"));
-            // Vertical sync holds the rate at most at the screen's (a machine that cannot keep up shows fewer frames);
-            // the limiter holds it at the cap.
+            // Vertical sync caps the rate at the screen's and the limiter at the cap. A slow machine shows fewer
+            // frames.
             bool tooFast = expected > 0 && times.Fps > expected * (1 + RateTolerance);
             bool reachable = most <= 0 || most >= expected * (1 - RateTolerance);
             bool tooSlow = expected > 0 && !c.VSync && reachable && times.Fps < expected * (1 - RateTolerance);
@@ -660,9 +652,8 @@ public sealed class FrameRateSmoke : SmokeTest
 
     private void Check(Case c, string what, RateFrame[] frames, double[] values, double still, Rule rule, bool optional = false)
     {
-        // A screenshot frame stalls the next one; those two are left out. So are a hitch (a frame over
-        // HitchFactor medians: the mouse of its whole length reaches the next frames at once) and the two frames after it;
-        // the steps across them still cover the time and the motion in between.
+        // Leave out the two frames after a screenshot, a hitch (over HitchFactor medians) and the two frames after it.
+        // Steps across them still cover the time and motion in between.
         double[] gaps = Enumerable.Range(1, Math.Max(0, frames.Length - 1)).Select(i => frames[i].StartMs - frames[i - 1].StartMs).OrderBy(g => g).ToArray();
         double median = gaps.Length > 0 ? gaps[gaps.Length / 2] : 0;
         var skip = new HashSet<int>();

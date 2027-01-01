@@ -6,8 +6,9 @@ using System.Linq;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// What a player wears on one side: one item per slot, packed as a byte per <see cref="CosmeticSlot"/> holding the
-/// item's stable look code (0 is the retail look); a merc's balaclava stands in the pistol's byte. Sent at join as <c>?SvmLook=</c> (hex) and replicated to every client.
+/// What a player wears on one side: a byte per <see cref="CosmeticSlot"/> with the item's stable look code, 0 for the
+/// retail look. A merc's balaclava stands in the pistol's byte. Sent at join as <c>?SvmLook=</c> (hex) and replicated
+/// to every client.
 /// </summary>
 public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 {
@@ -56,7 +57,7 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
     }
 
     /// <summary>
-    /// The look with every slot that is not the side's, not of the right item, or not unlocked set back to retail.
+    /// The look with every slot that is not the side's, holds a wrong item or is not unlocked set back to retail.
     /// </summary>
     public CosmeticLook Validate(CosmeticSide side, CosmeticUnlocks unlocks)
     {

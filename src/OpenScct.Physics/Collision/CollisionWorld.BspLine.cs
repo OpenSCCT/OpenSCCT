@@ -14,12 +14,10 @@ public sealed partial class CollisionWorld
     private readonly FVector[] _bspVerts = [];
 
     /// <summary>
-    /// UModel::LineCheck with a zero extent on the world BSP: the line is split at every node plane it crosses and
-    /// followed front half first; a CSG node (a polygon, NodeFlags without 0x01 NotCsg or 0x20 IsNew) makes its
-    /// front side empty and its back side solid, other nodes pass the state on. The first solid leaf is the hit:
-    /// the point where the line entered it, on the last plane crossed. The hit polygon is the first node of that
-    /// plane's coplanar chain whose polygon holds the point. Polygon winding plays no part, so the converted floor
-    /// polygons wound the other way are hit like the rest.
+    /// UModel::LineCheck with a zero extent on the world BSP. The line is split at every node plane and followed front
+    /// half first. A CSG node (NodeFlags without 0x01 NotCsg or 0x20 IsNew) makes its front empty and its back solid.
+    /// The first solid leaf is the hit, on the last plane crossed. Polygon winding plays no part: some converted floor
+    /// polygons are wound the other way.
     /// </summary>
     [UcNative("UModel::LineCheck", Exe = 0x10a42f30, Editor = 0x111943e0)]
     [PortOf("eng:UModel::LineCheck", Spec = "spec/native/collision-primitives.md#umodellinecheck-bsp")]
@@ -32,8 +30,8 @@ public sealed partial class CollisionWorld
             return;
         }
 
-        // ExtraNodeFlags are 0 (ULevel::MultiLineCheck): the 0x10 bit that lets a line start in solid (the native's
-        // "was outside" flag) is never set, so a line that starts in solid hits at its start.
+        // ExtraNodeFlags are 0 (ULevel::MultiLineCheck). The 0x10 bit, which lets a line start in solid, is never set,
+        // so such a line hits at its start.
         FVector end = q.S + q.D;
         if (BspWalk(_bspRoot, _bspRoot, q.S, end, K.Bsp.LevelRootOutside, out FVector hitAt, out int hitNode))
         {
@@ -54,9 +52,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// One call of the line walk (editor 0x111925a0) from <paramref name="start"/> to <paramref name="end"/> at
-    /// <paramref name="node"/>, <paramref name="prev"/> being the last plane crossed. True when the segment ends in
-    /// empty space (no hit); false with the entry point and the plane's node at the first solid leaf.
+    /// One call of the line walk (editor 0x111925a0). <paramref name="prev"/> is the last plane crossed. True when the
+    /// segment ends in empty space, else the entry point and the plane's node at the first solid leaf.
     /// </summary>
     private bool BspWalk(int prev, int node, FVector start, FVector end, bool outside, out FVector hitAt, out int hitNode)
     {
@@ -80,8 +77,8 @@ public sealed partial class CollisionWorld
                 continue;
             }
 
-            // Crossing: the near half first (the last plane crossed is still prev), then the far half from the
-            // crossing point with this node as the plane crossed.
+            // Near half first, with prev still the last plane crossed. Then the far half, with this node as the plane
+            // crossed.
             FVector middle = start + ((start - end) * (ds / (de - ds)));
             bool startFront = ds > 0f;
             bool near = startFront ? outside || csg : outside && !csg;
@@ -102,8 +99,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// The node of <paramref name="node"/>'s coplanar chain whose polygon holds <paramref name="p"/> (editor
-    /// 0x11192a30: every edge's side test against the point agrees in sign, zero allowed), or -1.
+    /// The node of <paramref name="node"/>'s coplanar chain whose polygon holds <paramref name="p"/>, or -1 (editor
+    /// 0x11192a30: every edge's side test agrees in sign, zero allowed).
     /// </summary>
     private int BspPolygonAt(int node, FVector p)
     {

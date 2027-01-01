@@ -3,10 +3,7 @@ using Godot;
 
 namespace OpenScctGame.Render.Rd;
 
-/// <summary>
-/// A skeleton's bone poses for the frame being drawn, read from the engine once a frame whoever asks: the own frame's
-/// object pass and the shadow pass both pose the same characters, and a character's parts share one skeleton.
-/// </summary>
+/// <summary>Bone poses of this frame, read from the engine once per skeleton for all passes and body parts.</summary>
 internal static class RdSkeletonPoses
 {
     private sealed class Entry
@@ -17,7 +14,7 @@ internal static class RdSkeletonPoses
 
     private static readonly ConditionalWeakTable<Skeleton3D, Entry> s_entries = new();
 
-    /// <summary>Every bone's global pose (the skeleton's own space), by bone index. Valid until the next frame; main thread.</summary>
+    /// <summary>Every bone's global pose in the skeleton's space. Valid until the next frame. Main thread.</summary>
     public static Transform3D[] Of(Skeleton3D skeleton)
     {
         Entry entry = s_entries.GetValue(skeleton, static _ => new Entry());

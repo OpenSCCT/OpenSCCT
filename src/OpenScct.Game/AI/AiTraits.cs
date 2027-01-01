@@ -6,7 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What a host can set about one bot's play (docs/AI.md, "Traits"). The numbers are saved and sent: new ones go at the end.</summary>
+/// <summary>What a host can set about one bot (docs/AI.md, "Traits"). Saved by number: add at the end.</summary>
 public enum AiTrait : byte
 {
     Aim = 0,
@@ -30,15 +30,15 @@ public enum AiTrait : byte
 }
 
 /// <summary>
-/// The traits a host set for one bot, 0 to 100 each. One that is not set follows the bot's skill and play style, so a bot
-/// without any plays as it always has. Nothing here changes what a bot may know. A value type: profiles compare by it.
+/// The traits a host set for one bot, 0 to 100 each. Unset ones follow the bot's skill and style. A value type, because
+/// profiles compare by it.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Bot play choice: OpenSCCT's own traits, no game values")]
 public readonly record struct AiTraits
 {
     public const int Count = 18, Least = 0, Most = 100, Middle = 50;
 
-    // A byte a trait: its value plus one, 0 where it is not set.
+    // One byte per trait: its value plus one, or 0 when not set.
     private readonly ulong _a, _b, _c;
 
     private AiTraits(ulong a, ulong b, ulong c)
@@ -65,7 +65,7 @@ public readonly record struct AiTraits
         }
     }
 
-    /// <summary>These traits with <paramref name="trait"/> at <paramref name="value"/> (brought into range), or not set.</summary>
+    /// <summary>These traits with <paramref name="trait"/> set (clamped), or unset for null.</summary>
     public AiTraits With(AiTrait trait, int? value)
     {
         int at = (int)trait;
@@ -80,7 +80,7 @@ public readonly record struct AiTraits
         };
     }
 
-    /// <summary>The trait does something for a bot of <paramref name="team"/> (0 spies, 1 mercs).</summary>
+    /// <summary>True when the trait has an effect for <paramref name="team"/> (0 spies, 1 mercs).</summary>
     public static bool Applies(AiTrait trait, int team) => trait switch
     {
         AiTrait.Stealth => team == 0,
@@ -88,7 +88,7 @@ public readonly record struct AiTraits
         _ => (int)trait < Count,
     };
 
-    /// <summary>Only what does something for <paramref name="team"/>.</summary>
+    /// <summary>Only the traits that affect <paramref name="team"/>.</summary>
     public AiTraits For(int team)
     {
         AiTraits kept = this;
@@ -100,31 +100,28 @@ public readonly record struct AiTraits
         return kept;
     }
 
-    /// <summary>-1 to 1 round the middle, and 0 where the trait is not set.</summary>
+    /// <summary>-1 to 1 around the middle. 0 when not set.</summary>
     public float Lean(AiTrait trait) => this[trait] is { } v ? (v - Middle) / (float)Middle : 0f;
 
-    /// <summary>A half at 0, 1 in the middle and where the trait is not set, 2 at 100.</summary>
+    /// <summary>0.5 at 0, 1 in the middle or when not set, 2 at 100.</summary>
     public float Factor(AiTrait trait) => this[trait] is null ? 1f : SvmMath.Exp(0.6931472f * Lean(trait));
 
     // ---- presets ---------------------------------------------------------------------------------------------
 
-    /// <summary>The traits a skill sets. The others follow the style, or stand in the middle.</summary>
+    /// <summary>True for traits that a skill sets. The others follow the style, or stay in the middle.</summary>
     public static bool FollowsSkill(AiTrait trait) => trait is AiTrait.Aim or AiTrait.Reaction or AiTrait.Awareness or AiTrait.Teamwork or
         AiTrait.Stealth or AiTrait.Gadgets or AiTrait.CloseCombat or AiTrait.BlindFire;
 
     public static bool FollowsStyle(AiTrait trait, int team) => trait is AiTrait.Aggression or AiTrait.Curiosity or AiTrait.Teamwork or AiTrait.Gadgets ||
         trait == AiTrait.Patience && team == 1;
 
-    /// <summary>
-    /// Where the slider of a trait nobody set stands for a bot of this skill and style: the value that plays closest to
-    /// it. A null style is the match's own pick.
-    /// </summary>
+    /// <summary>Slider position of an unset trait: the value that plays closest to this skill and style.</summary>
     public static int Preset(AiTrait trait, int team, AiSkill skill, AiStyle? style)
     {
         AiPersonality usual = AiPersonality.Usual(style);
         int bySkill = 25 * ((int)skill + 1);
         AiDifficulty difficulty = AiDifficulty.For(skill);
-        // In fives, as the sliders step.
+        // The sliders move in steps of five.
         return 5 * (int)MathF.Round(0.2f * trait switch
         {
             AiTrait.Aggression => Round((usual.Aggression - 0.5f) * 100f),
@@ -138,16 +135,13 @@ public readonly record struct AiTraits
         static int Round(float v) => Math.Clamp((int)MathF.Round(v), Least, Most);
     }
 
-    /// <summary>The value of this bot's trait: what was set, else its preset.</summary>
+    /// <summary>The trait's set value, or else its preset.</summary>
     public int Value(AiTrait trait, int team, AiSkill skill, AiStyle? style) => this[trait] ?? Preset(trait, team, skill, style);
 
     private static readonly AiDifficulty[] s_skills =
         [AiDifficulty.For(AiSkill.Easy), AiDifficulty.For(AiSkill.Normal), AiDifficulty.For(AiSkill.Hard), AiDifficulty.For(AiSkill.Expert)];
 
-    /// <summary>
-    /// A number of the skills at <paramref name="value"/>: Easy's at 25, Normal's at 50, Hard's at 75 and Expert's at
-    /// 100, in between in proportion, and <paramref name="none"/> at 0.
-    /// </summary>
+    /// <summary>A setting at a trait value: 0, then the presets at 25, 50, 75 and 100, linear between.</summary>
     internal static float Between(int value, float none, Func<AiDifficulty, float> knob)
     {
         int at = Math.Clamp(value, Least, Most);
@@ -156,7 +150,7 @@ public readonly record struct AiTraits
         return SvmMath.Lerp(low, knob(s_skills[step]), (at - (step * 25)) / 25f);
     }
 
-    /// <summary>The value <see cref="Between"/> gives <paramref name="wanted"/> at, for a number that rises with skill.</summary>
+    /// <summary>The trait value at which <see cref="Between"/> gives <paramref name="wanted"/>.</summary>
     private static int ValueOf(float wanted, float none, Func<AiDifficulty, float> knob)
     {
         for (int v = Least; v < Most; v++)
@@ -169,7 +163,7 @@ public readonly record struct AiTraits
 
     // ---- effect ----------------------------------------------------------------------------------------------
 
-    /// <summary>The knobs of <paramref name="d"/> with the traits set here in place of the skill's.</summary>
+    /// <summary>The settings <paramref name="d"/> with the traits set here applied.</summary>
     internal AiDifficulty Apply(AiDifficulty d)
     {
         d = d with { Traits = this };
@@ -203,33 +197,33 @@ public readonly record struct AiTraits
         }
 
         if (this[AiTrait.Teamwork] is { } team) d = d with { Teamwork = Between(team, 0f, k => k.Teamwork) };
-        // No bot is kept from its gadgets altogether: at 0 it hardly reaches for them.
+        // Even at 0 a bot keeps a little gadget use.
         if (this[AiTrait.Gadgets] is { } gadgets) d = d with { GadgetUse = Between(gadgets, AiK.MinGadgetUse, k => k.GadgetUse) };
         if (this[AiTrait.Stealth] is { } stealth) d = d with { Stealth = Between(stealth, 0.05f, k => k.Stealth) };
         if (this[AiTrait.CloseCombat] is { } close) d = d with { MeleeUse = Between(close, 0f, k => k.MeleeUse) };
-        // The leanings weigh the choices by 0.1 to 0.35. An Easy bot's own noise of 0.35 would hide what the host asked for.
+        // Leanings weigh choices by 0.1 to 0.35. An Easy bot's noise of 0.35 would hide them.
         if (LeansChoices) d = d with { DecisionNoise = MathF.Min(d.DecisionNoise, AiK.SetDecisionNoise) };
         if (this[AiTrait.Patience] is not null) d = d with { SearchSeconds = d.SearchSeconds * Factor(AiTrait.Patience) };
         return d;
     }
 
-    /// <summary>A trait that leans the bot's choices one way or the other is set, off the middle.</summary>
+    /// <summary>True when a trait that leans the bot's choices is set off the middle.</summary>
     private bool LeansChoices => Lean(AiTrait.Aggression) != 0f || Lean(AiTrait.Caution) != 0f || Lean(AiTrait.Curiosity) != 0f ||
         Lean(AiTrait.Objective) != 0f || Lean(AiTrait.Hunting) != 0f || Lean(AiTrait.Holding) != 0f || Lean(AiTrait.Composure) != 0f;
 
-    /// <summary>The leanings of <paramref name="p"/> with the traits set here in place of the style's.</summary>
+    /// <summary>The leanings <paramref name="p"/> with the traits set here applied.</summary>
     internal AiPersonality Apply(AiPersonality p)
     {
         if (this[AiTrait.Aggression] is { } aggression) p = p with { Aggression = 0.5f + (aggression / 100f) };
         if (this[AiTrait.Curiosity] is { } curiosity)
         {
             float wanted = 0.5f + (curiosity / 100f);
-            // A curious one looks sooner (AiPersonality.Create).
+            // A curious bot looks round sooner (AiPersonality.Create).
             p = p with { Curiosity = wanted, ScanDelay = p.ScanDelay * p.Curiosity / wanted };
         }
 
         if (this[AiTrait.Patience] is not null) p = p with { Patience = Factor(AiTrait.Patience) };
-        // These two set the skill's knob: the style does not change it a second time.
+        // These two already set the skill's value, so the style must not change it again.
         if (this[AiTrait.Teamwork] is not null) p = p with { Teamwork = 1f };
         if (this[AiTrait.Gadgets] is not null) p = p with { Utility = 1f };
         return p;
@@ -250,7 +244,7 @@ public readonly record struct AiTraits
         return text.ToString();
     }
 
-    /// <summary>Reads <see cref="ToText"/>. A trait this version does not know is passed over, and a value out of range is brought into it.</summary>
+    /// <summary>Reads <see cref="ToText"/>. Skips unknown traits and clamps values out of range.</summary>
     public static AiTraits Parse(string? text)
     {
         AiTraits traits = default;

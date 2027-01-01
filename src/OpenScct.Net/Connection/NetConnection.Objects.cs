@@ -4,8 +4,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Net;
 
-// Object references on one connection (UE2 UPackageMapLevel::SerializeObject, spec/native/net-replication.md
-// rule 18) and channel lookups.
+// Object references on one connection (UE2 UPackageMapLevel::SerializeObject, spec/native/net-replication.md rule 18)
+// and channel lookups.
 public sealed partial class NetConnection
 {
     public int ReceivedReliableSequence(Actor actor) => FindActorChannel(actor) is { } channel ? InReliable[channel.ChIndex] : 0;
@@ -17,10 +17,9 @@ public sealed partial class NetConnection
     public bool HasFreeChannelIndex => ActorChannelList.Count < K.MAX_CHANNELS - 2;
 
     /// <summary>
-    /// Writes a reference: 0 for None, an odd code for a map actor (2 × SVMap index + 1), an even code for a
-    /// dynamic actor (2 × net id + 2). A dynamic actor counts as mapped only when its channel on this connection is
-    /// open and acknowledged; otherwise None goes out and <paramref name="mapped"/> is false so the caller retries.
-    /// Objects that are not actors cannot be named and go as None.
+    /// Writes a reference: 0 for None, 2 × SVMap index + 1 for a map actor, 2 × net id + 2 for a dynamic actor. A
+    /// dynamic actor whose channel here is not open and acknowledged goes as None with <paramref name="mapped"/> false,
+    /// so the caller retries. Objects that are not actors go as None.
     /// </summary>
     [UcNative("UPackageMapLevel::SerializeObject", Exe = 0x109ee320)]
     public void WriteObject(FBitWriter writer, UObject? value, out bool mapped)

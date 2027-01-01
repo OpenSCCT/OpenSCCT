@@ -14,8 +14,8 @@ public sealed partial class CollisionWorld
 
     private const ETraceFlags ActorBits = ETraceFlags.TRACE_Pawns | ETraceFlags.TRACE_Others;
 
-    // ULevel::MultiLineCheck sorts by the reported (pulled-back) times: a mesh floor and a BSP floor at the same height
-    // report the mesh first, whose pull-back is longer.
+    // ULevel::MultiLineCheck sorts by the pulled-back times. A mesh has the longer pull-back, so it comes before a BSP
+    // floor at the same height.
     private static readonly Comparison<MultiEntry> s_multiOrder = (a, b) =>
     {
         int c = a.Pulled.CompareTo(b.Pulled);
@@ -45,8 +45,10 @@ public sealed partial class CollisionWorld
         public FCheckResult Result;
     }
 
-    /// <summary>One query's input and running best result. By-ref-like: it is copied for every trace, and only a type
-    /// that cannot reach the heap is copied without the collector's write barriers.</summary>
+    /// <summary>
+    /// One query's input and running best result. A ref struct because it is copied for every trace, and only a type
+    /// that cannot reach the heap is copied without the collector's write barriers.
+    /// </summary>
     private ref struct Query
     {
         public FVector S;
@@ -162,9 +164,8 @@ public sealed partial class CollisionWorld
         !Trace(out _, null, null, -1, End, Start, default, ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit, bruteForce: false);
 
     /// <summary>
-    /// True when a round body (an upright capsule) of that radius and half height can move from
-    /// <paramref name="from"/> to <paramref name="to"/>. OpenSCCT: Double Agent tests room this way (online game
-    /// 0x109f06c0). Actors are still tested as the cylinders they are.
+    /// Whether an upright capsule can move from <paramref name="from"/> to <paramref name="to"/>. OpenSCCT: Double
+    /// Agent tests room this way (online game 0x109f06c0). Actors are still tested as cylinders.
     /// </summary>
     public bool RoundClear(Actor? source, FVector from, FVector to, float radius, float halfHeight, ETraceFlags flags, out FCheckResult hit)
     {
@@ -183,9 +184,8 @@ public sealed partial class CollisionWorld
     // ---- internal entry points ----------------------------------------------------------------------------
 
     /// <summary>
-    /// A line or box trace. <paramref name="ignore"/> is skipped like the source (an encroacher pushing an actor);
-    /// <paramref name="onlyCollider"/> limits the trace to one collider; <paramref name="bruteForce"/> tests every
-    /// primitive instead of walking the BVHs (tests compare the two).
+    /// A line or box trace. <paramref name="ignore"/> is skipped like the source. <paramref name="onlyCollider"/>
+    /// limits the trace to one collider. <paramref name="bruteForce"/> skips the BVHs, so tests can compare the two.
     /// </summary>
     internal bool Trace(out FCheckResult hit, Actor? source, Actor? ignore, int onlyCollider, FVector end, FVector start, FVector extent,
         ETraceFlags flags, bool bruteForce)
@@ -220,10 +220,10 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// SingleLineCheck rule 3 (spec/native/collision-traces.md): with TRACE_BackdropSkip or TRACE_ShadowCast, a world
-    /// BSP hit on a surface with a poly flag in ((Flags &amp; 0x100) | 0x8000) &gt;&gt; 8 (PF_FakeBackdrop, and PF_Invisible
-    /// for shadow traces) is dropped. MultiLineCheck keeps one BSP hit and pulls the end to it, so nothing behind the
-    /// surface is reported either: the trace hits an actor in front of it or nothing.
+    /// SingleLineCheck rule 3 (spec/native/collision-traces.md). With TRACE_BackdropSkip or TRACE_ShadowCast, a world
+    /// BSP hit is dropped when its surface has a poly flag in ((Flags &amp; 0x100) | 0x8000) &gt;&gt; 8
+    /// (PF_FakeBackdrop, and PF_Invisible for shadow traces). Nothing behind that surface is reported either, because
+    /// MultiLineCheck has already pulled the end to it.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SingleLineCheck editor 0x110be450 / game 0x10a1d200: Flags & 0x80100, poly flag mask ((Flags & 0x100) | 0x8000) >> 8")]
     private bool SkipsBackdrop(in Query q)
@@ -239,9 +239,9 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// True when the shape the sweeps move (the box against BSP and brushes, the world cylinder of radius e.X and half
-    /// height e.Z against static meshes) overlaps something at <paramref name="p"/>. PointCheck answers differently for
-    /// rotated meshes (it tests the box's bounds in the mesh's frame); this is the check of where movement can end.
+    /// Whether the shape that sweeps move overlaps something at <paramref name="p"/>: the box against BSP and brushes,
+    /// the world cylinder (radius e.X, half height e.Z) against static meshes. PointCheck differs for rotated meshes,
+    /// where it tests the box's bounds in the mesh's frame.
     /// </summary>
     public bool OverlapMoveShape(out FCheckResult hit, Actor? source, FVector p, FVector e, ETraceFlags flags) =>
         Overlap(out hit, source, null, -1, p, e, flags, bruteForce: false, moveShape: true);
@@ -256,8 +256,8 @@ public sealed partial class CollisionWorld
         q.MoveShape = moveShape;
         if (!q.Zero)
         {
-            // Static meshes test the box's bounds in their own frame, which reach further than the box for a rotated
-            // mesh: widen the tree culling to cover them.
+            // Static meshes test the box's bounds in their own frame. Those reach further for a rotated mesh, so widen
+            // the culling.
             float reach = OverlapCullScale * q.E.Size() + NodePad;
             q.NodeE = new FVector(reach, reach, reach);
         }
@@ -301,12 +301,9 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// The reported time of a hit at contact time <paramref name="contact"/> of a trace of length
-    /// <paramref name="len"/>: pulled back along the trace by the rule of the primitive hit, clamped to [0, 1].
-    /// Actor cylinders lose 0.001 of the time; BSP (world and brushes) half a unit for lines and
-    /// min(0.1 / |D|, 0.01) of the time for boxes; static meshes (and the mesh actors: movers, glass, gameplay
-    /// objects, attached collision) min(1 / |D|, 0.1) for both. Below 1 uu the BSP and mesh rules pull back 0.01 / |D|
-    /// and 0.1 / |D|.
+    /// The reported time of a hit, pulled back along the trace by the rule of the primitive hit and clamped to [0, 1].
+    /// Actor cylinders: 0.001 of the time. BSP: half a unit for lines, min(0.1 / |D|, 0.01) for boxes. Static meshes
+    /// and mesh actors: min(1 / |D|, 0.1). Below 1 uu BSP and meshes use 0.01 / |D| and 0.1 / |D|.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UPrimitive / UModel / UStaticMesh LineCheck pull-backs (spec/native/collision-primitives.md)")]
     private float PullBack(float contact, float len, bool zeroExtent, int collider)
@@ -377,9 +374,9 @@ public sealed partial class CollisionWorld
 
     private void RunSweep(ref Query q, bool bruteForce)
     {
-        // ULevel::MultiLineCheck tests BSP first, shortens End to its reported hit, then asks the actor hash
-        // about that shorter segment. Primitive pull-backs therefore use the clipped length, not the original
-        // request length (significant for a mesh just above BSP when the pawn is already close to the floor).
+        // ULevel::MultiLineCheck tests BSP first and shortens End to its hit. The actor hash then sees the shorter
+        // segment, so its pull-backs use the clipped length. This matters for a mesh just above BSP when the pawn is
+        // close to the floor.
         if ((q.Flags & ETraceFlags.TRACE_Level) == 0 ||
             (q.OnlyCollider >= 0 && _colliders[q.OnlyCollider].Kind != ColliderKind.WorldBsp))
         {
@@ -453,8 +450,8 @@ public sealed partial class CollisionWorld
                 return;
             }
 
-            // Level geometry traces (including map particle bounces) often can't hit any
-            // dynamic collider. Skip the whole scan when no dynamic collider has a matching kind.
+            // Level geometry traces, such as particle bounces, often cannot hit any dynamic collider. Skip the scan
+            // then.
             if ((q.Flags & _dynamicTraceBits) != 0)
             {
                 FVector smin = CollisionMath.MinV(q.S, q.S + q.D) - q.NodeE;
@@ -722,8 +719,8 @@ public sealed partial class CollisionWorld
         ((_materials[material].Flags & CollisionMaterialFlags.Invisible) != 0 || (_materialPolyFlags[material] & 0x81u) != 0);
 
     /// <summary>
-    /// The query's box shrunk by <see cref="K.BoxContactSkin"/>: a BSP, brush or hull hit of a box counts only when the
-    /// shrunk box hits too (the time and normal stay the full box's), and an overlap only when the shrunk box overlaps.
+    /// The query's box shrunk by <see cref="K.BoxContactSkin"/>. A BSP, brush or hull only counts as hit or overlapped
+    /// when the shrunk box does so too. Time and normal stay the full box's.
     /// </summary>
     private static FVector Skinned(in Query q) =>
         q.E.IsZero()
@@ -842,12 +839,9 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// The trace filter of one collider (UE2 ShouldTrace with the hash candidate rules): not the source, an owner of
-    /// the source or the ignored actor; of a class the flags select; colliding and blocking this extent; the static
-    /// mesh tree the trace uses; then the actor gates (ShadowCast, bOnlyAffectPawns, camera, projectors, bullets) and
-    /// the class rules: world BSP always; world static meshes with LevelGeometry, for a pawn source only when they
-    /// block players; others by OnlyProjActor and Blocking; brushes and movers block only sources that collide with
-    /// the world.
+    /// The trace filter of one collider (UE2 ShouldTrace with the hash candidate rules,
+    /// spec/native/collision-traces.md): source and owner, trace class, blocking, mesh tree, actor gates, then the
+    /// rules of the collider's kind.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "AActor::ShouldTrace 0x110ac870, FCollisionHash::ActorLineCheck 0x1115f5a0 (spec/native/collision-traces.md)")]
     [Provenance(ProvenanceKind.Estimated, "Movers and volumes answer to TRACE_Movers / TRACE_Volumes as in UE2 (their ShouldTrace overrides are not decoded)")]
@@ -944,10 +938,8 @@ public sealed partial class CollisionWorld
             case ColliderKind.WorldBsp:
                 return true;
             case ColliderKind.MeshPoly or ColliderKind.MeshHull:
-                // PC world static meshes gate pawn traces on bBlockPlayers. PS2's
-                // AActor::ShouldTrace (SC3_ON.ELF 0x179040..0x179058) returns
-                // TRACE_LevelGeometry here without that extra gate. Preserve the
-                // source flags and select the rule from explicit map metadata.
+                // PS2's AActor::ShouldTrace (SC3_ON.ELF 0x179040..0x179058) lacks the PC's bBlockPlayers gate for world
+                // static meshes. The map's metadata says which rule applies.
                 if (src is not null && src.bIsAPawn && !Ps2WorldGeometryTrace)
                 {
                     return blockPlayers;
@@ -989,11 +981,10 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// AVolume::ShouldTrace past the shared gates (spec/native/collision-traces.md, ShouldTrace, AVolume): a world
-    /// geometry volume is traced by LevelGeometry; otherwise the trace needs Volumes, and with OnlyProjActor only a
-    /// bProjTarget volume or one blocking both actors and players is traced. So a script Trace with actors and the
-    /// sticky cam line (both OnlyProjActor) pass through zone, sound and physics volumes. The Blocking rule stays in
-    /// the brush branch of <see cref="EvaluateCollider"/>.
+    /// AVolume::ShouldTrace past the shared gates (spec/native/collision-traces.md, ShouldTrace, AVolume). With
+    /// OnlyProjActor only a bProjTarget volume, or one blocking both actors and players, is traced. Script traces with
+    /// actors and the sticky cam line therefore pass through zone, sound and physics volumes. The Blocking rule is in
+    /// <see cref="EvaluateCollider"/>.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "AVolume::ShouldTrace game 0x10991de0 (Volume / BlockingVolume vtable +0xac; AActor's is 0x10991c40)")]
     internal static bool VolumeShouldTrace(Volume V, ETraceFlags Flags, bool BlockActors, bool BlockPlayers)
@@ -1031,8 +1022,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// A collider's collide and block flags: its own (from the map) while its owner keeps the flags it had when the
-    /// level was bound, the owner's live ones once script has changed them (SetCollision).
+    /// A collider's collide and block flags: the map's until script changes the owner's (SetCollision), then the
+    /// owner's live ones.
     /// </summary>
     internal static void GetColliderFlags(ColliderState c, out bool collide, out bool blockActors, out bool blockPlayers)
     {

@@ -11,22 +11,16 @@ public enum SpyEvasionAct : byte
 {
     None,
 
-    /// <summary>Kept the walk under the tracker's speed: crouched at the slow speed (88.5 uu/s unarmed, 61.5 armed).</summary>
+    /// <summary>Moved crouched at the slow speed, below the tracker's limit (88.5 uu/s unarmed, 61.5 armed).</summary>
     Creep,
 
-    /// <summary>Stood still: a merc that could be tracking was looking its way.</summary>
+    /// <summary>Stood still because a merc that could be tracking looked this way.</summary>
     Freeze,
 }
 
 /// <summary>
-/// A spy bot playing around the merc's motion tracker (spec/equipment/motion-tracking.md): the tracker locks a pawn
-/// that moves at 150 uu/s or more within 2600 uu of a merc (plus the pawn's radius) with an open line, and holds the
-/// lock for about two seconds after it stops. A player who knows the rule creeps (crouched at the slow speed, 88.5
-/// uu/s, or 61.5 with the gun drawn; standing at the slow speed is 169 and is locked), keeps still while a merc looks
-/// its way in range, moves while a wall is between them, and draws the gun with the long press (no laser for the merc
-/// to see). The bot does the same from what it knows of the mercs (its memory: seen, heard or told positions), never
-/// from hidden state: it does not know a merc's vision mode, so it assumes the tracker may be on. How carefully it
-/// plays is the difficulty's stealth.
+/// How a spy stays below the motion tracker's 150 uu/s (spec/equipment/motion-tracking.md). Only the slow crouch does:
+/// slow standing is 169. The bot cannot know a merc's vision mode, so it assumes the tracker is on.
 /// </summary>
 public sealed class SpyEvasion
 {
@@ -46,16 +40,13 @@ public sealed class SpyEvasion
     private float _freezeLast = -100f;
     private float _freezeBlockedUntil = -100f;
 
-    /// <summary>Draws made with the long press.</summary>
+    /// <summary>Gun draws made with the long press.</summary>
     public int HoldDraws { get; private set; }
 
-    /// <summary>
-    /// Until this time a draw stays the brain's quick tap (a merc closing in: the shot cannot wait the 0.5 s of the
-    /// silent draw). Set by the spy brain's shock.
-    /// </summary>
+    /// <summary>Until this time draws stay a quick tap, because a close merc leaves no time for 0.5 s.</summary>
     public float QuickDrawUntil { get; set; } = -1f;
 
-    /// <summary>The tracker's range as the bot plays it: 2600 + the spy's radius, plus a margin by difficulty.</summary>
+    /// <summary>The tracker's range as the bot plays it: 2600, the spy's radius and a margin.</summary>
     [Provenance(ProvenanceKind.Decoded, "SMotionTrackingVision MaxDetectedDistance 2600 + CollisionRadius (GetActors)")]
     public static float TrackedRange(SBasePawn spy, AiDifficulty difficulty)
     {
@@ -64,11 +55,7 @@ public sealed class SpyEvasion
         return 2600f + spy.CollisionRadius + EvasionK.RangeMargin * difficulty.Stealth;
     }
 
-    /// <summary>
-    /// The mercs the bot believes could track it now: a contact sure enough for its difficulty, within the tracked
-    /// range, with an open line from the contact's position to the spy. <paramref name="looking"/> is set when one of
-    /// them is in sight now, near, and faces the spy.
-    /// </summary>
+    /// <summary>True when a remembered merc could track the bot now: in range, with an open line.</summary>
     public bool Threatened(SBasePawn spy, out bool looking)
     {
         ArgumentNullException.ThrowIfNull(spy);
@@ -108,10 +95,7 @@ public sealed class SpyEvasion
         return threat;
     }
 
-    /// <summary>
-    /// Adjusts the brain's plan: under threat a walk becomes a crouched creep at the slow speed, and with a merc
-    /// looking on (Hard and Expert) the bot keeps still; a draw of the gun near mercs uses the long press.
-    /// </summary>
+    /// <summary>Adjusts the plan under threat: a slow crouch, a silent draw, or standing still.</summary>
     public void Apply(ref AiPlan plan, float now)
     {
         Last = SpyEvasionAct.None;
@@ -129,16 +113,16 @@ public sealed class SpyEvasion
             return;
         }
 
-        // Hurt just now: running beats creeping.
+        // Just hurt: running beats creeping.
         if (_bot.World.Now - _bot.HurtAt < 2f || _bot.Brain is SpyAi { Hunted: true })
         {
             return;
         }
 
-        // If the merc can already see the spy in the light, keep moving.
+        // A merc who can already see the spy in the light does not need the tracker. Keep moving.
         if (Lit(spy)) return;
 
-        // A freeze lasts 6 s at most: a merc who goes on looking down the corridor is not waited out for ever.
+        // Freeze for 6 s at most, or a merc who keeps looking would hold the spy forever.
         float at = _bot.World.Now;
         if (looking && _bot.Difficulty.Stealth >= EvasionK.FreezeStealth && at >= _freezeBlockedUntil)
         {
@@ -170,10 +154,7 @@ public sealed class SpyEvasion
         Last = SpyEvasionAct.Creep;
     }
 
-    /// <summary>
-    /// True when the spy stands in the light as a remembered merc would see it (the level the bot's own light
-    /// reading gives toward that merc's eye): there the tracker adds nothing to what the merc sees.
-    /// </summary>
+    /// <summary>True when a remembered merc would see the spy in the light, where the tracker adds nothing.</summary>
     private bool Lit(SBasePawn spy)
     {
         foreach (AiContact c in _bot.Memory.Contacts)
@@ -193,10 +174,7 @@ public sealed class SpyEvasion
         return false;
     }
 
-    /// <summary>
-    /// The draw with the long press: a press of the fire-mode key while holstered is held for more than half a second
-    /// (no laser); the holster press is left alone.
-    /// </summary>
+    /// <summary>Draws with a press of over half a second, so that there is no laser.</summary>
     [Provenance(ProvenanceKind.Decoded, "spy-shocker.md rule 1: a 0.5 s hold draws without the laser")]
     private void HoldDraw(ref AiPlan plan, SBasePawn spy, bool threat, float now)
     {
@@ -223,41 +201,41 @@ public sealed class SpyEvasion
     }
 }
 
-/// <summary>Constants of the spy bots' evasion (play choices, not game values).</summary>
+/// <summary>Tuning of the spy bots' evasion. These are bot choices, not game values.</summary>
 public static class EvasionK
 {
-    /// <summary>Extra range (uu) a fully stealthy bot keeps from a merc's tracker on top of 2600 + its radius.</summary>
+    /// <summary>Extra distance a fully stealthy bot keeps from a merc's tracker (uu).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a margin for the merc's own movement between two scans")]
     public const float RangeMargin = 150f;
 
-    /// <summary>Lowest confidence of a remembered merc that counts (plus up to 0.4 for careless bots).</summary>
+    /// <summary>Lowest confidence of a remembered merc that counts. Careless bots add up to 0.4.</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float MinConfidence = 0.25f;
 
-    /// <summary>Stealth below which a bot does not evade at all (the Easy preset).</summary>
+    /// <summary>Stealth below which a bot does not evade (the Easy preset).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: Easy (stealth 0.2) plays carelessly")]
     public const float MinStealth = 0.3f;
 
-    /// <summary>Stealth from which a bot keeps still under a merc's eyes and draws with the long press (Hard, Expert).</summary>
+    /// <summary>Stealth from which a bot freezes when looked at and draws with the long press (Hard, Expert).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: Hard (0.85) and Expert (1.0)")]
     public const float FreezeStealth = 0.8f;
 
-    /// <summary>The longest one freeze lasts (s); the spy then creeps on for 4 s before it may freeze again.</summary>
+    /// <summary>Longest freeze (s). The spy then creeps for 4 s before it may freeze again.</summary>
     public const float FreezeMaxSeconds = 6f;
 
-    /// <summary>Distance (uu, times stealth, plus 400) within which a merc looking on makes the bot keep still.</summary>
+    /// <summary>Distance within which a merc looking makes the bot freeze (uu, times stealth, plus 400).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float FreezeRange = 1600f;
 
-    /// <summary>Cosine of the angle from a merc's view within which it counts as looking at the spy (about 50 degrees).</summary>
+    /// <summary>Cosine of the angle within which a merc counts as looking at the spy (about 50 degrees).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: about the merc's half FOV")]
     public const float FacingCos = 0.64f;
 
-    /// <summary>Light on the spy above which a bot does not creep (the level the spy bot's hide choice calls dark).</summary>
+    /// <summary>Light above which a bot does not creep. The same level the hiding choice calls dark.</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: SpyAi hides below 0.25")]
     public const float LitLevel = 0.25f;
 
-    /// <summary>The long press: more than the draw's 0.5 s hold.</summary>
+    /// <summary>Length of the long press (s). More than the draw's 0.5 s hold.</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController fire-mode PlayerTick: fDateFireMode = now + 0.5, held past it draws without the laser")]
     public const float HoldDrawSeconds = 0.55f;
 }

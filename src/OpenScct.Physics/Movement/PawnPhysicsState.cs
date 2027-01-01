@@ -1,11 +1,9 @@
 namespace OpenScct.Physics.Movement;
 
 /// <summary>
-/// Per-pawn physics bookkeeping the driver keeps for pawns whose controller is not an
-/// <see cref="ISPlayerControllerPhysics"/>: the fall apex (an SPlayerController keeps it in fZMaxFalling) and the
-/// KillZ latch. The walking values the natives read live on the generated Core fields (Pawn.Floor,
-/// Pawn.bCanWalkOffLedges); the step height, floor slope and friction are the decoded constants in <see cref="K"/>.
-/// Pawn ports may implement <see cref="IPawnPhysicsStateOwner"/> to own it.
+/// Physics bookkeeping the driver keeps per pawn: the fall apex of pawns without an
+/// <see cref="ISPlayerControllerPhysics"/> (others use fZMaxFalling) and the KillZ latch. A pawn port may own it with
+/// <see cref="IPawnPhysicsStateOwner"/>.
 /// </summary>
 public sealed class PawnPhysicsState
 {
@@ -13,9 +11,9 @@ public sealed class PawnPhysicsState
     public OpenScct.Core.Engine.Actor? TraversalBase;
 
     /// <summary>
-    /// OpenSCCT: the horizontal speed of the mover this pawn stood on or hung from when it began to fall. physFalling
-    /// moves the pawn by it on top of its own motion, so a jump on a moving car comes down where it left and a drop
-    /// from the car's side stays beside the car. Zero once the fall ends or the carried move is blocked.
+    /// OpenSCCT: the horizontal speed of the mover this pawn left when it began to fall. physFalling adds it to the
+    /// pawn's own motion, so a jump on a moving car lands where it started. Zero once the fall ends or the carried move
+    /// is blocked.
     /// </summary>
     public OpenScct.Core.FVector AirCarry;
 

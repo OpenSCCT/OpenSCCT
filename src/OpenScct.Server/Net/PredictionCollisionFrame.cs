@@ -40,16 +40,16 @@ internal sealed class PredictionCollisionFrame
             if (Actor.bDeleteMe) return;
             if (Actor is Conveyor conveyor)
             {
-                // The server applies a move at or after the conveyor's last change with the replicated (live) state,
-                // which this client may not have had when it predicted the move. Earlier moves keep what it saw then.
+                // The server applies a move at or after the conveyor's last change with the live state, which this
+                // client may not have had when it predicted. Earlier moves keep what it saw then.
                 if (serverTick < 0 || serverTick < conveyor.ChangeTick)
                 {
                     conveyor.bOn = ConveyorOn; conveyor.Speed = ConveyorSpeed;
                 }
                 return;
             }
-            // CollisionWorld synchronizes dynamic brush transforms lazily from these fields. Do not use a move
-            // native here: it would shove riders, change zones, or dispatch gameplay on a different actor.
+            // CollisionWorld takes brush transforms from these fields when it needs them. Do not use a move native
+            // here: it would shove riders, change zones or run gameplay on other actors.
             Actor.Location = Location; Actor.Rotation = Rotation;
             Actor.CollisionRadius = Radius; Actor.CollisionHeight = Height;
             Actor.bCollideActors = Collide; Actor.bBlockActors = BlockActors; Actor.bBlockPlayers = BlockPlayers;
@@ -84,8 +84,8 @@ internal sealed class PredictionCollisionFrame
     }
 
     /// <summary>
-    /// Records the actors of <paramref name="other"/> this frame does not hold, as they stand now (a base that is no mover
-    /// is recorded only while it carries the owner).
+    /// Records the actors of <paramref name="other"/> this frame does not hold, as they stand now. A base that is no
+    /// mover is recorded only while it carries the owner.
     /// </summary>
     public void AddMissing(PredictionCollisionFrame other)
     {

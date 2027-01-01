@@ -7,10 +7,8 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// How one replicated value goes over the wire (spec/native/net-replication.md rule 17,
-/// <c>UStructProperty::NetSerializeItem</c>): ints, floats, names and strings exact, bytes in 8 bits, enums in as
-/// few bits as the enum needs, bools in 1 bit, vectors rounded to whole units, rotators reduced to their high byte,
-/// planes rounded to 16-bit ints, a compressed position as rounded location and velocity with pitch and yaw bytes,
-/// and object references through the receiving connection's map.
+/// <c>UStructProperty::NetSerializeItem</c>). Vectors are rounded to whole units, rotators reduced to their high byte,
+/// planes rounded to 16-bit ints. Numbers, names and strings are exact.
 /// </summary>
 public enum RepLeafKind : byte
 {
@@ -37,9 +35,8 @@ public enum RepLeafKind : byte
 }
 
 /// <summary>
-/// Maps object references for one connection (UE2 UPackageMapLevel::SerializeObject). A dynamic actor goes as its
-/// net id, and counts as mapped only when the receiver has its channel open; a map actor (bStatic or bNoDelete) goes
-/// as its SVMap actor index; None, non-actor objects and actors the receiver cannot resolve go as None.
+/// Maps object references for one connection (UE2 UPackageMapLevel::SerializeObject). See
+/// <see cref="NetConnection.WriteObject"/> for the codes. What the receiver cannot resolve goes as None.
 /// </summary>
 public interface INetObjectMap
 {
@@ -51,10 +48,9 @@ public interface INetObjectMap
 
 /// <summary>
 /// One argument value of a replicated function call. Which fields are used depends on the parameter's
-/// <see cref="RepLeafKind"/>: <see cref="I"/> for bools, bytes, enums and ints; <see cref="F"/> for floats (and
-/// a plane's W); <see cref="V"/> for vectors (a plane's XYZ, a compressed position's location);
-/// <see cref="V2"/> for a compressed position's velocity; <see cref="R"/> for rotators; <see cref="O"/> for
-/// objects, strings, names (their text), asset and class paths.
+/// <see cref="RepLeafKind"/>: <see cref="I"/> for bools, bytes, enums and ints, <see cref="F"/> for floats and a
+/// plane's W, <see cref="V"/> for vectors, a plane's XYZ and a compressed position's location, <see cref="V2"/> for its
+/// velocity, <see cref="R"/> for rotators, <see cref="O"/> for objects and all text.
 /// </summary>
 public struct NetValue
 {
@@ -103,9 +99,8 @@ public struct NetValue
 }
 
 /// <summary>
-/// Encoding of every <see cref="RepLeafKind"/>, shared by properties and function parameters. Properties are
-/// compared and sent in quantised form (shadow words), so a client ends up with exactly the value the server's
-/// comparison saw.
+/// Encoding of every <see cref="RepLeafKind"/>, shared by properties and function parameters. Properties are compared
+/// and sent in quantised form (shadow words), so a client ends up with exactly the value the server compared.
 /// </summary>
 public static class NetWire
 {
@@ -362,9 +357,9 @@ public static class NetWire
     }
 
     /// <summary>
-    /// Writes the arguments of a call (spec/native/net-replication.md rule 19.7): parameters in declaration order,
-    /// a bool as its bit, any other parameter as a bit saying whether it differs from zero followed by the value
-    /// when it does (a struct member by member). Unmapped object references go as None.
+    /// Writes the arguments of a call (spec/native/net-replication.md rule 19.7) in declaration order: a bool as its
+    /// bit, any other parameter as a non-zero bit and then the value when set (a struct member by member). Unmapped
+    /// object references go as None.
     /// </summary>
     [UcNative("AActor::InternalProcessRemoteFunction", Exe = 0x10a29530, Editor = 0x1118f6f0)]
     public static void WriteArguments(FBitWriter w, RepFunction function, NetCallArgs? args, INetObjectMap map)

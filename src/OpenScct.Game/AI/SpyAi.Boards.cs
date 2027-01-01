@@ -8,10 +8,10 @@ public sealed partial class SpyAi
     private float _boardDrawAt;
     private float _boardShotAt;
 
-    /// <summary>Boards across a window: the Shocker drawn with a tap, one shock at a time; <see cref="Holster"/> puts it away.</summary>
+    /// <summary>Breaks boards with the Shocker, one shock at a time. <see cref="Holster"/> puts it away.</summary>
     protected override void FireAtBoard(FVector aim, bool started, ref AiPlan plan)
     {
-        if (ShockerOff) return; // The way through is given up for another one.
+        if (ShockerOff) return; // The walk chooses another way.
         float now = World.Now;
         if (started)
         {

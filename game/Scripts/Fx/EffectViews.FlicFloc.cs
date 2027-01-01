@@ -8,19 +8,15 @@ using OpenScctGame.Render.Particles;
 
 namespace OpenScctGame.Fx;
 
-// The rain splashing on a pawn (SFlicFlocEmitter, spec/equipment/rain.md rule 4): the simulation's emitter says what its
-// script set (rates, respawn, the particle budget, restarts, the puff trigger); this applies it to the drawn copy, and
-// places each new splash on the drawn body as UFlicFlocEmitter::SpawnParticle does.
+// Rain splashing on a pawn (SFlicFlocEmitter, spec/equipment/rain.md rule 4). Places each splash on the drawn body, as
+// UFlicFlocEmitter::SpawnParticle does.
 public sealed partial class EffectViews
 {
     private const int FlicSplash = 0;
     private const int FlicDrip = 1;
     private const int FlicPuff = 2;
 
-    /// <summary>
-    /// One body segment of the rain-mode spawn table (11 entries): two bones of the mesh's skeleton, each raised by a
-    /// height, and the spread across the pawn's forward and right axes.
-    /// </summary>
+    /// <summary>A segment of the rain-mode spawn table (11 entries): two raised bones and a spread.</summary>
     private readonly record struct SplashSegment(int BoneA, float RiseA, int BoneB, float RiseB, float SpreadForward, float SpreadRight);
 
     [Provenance(ProvenanceKind.Decoded, "UFlicFlocEmitter::SpawnParticle editor 0x110f0750: the table at 0x116159f0 (11 entries of bone, rise, bone, rise, two spreads)")]
@@ -31,8 +27,8 @@ public sealed partial class EffectViews
         new(6, 20f, 6, 20f, 9f, 9f), new(4, 20f, 5, 9f, 5f, 20f), new(4, 25f, 3, 25f, 0f, 20f),
     ];
 
-    // The table names bones by index in the mesh's skeleton; these are the bones of those indices in the converted
-    // meshes (spy ATT_01 and merc DEF_01 differ from index 7 on, so the spy's left arm entries fall a bone further out).
+    // The bones at the table's skeleton indices. spy ATT_01 and merc DEF_01 differ from index 7 on, so the spy's left
+    // arm entries fall one bone further out.
     private static readonly Dictionary<int, Name> s_spyBones = Bones(
         (3, "B Spine1"), (4, "B Spine2"), (5, "B Neck"), (6, "B Head"), (9, "B L UpperArm"), (10, "B L ForeArm"),
         (11, "B L Hand"), (14, "B L Finger1"), (21, "B R Clavicle"), (22, "B R UpperArm"), (23, "B R ForeArm"), (26, "B R Finger01"));
@@ -105,10 +101,7 @@ public sealed partial class EffectViews
         }
     }
 
-    /// <summary>
-    /// A rain-mode spawn: a random segment of the table, a random point between its two raised bones, spread across
-    /// the pawn's forward and right axes by up to half of each spread either way.
-    /// </summary>
+    /// <summary>Puts a splash at a random point between a segment's two raised bones, plus spread.</summary>
     [Provenance(ProvenanceKind.Decoded, "UFlicFlocEmitter::SpawnParticle editor 0x110f0750 (bInRainMode, owner with a skeletal mesh)")]
     [Provenance(ProvenanceKind.Estimated, "The point replaces the sub-emitter's own start place (the native's coordinate-system step after it is not decoded); bones are matched by name, from the drawn skeleton")]
     private void PlaceSplash(SFlicFlocEmitter flicFloc, ref Particle q)

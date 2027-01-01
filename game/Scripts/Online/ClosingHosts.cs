@@ -5,9 +5,8 @@ using Godot;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Closes a game this PC hosted without holding the game's frame: telling the players, taking it off the master
-/// and off the router takes from half a second to several. The next host waits for it, since it wants the same port,
-/// and so does the end of the program. Main thread only.
+/// Closes a hosted game in the background, because telling the players, the master and the router can take seconds. The
+/// next host and the program's end wait for it: the port must be free. Main thread only.
 /// </summary>
 internal static class ClosingHosts
 {

@@ -9,9 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The upper body of a spy who hacks from a distance: the right forearm lies across in front of the face with the hacking
-/// unit on it, the left hand supports it, and the fingers of the right hand type. OpenSCCT ships no clip of Double Agent's.
-/// So the spy's own walk plays on, and this lays the arms over it. The drawn body and the server's hit zones both use it.
+/// The upper body of a spy who hacks from a distance, laid over their own walk. OpenSCCT ships no clip for it. The
+/// drawn body and the server's hit zones both use it.
 /// </summary>
 [Provenance(ProvenanceKind.Measured, "Directions of the bones in Double Agent's clips 0WaitSTSpFd2, 0WaitCrSpFd2, AimUpStSpFd2 and Palm_* on SPY_01_SC4 (docs/REMOTE-HACKING.md)")]
 public static class RemoteHackPose
@@ -20,7 +19,7 @@ public static class RemoteHackPose
     [Provenance(ProvenanceKind.Measured, "AimUpStSpFd2 frame 1 raises the right arm about this far")]
     private const float PitchLimit = 1.05f;
 
-    /// <summary>The part of the way up or down to the target that the head turns. The eyes do the rest.</summary>
+    /// <summary>The share of the pitch to the target that the head turns. The eyes do the rest.</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT's choice: far enough to look at the target without folding the neck")]
     private const float HeadShare = 0.6f;
 
@@ -43,7 +42,7 @@ public static class RemoteHackPose
         ["B R Finger4", "B R Finger41", "B R Finger42"],
     ];
 
-    /// <summary>One tick of the pawn's pose: called with the animation of every machine that has the pawn.</summary>
+    /// <summary>One tick of the pawn's pose. Called on every machine that has the pawn.</summary>
     public static void Advance(SBasePawn pawn, float dt)
     {
         if (pawn is not SPawnAttaque spy || dt <= 0f || (pawn.XLevel.World.IsReplaying && pawn.Role != ENetRole.ROLE_SimulatedProxy))
@@ -89,17 +88,17 @@ public static class RemoteHackPose
         }
 
         blend = blend * blend * (3f - 2f * blend);
-        // The chest is upright and square to the target. It leans a little with the aim, and the arms do the rest.
+        // The chest is upright and square to the target. It leans a little with the aim and the arms do the rest.
         float lean = pitch * 0.2f;
         Quaternion total = CrawlPose.Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", Raised(f, 0.02f, 0f, 1f, lean), f.Dir(0f, 1f, 0f), blend);
         total = CrawlPose.Align(ref s, "B Neck", "B Head", null, null, Raised(f, 0.25f, 0f, 1f, lean), default, blend) * total;
-        // A crouched chest straightens by a lot. The head keeps the level look of the clip and turns to the target.
+        // A crouched chest straightens a lot. The head keeps the clip's level look and turns to the target.
         var nod = Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(f.Forward, f.Up)), pitch * HeadShare * blend);
         s.Turn("B Head", Quaternion.Normalize(nod * Quaternion.Conjugate(total)));
         ApplyArms(ref s, f, blend, typing, pitch * 0.8f);
     }
 
-    /// <summary>Only the arms, from wherever the shoulders are (the first-person view has no chest).</summary>
+    /// <summary>Only the arms, from wherever the shoulders are. The first-person view has no chest.</summary>
     public static void ApplyArms<T>(ref T s, in CrawlFrame f, float blend, float typing, float arms)
         where T : ICrawlSkeleton
     {
@@ -116,7 +115,7 @@ public static class RemoteHackPose
         Press(ref s, f, blend, typing, arms);
     }
 
-    /// <summary>The finger that presses now bends toward the palm, which faces the spy.</summary>
+    /// <summary>Bends the pressing finger toward the palm, which faces the spy.</summary>
     private static void Press<T>(ref T s, in CrawlFrame f, float blend, float typing, float pitch)
         where T : ICrawlSkeleton
     {

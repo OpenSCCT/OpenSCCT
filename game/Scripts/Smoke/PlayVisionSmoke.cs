@@ -13,14 +13,10 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-vision</c>: the vision goggles through the default cycle key, as a player presses it. SteeE
-/// offline with the Play Level rules and the listen server on its own thread; Tab is sent as a Godot key event
-/// (<see cref="Input.ParseInputEvent"/>), read by <see cref="PlayInput"/> through the side's key layout
-/// (<c>IK_Tab=SwitchHeadset 3</c>) and run on the local controller. Each press must move the goggles through the
-/// team's cycle (spy: normal, night, thermal, normal; merc: normal, motion tracking, EMF, normal) and show it at
-/// every stage: the client's SGoggle and RendMap, the play view's RendMap, the vision pass the post effect last drew,
-/// and on the server the goggle head clip the client's action stream plays on the player's pawn (the mode itself is
-/// local to the client, vision-goggles.md Network) and, for a spy, its EMF visibility.
+/// <c>--svm-smoke=play-vision</c>: the vision goggles through the cycle key (Tab, <c>SwitchHeadset 3</c>). Spy: normal,
+/// night, thermal. Merc: normal, motion tracking, EMF. Each press must show in the client's SGoggle and RendMap, the
+/// post effect, the server's goggle head clip and a spy's EMF visibility. The mode itself is local to the client
+/// (vision-goggles.md Network).
 /// </summary>
 public sealed class PlayVisionSmoke : SmokeTest
 {
@@ -283,8 +279,8 @@ public sealed class PlayVisionSmoke : SmokeTest
             SGoggle? goggle = pc.Goggle;
             FaithfulView? view = _root.View;
             (int clipStarts, string clip, bool emf) = _server.Read();
-            // A press from the normal view or back to it plays the head clip on every machine; a switch between two
-            // modes is immediate (SA_GOG_SWITCH_WITHOUTANIM, no clip).
+            // A press from or to the normal view plays the head clip on every machine. A switch between two modes has
+            // no clip (SA_GOG_SWITCH_WITHOUTANIM).
             bool clipWanted = _step != 1;
             bool serverOk = !clipWanted || clipStarts > _clipStartsAtStep;
             bool emfOk = _side == PlaySide.Merc || emf == (want != SGoggle.REN_DynLight);

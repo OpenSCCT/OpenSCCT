@@ -3,10 +3,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
-/// <summary>
-/// Numbers of the objective and interaction rules (spec/objectives). Class defaults stay in the generated classes;
-/// these are the values written inline in the original functions.
-/// </summary>
+/// <summary>Numbers written inline in the original objective functions (spec/objectives).</summary>
 public static class K
 {
     [Provenance(ProvenanceKind.Decoded, "PS2 COM0xECF13 pickup BeginState: owner's forward axis times80")]
@@ -76,7 +73,7 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "s_Hack_GoTo / s_Maintain_GoTo: use spot raised 27.5 when crouched")]
     public const float CrouchedUseSpotLift = 27.5f;
 
-    /// <summary>Interaction sub-index the hack and hold states send with Interaction(): start of a hack or hold.</summary>
+    /// <summary>Interaction() sub-index for the start of a hack or hold.</summary>
     [Provenance(ProvenanceKind.Decoded, "s_Hack_Enter / s_Maintain_Enter: Interaction(UsedInterraction, 2)")]
     public const int SubStart = 2;
 
@@ -107,8 +104,8 @@ public static class K
     public const float LidCloseDelay = 1.5f;
 
     /// <summary>
-    /// Seconds from the start of the drop clip (1.55 s) to the lid closing: his hand is on its way out then. The
-    /// original counts 1.5 s from the key press, so a longer walk to the case shut the lid on the hand.
+    /// Seconds from the start of the drop clip (1.55 s) to the lid closing. The original counts from the key press,
+    /// which can shut the lid on the hand.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: timed on the ExtrStAlEd0 clip (briefcase smoke)")]
     public const float LidCloseAfterDrop = 1.3f;

@@ -10,14 +10,10 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The merc torch on screen (SGadTorche, spec/equipment/merc-flashlight.md rule 7): an LE_ESpotShadow light
-/// (<see cref="SpotShadowShape.Torch"/>) wherever a torch's LightType is on. The simulation's NativeTickTorche port
-/// decides on and off and the direction; the light sits on the merc's Laser bone as drawn and, while IK_Type is
-/// IKT_NONE, points along that bone. The owner's first-person light follows the drawn eye view so the hidden
-/// body pose cannot shift its hotspot away from the aim at close range. One torch is drawn: the local merc's own,
-/// else the nearest other. Each spot shadow light takes one of the
-/// template's slots: the torch, the nearest lit searchlight spot and the map's own LE_ESpotShadow lights
-/// (<see cref="MapSpotLights"/>) are drawn together.
+/// Draws one merc torch (SGadTorche, spec/equipment/merc-flashlight.md rule 7) as a spot shadow light: the local merc's
+/// own, else the nearest. It sits on the drawn Laser bone. The local one follows the first-person eye view, because the
+/// hidden body pose would shift its hotspot at close range. Also draws the nearest searchlight and the map's own spots
+/// (<see cref="MapSpotLights"/>).
 /// </summary>
 [PortOf("nat:SBase.SGadTorche.NativeTickTorche", Spec = "spec/equipment/merc-flashlight.md#rules")]
 public sealed partial class FlashLightView : Node
@@ -31,7 +27,7 @@ public sealed partial class FlashLightView : Node
 
     public PawnViews? Pawns { get; set; }
 
-    /// <summary>The merc whose torch lights the scene, or null when every torch is off.</summary>
+    /// <summary>The merc whose torch is drawn, or null.</summary>
     public SBasePawn? LitBy { get; private set; }
 
     /// <summary>The light is on (its shadow pass runs and the template adds it).</summary>
@@ -126,13 +122,10 @@ public sealed partial class FlashLightView : Node
         LitFrames++;
     }
 
-    /// <summary>The projector spot lighting the scene (an SProjoFixe's SProjoLight), or null.</summary>
+    /// <summary>The searchlight spot lighting the scene (an SProjoFixe's SProjoLight), or null.</summary>
     public SProjoLight? LitByProjector { get; private set; }
 
-    /// <summary>
-    /// The nearest lit searchlight spot (SProjoLight, LE_ESpotShadow, spec/devices/projector.md) takes a spot slot,
-    /// shaped by the values its projector copied to it; it keeps to its own zone (bAffectOwnZoneOnly).
-    /// </summary>
+    /// <summary>Draws the nearest lit searchlight spot (spec/devices/projector.md) in a spot slot.</summary>
     [Provenance(ProvenanceKind.Estimated, "SProjoLight has no EchelonLightMaterial: drawn with the torch cookie and attenuation; only the nearest is drawn")]
     private void DrawProjector(Level? level, FVector cameraLocation)
     {

@@ -11,8 +11,8 @@ using Environment = System.Environment;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Replays the actual play scene's live HUD through CanvasLayer-backed viewports every frame. Full-screen
-/// copies are compared against regional copies with retained draw commands, including cold texture creation.
+/// Draws the live HUD each frame both full-screen and in regional copies with retained commands, and compares the
+/// pictures. Includes the first frames, while textures are created.
 /// </summary>
 public sealed class HudGameplayParitySmoke(bool merc = false) : SmokeTest
 {

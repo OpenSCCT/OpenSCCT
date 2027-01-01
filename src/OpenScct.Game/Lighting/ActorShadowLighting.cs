@@ -6,17 +6,15 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Lighting;
 
 /// <summary>
-/// A normal actor light for the original's shadow cache. Present is membership in this frame's candidate set;
-/// an off/occluded-zone light can remain alive in the cache while its visibility fades out. Radius is LightRadius.
-/// Echelon spot-shadow lights use a separate renderer path and do not enter this cache.
+/// A light for the original's shadow cache. One that is no longer Present stays Alive in the cache while it fades out.
+/// Echelon spot shadow lights never enter it.
 /// </summary>
 public readonly record struct ActorShadowLight(object Key, FVector Location, FRotator Rotation, float Brightness,
     float Radius, byte Cone, int Effect, bool ActorShadows, bool Static, bool Dynamic, bool Present = true, bool Alive = true);
 
 /// <summary>
-/// Native actor-light visibility cache and own-spy ShadowDarkness. This is distinct from actor surface shading:
-/// all twelve cached lights can contribute, independent of MaxLights, normal, hue, ambient and light-type modulation.
-/// The client keeps one instance per local pawn; the resulting byte controls the extra sticky-camera view solve.
+/// The original's actor-light visibility cache and the local spy's ShadowDarkness, which decides the extra view solve
+/// of the sticky cam. Unlike surface shading it counts all twelve cached lights.
 /// </summary>
 [PortOf("eng:Render.ActorShadowLighting", Spec = "spec/native/camera.md#4-other-view-sources")]
 public sealed class ActorShadowLighting
@@ -45,9 +43,9 @@ public sealed class ActorShadowLighting
     private bool _initialized;
     private float _lastTime;
 
-    /// <summary>The byte last written by native lighting; initially zero until the first lighting update.</summary>
+    /// <summary>The byte of the last lighting update, 0 before the first.</summary>
     public byte Darkness { get; private set; }
-    /// <summary>Direction from the shadow origin to the weighted contributing light position (native +0x480).</summary>
+    /// <summary>Direction from the shadow origin to the weighted light position (native +0x480).</summary>
     public FVector Direction { get; private set; } = new(0, 0, 1);
 
     public void Reset()
@@ -62,10 +60,9 @@ public sealed class ActorShadowLighting
     }
 
     /// <summary>
-    /// Updates lighting after the actor tick. The projector tick uses the PREVIOUS Darkness value, so callers must
-    /// retain that value for this frame's camera solve before calling Update. Center/radius are the actor's render
-    /// bounding sphere; shadowOrigin is skeletal bone zero, or actor location + (0,0,5) without a pose.
-    /// Visible performs the original shadow-caster line check from center (only static lights require it).
+    /// Updates the lighting after the actor tick. Read <see cref="Darkness"/> for this frame's camera solve before
+    /// calling this, because the original uses the previous value. <paramref name="shadowOrigin"/> is bone zero, or the
+    /// actor's location + (0,0,5) without a pose.
     /// </summary>
     public byte Update(IReadOnlyList<ActorShadowLight> lights, FVector center, float radius, FVector shadowOrigin,
         float time, float darknessScale, bool lightingVisibility, byte glassEffect,
@@ -75,7 +72,7 @@ public sealed class ActorShadowLighting
         ArgumentNullException.ThrowIfNull(visible);
         if (_initialized && time < _lastTime) Reset();
         _lastTime = time;
-        // bLightingVisibility bypasses this entire native cache/shadow path, rather than making all lights visible.
+        // Without bLightingVisibility the original skips this whole path. It does not make all lights visible.
         if (!lightingVisibility) return Darkness;
 
         _live.Clear();
@@ -93,8 +90,8 @@ public sealed class ActorShadowLighting
             if (rank > 0) _candidates.Add((light, rank));
         }
 
-        // World-render caller 0x10a37610 skips the native updater when its candidate set is empty. Preserve both
-        // the cache and the last byte, including pending fades, instead of inventing a fresh dark sample.
+        // The original skips the update when there are no candidates (0x10a37610). The cache, its fades and the last
+        // byte stay as they are.
         if (presentCount == 0) return Darkness;
 
         for (int i = _cache.Count - 1; i >= 0; i--)
@@ -144,7 +141,7 @@ public sealed class ActorShadowLighting
             entry.Previous = entry.Current;
             entry.Current = entry.Light.Present && (!entry.Light.Static || visible(entry.Light, center));
             if (entry.Light.Dynamic) entry.Previous = entry.Current;
-            // A newly created whole cache starts fully lit; a new entry in an existing cache fades in.
+            // A newly created cache starts fully lit. A new entry in an existing cache fades in.
             entry.LastCheck = _initialized ? time : time - VisibilitySeconds;
         }
         _initialized = true;
@@ -190,7 +187,7 @@ public sealed class ActorShadowLighting
         return Darkness;
     }
 
-    /// <summary>Native light ranking (0x10a36290), including its narrower spot cone and integer quantization.</summary>
+    /// <summary>The original's light ranking (0x10a36290), with its narrower spot cone and integer rounding.</summary>
     public static int Rank(ActorShadowLight light, FVector center, float radius)
     {
         if (light.Effect == ActorLightRules.LE_Sunlight) return int.MaxValue - 1;

@@ -14,9 +14,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=accessibility-play</c>: in a match, the HUD with the original look and with high contrast, large text,
-/// tritanopia team colours and a black flash, and captions with arrows for sounds that play around the player. <c>--svm-play=NAME</c> picks another map.
-/// With a window and <c>SVM_PLAY_SHOTS</c> it saves each view.
+/// <c>--svm-smoke=accessibility-play</c>: the HUD in a match with the Accessibility settings on, and captions with
+/// arrows. <c>--svm-play=NAME</c> picks another map. Saves each view with <c>SVM_PLAY_SHOTS</c>.
 /// </summary>
 public sealed class AccessibilityPlaySmoke : SmokeTest
 {

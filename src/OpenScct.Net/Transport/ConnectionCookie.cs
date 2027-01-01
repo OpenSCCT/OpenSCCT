@@ -10,10 +10,9 @@ namespace OpenScct.Net;
 /// <summary>
 /// The return-path check in front of a server's connection slots (an OpenSCCT addition, docs/ONLINE.md, "Connecting").
 /// A UDP source address can be forged, so a hello takes no slot and costs no key agreement until the sender has shown
-/// that it receives what is sent to its address: the server answers a first hello with a cookie and keeps nothing, the
-/// client says hello again with the cookie. The cookie is a keyed hash of the address and the time, so the server can
-/// check it without having stored it.
-/// <para>The marker and the refusals belong to the LiteNetLib requests of builds from before encryption.</para>
+/// that it receives at that address. The server answers a first hello with a cookie and the client repeats the hello
+/// with it. The cookie is a keyed hash of the address and the time, so the server stores nothing.
+/// <para>The marker and the refusals belong to the LiteNetLib requests of builds without encryption.</para>
 /// </summary>
 internal sealed class ConnectionCookie
 {

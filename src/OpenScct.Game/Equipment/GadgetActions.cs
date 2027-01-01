@@ -6,9 +6,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// SBasePawn.ExecuteAction for the gadget actions (spec/native/execute-action.md cases 1, 14 to 16, 38, 39, 273 and
-/// 274): the mine placement clips on the interact channel, the sticky cam palm on the palm channel, the camera network
-/// flag and the no-IK switch. Reached from the movement port's interaction actions for actions they do not handle.
+/// SBasePawn.ExecuteAction for the gadget actions (execute-action.md cases 1, 14 to 16, 38, 39, 273, 274).
 /// </summary>
 public static class GadgetActions
 {

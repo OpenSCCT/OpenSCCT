@@ -16,12 +16,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=hud-areas</c>: Options, HUD, "HUD areas" during a match. A kill is announced by the server in each
-/// event log style, chosen in the real options screen (Classic with the controller, the rest with their lists), and
-/// the HUD must change as soon as the page is applied. Off also takes the location name, radar, chat, markers and pings
-/// away, the HUD editor shows the same choice, and turning them on brings them back. On River Mall when it is installed,
-/// where the location name must be the readable one and the co-op prompt is switched where a boost is possible; on
-/// TestRange otherwise.
+/// <c>--svm-smoke=hud-areas</c>: Options, HUD, "HUD areas" during a match. Every event log style and the Off switches
+/// must take effect as soon as the page is applied, and the HUD editor must show the same choice. On River Mall when
+/// installed (location name, co-op prompt), else TestRange.
 /// </summary>
 public sealed class HudAreasSmoke : SmokeTest
 {
@@ -195,7 +192,7 @@ public sealed class HudAreasSmoke : SmokeTest
                     break;
                 }
 
-                // Under a high ledge where a spy can offer his teammate a boost, facing the wall.
+                // Under a high ledge where a spy can offer a boost, facing the wall.
                 TestRange.Place(session, _ => session.ServerController, new FVector(-1561, -1451, -127), 49152);
                 TestRange.Face(pc, 49152);
                 Next();
@@ -219,7 +216,7 @@ public sealed class HudAreasSmoke : SmokeTest
         }
     }
 
-    /// <summary>The server tells everyone of a kill, a chat line arrives and the player pings the spot ahead of him.</summary>
+    /// <summary>Announces a kill, sends a chat line, and the player pings the spot ahead.</summary>
     private static void Announce(PlaySession session, SPlayerController pc)
     {
         Action<ServerHost>? once = null;

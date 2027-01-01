@@ -15,10 +15,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Discord;
 
-/// <summary>
-/// What the player's Discord status says (docs/DISCORD.md). Records compare by value, so the presence node sends an
-/// update only when something shown changed.
-/// </summary>
+/// <summary>What the player's Discord status says. An update goes out only when this changed.</summary>
 public sealed record PresenceState
 {
     /// <summary>The first line ("Story on Steel Squat"). A new line restarts the elapsed timer.</summary>
@@ -140,9 +137,8 @@ public static class PresenceSnapshot
     }
 
     /// <summary>
-    /// How friends join this visit: a listed server by its master id (as the browser joins), else the address the
-    /// player typed, else for the player's own server its master id or public address. A server with a password says
-    /// so in the secret (the password stays here: the friend's game asks for it).
+    /// How friends join this server: by master id when it is listed, else by the address the player typed or the
+    /// player's own public address.
     /// </summary>
     private static DiscordJoinSecret? OnlineJoin(OnlineService online, OnlineClient client)
     {

@@ -9,9 +9,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=menu-flythrough</c> (windowed): the map behind the main menu is built only after the menu has been up
-/// for a moment, plays, and leaves when it is switched off. Prints the frames of the menu alone, during the build and with
-/// the map, with the frame cap off, and saves pictures with <c>SVM_PLAY_SHOTS</c>. <c>SVM_MENU_MAP</c> picks the map.
+/// <c>--svm-smoke=menu-flythrough</c> (windowed): the map behind the main menu is built after a moment, plays, and
+/// leaves when switched off. Prints frame times without the cap. <c>SVM_PLAY_SHOTS</c> saves pictures,
+/// <c>SVM_MENU_MAP</c> picks the map.
 /// </summary>
 public sealed class MenuFlythroughSmoke : SmokeTest
 {

@@ -10,10 +10,8 @@ using OpenScct.Core;
 namespace OpenScct.Content.Collision;
 
 /// <summary>
-/// Reads <c>sim/collision.bin</c> (collision.md). Known chunks are found by fourcc; a duplicate or a known chunk
-/// with another version is an error, and unknown chunks are skipped by their size. Strict mode (the default)
-/// also enforces the 1.0 writer rules: header flags 0, every known chunk present once in order, zero padding,
-/// no trailing bytes. Every index and range is checked before the data is returned.
+/// Reads <c>sim/collision.bin</c> (collision.md). Unknown chunks are skipped. Strict mode (the default) also enforces
+/// the 1.0 writer rules: header flags 0, every known chunk once and in order, zero padding, no trailing bytes.
 /// </summary>
 public static class CollisionReader
 {

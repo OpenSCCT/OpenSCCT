@@ -10,21 +10,20 @@ namespace OpenScctGame.Render.Post;
 /// <summary>Conservative portal candidates and per-view zone settings for the display-space fog pass.</summary>
 public sealed record PortalFogFrame(float[] Data)
 {
-    // Tile size affects only work selection; no portal candidates are discarded.
+    // Only affects how the work is split. No portal candidate is dropped.
     private const int TileSize = 32;
     private const int ZoneBase = 6;
     private const int PortalBase = ZoneBase + 64 * 2;
 
     /// <summary>
-    /// True when no tile has a candidate, the camera zone has no fog and no fog volume is visible: svm_fog_evaluate
-    /// then returns no fog for every pixel, exactly as a view without fog does.
+    /// True when no tile has a candidate, the camera zone has no fog and no fog volume is visible. No pixel is fogged
+    /// then.
     /// </summary>
     public bool Empty { get; init; }
 
     /// <summary>
-    /// True when a view of the map can draw portal fog: it has fog volumes, or a portal table and a fogged zone (a
-    /// view's own fog only comes from a fogged zone, FaithfulView.ZoneFog). Decided once per map before its materials
-    /// are built: only then do the shaders compile portal fog (ResponsiveSmokeShaders.UsePortalFog).
+    /// Whether a view of the map can draw portal fog: it has fog volumes, or a portal table and a fogged zone. Decided
+    /// before the materials are built (ResponsiveSmokeShaders.UsePortalFog).
     /// </summary>
     public static bool MapUses(LightingDoc lighting) =>
         lighting.FogVolumes.Count > 0 || (lighting.HasFogPortals && lighting.Zones.Exists(static zone => zone.Fog));
@@ -84,9 +83,8 @@ public sealed record PortalFogFrame(float[] Data)
             }
             if (float.IsPositiveInfinity(minX)) continue;
 
-            // A portal in front of the eye can affect fog even if it is closer than the near plane.
-            // For polygons straddling the eye plane, keep each projected bound only if all the
-            // behind-eye vertices are also inside that bound's plane through the eye.
+            // A portal in front of the eye counts even when nearer than the near plane. For one that straddles the eye
+            // plane, keep a projected bound only if all vertices behind the eye are inside that bound's plane.
             if (behind)
             {
                 const float planeSlack = 0.001f;
@@ -124,8 +122,8 @@ public sealed record PortalFogFrame(float[] Data)
             Add(candidateAt, cell?.Count ?? 0, 0, 0);
             candidateAt += cell?.Count ?? 0;
         }
-        // Candidate rows are (portal, first partner row, partner count, 0). A crossing can only repeat an earlier
-        // candidate's when both join the same two zones, so the shader tests just those partners.
+        // Rows are (portal, first partner row, partner count, 0). A crossing can only repeat an earlier one that joins
+        // the same two zones, so the shader tests just those.
         var partners = new List<int>();
         foreach (List<int>? cell in cells)
         {
@@ -179,7 +177,7 @@ public sealed record PortalFogFrame(float[] Data)
                 minX = Math.Min(minX, x); maxX = Math.Max(maxX, x);
                 minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
             }
-            // Height-clipped bounds only select pieces; their original planes remain the actual fog shape.
+            // Clipped bounds only select pieces. The original planes still shape the fog.
             return positive && (near || (maxX >= -1f && minX <= 1f && maxY >= -1f && minY <= 1f));
         }
     }

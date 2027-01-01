@@ -2,8 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.PlayerReplicationInfo: per-player statistics, the location and ping timer, and the GRI player list.
-// Written from spec/game/replication-info.md.
+// Engine.PlayerReplicationInfo: statistics, the location and ping timer, and the GRI player list. Written from
+// spec/game/replication-info.md.
 public partial class PlayerReplicationInfo
 {
     /// <summary>On the server: creates the statistics object, records the join time and starts the location timer.</summary>
@@ -23,7 +23,7 @@ public partial class PlayerReplicationInfo
     }
 
     /// <summary>
-    /// Updates the location, re-arms itself for 1.5 + FRand() seconds and, with probability 0.35, refreshes the ping
+    /// Updates the location and re-arms itself for 1.5 + FRand() seconds. With probability 0.35 it refreshes the ping
     /// unless the client reported it.
     /// </summary>
     [Uc("Engine.PlayerReplicationInfo.Timer", Sha1 = "cf102750fd10e74cdae0c30aad2020bc23b55a7e")]
@@ -49,8 +49,8 @@ public partial class PlayerReplicationInfo
     }
 
     /// <summary>
-    /// The pawn's zone, and the highest-priority named volume it touches. Volume.Encompasses (native) is not ported:
-    /// a touching volume counts as encompassing.
+    /// The pawn's zone and the highest-priority named volume it touches. Volume.Encompasses (native) is not ported: a
+    /// touching volume counts as encompassing.
     /// </summary>
     [Uc("Engine.PlayerReplicationInfo.UpdatePlayerLocation", Sha1 = "df37d4bb903ea46adb0c858a911b55bce74f7f95")]
     [PortOf("uc:Engine.PlayerReplicationInfo:UpdatePlayerLocation", Spec = "spec/game/replication-info.md#rules")]
@@ -98,8 +98,8 @@ public partial class PlayerReplicationInfo
     }
 
     /// <summary>
-    /// Leaves every game replication info's player list. Not ported here: the notice to the local player controller
-    /// off LAN (HUD bookkeeping).
+    /// Leaves every game replication info's player list. The notice to the local player controller off LAN is not
+    /// ported here.
     /// </summary>
     [Uc("Engine.PlayerReplicationInfo.Destroyed", Sha1 = "c456cb943475281ce6053e2194a58fecef07d0db")]
     [PortOf("uc:Engine.PlayerReplicationInfo:Destroyed", Spec = "spec/game/replication-info.md#rules")]

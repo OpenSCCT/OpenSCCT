@@ -2,84 +2,78 @@ using OpenScct.Provenance;
 
 namespace OpenScct.TestBots;
 
-/// <summary>Tuning of the bots. These are choices of the test bots, not values of the original.</summary>
+/// <summary>Tuning of the test bots. These are not values of the original game.</summary>
 public static class BotK
 {
     /// <summary>
-    /// Longest drop a spy plans: a little over the spy's fall damage height (Fell_MinHeightForDmg 600, full damage at
-    /// Fell_MaxHeightForDmg 1500), so a 700 uu drop costs at most about 11 hp. SteeE's spies leave their roof this way.
+    /// Longest drop a spy plans (uu). Costs at most about 11 hp (Fell_MinHeightForDmg 600, full damage at
+    /// Fell_MaxHeightForDmg 1500). SteeE's spies need it to leave their roof.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SPawnAttaque defaults Fell_MinHeightForDmg 600, Fell_MaxHeightForDmg 1500")]
     public const float SpyMaxDrop = 700f;
 
-    /// <summary>A spy bot walks crouched (its start stance): the walk graph uses the crouched cylinder.</summary>
+    /// <summary>Height for the spy's walk graph (uu). A spy bot walks crouched, which is its start stance.</summary>
     [Provenance(ProvenanceKind.Decoded, "SBasePawn defaults CrouchHeight 50, CollisionRadius 35")]
     public const float SpyHeight = 50f;
 
-    /// <summary>Longest drop a merc plans, under the merc's fall damage height (Fell_MinHeightForDmg 450).</summary>
+    /// <summary>Longest drop a merc plans (uu), below its damage height (Fell_MinHeightForDmg 450).</summary>
     [Provenance(ProvenanceKind.Decoded, "SPAWNDEFENSE defaults Fell_MinHeightForDmg 450; the bot keeps 50 uu under it")]
     public const float MercMaxDrop = 400f;
 
-    /// <summary>A waypoint closer than this (horizontally) may be passed when the next one is in a clear line.</summary>
+    /// <summary>Distance at which a waypoint may be passed when the next is in a clear line (uu).</summary>
     public const float WaypointReach = 36f;
 
-    /// <summary>A waypoint closer than this (horizontally) is passed in any case.</summary>
+    /// <summary>Horizontal distance at which a waypoint is always passed (uu).</summary>
     public const float WaypointArrive = 12f;
 
-    /// <summary>Seconds without 24 uu of progress before the bot plans again from where it stands.</summary>
+    /// <summary>Time without 24 uu of progress before the bot plans again (s).</summary>
     public const float StuckSeconds = 1.5f;
 
-    /// <summary>A goal closer than this (horizontally) is reached.</summary>
+    /// <summary>Horizontal distance at which a goal is reached (uu).</summary>
     public const float GoalReach = 20f;
 
-    /// <summary>A walker strafes right past a pawn ahead of it that is this close to touching it.</summary>
+    /// <summary>Gap to a pawn ahead below which a walker strafes right past it (uu).</summary>
     public const float PassingClearance = 50f;
 
-    /// <summary>Seconds a walker held up by another pawn backs away from it (BotNavigator gives way).</summary>
+    /// <summary>How long a walker blocked by another pawn backs away from it (s).</summary>
     public const float GiveWaySeconds = 1f;
 
-    /// <summary>Shortest and longest wait after backing away, drawn per bot each time, before it goes on.</summary>
+    /// <summary>Shortest and longest wait after backing away, drawn anew each time (s).</summary>
     public const float GiveWayWaitMin = 0.3f;
 
     public const float GiveWayWaitMax = 1.8f;
 
-    /// <summary>A direction to back away in must be clear of geometry this far (uu).</summary>
+    /// <summary>How far a direction must be clear to back away in it (uu).</summary>
     public const float GiveWayProbe = 96f;
 
-    /// <summary>Range at which a merc engages a spy it can see.</summary>
+    /// <summary>Range at which a merc fights a spy it can see (uu).</summary>
     public const float MercEngageRange = 2000f;
 
-    /// <summary>
-    /// A merc fires at a walking spy only this close; farther away it waits for the spy to stop. The rifle's
-    /// ammunition (125 rounds and a 25 round clip) lasts only a few minutes of firing at moving targets.
-    /// </summary>
+    /// <summary>Range at which a merc fires at a walking spy (uu). Short, to save ammunition.</summary>
     public const float MercMovingTargetRange = 600f;
 
-    /// <summary>A spy slower than this (uu/s, on the merc's machine) counts as standing still.</summary>
+    /// <summary>Speed below which a spy counts as standing still (uu/s, on the merc's machine).</summary>
     public const float StillSpeed = 40f;
 
-    /// <summary>Seconds a raiding spy stands at each stop before the next leg.</summary>
+    /// <summary>How long a raiding spy stands at each stop (s).</summary>
     public const float RaidLoiterSeconds = 6f;
 
-    /// <summary>
-    /// Seconds a merc holds the trigger per burst, then pauses (auto fire): short bursts keep the spread low (it grows
-    /// with every bullet in a row).
-    /// </summary>
+    /// <summary>Length of a burst and the pause after it (s). Spread grows with every bullet.</summary>
     public const float MercBurstSeconds = 0.3f;
 
     public const float MercBurstPause = 0.35f;
 
-    /// <summary>A merc holds fire when a teammate stands this close to the line of fire.</summary>
+    /// <summary>A merc does not fire with a teammate this close to the line of fire (uu).</summary>
     public const float FriendlyClearance = 60f;
 
-    /// <summary>A merc aims this far below a spy's centre (a crouched spy's chest).</summary>
+    /// <summary>How far below a spy's centre a merc aims (uu): a crouched spy's chest.</summary>
     public const float MercAimDrop = 20f;
 
-    /// <summary>A merc's guard post near a terminal is this far from its use spot (it must not stand on the spot).</summary>
+    /// <summary>Nearest and farthest guard post from a use spot, which a merc must not stand on (uu).</summary>
     public const float GuardMinDistance = 150f;
 
     public const float GuardMaxDistance = 300f;
 
-    /// <summary>Eye height above the pawn's centre used for the line of sight test.</summary>
+    /// <summary>Eye height above the pawn's centre for line of sight tests (uu).</summary>
     public const float EyeHeight = 60f;
 }

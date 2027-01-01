@@ -13,11 +13,9 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// Draws the moving parts of the map's conveyors (spec/additions/conveyors.md#look). The editor builds each look into
-/// render/world.glb, lit like the rest of the map; here the belt and roller textures and the map's own scroll targets
-/// slide with the belt, escalator steps move along their path, and the items ride the belts (<see cref="ConveyorItemFlow"/>,
-/// handed on between linked conveyors). Everything is placed from the conveyors' replicated phases at the displayed
-/// server time, so every client shows the same belts. Reads the simulation and never writes it.
+/// Draws the moving parts of conveyors (spec/additions/conveyors.md#look): scrolling belts and rollers, escalator steps
+/// and the items on top (<see cref="ConveyorItemFlow"/>). Placed from the replicated phases at the displayed server
+/// time, so every client sees the same. Only reads the simulation.
 /// </summary>
 public sealed class ConveyorViews
 {
@@ -93,7 +91,7 @@ public sealed class ConveyorViews
     public int Items => _flow?.Count ?? 0;
 
     /// <summary>
-    /// Places every moving part at <paramref name="serverTick"/>, the server time this frame shows (fractional ticks).
+    /// Places every moving part at <paramref name="serverTick"/>, this frame's fractional server time.
     /// </summary>
     public void Draw(double serverTick, float dt)
     {
@@ -126,9 +124,9 @@ public sealed class ConveyorViews
     }
 
     /// <summary>
-    /// How far to raise a walking pawn's mesh so its feet rest on the escalator tread under it (negative lowers it): a
-    /// pawn walks on the slope through the steps' inner corners. 0 off escalators. Uses the time of the last
-    /// <see cref="Draw"/>, so the feet match the steps drawn.
+    /// How far to raise a walking pawn's mesh so its feet rest on the escalator tread (negative lowers it), 0
+    /// elsewhere. Pawns walk on the slope through the steps' inner corners. Uses the time of the last
+    /// <see cref="Draw"/>.
     /// </summary>
     public float FeetLift(FVector feet, float radius)
     {
@@ -197,9 +195,8 @@ public sealed class ConveyorViews
     }
 
     /// <summary>
-    /// Gives a map node its own copies of its materials and of their later passes (the vision passes sample the same
-    /// texture), so this conveyor's scroll does not move the same texture on other meshes. With
-    /// <paramref name="material"/> (an asset path) only the surfaces drawn with that material scroll.
+    /// Gives a map node its own materials and later passes, so the scroll does not move other meshes. With
+    /// <paramref name="material"/> (an asset path) only surfaces with that material scroll.
     /// </summary>
     private void AddScroll(Belt belt, string actorId, float unitsPerTile, byte axis, string? material)
     {
@@ -227,8 +224,7 @@ public sealed class ConveyorViews
     }
 
     /// <summary>
-    /// Whether a compiled material is the map's material <paramref name="asset"/> (Package.Group.Name): its name is the
-    /// render material's, Package.Name with the exporter's variant suffixes after "__".
+    /// Whether a compiled material's name (with "__" variants) is the map's <paramref name="asset"/>.
     /// </summary>
     private static bool DrawsMaterial(ShaderMaterial shared, string asset)
     {
@@ -336,12 +332,9 @@ public sealed class ConveyorViews
     private sealed record Scroll(List<ShaderMaterial> Materials, float UnitsPerTile, byte Axis);
 
     /// <summary>
-    /// An escalator's steps, rebuilt each frame where the phase puts them (<see cref="ConveyorSteps"/>) on the map's
-    /// <c>.Steps</c> node, with its material. The baked light stays where it was baked: each new vertex takes the light
-    /// the baked steps had at the same place along the path, on the same side and facing the same way, blended between
-    /// the samples either side of it. The vertex alpha keeps the zone the baked steps had there and the Echelon stream
-    /// is copied, so zone-limited, dynamic and spot lights, flares and the vision ambient light the moving steps as they
-    /// lit the baked ones.
+    /// An escalator's steps, rebuilt each frame on the map's <c>.Steps</c> node (<see cref="ConveyorSteps"/>). The
+    /// baked light stays where it was: each vertex takes the light the baked steps had at that place, on the same side.
+    /// Vertex alpha (the zone) and the Echelon stream are kept too.
     /// </summary>
     private sealed class MovingSteps
     {
@@ -427,10 +420,7 @@ public sealed class ConveyorViews
             return new MovingSteps(node, material, vertexLit ? Samples(sum, zones) : null, echelon, conveyor.Width / ConveyorLayout.BeltTile);
         }
 
-        /// <summary>
-        /// The mean light and the most common zone per bin and slot. A bin no vertex fell in takes the last sampled bin
-        /// before it; leading ones take the first sampled.
-        /// </summary>
+        /// <summary>Mean light and most common zone per bin and slot. Empty bins take a neighbour's.</summary>
         private static Sample[,] Samples(Vector4[,] sum, Dictionary<byte, int>?[,] zones)
         {
             int bins = sum.GetLength(0);
@@ -548,8 +538,7 @@ public sealed class ConveyorViews
         }
 
         /// <summary>
-        /// The light blended between the centres of the two bins either side of <paramref name="along"/>, in the zone of
-        /// the nearer one (a zone is never blended).
+        /// The light blended between the two bins around <paramref name="along"/>, in the nearer's zone.
         /// </summary>
         private static Color LightAt(Sample[,] light, float along, int slot)
         {

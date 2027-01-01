@@ -10,26 +10,23 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Svm;
 
-/// <summary>How a conveyor looks. The editor builds the look into the map; the game moves its belt, rollers and items.</summary>
+/// <summary>How a conveyor looks. The editor builds the look into the map and the game moves it.</summary>
 public enum EConveyorLook : byte
 {
     /// <summary>A generated frame: belt, side walls and, at an open path's ends, drums.</summary>
     CL_Frame,
 
-    /// <summary>Nothing generated: the author's own meshes are the look and the floor (RE+ "driver" belts).</summary>
+    /// <summary>Nothing generated: the map's own meshes are the look and the floor (RE+ "driver" belts).</summary>
     CL_Driver,
 
     /// <summary>A flat belt surface with low edges (travelators).</summary>
     CL_Treadmill,
 
-    /// <summary>A stepped belt with balustrades (escalators); riders stand on its slope.</summary>
+    /// <summary>A stepped belt with balustrades (escalators). Riders stand on its slope.</summary>
     CL_Escalator,
 }
 
-/// <summary>
-/// Which sides of a conveyor have a wall (left and right facing the direction of travel). The map builder builds the
-/// walls; the game only stores the choice.
-/// </summary>
+/// <summary>Which sides have a wall, facing the direction of travel. Only the map builder uses it.</summary>
 public enum EConveyorWalls : byte
 {
     CW_Both,
@@ -37,11 +34,10 @@ public enum EConveyorWalls : byte
     CW_Right,
     CW_None,
 
-    /// <summary>Both sides, open where another conveyor's end meets this one's side (joins and branches).</summary>
+    /// <summary>Both sides, open where another conveyor's end meets this one's side.</summary>
     CW_Auto,
 }
 
-/// <summary>What an event does to a conveyor.</summary>
 public enum EConveyorTrigger : byte
 {
     /// <summary>Starts a stopped conveyor and stops a running one.</summary>
@@ -53,7 +49,7 @@ public enum EConveyorTrigger : byte
     CT_Reverse,
 }
 
-/// <summary>A point of the path on the riding surface, relative to the actor; Radius 0 is a sharp corner.</summary>
+/// <summary>A point of the path on the riding surface, relative to the actor. Radius 0 is a sharp corner.</summary>
 public struct FConveyorPoint
 {
     public FVector Loc;
@@ -61,9 +57,8 @@ public struct FConveyorPoint
 }
 
 /// <summary>
-/// A mesh of the map whose texture scrolls with the conveyor (driver looks): the placed actor's id, the uu one texture
-/// repeat covers along the direction of travel (negative where the texture's axis runs against it), the texture axis
-/// that runs along it (0 U, 1 V), and the material that scrolls (None: every material of the mesh).
+/// A map mesh whose texture scrolls with the conveyor. Target is the placed actor's id. UnitsPerTile is negative when
+/// the texture runs against the travel. Axis is 0 for U, 1 for V. Material None means every material of the mesh.
 /// </summary>
 public struct FConveyorScroll
 {
@@ -74,11 +69,9 @@ public struct FConveyorScroll
 }
 
 /// <summary>
-/// Svm.Conveyor, an OpenSCCT-native map actor (spec/additions/conveyors.md): a belt along a path of straight runs and
-/// arcs that carries walking pawns and dropped objects. The walking physics does the carrying
-/// (<see cref="PhysicsDriver"/>), so the server and the owner's prediction move a rider the same way. Events start,
-/// stop or reverse it; the state and the phase anchor replicate so every client draws the belt, rollers and items in
-/// the same place.
+/// Svm.Conveyor, an OpenSCCT map actor (spec/additions/conveyors.md): a belt that carries walking pawns and dropped
+/// objects. <see cref="PhysicsDriver"/> moves the riders. State and phase replicate, so every client draws the same
+/// belt.
 /// </summary>
 public sealed partial class Conveyor : Actor, IConveyor
 {
@@ -90,7 +83,7 @@ public sealed partial class Conveyor : Actor, IConveyor
 
     public float Width = 120f;
 
-    /// <summary>uu a second along the path; negative runs backwards.</summary>
+    /// <summary>uu a second along the path. Negative runs backwards.</summary>
     public float Speed = 150f;
 
     public bool bOn = true;
@@ -106,7 +99,7 @@ public sealed partial class Conveyor : Actor, IConveyor
 
     public EConveyorTrigger TriggerAction;
 
-    /// <summary>Meshes drawn riding the belt, picked per item from the seed; none draws no items.</summary>
+    /// <summary>Meshes drawn riding the belt, picked per item from the seed. Empty draws no items.</summary>
     public List<AssetRef> ItemMeshes = new();
 
     /// <summary>Distance between items along the path.</summary>
@@ -114,7 +107,7 @@ public sealed partial class Conveyor : Actor, IConveyor
 
     public float ItemScale = 1f;
 
-    /// <summary>Items grow in over this distance from the start and shrink away over it before the end.</summary>
+    /// <summary>Distance over which items grow in at the start and shrink away at the end.</summary>
     public float ItemFade = 48f;
 
     public int ItemSeed;
@@ -128,24 +121,22 @@ public sealed partial class Conveyor : Actor, IConveyor
     /// <summary>Material of the belt surface the editor builds (frame, treadmill and escalator looks).</summary>
     public AssetRef BeltMaterial;
 
-    /// <summary>Material of the frame and walls the editor builds (the belt, steps and drums use BeltMaterial).</summary>
+    /// <summary>Material of the frame and walls. Belt, steps and drums use BeltMaterial.</summary>
     public AssetRef FrameMaterial;
 
-    /// <summary>
-    /// The conveyor this one's open end hands its items to, where the end meets it: chains and merges. Riders walk on
-    /// from one conveyor to the next without it.
-    /// </summary>
+    /// <summary>The conveyor this one's open end hands its items to. Riders do not need it.</summary>
     public Conveyor? Next;
 
-    /// <summary>Distance travelled at <see cref="ChangeTick"/> (replicated): the belt's phase is continuous across changes.</summary>
+    /// <summary>
+    /// Distance travelled at <see cref="ChangeTick"/> (replicated). Keeps the phase continuous across changes.
+    /// </summary>
     public float PhaseAtChange;
 
     /// <summary>Server tick of the last start, stop or reversal (replicated).</summary>
     public int ChangeTick;
 
     /// <summary>
-    /// Surface speed before <see cref="ChangeTick"/> (replicated): clients draw a little in the past, so the phase
-    /// before the change must stay what it was.
+    /// Surface speed before <see cref="ChangeTick"/> (replicated), for clients that draw in the past.
     /// </summary>
     public float SpeedBeforeChange;
 
@@ -166,7 +157,7 @@ public sealed partial class Conveyor : Actor, IConveyor
         bBlockZeroExtentTraces = false;
         bBlockNonZeroExtentTraces = false;
         bBlockCamera = false;
-        // The belt's hum, heard from the nearest point of its path while it runs (spec/additions/conveyors.md#sound).
+        // The belt's hum, heard from the nearest point of its path (spec/additions/conveyors.md#sound).
         AmbientSound = new AssetRef(DefaultSound);
         SoundRadius = 32f;
         SoundVolume = 96;
@@ -176,13 +167,12 @@ public sealed partial class Conveyor : Actor, IConveyor
     public const string DefaultSound = "Amb_Krauser.Ambiances.Krau_machine1";
 
     /// <summary>
-    /// Whether the belt plays its <c>AmbientSound</c> while it runs. A driver does not play the default hum: its
-    /// meshes are the map's own machinery, which has its own sounds there; a driver that names a sound plays it.
+    /// Whether the belt plays its sound. A driver skips the default hum, because the map's machinery has its own.
     /// </summary>
     public bool Hums => !AmbientSound.IsNone &&
                         !(Look == EConveyorLook.CL_Driver && string.Equals(AmbientSound.Path, DefaultSound, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The path in world space (built at begin play; the actor never moves).</summary>
+    /// <summary>The path in world space, built at begin play. The actor never moves.</summary>
     public ConveyorPath WorldPath => _worldPath ??= BuildWorldPath();
 
     public float HalfWidth => Width * 0.5f;
@@ -194,22 +184,19 @@ public sealed partial class Conveyor : Actor, IConveyor
     int IConveyor.ChangeTick => ChangeTick;
 
     /// <summary>
-    /// Distance the belt has travelled at server tick <paramref name="tick"/> (fractional for drawing between ticks):
-    /// rollers, treads and items are placed from it. Before the last change it runs at the speed it had then, so a
-    /// client drawing behind the server sees no jump when a change arrives.
+    /// Distance the belt has travelled at server tick <paramref name="tick"/>, fractional between ticks. Before the
+    /// last change it uses the old speed.
     /// </summary>
     public double PhaseAt(double tick) =>
         PhaseAtChange + (tick >= ChangeTick ? SurfaceSpeed : SpeedBeforeChange) * (tick - ChangeTick) * Sim.DeltaTime;
 
-    /// <summary>The point of the path nearest <paramref name="point"/> (flat), where the belt's sound comes from.</summary>
+    /// <summary>The path's nearest point (flat), where the belt's sound comes from.</summary>
     public FVector NearestOnPath(FVector point) =>
         WorldPath.Project(point, float.MaxValue, out ConveyorProjection at) ? at.Surface : Location;
 
     /// <summary>
-    /// The height of the escalator tread under a body of <paramref name="radius"/> whose lowest point is
-    /// <paramref name="feet"/>, at server tick <paramref name="tick"/>; false when this is not an escalator or the
-    /// body is not standing on it. Riders walk on the slope through the steps' inner corners; their meshes are drawn
-    /// with their feet on this tread.
+    /// The height of the escalator tread under a body. Pawns walk on a smooth slope, but their meshes are drawn with
+    /// the feet on this tread. False when the body is not on an escalator.
     /// </summary>
     public bool TryTreadUnder(FVector feet, float radius, double tick, out float tread)
     {
@@ -266,7 +253,7 @@ public sealed partial class Conveyor : Actor, IConveyor
         }
     }
 
-    /// <summary>Changes the running state, keeping the drawn phase continuous (server).</summary>
+    /// <summary>Changes the running state and keeps the drawn phase continuous (server).</summary>
     public void SetRunning(bool on, float speed)
     {
         if (on == bOn && speed == Speed)
@@ -287,8 +274,7 @@ public sealed partial class Conveyor : Actor, IConveyor
     }
 
     /// <summary>
-    /// The server moves dropped objects resting on running conveyors; their positions replicate as usual. The conveyor
-    /// that began play first does it for all of them, so the level's actors are walked once a tick.
+    /// Moves dropped objects on running conveyors (server). The first conveyor does it for all of them.
     /// </summary>
     protected override void Tick(float DeltaTime)
     {
@@ -322,10 +308,7 @@ public sealed partial class Conveyor : Actor, IConveyor
         }
     }
 
-    /// <summary>
-    /// A dropped disk or data drive lying still and not held: the objects players drop, whose positions replicate to
-    /// every client. One still at home (where the map placed it, as SDisk.Touch tests) has not been dropped.
-    /// </summary>
+    /// <summary>A dropped disk or data drive lying still. One still where the map placed it does not count.</summary>
     private static bool IsDroppedCargo(Actor a)
     {
         FVector home;

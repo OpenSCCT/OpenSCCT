@@ -13,10 +13,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The animation and feet checks of one drawn pawn (<see cref="SimPawnView"/>): over windows of
-/// <see cref="PlayInspector.InspectWindowSeconds"/>, whether the drawn bones move relative to the skeleton while the
-/// pawn moves, whether channel 0 is stuck, which channel sequences have no clip, and where the lowest drawn bone is
-/// against the floor under the pawn.
+/// Checks one drawn pawn over windows of <see cref="PlayInspector.InspectWindowSeconds"/>: the bones move while it
+/// moves, channel 0 is not stuck, every sequence has a clip, and the lowest bone is on the floor.
 /// </summary>
 public sealed class InspectPose
 {
@@ -333,8 +331,8 @@ public sealed class InspectPose
     private bool[]? _feet;
 
     /// <summary>
-    /// The bones the feet check measures: the biped foot and toe bones (UE2 "B L Foot", "B R Toe0"...). Attachment
-    /// and helper bones that the animations do not pose (ATT_02_HEAD, HOLSTER) would read as under the floor.
+    /// The biped foot and toe bones (UE2 "B L Foot", "B R Toe0"...). Helper bones that no animation poses (ATT_02_HEAD,
+    /// HOLSTER) would read as under the floor.
     /// </summary>
     private bool IsFootBone(Skeleton3D skeleton, int bone)
     {

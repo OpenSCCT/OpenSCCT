@@ -43,13 +43,12 @@ public partial class EffectMaterial : ShaderMaterial
     public bool VertexColorUseAsAlbedo { get => _vertexColor; set { _vertexColor = value; Rebuild(); } }
 
     /// <summary>
-    /// Not drawn in thermal and EMF vision (a mark left on a surface: a bullet hole, a burn, a footprint). Those modes
-    /// read the frame's colours as heat and field strength, so a mark's own colours would show as a glow.
+    /// Hides a surface mark (bullet hole, burn, footprint) in thermal and EMF, where its colours would read as a glow.
     /// </summary>
     public bool HiddenInVision { get => _hiddenInVision; set { _hiddenInVision = value; Rebuild(); } }
     /// <summary>
-    /// The texture holds display values and is added as they are, as the world template samples its textures and
-    /// as the Fast renderer draws every effect; off, Godot's renderer decodes it as sRGB first, which darkens it.
+    /// The texture holds display values and is added as is, like the world's. When off, Godot decodes it as sRGB, which
+    /// darkens it.
     /// </summary>
     public bool DisplayTexture { get => _displayTexture; set { _displayTexture = value; Rebuild(); } }
     public BaseMaterial3D.StencilModeEnum StencilMode { get => _stencil; set { _stencil = value; Rebuild(); } }

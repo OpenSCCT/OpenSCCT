@@ -15,19 +15,13 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Server bots in an online match, end to end with two game processes on this machine (docs/NETWORK-TEST.md, "Bots"):
-/// <c>--svm-smoke=net-bots</c> is player 1, the host; it starts player 2 (<c>--svm-smoke=net-bots-guest</c>), and both
-/// are driven only through their menus and keys, over UDP on localhost.
-/// <para>Player 1: Create a Session; Max Players 4, Game Length 1 minute, Bots Fill Slots, Bot Skill Easy, the map, UPnP
-/// off; Create; the Lobby Room shows him on the spies with one spy bot and two merc bots; he names the spy bot in Customize bots; player 2 joins by Join with IP
-/// on the mercenaries and a merc bot makes room (a 2v2: one bot on each side); launches when player 2 is ready; the
-/// round has four players, the bots' pawns among them; the results list the bots; Next; back in the Lobby Room with
-/// the same bots; player 2 leaves and a merc bot takes his place; leaves.</para>
-/// <para>Player 2: Join with IP; sees the bots as rows that read Bot, without a volume slider; ready; in the round
-/// sees the bots' pawns, walks with the movement key; Next; leaves.</para>
-/// <para>Ports 28990 (game) and 28991 (LAN) unless SVM_HOST_PORT and SVM_LAN_PORT say otherwise, so it can run beside
-/// <see cref="NetLobbySmoke"/>. The map is SVM_NETLOBBY_MAP, SteeE when installed, else TestBox. Player 2's log goes to
-/// <c>local/net-bots/guest.log</c>. The host's saved Create Session values get Bots Off again when the test ends.</para>
+/// Server bots in an online match, with two game processes on localhost (docs/NETWORK-TEST.md, "Bots").
+/// <c>--svm-smoke=net-bots</c> hosts and starts the guest (<c>--svm-smoke=net-bots-guest</c>). Both are driven only
+/// through menus and keys.
+/// <para>Checks that bots fill the slots, make room for the guest, play the round, appear in the results and take the
+/// guest's place when they leave.</para>
+/// <para>Ports 28990 (game) and 28991 (LAN), or SVM_HOST_PORT and SVM_LAN_PORT. The map is SVM_NETLOBBY_MAP, SteeE when
+/// installed, else TestBox. The guest's log is <c>local/net-bots/guest.log</c>.</para>
 /// </summary>
 public sealed class NetBotsSmoke : SmokeTest
 {
@@ -37,7 +31,7 @@ public sealed class NetBotsSmoke : SmokeTest
     public const string GuestName = "Guest";
     public const string ServerName = "Net bots test";
 
-    /// <summary>What the host names his spy bot in the Lobby Room.</summary>
+    /// <summary>What the host names the spy bot in the Lobby Room.</summary>
     public const string SpyName = "Shadow";
 
     private readonly NetLobbyScript _script;

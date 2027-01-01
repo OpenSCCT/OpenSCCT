@@ -26,11 +26,10 @@ public enum GadgetMenuLineLook
     /// <summary>Not available: (128,128,128,128).</summary>
     Unavailable,
 
-    /// <summary>The text is set and the colour and arrow are left as they were (the sticky menu's line 1 without a cam).</summary>
+    /// <summary>Sets the text and leaves colour and arrow (the sticky menu's line 1 without a cam).</summary>
     Untouched,
 }
 
-/// <summary>One line of a gadget menu.</summary>
 public readonly record struct GadgetMenuLine(string Text, GadgetMenuLineLook Look);
 
 /// <summary>A gadget menu while it is up: its lines and the selected one.</summary>
@@ -62,13 +61,10 @@ public enum HeartCone
     Detected,
 }
 
-/// <summary>
-/// What the client's gadget HUD views show, read from the local controller (spec/equipment/gadget-hud.md). Godot-free:
-/// the HUD drives the Magma areas from these answers.
-/// </summary>
+/// <summary>What the client's gadget HUD views show (spec/equipment/gadget-hud.md).</summary>
 public static class GadgetHudRules
 {
-    /// <summary>Rule 5: the sticky page for a spy whose HUD is in the sticky state, the camera page for a merc.</summary>
+    /// <summary>Rule 5: the sticky page for a spy in the sticky HUD state, the camera page for a merc.</summary>
     [PortOf("uc:SBase.SHud:IsInSticky", Spec = "spec/equipment/gadget-hud.md#page-switch")]
     [Provenance(ProvenanceKind.Decoded, "spy page tick 0x10b2ccec tests IsInSticky; merc page tick 0x10b2743f tests IsInCamNetwork")]
     public static GadgetView ViewOf(SPlayerController? PC)
@@ -87,10 +83,7 @@ public static class GadgetHudRules
         return merc && hud.IsInCamNetwork() ? GadgetView.CamNetwork : GadgetView.None;
     }
 
-    /// <summary>
-    /// Rules 14 and 15: the sticky cam menu while the controller is in s_StickyCam_MenuInteraction with a sticky cam
-    /// gadget selected, else null.
-    /// </summary>
+    /// <summary>Rules 14 and 15: the sticky cam menu, or null when it is not up.</summary>
     [Provenance(ProvenanceKind.Decoded, "sticky menu show 0x10b2cdef and update 0x10b2d1c0")]
     public static GadgetMenu? StickyCamMenu(SPlayerController? PC)
     {
@@ -124,10 +117,7 @@ public static class GadgetHudRules
         return new GadgetMenu(lines, gad.iCurrentSelectedMenu);
     }
 
-    /// <summary>
-    /// Rules 16 and 17: the mine menu while the controller is in s_PutMineOnWall_InteractionMenu with the mine
-    /// launcher selected, else null.
-    /// </summary>
+    /// <summary>Rules 16 and 17: the mine menu, or null when it is not up.</summary>
     [Provenance(ProvenanceKind.Decoded, "mine menu 0x10b27575 / 0x10b27770: count NbIT, MineName, CanUse, iCurrentMineType")]
     [Provenance(ProvenanceKind.Estimated, "Which unavailable entries are greyed: every CanUse == 0 entry but the last (gadget-hud.md open question)")]
     public static GadgetMenu? MineMenu(SPlayerController? PC)
@@ -151,9 +141,7 @@ public static class GadgetHudRules
         return new GadgetMenu(lines, gad.iCurrentMineType);
     }
 
-    /// <summary>
-    /// Rule 10: the camera name text of the camera page, or null to leave the text as it is.
-    /// </summary>
+    /// <summary>Rule 10: the camera name on the camera page, or null to leave the text as it is.</summary>
     [Provenance(ProvenanceKind.Decoded, "camera page frame 0x10b337a0")]
     public static string? CamNetworkName(SPlayerController? PC)
     {

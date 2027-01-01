@@ -6,8 +6,8 @@ using OpenScct.Net.Discovery;
 
 namespace OpenScct.Master;
 
-// Demos of player-hosted rounds (docs/ONLINE.md, "Demos"): the host's game uploads the demo under the round's own id and
-// the players of that round fetch it from their Match history. These demos are in no list: the id is the way in.
+// Demos of player-hosted rounds (docs/ONLINE.md, "Demos"): the host uploads one under the round's id, and its players
+// fetch it from their Match history. No list shows them. Knowing the id is what gives access.
 internal sealed partial class AccountApi
 {
     /// <summary>Upload links one account may ask for per hour. A round lasts minutes; retries count too.</summary>

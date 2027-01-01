@@ -4,17 +4,17 @@ namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
 /// Echo cancellation (FEATURES rl:voice.echo): a partitioned-block frequency-domain adaptive filter (the textbook
-/// overlap-save PBFDAF, the method of speexdsp's MDF canceller) that learns the path from the voice playback to the
-/// microphone and subtracts its estimate. The reference is the voice mix the game plays, so only other players' voices
-/// are cancelled, as in Reloaded.
+/// overlap-save PBFDAF, the method of speexdsp's MDF canceller). It learns the path from the voice playback to the
+/// microphone and subtracts its estimate. The reference is the voice mix, so only other players' voices are cancelled,
+/// as in Reloaded.
 /// <list type="bullet">
-/// <item>Blocks of <see cref="VoiceDsp.Block"/> samples, FFTs of twice that, <see cref="Partitions"/> partitions
-/// (the echo tail it can cancel, about 200 ms at 48 kHz).</item>
-/// <item>Normalised step per frequency bin (the far end's power summed over the partitions); one partition per block
-/// gets the time-domain constraint, round robin, as MDF does.</item>
-/// <item>Double talk: once the filter has converged, a block whose residual is larger than the echo estimate is taken
-/// as the local player speaking and the filter learns 20 times slower. A filter that makes the signal louder is not
-/// used, and is reset if it stays that way.</item>
+/// <item>Blocks of <see cref="VoiceDsp.Block"/> samples, FFTs of twice that, <see cref="Partitions"/> partitions (an
+/// echo tail of about 200 ms at 48 kHz).</item>
+/// <item>Normalised step per frequency bin. One partition per block gets the time-domain constraint, round robin, as in
+/// MDF.</item>
+/// <item>Double talk: once converged, a block whose residual is larger than the echo estimate is taken as the local
+/// player speaking, and the filter learns 20 times slower. A filter that makes the signal louder is not used, and is
+/// reset if it stays that way.</item>
 /// </list>
 /// </summary>
 internal sealed class VoiceEchoCanceller

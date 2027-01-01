@@ -11,28 +11,21 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// The wet skins of a pawn in the rain (SBasePawn.BeginWetSkin, spec/equipment/rain.md rule 3): on the spy
-/// SPersoTextures.alpha_ATT02.HEAT_SN02_SI_wet over Skins 0 where this machine's player is a spy, HEAT_sn02_wet
-/// elsewhere, and heat_sn02_2_wet_head over Skins 1; on the merc DEF01_heat_bodu_sv over Skins 0 and 2. Each is a
-/// SpecialVisionTextureModifier: in thermal and EMF its heat and EMF textures (shared/render vision.json, under the
-/// base materials wet_lit_ATT_SI, wet_lit_ATT, wet_lit_ATT_2 and lit_def_fx), in normal vision its base material. The
-/// base materials are LitSpecularMaterials: the dry skin's own diffuse plus the wet env map (SPersoTextures.wet_envmap,
-/// looked up by the camera-space reflection) added through a SpecularityMask, and on wet_lit_ATT_SI and lit_def_fx a
-/// self-illumination. The chars step writes their textures with the mesh (glb extras svmap.wetSkins); an older build
-/// without them draws the surface's own textures with only the wet modifier's vision textures.
-/// The skins are kept by outfit slot (body, head), so a map outfit's slot texture (spec/additions/map-outfits.md) is the
-/// dry skin under its wet one. A map outfit's own model has none of the stock surfaces: each of its materials that
-/// lies over a wet stock surface gets a wet skin of its own diffuse and glow with the wet heat and EMF masks made for
-/// its UVs from the stock mesh it stands in for (<see cref="OutfitSkins"/>); pawns draw wet skins only in thermal and
-/// EMF (SimPawnView), so a model has no wet specular layer. Built once per mesh file, side of the local player and
-/// outfit textures.
+/// The wet skins of a pawn in the rain (SBasePawn.BeginWetSkin, spec/equipment/rain.md rule 3). The spy's head-to-toe
+/// skin depends on the local player's side. Each skin has heat and EMF textures, and a base material that adds a wet
+/// env map to the dry diffuse. Older packs without those base textures get only the vision textures.
 /// </summary>
+/// <remarks>
+/// A map outfit's texture (spec/additions/map-outfits.md) is the dry skin under its wet one. An outfit's own model gets
+/// masks made from the stock mesh (<see cref="OutfitSkins"/>). It has no wet specular layer, because pawns draw wet
+/// skins only in thermal and EMF (SimPawnView).
+/// </remarks>
 public sealed class WetSkins
 {
     private static readonly Dictionary<(string Glb, bool LocalSpy, string? Body, string? Head, string? Stock), WetSkins> s_cache = new();
 
-    // Outfit slot and its surface material (as the mesh export names it) to the wet skin's base material, by the local
-    // player's side: the spy's surfaces, then the merc's (a team may wear the other team's stock mesh).
+    // Outfit slot and surface material to the wet skin's base material, by the local player's side. A team may wear the
+    // other team's stock mesh.
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.BeginWetSkin: the skins per slot and the local player's side for the spy's body")]
     private static readonly (bool Body, string Surface, string SpyMachine, string MercMachine)[] s_table =
     [
@@ -50,10 +43,9 @@ public sealed class WetSkins
     public int Count => _bySurface.Count;
 
     /// <summary>
-    /// The wet skins of the mesh <paramref name="glbPath"/>, or null when it cannot be read. <paramref name="dryBody"/>
-    /// and <paramref name="dryHead"/> are a map outfit's slot textures (full paths), drawn under the wet layer instead of
-    /// the mesh's own. <paramref name="stockGlb"/> is the team's stock mesh when <paramref name="glbPath"/> is an
-    /// outfit's model.
+    /// The wet skins of a mesh, or null when it cannot be read. <paramref name="dryBody"/> and
+    /// <paramref name="dryHead"/> are a map outfit's textures (full paths). <paramref name="stockGlb"/> is the team's
+    /// stock mesh when the mesh is an outfit's model.
     /// </summary>
     public static WetSkins? For(string? glbPath, bool localSpy, string? dryBody = null, string? dryHead = null, string? stockGlb = null)
     {
@@ -76,7 +68,7 @@ public sealed class WetSkins
     /// <summary>The wet skin drawn over a surface of this material, or null.</summary>
     public Material? Over(string surfaceMaterial) => _bySurface.GetValueOrDefault(surfaceMaterial);
 
-    /// <summary>The wet skin's base material over a stock surface on the local player's side, or null for a surface that stays dry.</summary>
+    /// <summary>The wet skin of a stock surface on the local player's side. Null when it stays dry.</summary>
     internal static string? WetSkinOf(string surface, bool localSpy)
     {
         foreach ((_, string s, string spyMachine, string mercMachine) in s_table)
@@ -96,8 +88,7 @@ public sealed class WetSkins
         string folder = Path.GetDirectoryName(glbPath) ?? ".";
         var textures = new TextureCache(folder);
 
-        // shared/chars/<Package>/<Mesh>.glb: the render pack with the vision modifiers is shared/render. A map's own
-        // model (render/chars) takes its stock mesh's.
+        // The vision modifiers are in shared/render. A map's own model takes its stock mesh's.
         string? shared = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(stockGlb) ?? folder));
         var compiler = new MaterialCompiler(new MaterialsDoc(), textures)
         {
@@ -120,18 +111,17 @@ public sealed class WetSkins
 
             stock = true;
 
-            // The texture cache resolves URIs under the mesh's folder; an outfit's full path stays as it is.
+            // The texture cache resolves URIs under the mesh's folder. An outfit's full path stays as it is.
             string? dry = (body ? dryBody : dryHead) is { } outfit && File.Exists(outfit) ? outfit : e.Texture;
 
-            // Under the wet skin's name, so the vision lookup finds the wet modifier's textures.
+            // Use the wet skin's name, so the vision lookup finds the wet modifier's textures.
             string name = localSpy ? spyMachine : mercMachine;
             skins._bySurface[surface] = compiler.Build(wet.TryGetValue(name, out WetInputs? w)
                 ? new MaterialEntry
                 {
                     Name = name,
                     Texture = dry,
-                    // The merc-view wet body has no glow layer in the source material. Keep the
-                    // dry suit's lamp (and its mask) instead of switching it off when the skin changes.
+                    // The merc-view wet body has no glow layer. Keep the dry suit's lamp and its mask.
                     SelfIllum = w.SelfIllum ?? e.SelfIllum,
                     SelfIllumMask = w.SelfIllum is null ? e.SelfIllumMask : w.SelfIllumMask,
                     SpecMask = w.SpecMask,
@@ -162,8 +152,8 @@ public sealed class WetSkins
     }
 
     /// <summary>
-    /// An outfit model's wet skins: each material lying over a wet stock surface keeps its own diffuse and glow, with the
-    /// wet heat and EMF masks made for its UVs (found under <see cref="OutfitSkins.WetName"/>).
+    /// An outfit model's wet skins: materials over a wet stock surface keep their diffuse and glow, and take the masks
+    /// made for their UVs (<see cref="OutfitSkins.WetName"/>).
     /// </summary>
     private static void LoadOutfit(WetSkins skins, MaterialCompiler compiler, Dictionary<string, MaterialEntry> own, OutfitSkins outfit,
         bool localSpy)

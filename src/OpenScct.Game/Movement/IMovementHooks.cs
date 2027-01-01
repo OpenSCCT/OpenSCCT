@@ -15,10 +15,7 @@ public enum MovementWeaponClip
 }
 
 /// <summary>
-/// Calls from the movement port into units other areas own: the camera (modes and smoothing), the weapons and
-/// gadgets (draw, holster, laser, the merc weapon's movement clips), the combat and interaction searches the Use
-/// key starts, the death animation and footprints. Install an implementation with <see cref="Level.SetService{T}"/>;
-/// without one, <see cref="MovementHooksLocal"/> applies the plain local behaviour described on each member.
+/// Calls from movement into camera, weapons, gadgets and combat. <see cref="MovementHooksLocal"/> is the default.
 /// </summary>
 public interface IMovementHooks
 {
@@ -37,10 +34,9 @@ public interface IMovementHooks
     /// <summary>SPlayerController.ServerSwitchLaser (merc laser and spy laser, equipment spec).</summary>
     void SwitchLaser(SPlayerController PC, bool On);
 
-    /// <summary>The Use key searches in walking order: AskToGrabPawn, FindPawnToReanimate, FindPawnToElbowShotAndGoForIt, DoInteraction. True stops the chain.</summary>
+    /// <summary>The Use key's searches: grab, reanimate, elbow shot, DoInteraction. True stops the chain.</summary>
     bool UseSearch(SPlayerController PC, int Step, bool bCantRollCuzColl);
 
-    /// <summary>SPlayerController.DiscardPickup.</summary>
     void DiscardPickup(SPlayerController PC);
 
     /// <summary>SPlayerController.PlayAnimDeath (combat spec).</summary>
@@ -55,22 +51,16 @@ public interface IMovementHooks
     /// <summary>SPlayerController.performDropAttack of a falling player (drop attack spec).</summary>
     void PerformDropAttack(SPlayerController PC, SBasePawn PawnToAttack);
 
-    /// <summary>SPlayerController.TellServerForDropAttack, the client's reliable drop-attack request (drop-attack spec).</summary>
+    /// <summary>SPlayerController.TellServerForDropAttack, the client's reliable drop-attack request.</summary>
     void TellServerForDropAttack(SPlayerController PC, SBasePawn PawnToAttack);
 
-    /// <summary>
-    /// SPlayerCam.AttachCamToBone on the controller's camera (the merc's head camera on a ladder). Local behaviour:
-    /// nothing (the camera is presentation).
-    /// </summary>
+    /// <summary>SPlayerCam.AttachCamToBone on the controller's camera (the merc's head camera on a ladder).</summary>
     void AttachCameraToBone(SPlayerController PC, bool YesNo, Name BoneName, FVector Offset)
     {
     }
 }
 
-/// <summary>
-/// <see cref="IMovementHooks"/> until the owning areas install theirs: camera and presentation calls do nothing, the
-/// Use searches find nothing, SetWeaponLoaded only writes the field.
-/// </summary>
+/// <summary>The <see cref="IMovementHooks"/> used when none is installed. Only SetWeaponLoaded does anything.</summary>
 [Provenance(ProvenanceKind.Estimated, "Local stand-in for units of other areas")]
 public sealed class MovementHooksLocal : IMovementHooks
 {
@@ -124,9 +114,7 @@ public sealed class MovementHooksLocal : IMovementHooks
 }
 
 /// <summary>
-/// The movement layer of a level: when installed (<see cref="Level.SetService{T}"/>), every player controller with a
-/// local viewport runs PlayerTick in its tick and every SBasePawn advances its animation channels. Hosts that run
-/// gameplay install it; without it controllers and pawns do neither (other areas' tests drive them by hand).
+/// The movement layer of a level. Without it no player ticks and no pawn animates, which tests of other areas use.
 /// </summary>
 public sealed class MovementService
 {
@@ -136,13 +124,11 @@ public sealed class MovementService
         Hooks = hooks ?? MovementHooksLocal.Instance;
     }
 
-    /// <summary>Animation sequences of the pawns.</summary>
     public IPawnAnimationSource Animations { get; }
 
     /// <summary>Calls into other areas.</summary>
     public IMovementHooks Hooks { get; set; }
 
-    /// <summary>The service of an actor's level, or null.</summary>
     public static MovementService? Of(Actor actor) => actor.XLevel?.GetService<MovementService>();
 
     /// <summary>The hooks of an actor's level, or the local stand-in.</summary>
@@ -150,10 +136,7 @@ public sealed class MovementService
 
     private readonly System.Collections.Generic.Dictionary<Name, PawnClip> _standIns = new();
 
-    /// <summary>
-    /// The short stand-in for a sequence the animation source lacks (made once per level and name), so a missing
-    /// clip still ends and raises AnimEnd.
-    /// </summary>
+    /// <summary>A short stand-in for a missing clip, so it still ends and raises AnimEnd.</summary>
     public PawnClip StandIn(Name Sequence, int Frames, float Fps)
     {
         if (!_standIns.TryGetValue(Sequence, out PawnClip? clip))

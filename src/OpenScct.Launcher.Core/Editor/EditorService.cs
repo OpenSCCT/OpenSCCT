@@ -326,8 +326,8 @@ public sealed partial class EditorService
                 await RunCliAsync(["stage", "--version", offer.Version.ToString(), "--cancel-file", cancellation], progress, canCancel: true).ConfigureAwait(false);
             }
             cancel.ThrowIfCancellationRequested();
-            // install-staged checks for running editor processes under the updater's locks.
-            // The launcher's scan can still see the stage helper that just exited.
+            // install-staged checks for running editors under the updater's locks. A scan here could still see the
+            // stage helper that just exited.
             progress?.Report(new("Installing editor update", CanCancel: false));
             string helper = Path.Combine(_layout.EditorDownloads, "cli-" + Guid.NewGuid().ToString("N"));
             try
@@ -345,8 +345,7 @@ public sealed partial class EditorService
 
     internal void CleanupUpdateHelper(string helper)
     {
-        // Windows/security scanners can briefly hold the copied executable after the CLI exits.
-        // Cleanup must not replace the updater's result (including an actual install failure).
+        // A virus scanner can briefly hold the copied exe. A failed cleanup must not replace the updater's result.
         try { SafeDelete.Tree(helper, _layout.EditorDownloads); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

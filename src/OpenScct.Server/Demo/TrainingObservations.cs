@@ -8,10 +8,10 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Read-only, server-estimated policy observations. Call ObserveTick on the host thread before input dispatch,
-/// then Capture at 10 Hz. Audio is bounded to 128 cues per player between snapshots.
-/// Each row belongs to its PlayerId: other rows' Self values are ground truth, not that player's observations.
-/// This never installs services, advances a bot, consumes its noise board, or reads its private memory.
+/// Read-only, server-estimated policy observations. Call ObserveTick on the host thread before input dispatch, then
+/// Capture at 10 Hz. Audio is bounded to 128 cues per player between snapshots. Each row belongs to its PlayerId: other
+/// rows' Self values are ground truth, not that player's observations. Never changes a bot, its noise board or its
+/// memory.
 /// </summary>
 public sealed class TrainingObservations
 {
@@ -74,9 +74,9 @@ public sealed class TrainingObservations
     }
 
     /// <summary>
-    /// Read each completed simulation tick's sounds before the next input dispatch. Cues accumulate between
-    /// snapshots, using each listener's position/view when heard. The private board never consumes live AI noise.
-    /// This only visits the controller list and audio events; sight/light/world-list refresh remains at capture rate.
+    /// Reads the finished tick's sounds before the next input dispatch. Cues accumulate between snapshots with each
+    /// listener's position and view when heard. The private board never consumes live AI noise. Sight and light are
+    /// only refreshed at capture rate.
     /// </summary>
     public void ObserveTick()
     {

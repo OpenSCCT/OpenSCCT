@@ -10,35 +10,19 @@ using OpenScct.Physics.Traversal;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// Builds a <see cref="NavGraph"/> from a map's collision and GEs, with nothing stored about the map beyond the cache
-/// the caller keeps:
-/// <list type="bullet">
-/// <item>floors: a pawn-width support probe traced down each column of a grid, walkable when
-/// the normal's Z is at least MINFLOORZ, a node where the crouched body fits (flagged standing when the standing
-/// one fits too);</item>
-/// <item>walk and crouch edges to the neighbouring nodes a swept body reaches with at most a step (MAXSTEPHEIGHT) up,
-/// standing when both ends and the sweep fit a standing pawn, crouched otherwise (vents, crawl spaces);</item>
-/// <item>drops off ledges, one way, cleared all the way down and no deeper than the side's fall damage height;</item>
-/// <item>the traversal links of the active GEs: for both sides ladders (LADDER), up from the foot and down from the
-/// top; for spies also ledges a standing jump catches (LG), vertical pipes (PIPE) from the foot to the floor beside
-/// the top, zip lines (ZL) from a run-up under the high end to the floor under the low end, horizontal pipes (HOH)
-/// a standing jump catches, hand over hand to the far end and a drop, and fences (FENCE, the climbable fence's top
-/// line) from the floor on one side to the floor on the other. Poles get no links (the movement port has no pole
-/// states, and no converted map has a POLE GE).</item>
-/// </list>
-/// A build uses several processors: the floors, the edges and the jumps are found in slices, each with its own view of
-/// the collision, and put together in the order one thread finds them. The graph does not depend on the processors.
+/// Builds a <see cref="NavGraph"/> from a map's collision and GEs (docs/AI.md "Navigation"). Poles get no links,
+/// because movement has no pole states and no map has a POLE GE. The result never depends on the processor count.
 /// </summary>
 public sealed partial class NavBuilder
 {
-    // What a walking pawn collides with, without other pawns and movers (doors open as they are reached).
+    // What a walking pawn collides with, except pawns and movers. Doors are opened when reached.
     private const ETraceFlags WorldFlags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
         ETraceFlags.TRACE_Volumes | ETraceFlags.TRACE_Others;
 
-    // For tests that only ask whether something is in the way.
+    // For tests that only need to know whether something is in the way.
     private const ETraceFlags AnyHit = WorldFlags | ETraceFlags.TRACE_StopAtFirstHit;
 
-    // A source-less query includes decorative meshes that explicitly do not block players.
+    // The pawn makes queries ignore decorative meshes that do not block players.
     private sealed class NavigationPawn : Pawn;
 
     internal static readonly Pawn CollisionProbe = new NavigationPawn
@@ -61,7 +45,7 @@ public sealed partial class NavBuilder
     private readonly Pawn _ledgeProbe;
     private readonly List<GEHit> _ledgeHits = new();
 
-    /// <summary>A builder over a finished graph's nodes, to look for what can be added to it.</summary>
+    /// <summary>A builder over a finished graph's nodes, to find additions to it.</summary>
     private static NavBuilder Over(NavGraph graph, ICollisionWorld world)
     {
         var b = new NavBuilder(world, graph.Profile, graph.Origin, graph.Origin);
@@ -91,10 +75,7 @@ public sealed partial class NavBuilder
         _ny = Math.Max(1, (int)((max.Y - min.Y) / profile.Spacing) + 1);
     }
 
-    /// <summary>
-    /// Builds the graph of <paramref name="world"/> between <paramref name="min"/> and <paramref name="max"/>, with the
-    /// links of the GEs active under <paramref name="activationMask"/>.
-    /// </summary>
+    /// <summary>Builds the graph of a box of <paramref name="world"/>, with links for the active GEs.</summary>
     public static NavGraph Build(ICollisionWorld world, FVector min, FVector max, NavProfile profile, IReadOnlyList<GERecord>? ges = null,
         byte activationMask = 0)
     {
@@ -114,7 +95,7 @@ public sealed partial class NavBuilder
         return b.Finish();
     }
 
-    /// <summary>The box around <paramref name="points"/> widened by <paramref name="margin"/> (X, Y, below and above).</summary>
+    /// <summary>The box around points, widened by <paramref name="margin"/> (X, Y, below and above).</summary>
     public static (FVector Min, FVector Max) BoundsOf(IEnumerable<FVector> points, FVector margin)
     {
         ArgumentNullException.ThrowIfNull(points);
@@ -138,7 +119,7 @@ public sealed partial class NavBuilder
     private (int X, int Y) ColumnOf(FVector p) =>
         ((int)MathF.Round((p.X - _min.X) / _profile.Spacing), (int)MathF.Round((p.Y - _min.Y) / _profile.Spacing));
 
-    /// <summary>The box a body of half height <paramref name="h"/> tests with, from half a step above the feet to the head.</summary>
+    /// <summary>The box for a body of half height <paramref name="h"/>, from just above the feet to the head.</summary>
     private FVector Body(float h) => new(_profile.Radius, _profile.Radius, h - _profile.StepUp * 0.25f);
 
     private float Lift(float h) => h + _profile.StepUp * 0.25f + 2f;
@@ -173,11 +154,11 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>The floors of the columns at <paramref name="ix"/>.</summary>
+    /// <summary>Samples the floors of the columns at <paramref name="ix"/>.</summary>
     private void SampleRow(int ix)
     {
-        // On stairs the body rests on the highest tread under its footprint, not the tread under its centre.
-        // Sampling only the centre makes the next tread appear to penetrate the body and deletes the stair nodes.
+        // A body on stairs rests on the highest tread under its footprint. Sampling only the centre would put the body
+        // inside the next tread and lose the stair nodes.
         var supportProbe = new FVector(_profile.Radius, _profile.Radius, FloorProbe.Z);
         for (int iy = 0; iy < _ny; iy++)
         {
@@ -195,12 +176,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// Adds the floors under <paramref name="c"/> to <paramref name="column"/>. A <paramref name="shifted"/> sample
-    /// only adds floors the column does not have yet. True when something as tall as a crouched body stood in the
-    /// footprint, or a floor was found where the body does not fit: a wall or jamb beside the sample may be hiding
-    /// floor from it.
-    /// </summary>
+    /// <summary>Adds the floors under <paramref name="c"/>. True when an obstacle may hide more floor.</summary>
     private bool SampleColumn(FVector c, FVector supportProbe, ref List<int>? column, bool shifted)
     {
         float bottom = _min.Z;
@@ -221,11 +197,9 @@ public sealed partial class NavBuilder
             if (!hit.bStartPenetrating && hit.Normal.Z >= _profile.MinFloorNormalZ)
             {
                 var floor = new FVector(c.X, c.Y, floorZ);
-                // Still require support under the centre: the wide probe must not bridge an open gap.
-                // A footprint can span two closely spaced stair treads, each within MAXSTEPHEIGHT.
-                // A shifted sample must stand on its floor (one step under the centre at most): moved towards a
-                // block, its footprint grazes the block's top with the centre over the ground beside it, and a
-                // node there would let a walk climb the riser.
+                // Require support under the centre, so the wide probe does not bridge a gap. A footprint may span two
+                // stair treads. A shifted sample gets one step, or it could rest on a block's edge and let a walk climb
+                // the riser.
                 float support = shifted ? _profile.StepUp : 2f * _profile.StepUp;
                 if (FloorNear(floor, floorZ + 2f, floorZ - support - 2f) is not null && !(shifted && HasFloor(column, floorZ)))
                 {
@@ -248,15 +222,14 @@ public sealed partial class NavBuilder
                 }
             }
 
-            // Clear the same footprint used by the downward sweep. A centre-only point can already
-            // be outside a stair/ledge while the wide probe still overlaps it; resweeping there
-            // reports the same solid as another floor every few units and greatly inflates the graph.
+            // Clear the whole footprint before sampling down again. Otherwise the probe hits the same ledge again and
+            // adds a floor every few units.
             z = floorZ - 2f;
             int digs = 0;
             for (; digs < 64 && z > bottom && _world.OverlapMoveShape(out _, CollisionProbe, new FVector(c.X, c.Y, z), supportProbe, AnyHit); digs++)
             {
-                // A usable lower floor needs a whole crouched body of clear space above it. Sampling
-                // by half that height cannot skip such a gap and avoids hundreds of probes inside walls.
+                // A lower floor needs a crouched body of free space above. Steps of half that height cannot skip such a
+                // gap and save hundreds of probes inside walls.
                 z -= _profile.CrouchHeight;
             }
 
@@ -267,8 +240,8 @@ public sealed partial class NavBuilder
         return blocked;
     }
 
-    // Shifts tried for a column whose centre is blocked, nearest first. All stay under half a cell, so the node
-    // keeps its column.
+    // Shifts for a column with a blocked centre, nearest first. All stay under half a cell, so the node keeps its
+    // column.
     private static readonly (int X, int Y)[] ShiftDirections = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
     private const float ShiftStep = 6f;
@@ -278,19 +251,14 @@ public sealed partial class NavBuilder
     // Nodes that stand off their column's centre (SampleShifted).
     private readonly HashSet<int> _shifted = new();
 
-    /// <summary>
-    /// A passage narrower than the body plus one cell (a 96 uu doorway, a 93 uu stair lane) can lie between the grid
-    /// columns so that no column centre fits in it: the body-wide probe clips a jamb all the way down and never sees
-    /// the floor, which cuts the rooms behind the passage off. A blocked column is sampled again at points 6 and 12 uu
-    /// from its centre, nearest first, and gets the floors found there that it does not have.
-    /// </summary>
+    /// <summary>Samples a blocked column again 6 and 12 uu off its centre, to find narrow doorways.</summary>
     private void SampleShifted(FVector c, FVector supportProbe, ref List<int>? column)
     {
         for (int step = 1; step <= ShiftSteps; step++)
         {
             foreach ((int dx, int dy) in ShiftDirections)
             {
-                // Diagonals (a doorway in a corner) at the first distance only.
+                // Diagonals (a doorway in a corner) only at the first distance.
                 if (step > 1 && dx != 0 && dy != 0)
                 {
                     continue;
@@ -317,10 +285,7 @@ public sealed partial class NavBuilder
         return false;
     }
 
-    /// <summary>
-    /// A shifted floor point moved on, away from what blocked the column's centre <paramref name="c"/>, to the middle
-    /// of the free run on the same floor (still within 12 uu of the centre), so the node does not graze the jamb.
-    /// </summary>
+    /// <summary>Moves a shifted floor point to the middle of the free run, away from the door jamb.</summary>
     private FVector TowardsMiddle(FVector floor, FVector c, FVector supportProbe)
     {
         int dx = Math.Sign(floor.X - c.X);
@@ -347,9 +312,8 @@ public sealed partial class NavBuilder
 
     private void Connect()
     {
-        // Build the immediate neighbours first. Longer connections are for missing stair/threshold nodes,
-        // not shortcuts that repeat the same rays along an already connected run of ordinary walk edges.
-        // A pass can run in slices: its walk chains are made of single-cell edges, which only the first pass adds.
+        // Connect neighbours first. Longer edges only fill missing stair and threshold nodes. Passes can run in slices,
+        // because walk chains use single-cell edges, which only the first pass adds.
         for (int k = 1; k <= 3; k++)
         {
             int cells = k;
@@ -391,8 +355,8 @@ public sealed partial class NavBuilder
                         continue;
                     }
 
-                    // Each walk pair once (the lower index tests it), each drop once (its higher end tests it);
-                    // drops reach up to three cells out.
+                    // The lower index tests each walk pair, and the higher end tests each drop. Drops reach up to three
+                    // cells out.
                     foreach (int m in column)
                     {
                         TryPair(n, m, k, dx != 0 && dy != 0);
@@ -407,7 +371,6 @@ public sealed partial class NavBuilder
         FVector a = _nodes[n].Floor;
         FVector b = _nodes[m].Floor;
         float dz = b.Z - a.Z;
-        // Two-way edges are tested by the lower index. A drop can only start at the higher floor.
         if (m <= n && dz >= 0f)
         {
             return;
@@ -420,8 +383,7 @@ public sealed partial class NavBuilder
 
         float horizontal = k * _profile.Spacing * (diagonal ? 1.4142f : 1f);
         float rise = MathF.Abs(dz);
-        // Adjacent grid columns can span several narrow treads. Validate each half-cell's support instead
-        // of relying on overlapping copies of the same tread to supply intermediate graph nodes.
+        // Neighbouring columns can span several narrow treads, so check the support at each half cell.
         bool stairs = rise > _profile.StepUp && rise <= _profile.StepUp * k * 2f && ContinuousStep(a, b, k);
         if (rise <= _profile.StepUp || stairs)
         {
@@ -430,7 +392,7 @@ public sealed partial class NavBuilder
                 return;
             }
 
-            // A node shifted off its column's centre is reached by a small sidestep as well as straight on.
+            // A shifted node may need a small sidestep as well as a straight walk.
             bool jog = !diagonal && (_shifted.Contains(n) || _shifted.Contains(m));
             bool standing = _nodes[n].Standing && _nodes[m].Standing && Clear(a, b, MathF.Max(a.Z, b.Z), _profile.StandingHeight, jog);
             if (standing)
@@ -445,7 +407,7 @@ public sealed partial class NavBuilder
             return;
         }
 
-        // A drop from the higher to the lower one (the pair is seen from both sides; only the higher end tests it).
+        // Only the higher end tests the drop.
         if (dz > 0f)
         {
             return;
@@ -464,14 +426,14 @@ public sealed partial class NavBuilder
             return;
         }
 
-        // Only off an edge: the floor the walker stands on must end before the drop column (else it walks on).
+        // Only off an edge: the floor must end before the drop column.
         if (k > 1 && HasFloorAtLevel(a, b, k))
         {
             return;
         }
 
-        // Room to land: the landing floor goes on past the landing node, since a walker leaves the edge with some
-        // speed and comes down beyond it (a narrow shelf over a deeper drop catches a pawn by the arms instead).
+        // The landing floor must continue past the landing node, because a walker leaves the edge with some speed. A
+        // narrow shelf would catch the pawn by the arms.
         var along = new FVector(b.X - a.X, b.Y - a.Y, 0f);
         float alongLength = along.Size();
         if (alongLength > 1f)
@@ -493,14 +455,14 @@ public sealed partial class NavBuilder
 
     private bool HasWalkChain(int from, int to, int cells)
     {
-        // By column, not by position: a shifted node stands off its column's centre.
+        // By column: a shifted node stands off its column's centre.
         (int ax, int ay) = ColumnOf(_nodes[from].Floor);
         (int bx, int by) = ColumnOf(_nodes[to].Floor);
         int nextX = ax + (bx - ax) / cells;
         int nextY = ay + (by - ay) / cells;
         foreach (var edge in _edges[from])
         {
-            // A crouched chain may be slower than a standing shortcut, so keep testing those candidates.
+            // A crouched chain may be slower than a standing shortcut, so keep testing.
             if (edge.Kind != NavEdgeKind.Walk)
             {
                 continue;
@@ -536,10 +498,7 @@ public sealed partial class NavBuilder
         return false;
     }
 
-    /// <summary>
-    /// A body of half height <paramref name="h"/> gets from <paramref name="a"/> to <paramref name="b"/>: straight, or
-    /// with <paramref name="jog"/> by stepping sideways at either end (a walker slides along a jamb it grazes).
-    /// </summary>
+    /// <summary>True when a body gets straight across, or with <paramref name="jog"/> by a sidestep.</summary>
     private bool Clear(FVector a, FVector b, float z, float h, bool jog)
     {
         if (Sweep(a, b, z, h))
@@ -552,7 +511,7 @@ public sealed partial class NavBuilder
             return false;
         }
 
-        // The corner on the side of the longer axis keeps the sidestep the short leg.
+        // The corner on the longer axis keeps the sidestep short.
         bool alongX = MathF.Abs(b.X - a.X) >= MathF.Abs(b.Y - a.Y);
         FVector first = alongX ? new FVector(a.X, b.Y, a.Z) : new FVector(b.X, a.Y, a.Z);
         FVector second = alongX ? new FVector(b.X, a.Y, b.Z) : new FVector(a.X, b.Y, b.Z);
@@ -566,11 +525,7 @@ public sealed partial class NavBuilder
         return !_world.LineCheck(out _, CollisionProbe, to, from, Body(h), AnyHit);
     }
 
-    /// <summary>
-    /// A short step can leave a hole in sampled nodes: the lower cylinder overlaps the riser, even though a walking
-    /// pawn steps across it. Door thresholds can leave the same gap with equal-height endpoints. Bridge only
-    /// continuous support within MAXSTEPHEIGHT, with the usual body sweep.
-    /// </summary>
+    /// <summary>Bridges the gap that a small step or threshold leaves between nodes.</summary>
     private bool ContinuousStep(FVector a, FVector b, int cells)
     {
         float last = a.Z;
@@ -669,7 +624,7 @@ public sealed partial class NavBuilder
         {
             float t = samples == 1 ? length * 0.5f : margin + (length - 2f * margin) * (i / (float)(samples - 1));
             FVector at = p0 + along * t;
-            // Determine the top locally: a gap in the middle of a GE must not hide usable sections at its ends.
+            // Find the top locally, so a gap in the middle of a GE does not hide its usable ends.
             FVector inward;
             if (FloorNear(at + side * 40f, lip + 30f, lip - 40f) is not null)
             {
@@ -713,7 +668,7 @@ public sealed partial class NavBuilder
                 continue;
             }
 
-            // A walkway behind a rail supplies a valid floor node even where the spy cannot get over its lip.
+            // Check the hang spot. A walkway behind a rail has floor even where the spy cannot get over the lip.
             FVector hang = at + outward * AiK.LedgeHangReach - new FVector(0f, 0f, AiK.LedgeHangDrop);
             if (!PhysicsDriver.CanExitLedge(_world, _ledgeProbe, hang, inward, ge, index, mask, _ledgeHits, AiK.LedgeArmsRadius, WorldFlags))
                 continue;
@@ -769,10 +724,7 @@ public sealed partial class NavBuilder
             _nodes[top].Floor, ge.Index, height), (height / AiK.PipeClimbSpeed + 3f) * AiK.CrouchSpeed);
     }
 
-    /// <summary>
-    /// A ladder (bottom, top, a point toward the climber): up from the grab spot 35 out on the climber's side to the
-    /// floor beyond the top, and down from the floor 72 back from the top (walking toward the ladder) to that spot.
-    /// </summary>
+    /// <summary>Adds a ladder. Up starts 35 uu out on the climber's side, down 72 uu back from the top.</summary>
     private void AddLadder(GERecord ge)
     {
         ReadOnlySpan<FVector> p = ge.Points;
@@ -827,7 +779,7 @@ public sealed partial class NavBuilder
         float climb = (height / AiK.LadderSpeed + 4f) * AiK.CrouchSpeed;
         AddLink(new NavLink(NavEdgeKind.LadderUp, bottom, top, start, FaceYaw(-toClimber), _nodes[top].Floor, ge.Index, height), climb);
 
-        // Down from the top: walk toward the ladder from 72 back; the feet test hangs the pawn on at the top.
+        // Down: walk toward the ladder from 72 back. The feet test hangs the pawn on at the top.
         FVector back = topP - toClimber * AiK.LadderTopBack;
         if (FloorNear(back, topP.Z + 60f, topP.Z - 80f) is { } bz)
         {
@@ -840,10 +792,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// A horizontal pipe a standing jump catches: from the floor under it, 80 in from one end, along it to the far
-    /// end and down to the floor there; one link each way.
-    /// </summary>
+    /// <summary>Adds a horizontal pipe that a standing jump catches, one link each way.</summary>
     private void AddHandOverHand(GERecord ge)
     {
         FVector p0 = ge.P0;
@@ -874,7 +823,7 @@ public sealed partial class NavBuilder
                 continue;
             }
 
-            // The far end: the hands stop 27 short of it, then the drop (the feet hang about 200 under the bar).
+            // The hands stop 27 short of the far end, then the pawn drops. The feet hang about 200 below the bar.
             FVector end = a + d * (length - AiK.HohEndStop - 8f);
             if (FloorNear(end, barZ - 150f, barZ - 200f - _profile.MaxDrop) is not { } ez)
             {
@@ -894,10 +843,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// A fence under a FENCE line: from the floor on one side, facing it, over the top to the floor on the other side,
-    /// at a few spots along it; both ways. The fence itself must stand under the line (a wall the body runs into).
-    /// </summary>
+    /// <summary>Adds links over a fence under a FENCE line, both ways. The fence must stop the body.</summary>
     private void AddFence(GERecord ge, float endMargin = 80f)
     {
         FVector p0 = ge.P0;
@@ -930,7 +876,7 @@ public sealed partial class NavBuilder
                     continue;
                 }
 
-                // The fence: a standing body walking at it from the near side is stopped.
+                // A standing body walking at the fence must be stopped.
                 var body = new FVector(near.X, near.Y, nz + Lift(_profile.StandingHeight));
                 if (!_world.LineCheck(out _, CollisionProbe, body - s * (reach + 20f), body, Body(_profile.StandingHeight), WorldFlags))
                 {
@@ -965,7 +911,7 @@ public sealed partial class NavBuilder
         down *= 1f / flat;
         float slope = (low.Z - high.Z) / flat;
 
-        // The run-up: a floor under the line near the high end, 250 to 330 uu below it, with 80 uu more of it ahead.
+        // The run-up: floor 250 to 330 uu under the line near its high end, with 80 uu more ahead.
         int start = -1;
         FVector startFloor = default;
         for (float t = first; t <= last && start < 0; t += 16f)
@@ -990,7 +936,7 @@ public sealed partial class NavBuilder
             return false;
         }
 
-        // The landing: the floor under the line some 60 uu before the low end, no deeper than a planned drop.
+        // The landing: floor under the line about 60 uu before the low end, no deeper than a planned drop.
         int land = -1;
         foreach (float back in stackalloc float[] { 60f, 100f, 150f })
         {
@@ -1023,10 +969,7 @@ public sealed partial class NavBuilder
         return true;
     }
 
-    /// <summary>
-    /// A line that ends at a wall: the rider is let go there, catches the ledge under the line's end (a window sill, a
-    /// roof edge) and climbs in. The floor behind that ledge, or -1.
-    /// </summary>
+    /// <summary>The floor behind a ledge that catches a zip line's rider, or -1.</summary>
     private int LedgeLanding(FVector low, FVector down, IReadOnlyList<GERecord> ledges, byte mask)
     {
         ReadOnlySpan<float> inside = [40f, 64f, 90f, 120f];
@@ -1049,7 +992,7 @@ public sealed partial class NavBuilder
         return -1;
     }
 
-    /// <summary>Takes the links instead of the graph while ways through breakable objects are looked for.</summary>
+    /// <summary>When set, receives the links instead of the graph.</summary>
     private List<(NavLink Link, float Cost)>? _found;
 
     private void AddLink(NavLink link, float cost)
@@ -1067,15 +1010,14 @@ public sealed partial class NavBuilder
 
     private static int FaceYaw(FVector dir) => new FVector(dir.X, dir.Y, 0f).Rotation().Yaw & 0xFFFF;
 
-    /// <summary>The floor height under <paramref name="p"/> between <paramref name="top"/> and <paramref name="bottom"/>, or null.</summary>
+    /// <summary>Floor height under <paramref name="p"/> between two heights, or null.</summary>
     private float? FloorNear(FVector p, float top, float bottom, FVector? extent = null)
     {
         var start = new FVector(p.X, p.Y, top);
         var end = new FVector(p.X, p.Y, bottom);
         FVector probe = extent ?? FloorProbe;
-        // A probe starting inside a tall riser reports its start as a hit, not a supporting surface.
-        // Accepting it fabricates intermediate treads and makes an unclimbable desk a walkable staircase.
-        // Mesh/corner sweeps can instead report a slanted surface without the penetration flag.
+        // A probe that starts inside a tall riser reports its start as a hit. Accepting it would make an unclimbable
+        // desk a staircase. Corner sweeps can report a slanted surface without the penetration flag.
         if (!_world.LineCheck(out FCheckResult hit, CollisionProbe, end, start, probe, WorldFlags) ||
             hit.bStartPenetrating || hit.Normal.Z < _profile.MinFloorNormalZ ||
             _world.OverlapMoveShape(out _, CollisionProbe, start, probe, AnyHit))
@@ -1086,7 +1028,7 @@ public sealed partial class NavBuilder
         return hit.Location.Z - FloorProbe.Z;
     }
 
-    /// <summary>The node nearest <paramref name="p"/> within <paramref name="radius"/> horizontally and 40 uu in height, or -1.</summary>
+    /// <summary>The nearest node within <paramref name="radius"/> and 40 uu in height, or -1.</summary>
     private int NearestTo(FVector p, float radius)
     {
         float s = _profile.Spacing;

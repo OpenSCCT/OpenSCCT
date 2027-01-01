@@ -12,19 +12,19 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class MercAi
 {
-    /// <summary>Heights above the floor at the wall a mine is tried at (uu): shin to above the head.</summary>
+    /// <summary>Heights above the floor at which a mine is tried (uu), from shin to above the head.</summary>
     private static readonly float[] TrapHeights = [54f, 66f, 88f, 104f, 130f, 152f];
 
-    /// <summary>The bot stands this far from the wall (uu): just clear of its 35 uu cylinder.</summary>
+    /// <summary>Standing distance from the wall (uu), just clear of the 35 uu cylinder.</summary>
     private const float TrapStandOff = 38f;
 
-    /// <summary>The placement is planned within this reach of the eye (uu), inside the launcher's 55.</summary>
+    /// <summary>Planned reach from the eye (uu), inside the launcher's 55.</summary>
     private const float TrapPlanReach = 51.5f;
 
-    /// <summary>At the wall the bot places within this reach (uu), and steps in when the eye is farther.</summary>
+    /// <summary>Reach within which the mine is placed (uu). The merc steps in when the eye is farther.</summary>
     private const float TrapUseReach = 53.5f;
 
-    /// <summary>An objective counts a trap within this distance (uu): its own walls and the lanes into it.</summary>
+    /// <summary>A trap within this distance counts for an objective (uu): its own walls and the ways in.</summary>
     private const float TrapCoverRange = 600f;
 
     private float _trapNext;
@@ -32,7 +32,7 @@ public sealed partial class MercAi
     private FVector _trapBadWall;
     private float _trapBadUntil = -100f;
 
-    /// <summary>Mines and trackers this bot started to place (the AltFire accepted at a wall).</summary>
+    /// <summary>Mines and trackers this bot started to place (AltFire accepted at a wall).</summary>
     public int TrapsPlaced { get; private set; }
 
     private float _trapUntil;
@@ -47,10 +47,10 @@ public sealed partial class MercAi
     private readonly record struct TrapSite(FVector Floor, float Value);
     private readonly record struct TrapCandidate(FVector Wall, FVector Normal, float Score, float Taste);
 
-    /// <summary>A wall spot ranked for a mine: where to stand, the stance, and its score with the graph cost of the way there.</summary>
+    /// <summary>A ranked wall spot for a mine, and where to stand for it.</summary>
     private readonly record struct TrapOption(FVector Wall, FVector Normal, FVector Floor, bool Crouched, float Score, float Plain);
 
-    /// <summary>Where a search for a mine wall stands; each stage takes a tick or more (<see cref="DefendWithTrap"/>).</summary>
+    /// <summary>Stage of the search for a mine wall. Each takes a tick or more.</summary>
     private enum TrapStage
     {
         Idle,
@@ -62,24 +62,21 @@ public sealed partial class MercAi
     private TrapStage _trapStage;
     private float _trapBest;
 
-    /// <summary>
-    /// How much worse than the best wall the wall taken may be, in the score's units: 1.1 per uu off the best distance
-    /// to the place it guards and 1.1 per uu of the merc's own walk to it. So he may walk 380 uu more for his mine at the very most; measured, he gives up about 60.
-    /// </summary>
+    /// <summary>How much worse than the best wall a chosen one may score: at most 380 uu more walking.</summary>
     private const float TrapTaste = 420f;
 
-    /// <summary>Walls chosen, and what their scores lost to the best wall of each search (diagnostics).</summary>
+    /// <summary>Walls chosen, and how far their scores were below the best of each search (diagnostics).</summary>
     public int TrapPicks { get; private set; }
 
     public float TrapScoreLoss { get; private set; }
 
-    /// <summary>What the search probes round, nearest first (objectives, then heal stations, or the ways in); <see cref="_trapSource"/> is the next.</summary>
+    /// <summary>What the search looks around, nearest first. <see cref="_trapSource"/> is the next one.</summary>
     private readonly List<(Actor? Of, FVector At)> _trapSources = new();
     private int _trapSource;
     private float _trapWanted;
     private readonly List<TrapCandidate> _trapCandidates = new();
 
-    /// <summary>The ranked spots of the search under way, best first; <see cref="_trapOption"/> is the next to check.</summary>
+    /// <summary>The ranked spots, best first. <see cref="_trapOption"/> is the next to check.</summary>
     private readonly List<TrapOption> _trapOptions = new();
     private int _trapOption;
     private float _trapSearchUntil;
@@ -88,20 +85,20 @@ public sealed partial class MercAi
     private bool _trapChecking;
     private readonly List<(FVector At, float RangeSquared)> _trapKeepOuts = new();
 
-    /// <summary>Routes checked for one search at most, one a tick: the best spots by the sweep.</summary>
+    /// <summary>Most routes checked per search, one a tick.</summary>
     private const int TrapRouteChecks = 8;
 
-    /// <summary>A search is dropped after this long (s): the merc was called away, or the budget kept it waiting.</summary>
+    /// <summary>A search is dropped after this long (s).</summary>
     private const float TrapSearchSeconds = 1.5f;
 
-    // Guarding mercs inspect nearby walls, approach a clear placement, then use the same
-    // selected gadget and animation-driven placement as a human. Combat always interrupts.
+    // Finds a wall near a guarded place, walks there and places a mine with the same gadget and animation as a player.
+    // Combat always interrupts.
     private bool DefendWithTrap(float now, ref AiPlan plan)
     {
         if (Pawn.bSleeping || Pawn.bLyingOnGround || Pawn.bStickyShocking || Pawn.bGasMask ||
             Pawn.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal)) return false;
-        // The wall is as good as before: he comes back to it when the spy is dealt with.
+        // The wall stays good. Come back to it after the spy.
         if (_trapVerifyUntil <= 0f && SpyAbout(now))
         {
             _trapApproach = false;
@@ -111,7 +108,7 @@ public sealed partial class MercAi
 
         if (_trapApproach && (now > _trapUntil || _trapLauncher is null || _trapLauncher.bDeleteMe || _trapLauncher.Charge <= 0))
         {
-            // Out of time at this wall: another one next time.
+            // Out of time at this wall: pick another next time.
             if (now > _trapUntil) GiveUpWall(now);
             _trapApproach = false;
         }
@@ -126,10 +123,8 @@ public sealed partial class MercAi
 
         if (!_trapApproach)
         {
-            // The search is spread over ticks, where it ran whole in one (up to 70 ms on a map with many walls):
-            // a tick probes the walls round one objective or heal station, a tick ranks the spots found, then
-            // each tick checks the route to one of them, best first, and the first that holds is taken. Every
-            // step waits while the tick's budget is used up.
+            // The search would take up to 70 ms on a map with many walls, so each tick does one step: probe the walls
+            // around one source, rank the spots, or check one route.
             if (_trapStage == TrapStage.Idle)
             {
                 if (now < _trapNext || !PlacesTraps || World.BudgetSpent) return false;
@@ -154,7 +149,7 @@ public sealed partial class MercAi
 
             if (_trapStage == TrapStage.Ranking)
             {
-                // Ranked when the sweep it reads has ended.
+                // Rank once the sweep has ended.
                 if (RankTrapWalls())
                 {
                     _trapStage = _trapOptions.Count > 0 ? TrapStage.Checking : TrapStage.Idle;
@@ -163,7 +158,7 @@ public sealed partial class MercAi
                 return false;
             }
 
-            // The route to the next option, searched over as many ticks as the budget makes it take.
+            // Search the route to the next option, over several ticks if needed.
             TrapOption option = _trapOptions[_trapOption];
             _trapRoute ??= new NavFollower(World, spy: false);
             if (!_trapChecking)
@@ -209,7 +204,7 @@ public sealed partial class MercAi
                 return true;
             }
 
-            // The navigation arrival radius is wider than the remaining few steps to the mine's 55 uu reach.
+            // Navigation stops farther out than the mine's 55 uu reach. The last steps come later.
             if (!Follower.Arrived) return true;
             plan.MoveYaw = (_trapFloor - Feet).Rotation().Yaw;
             plan.Keys.BT_Up = 1;
@@ -222,7 +217,7 @@ public sealed partial class MercAi
             return false;
         }
 
-        // At the wall: from here the bot only turns, changes stance and steps in, as a player lines a mine up.
+        // At the wall: only turn, change stance and step in from here.
         if (_trapAtWallSince < 0f) _trapAtWallSince = now;
         FVector reach = _trapWall - TrapEye;
         FRotator aim = reach.Rotation();
@@ -231,20 +226,20 @@ public sealed partial class MercAi
         plan.Tolerance = 65536;
         plan.Crouched = _trapCrouched;
 
-        // The stance clip runs in its own walking state, and the eye eases to the new height over several frames.
-        // Reach and pitch are judged only once both have settled, so a low mine is not lined up from the standing eye.
+        // Wait for the stance change and for the eye height to settle. Otherwise a low mine is lined up from the
+        // standing eye.
         if (Pawn.bIsCrouched != _trapCrouched || MathF.Abs(Pawn.EyeHeight - Pawn.BaseEyeHeight) > 2f) return true;
 
         if (reach.SafeNormal().Z > Equipment.K.MineMaxViewUp)
         {
-            // Too steep from here (a step, a slope): stepping in would only steepen it.
+            // Too steep from here (a step, a slope). Stepping in makes it steeper.
             GiveUpWall(now);
             return true;
         }
 
         if (reach.Size() > TrapUseReach)
         {
-            // A little short of the wall: step in until the eye is within reach (the cylinder stops at the wall).
+            // A little short: step in until the eye is in reach. The cylinder stops at the wall.
             plan.MoveYaw = new FVector(reach.X, reach.Y, 0f).Rotation().Yaw & 0xFFFF;
             plan.Keys.BT_Up = 1;
             if (now - _trapAtWallSince > 2.5f) GiveUpWall(now);
@@ -261,7 +256,7 @@ public sealed partial class MercAi
         }
         _trapLauncher!.iCurrentMineType = _trapType;
         _trapLauncher.UseMine();
-        // The beams need an opposite wall. The proximity mine and the presence detector do not.
+        // Laser mines need an opposite wall. The proximity mine and the presence detector do not.
         if (_trapLauncher.CanUse[_trapLauncher.iCurrentMineType] == 0)
             for (int i = 0; i < _trapLauncher.NbIT - 2; i++)
                 if (_trapLauncher.CanUse[i] != 0) { _trapLauncher.iCurrentMineType = i; break; }
@@ -277,14 +272,14 @@ public sealed partial class MercAi
         }
         else
         {
-            // The launcher refuses this spot (a mine or a terminal too near, no stickable surface).
+            // The launcher refuses this spot: a mine or terminal too close, or a surface that does not hold one.
             GiveUpWall(now);
         }
 
         return true;
     }
 
-    /// <summary>The wall the bot could not use is left alone for a minute, so the next look picks another.</summary>
+    /// <summary>Leaves an unusable wall alone for a minute, so the next search picks another.</summary>
     private void GiveUpWall(float now)
     {
         _trapBadWall = _trapWall;
@@ -294,7 +289,7 @@ public sealed partial class MercAi
         _trapNext = now + 3f * Bot.Personality.Tempo;
     }
 
-    /// <summary>A wall point within the planned reach of an eye <paramref name="eyeHeight"/> above <paramref name="floor"/>, not pitched up past the launcher's limit.</summary>
+    /// <summary>True when a wall point is within reach of the eye and not above the launcher's pitch limit.</summary>
     private static bool TrapInReach(FVector wall, FVector floor, float eyeHeight)
     {
         FVector reach = wall - (floor + new FVector(0f, 0f, eyeHeight));
@@ -308,10 +303,10 @@ public sealed partial class MercAi
 
     private readonly List<FVector> _trapPlaces = new();
 
-    /// <summary>The wall he is on his way to with a mine: his mates leave that place to him.</summary>
+    /// <summary>The wall this merc is walking to with a mine. Teammates leave that place alone.</summary>
     internal FVector? TrapClaim => _trapApproach && Pawn is { bDeleteMe: false, Health: > 0 } ? _trapWall : null;
 
-    /// <summary>Every mine and tracker that stands, whoever placed it, and those his mates are on their way to place.</summary>
+    /// <summary>All mines and trackers in place, and those teammates are about to place.</summary>
     private List<FVector> TrapPlaces()
     {
         _trapPlaces.Clear();
@@ -323,10 +318,7 @@ public sealed partial class MercAi
         return _trapPlaces;
     }
 
-    /// <summary>
-    /// The traps an objective has: those within <see cref="TrapCoverRange"/>, and those in the lanes farther out that are
-    /// nearer to it than to any other objective.
-    /// </summary>
+    /// <summary>Traps of an objective: near it, or in a way in that is closer to it than to others.</summary>
     private int TrapsNear(SObjectiveTrigger objective)
     {
         int count = 0;
@@ -347,7 +339,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>Enough traps stand, or are on their way, in this one place.</summary>
+    /// <summary>True when enough traps are in, or on their way to, this one place.</summary>
     private bool TrapAreaFull(FVector wall)
     {
         int count = 0;
@@ -356,7 +348,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>A mate may have taken the place while he was looking: the objective the wall is for still wants one.</summary>
+    /// <summary>False when a teammate has meanwhile trapped the objective this wall is for.</summary>
     private bool TrapStillWanted(FVector wall)
     {
         if (TrapAreaFull(wall)) return false;
@@ -376,11 +368,7 @@ public sealed partial class MercAi
 
     private bool _trapForObjectives;
 
-    /// <summary>
-    /// Fewer traps near the objective than wanted: two each while the bot's sector is one or two objectives, one each
-    /// over a wider sector, so the charges go round. The more a merc likes traps the more objectives get one more, and the
-    /// less he likes them the more get one less.
-    /// </summary>
+    /// <summary>True when the objective has too few traps: two in a small sector, one in a wider one.</summary>
     private bool NeedsTrap(SObjectiveTrigger objective)
     {
         return TrapsNear(objective) < TrapsWanted(objective);
@@ -389,12 +377,12 @@ public sealed partial class MercAi
     internal int TrapsWanted(SObjectiveTrigger objective)
     {
         float likes = Traits.Lean(AiTrait.Traps);
-        // The same objective keeps its number for the whole life of the pawn.
+        // The same objective keeps its number for the pawn's whole life.
         float share = PatrolHash(objective);
         return (_sector.Count <= 2 ? 2 : 1) + (likes > share ? 1 : likes < -share ? -1 : 0);
     }
 
-    /// <summary>0 to 1, a number of this bot and the place alone.</summary>
+    /// <summary>A number from 0 to 1 that depends only on this bot and the place.</summary>
     private float PatrolHash(SObjectiveTrigger objective)
     {
         uint h = ((uint)(int)objective.Location.X * 73856093u) ^ ((uint)(int)objective.Location.Y * 19349663u) ^ ((uint)(int)objective.Location.Z * 83492791u) ^
@@ -405,7 +393,7 @@ public sealed partial class MercAi
 
     private bool PlacesTraps => Difficulty.GadgetUse > 0f && Traits[AiTrait.Traps] != 0;
 
-    /// <summary>A launcher with a charge and room under its owner's limit, without choosing it.</summary>
+    /// <summary>True when a launcher has a charge and is under its owner's limit. Does not select it.</summary>
     private bool CanTrap()
     {
         if (!PlacesTraps) return false;
@@ -423,8 +411,8 @@ public sealed partial class MercAi
 
     private IEnumerable<TrapSite> TrapLanes(FVector objective)
     {
-        // Find narrow carriageways entering the objective area. Require floor, a sightline to the
-        // area being defended and a wall within mine reach of the lane, then favor separate approaches.
+        // Find narrow ways into the objective area: floor, a line to the area and a wall within mine reach. Then prefer
+        // separate approaches.
         var sites = new List<TrapSite>();
         NavGraph graph = Follower.Graph;
         List<int> nodes = NodesAround(objective, 490f);
@@ -457,22 +445,13 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>
-    /// The graph cost a mine spot's approach may have at most to be ranked. A spot is taken only within
-    /// <see cref="TrapRouteLength"/> of route, and a route costs at least its length; the margin covers crouched
-    /// stretches and links, which cost more than their length.
-    /// </summary>
+    /// <summary>Highest graph cost of the walk to a ranked mine spot. Crouching and links cost extra.</summary>
     private const float TrapSweepCost = 4000f;
 
-    /// <summary>The longest route to a mine spot.</summary>
+    /// <summary>Longest route to a mine spot (uu).</summary>
     private const float TrapRouteLength = 1450f;
 
-    /// <summary>
-    /// Starts a search for a mine wall: lists what to probe round (the three nearest objectives that want a trap,
-    /// then the heal stations near without one), nearest first. With those looked after, what is left goes to the ways
-    /// in: the foot of a ladder or a pipe, the mouth of a duct. A switch that opens a way for the spies comes last.
-    /// Nothing is traced here.
-    /// </summary>
+    /// <summary>Starts a search for a mine wall by listing what to look around. Traces nothing.</summary>
     private void BeginTrapSearch(float now)
     {
         _trapSources.Clear();
@@ -504,8 +483,8 @@ public sealed partial class MercAi
         }
 
         if (_trapSources.Count == 0) return;
-        // A height band is preferred per placement: low most often (where players hide them), chest or head
-        // height otherwise; the nearest reachable height is taken where the band cannot be had.
+        // Each placement prefers a height: usually low, where players hide mines, else chest or head height. Falls back
+        // to the nearest reachable height.
         float roll = Bot.Random.FRand();
         _trapWanted = roll < 0.5f ? 56f : roll < 0.75f ? 95f : 150f;
         GatherKeepOuts();
@@ -513,10 +492,7 @@ public sealed partial class MercAi
         _trapStage = TrapStage.Probing;
     }
 
-    /// <summary>
-    /// The three ways in nearest to him that lead to his objectives and have no trap yet. Where the team has seen spies
-    /// come from counts most.
-    /// </summary>
+    /// <summary>Adds the three nearest untrapped ways in, those where spies were seen first.</summary>
     private void AddWaysIn(float now)
     {
         RefreshSector(now);
@@ -546,10 +522,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>
-    /// The switches near him by which the spies open a way (a door, the fans of a duct) and that have no trap yet. Only
-    /// with every objective of his looked after.
-    /// </summary>
+    /// <summary>Adds untrapped switches that open a way for spies, once all objectives are trapped.</summary>
     private void AddSwitches()
     {
         foreach (SObjectiveTrigger objective in _sector)
@@ -561,7 +534,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>Probes the walls round the next source of the search: an objective's use spot and the lanes into it, a heal station, or a way in.</summary>
+    /// <summary>Probes the walls around the next source.</summary>
     private void ProbeTrapSource(float now)
     {
         (Actor? source, FVector place) = _trapSources[_trapSource++];
@@ -591,7 +564,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>Wall probes round one site: 16 directions at six heights, each wall hit a candidate with its score.</summary>
+    /// <summary>Probes the walls around one site in 16 directions at six heights.</summary>
     private void ProbeTrapSite(TrapSite site, float now)
     {
         World.ChargeWork(TrapHeights.Length * 16 * AiK.TraceWork);
@@ -609,17 +582,13 @@ public sealed partial class MercAi
             if (distance < 70f) continue;
             float score = (hit.Location - Feet).Size() * .35f + MathF.Abs(distance - 120f) * 1.1f -
                 site.Value + MathF.Abs(height - _trapWanted) * 2f;
-            // Of walls about as good the one this merc likes in this life: mines are not where they were last round.
+            // Between similar walls use this life's taste, so mines are not where they were last round.
             float taste = Bot.Taste.OfPlace(hit.Location, 110f) * TrapTaste;
             _trapCandidates.Add(new(hit.Location, hit.Normal, score + taste, taste));
         }
     }
 
-    /// <summary>
-    /// Fills <see cref="_trapOptions"/> with the best of the wall spots probed, best first: the sweep from the merc
-    /// gives every spot's distance by the graph. No path is searched here; <see cref="TrapRoute"/> checks the route
-    /// to one option a tick. False while the sweep is under way.
-    /// </summary>
+    /// <summary>Ranks the probed spots with the sweep's distances. False while the sweep runs.</summary>
     private bool RankTrapWalls()
     {
         if (_trapCandidates.Count == 0) return true;
@@ -627,8 +596,7 @@ public sealed partial class MercAi
         float crouchEye = Pawn.CrouchHeight + ((SPAWNDEFENSE)Pawn).BaseCrouchEyeHeight;
         float standEye = Follower.Graph.Profile.StandingHeight + Pawn.DefaultObject.BaseEyeHeight;
 
-        // The sweep from the merc gives the graph cost to every node: a spot's route is judged from it, where a
-        // path search for each spot crossed the graph up to 36 times in one tick.
+        // Judge each spot from the sweep. One path search per spot would cross the graph up to 36 times in a tick.
         var approaches = new Dictionary<(int, int), (bool Ok, FVector Floor, float Cost)>();
         foreach (TrapCandidate candidate in _trapCandidates.OrderBy(c => c.Score)
             .DistinctBy(c => ((int)(c.Wall.X / 16f), (int)(c.Wall.Y / 16f), (int)(c.Wall.Z / 16f))).Take(72))
@@ -644,8 +612,8 @@ public sealed partial class MercAi
             }
 
             if (!approach.Ok) continue;
-            // Slopes and raised platforms change the height at the actual placement floor: the stance is the
-            // one whose eye reaches the spot from there, crouched first.
+            // Use the actual floor height, which slopes and platforms change. Take the stance whose eye reaches the
+            // spot from there, crouched first.
             bool crouched;
             if (TrapInReach(candidate.Wall, approach.Floor, crouchEye)) crouched = true;
             else if (TrapInReach(candidate.Wall, approach.Floor, standEye)) crouched = false;
@@ -654,23 +622,19 @@ public sealed partial class MercAi
         }
 
         _trapBest = _trapOptions.Count == 0 ? 0f : _trapOptions.Min(o => o.Plain);
-        // OrderBy is stable: equal scores keep the order the probes found them in.
+        // OrderBy is stable, so equal scores keep their probe order.
         var ranked = _trapOptions.OrderBy(o => o.Score).Take(TrapRouteChecks).ToList();
         _trapOptions.Clear();
         _trapOptions.AddRange(ranked);
         return true;
     }
 
-    /// <summary>
-    /// Where the bot stands to reach <paramref name="wall"/>, and the graph cost from the merc to the nearest node
-    /// the route's goal is chosen from (<paramref name="costs"/>: the sweep from the merc). False without floor
-    /// there or with no such node within <see cref="TrapSweepCost"/>.
-    /// </summary>
+    /// <summary>Finds where to stand to reach <paramref name="wall"/>, and the cost of getting there.</summary>
     private bool TrapStand(FVector wall, FVector normal, float[] costs, out FVector floor, out float cost)
     {
         floor = default;
         cost = float.PositiveInfinity;
-        // Leave room inside the 55 uu reach for a pitched view and the final walking tolerance.
+        // Leave room within the 55 uu reach for a pitched view and the walking tolerance.
         FVector approach = wall + new FVector(normal.X, normal.Y, 0f).SafeNormal() * TrapStandOff;
         FVector top = approach + new FVector(0f, 0f, 40f);
         FVector bottom = approach - new FVector(0f, 0f, 240f);
@@ -679,7 +643,7 @@ public sealed partial class MercAi
             return false;
 
         floor = ground.Location - new FVector(0f, 0f, 2f);
-        // The same nodes the route's goal is chosen from (NavFollower.GoalNode).
+        // The nodes that NavFollower.GoalNode chooses from.
         foreach (int node in NodesAround(floor, Follower.Graph.Profile.Spacing * 5f))
         {
             if (costs[node] < cost) cost = costs[node];
@@ -688,7 +652,7 @@ public sealed partial class MercAi
         return cost <= TrapSweepCost;
     }
 
-    /// <summary>The route just searched from the merc to <paramref name="floor"/> ends there and passes no closed door; its length.</summary>
+    /// <summary>True when the route just searched ends at the floor and passes no closed door.</summary>
     private bool TrapRoute(FVector floor, out float length)
     {
         length = 0f;
@@ -700,7 +664,7 @@ public sealed partial class MercAi
         foreach (NavStep step in _trapRoute.Path)
         {
             FVector to = step.Point + new FVector(0f, 0f, Pawn.CollisionHeight);
-            // The static graph assumes doors are open. Do not choose a placement beyond a closed door.
+            // The graph assumes open doors. Do not choose a spot behind a closed one.
             if (World.Collision.LineCheck(out _, Pawn, to, from, default, ETraceFlags.TRACE_Movers)) return false;
             from = to;
         }
@@ -709,7 +673,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>A team mate on his feet is nearer to <paramref name="place"/>: that one goes.</summary>
+    /// <summary>True when a standing teammate is closer to <paramref name="place"/> and should go instead.</summary>
     private bool MateNearerTo(FVector place)
     {
         float mine = (place - Pawn.Location).SizeSquared();
@@ -727,12 +691,12 @@ public sealed partial class MercAi
     private FVector _mineBlown;
     private float _mineBlownAt = -100f;
 
-    /// <summary>A mine going off is a loud, plain sound: he notes the place when it reaches his ears.</summary>
+    /// <summary>Notes where a mine went off once the merc hears it.</summary>
     private void HearMines(float now)
     {
         foreach (AiNoise noise in World.Noise.Noises)
         {
-            // The hiss of a poison mine is as plain as a blast. Its gas goes off when a spy crosses the beam.
+            // A poison mine's hiss counts too. Its gas goes off when a spy crosses the beam.
             if (noise.Source is not (SMines { bExploding: true } or SMinePoison { bDeleteMe: true }) ||
                 AiNoiseBoard.Heard(World, in noise, AiSight.Eye(Pawn), Difficulty) <= 0f) continue;
             _mineBlown = noise.Location;
@@ -740,7 +704,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>The place of a mine heard going off, until he has been there and looked round.</summary>
+    /// <summary>Where a mine was heard going off, until the merc has looked around there.</summary>
     private FVector? MineToLookAt(float now)
     {
         if (now - _mineBlownAt > MineLookSeconds || !Bot.PlaysAlone(now) && MateNearerTo(_mineBlown)) return null;
@@ -754,10 +718,7 @@ public sealed partial class MercAi
         return _mineBlown;
     }
 
-    /// <summary>
-    /// What to place with. Mines go to the objectives, and a tracker first where the point is to know that somebody is
-    /// coming (<paramref name="warning"/>). The other launcher does where that one is empty.
-    /// </summary>
+    /// <summary>Chooses the launcher: trackers first where a <paramref name="warning"/> is the point.</summary>
     private bool ChooseTrap(bool warning)
     {
         _trapLauncher = null;
@@ -782,22 +743,18 @@ public sealed partial class MercAi
 
     // ---- the kind of trap ------------------------------------------------------------------------------------
 
-    /// <summary>A beam across a lane this wide (uu) cannot be walked round, and at this height above the floor not crept under.</summary>
+    /// <summary>Lane widths for a beam, the height nobody creeps under, and the gap between beams (uu).</summary>
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: where a merc prefers a beam to a proximity mine or a detector")]
     private const float BeamLaneMin = 90f, BeamLaneMax = 640f, BeamHeightMax = 100f, BeamsApart = 700f;
 
     private int _trapType;
     private readonly int[] _trapsByKind = new int[6];
 
-    /// <summary>Traps placed by kind: proximity, laser and poison mines, then tracker beams and presence detectors (diagnostics).</summary>
+    /// <summary>Traps placed: proximity, laser and poison mines, tracker beams, detectors (diagnostics).</summary>
     public (int Proximity, int Laser, int Poison, int Tracker, int Detector) TrapKinds =>
         (_trapsByKind[0], _trapsByKind[1], _trapsByKind[2], _trapsByKind[3], _trapsByKind[4]);
 
-    /// <summary>
-    /// Which of the launcher's kinds suits this wall. Across a narrow lane a beam: it also catches one who creeps, whom a
-    /// proximity mine and a detector let pass. A laser mine and a poison mine take turns, so that a spy who has learned
-    /// of one meets the other. In the open, and high on a wall, what works all round.
-    /// </summary>
+    /// <summary>Chooses the mine or tracker for this wall: a beam in a narrow lane, else one for all sides.</summary>
     private int TypeFor(TrapOption option)
     {
         bool lane = option.Wall.Z - option.Floor.Z < BeamHeightMax && Lane(option.Wall, option.Normal);
@@ -815,7 +772,7 @@ public sealed partial class MercAi
         return lasers != poisons ? lasers < poisons ? 1 : 2 : Bot.Taste.OfPlace(option.Wall, 90f) < 0.5f ? 1 : 2;
     }
 
-    /// <summary>A fixed wall stands opposite, near enough that the beam closes the way.</summary>
+    /// <summary>True when a fixed wall stands opposite, close enough for a beam to close the way.</summary>
     private bool Lane(FVector wall, FVector normal)
     {
         World.ChargeWork(AiK.TraceWork);
@@ -832,10 +789,7 @@ public sealed partial class MercAi
         return KeptOut(wall);
     }
 
-    /// <summary>
-    /// The places a new trap keeps clear of, read from the level once for a whole round of wall probes: 220 uu
-    /// round each mine and tracker (one a mate is about to place too), 80 uu round each objective and heal station.
-    /// </summary>
+    /// <summary>Collects what a new trap keeps away from: traps (220 uu), objectives and stations (80 uu).</summary>
     private void GatherKeepOuts()
     {
         _trapKeepOuts.Clear();

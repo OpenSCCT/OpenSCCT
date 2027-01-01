@@ -8,15 +8,11 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render.RdProto;
 
 /// <summary>
-/// SVM_RD_PROTO=1: a measurement prototype of a custom world renderer on Godot's RenderingDevice. Godot's own 3D
-/// drawing of the main viewport is switched off (Viewport.Disable3D, and the auxiliary sky/spot/flare SubViewports are
-/// deactivated); the merged cell geometry MapBuilder made (<see cref="RdProtoGeometry"/>) is drawn on the render
-/// thread (<see cref="RdProtoGpu"/>) into an RGBA8 colour + D32 depth target with the gameplay camera, and shown by
-/// a full-screen TextureRect (Texture2DRD) under every canvas layer, so the HUD still draws over it.
-/// Per frame on the main thread: frustum culling per batch, sort (opaque front to back, masked, sky, blended back to
-/// front), the view-projections. Prints "SVM_RD_PROTO gpuMs=..." once a second.
-/// Not drawn: gameplay meshes, scenery, characters, particles, fog, dynamic lights, vision modes.
+/// SVM_RD_PROTO=1: a measurement prototype of a world renderer on Godot's RenderingDevice. Godot's 3D drawing is off.
+/// The merged cells (<see cref="RdProtoGeometry"/>) are drawn by <see cref="RdProtoGpu"/> into a target shown under
+/// every canvas layer. Prints "SVM_RD_PROTO gpuMs=..." once a second.
 /// </summary>
+/// <remarks>Not drawn: gameplay meshes, scenery, characters, particles, fog, dynamic lights, vision modes.</remarks>
 public partial class RdProtoRenderer : Node
 {
     public static bool Enabled => RdProtoGeometry.Enabled;
@@ -50,10 +46,10 @@ public partial class RdProtoRenderer : Node
         _geometry = map.RdGeometry ?? throw new InvalidOperationException("SVM_RD_PROTO: the map was built without RdProtoGeometry");
         _gpu = new RdProtoGpu(_geometry, CullFromEnvironment());
         RdProtoGpu gpu = _gpu;
-        // The target of this callable is a plain object, so it outlives the node (see RdProtoGpu).
+        // The callable's target is a plain object, so it outlives the node (see RdProtoGpu).
         _render = Callable.From(gpu.Render);
         _skyOrigin = map.Lighting.SkyLocation is { } sky ? UeSpace.ToGodot(sky) : Vector3.Zero;
-        // After the play camera (PlayRoot, PlayCamera) and FpsBenchmark (1000) placed this frame's view.
+        // After PlayRoot, PlayCamera and FpsBenchmark (1000) have placed this frame's view.
         ProcessPriority = 10000;
     }
 
@@ -69,9 +65,8 @@ public partial class RdProtoRenderer : Node
     {
         if (RdProtoGeometry.InFrame)
         {
-            // Godot keeps drawing everything but the merged cells: they leave the main view (the shadow cameras still
-            // draw them) and this renderer draws them from the camera's compositor between Godot's depth pre-pass and
-            // its opaque pass. The environment keeps the background, so that pass loads what was drawn here.
+            // Take the merged cells out of the main view. The shadow cameras still draw them. Godot draws the rest,
+            // over what the compositor hook draws before its opaque pass.
             _effect = new RdProtoFrameEffect(_gpu);
             Compositor compositor = _view.Camera.Compositor ??= new Compositor();
             Godot.Collections.Array<CompositorEffect> effects = compositor.CompositorEffects;
@@ -153,7 +148,7 @@ public partial class RdProtoRenderer : Node
         float scale = viewport.Scaling3DScale;
         var size = new Vector2I(Math.Max(1, (int)(visible.X * scale)), Math.Max(1, (int)(visible.Y * scale)));
 
-        // The same view and projection Godot's camera would use (OpenGL clip space; converted for Vulkan below).
+        // As Godot's camera uses it, in OpenGL clip space.
         Transform3D eye = camera.GetCameraTransform();
         Projection projection = camera.GetCameraProjection();
         Projection world = projection * new Projection(eye.AffineInverse());
@@ -223,8 +218,8 @@ public partial class RdProtoRenderer : Node
     }
 
     /// <summary>
-    /// The visible batches in draw order: world opaque and masked front to back, then the sky zone (its own eye,
-    /// depth behind the world, so the world's depth rejects it early), then blended sky and world back to front.
+    /// The visible batches in draw order: world opaque and masked front to back, the sky zone behind it, then blended
+    /// surfaces back to front.
     /// </summary>
     private void CullAndSort(RdProtoFrame frame, Vector3 eye)
     {
@@ -269,7 +264,7 @@ public partial class RdProtoRenderer : Node
 
     private static Vector4 Row(in Projection m, int r) => new(m.X[r], m.Y[r], m.Z[r], m.W[r]);
 
-    // Stored as (normal, -w) so that Godot's Plane.D convention (normal . p = D on the plane) holds.
+    // Godot's Plane has normal . p = D on the plane, so store (normal, -w).
     private static Plane PlaneOf(Vector4 v) => new(new Vector3(v.X, v.Y, v.Z), -v.W);
 
     private static bool Inside(Plane[] planes, in Aabb box)
@@ -286,8 +281,7 @@ public partial class RdProtoRenderer : Node
     }
 
     /// <summary>
-    /// An OpenGL-style clip transform made Vulkan's: y flipped (framebuffer rows top down, as Godot shows textures),
-    /// reverse Z (near 1, far 0), then squeezed into [bias, bias + scale] of the depth range.
+    /// An OpenGL clip transform as Vulkan's: y flipped, reverse Z, squeezed into [bias, bias + scale].
     /// </summary>
     private static Projection ToVulkan(in Projection m, float scale, float bias)
     {

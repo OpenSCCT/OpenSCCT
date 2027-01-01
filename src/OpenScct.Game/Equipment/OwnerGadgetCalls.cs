@@ -10,14 +10,13 @@ using CK = OpenScct.Game.Combat.K;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The server's side of the gadget calls a remote owner sends (spec/combat/damage-pipeline.md, "Owner calls"). The
-/// owner still aims and places, as in the original. The server checks that he has the gadget ready and a charge for it
-/// and that he could act at the place he names. Then it runs the same code a local player's gadget runs.
+/// Checks the gadget calls a remote owner sends (spec/combat/damage-pipeline.md, "Owner calls"): a charged gadget is
+/// ready and the place is in reach. Then runs the same code as for a local player.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 internal static class OwnerGadgetCalls
 {
-    /// <summary>A mine (spec/equipment/mine-launcher.md, placing): his own launcher's mine, on a wall in arm's reach.</summary>
+    /// <summary>A mine from the owner's launcher, on a wall in arm's reach (spec/equipment/mine-launcher.md).</summary>
     public static void SpawnMine(SGadMultiMinesLauncher launcher, Pawn placer, ClassRef mine, FVector loc, FRotator rot)
     {
         if (launcher.OwnerPawn is not { } pawn || !ReferenceEquals(placer, pawn) || launcher.TypeOf(mine) is not { } type ||
@@ -63,7 +62,7 @@ internal static class OwnerGadgetCalls
         }
     }
 
-    /// <summary>A sticky cam (spec/equipment/sticky-cam.md rule 6), shot from the drawn pistol. True when it may be made.</summary>
+    /// <summary>True when a sticky cam may be shot from the drawn pistol (equipment/sticky-cam.md rule 6).</summary>
     public static bool AllowStickyCam(SGadStickyCam gad, SBasePawn pawn, ClassRef cam, FVector loc, FRotator rot, ref int doses, Actor? on)
     {
         if (!Same(cam, gad.StickyCamClass) || !HasPistolOut(pawn))
@@ -92,7 +91,7 @@ internal static class OwnerGadgetCalls
         return true;
     }
 
-    /// <summary>A spy bullet (spec/equipment/spy-bullet.md rule 3): from the hand, along the direction he aimed.</summary>
+    /// <summary>A spy bullet (spec/equipment/spy-bullet.md rule 3): from the hand, along the aimed direction.</summary>
     public static void ThrowBullet(SSpyBulletLauncher launcher, FVector origin, FVector end)
     {
         if (launcher.OwnerPawn is not { MyWeapon: SWeaponAttaque pistol } pawn || !HasPistolOut(pawn))
@@ -115,7 +114,7 @@ internal static class OwnerGadgetCalls
         }
     }
 
-    /// <summary>A charge handed to a mate (spec/objectives/interaction-system.md rule 14a): one, to a mate beside him.</summary>
+    /// <summary>One charge handed to a teammate beside the player (interaction-system.md rule 14a).</summary>
     public static void Give(SPlayerController pc, SGadget gadget, SBasePawn? mate)
     {
         if (pc.SBPawn is not { Health: > 0 } me || !ReferenceEquals(gadget.OwnerPawn, me) || mate is not { Health: > 0, bDeleteMe: false } ||
@@ -131,8 +130,7 @@ internal static class OwnerGadgetCalls
     }
 
     /// <summary>
-    /// True for a camera the pawn's calls may turn or switch: the one he looks through on the server, the one before it,
-    /// or a cam he fired himself (his last turn can arrive after he left it).
+    /// True for a camera the pawn may turn or switch. Includes the last one, whose final turn can arrive late.
     /// </summary>
     public static bool Uses(SBasePawn? pawn, Actor? camera) =>
         camera is not null && (ReferenceEquals(pawn?.UsedObject, camera) || ReferenceEquals(pawn?.PreviousUsedObject, camera) ||
@@ -166,8 +164,8 @@ internal static class OwnerGadgetCalls
     }
 
     /// <summary>
-    /// True when something carries a device placed here. A door, a lift or a prop may have moved on since the owner saw
-    /// it, so a moving thing near the place is enough.
+    /// True when something carries a device placed here. Movers may have moved since the owner saw the place, so a
+    /// gameplay object near it is enough.
     /// </summary>
     private static bool OnSurface(Actor source, FVector loc, FRotator rot, Actor? on)
     {
@@ -197,7 +195,7 @@ internal static class OwnerGadgetCalls
 
     private static bool StackedMine(Actor source, FVector loc)
     {
-        // On a slow link he can place a second mine before he sees the first. A third is no accident.
+        // On a slow link the owner can place a second mine before they see the first. A third is no accident.
         int near = 0;
         foreach (SMines mine in source.XLevel.AllActors<SMines>())
         {

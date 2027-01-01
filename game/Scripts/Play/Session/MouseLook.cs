@@ -6,23 +6,22 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Play.Session;
 
 /// <summary>
-/// Mouse look as Reloaded scales it, step by step (spec/native/reloaded-features-from-code.md rule 23):
+/// Mouse look as Reloaded scales it (spec/native/reloaded-features-from-code.md rule 23). One count turns <c>3 x
+/// multiplier</c> rotation units at any tick rate and window size. The look multipliers are the only sensitivity
+/// settings.
 /// <list type="number">
-/// <item>Reloaded reads the mouse once a frame (DirectInput GetDeviceState, 0x100b6920), so the axis event carries the
-/// frame's counts.</item>
-/// <item>The axis binding: <c>aMouseX = counts x Speed x 0.1</c> (UInput axis exec, game 0x109fc165), with every axis
-/// binding's Speed forced to 1.0 by Reloaded (parser hook at game 0x109fda59; the stock INI's 6.00 is ignored).</item>
-/// <item>Reloaded's look multiplier (hook at game 0x109fc177, 0x100b6d00): <c>aMouseX x multiplier / 10</c>.</item>
-/// <item>UInput::ReadInput scales every input float by 2 / DeltaTime (game 0x109fea16), which cancels the DeltaTime
-/// of the rotation code, so the turn per count does not depend on the frame time.</item>
-/// <item>The native mapping to 640 x 480: aTurn = SizeX aMouseX / 640, aLookUp = SizeY aMouseY / 480, where SizeX and
-/// SizeY (Player+0xa0, +0xa4) read 640 and 480 in a match whatever the window size (read live, Reloaded V4.0c at
-/// 2560 x 1440), so aTurn = aMouseX; fTurnValue is 0.75 aTurn (<see cref="OpenScct.Game.Movement.ControlInput"/>).</item>
-/// <item>Reloaded sets fSensibiliteSouris every frame (0x10019b20): 4.0, or 0.4 in a camera view where it also scales
-/// aTurn and aLookUp by the camera setting x 10. The profile's MouseSensitivity has no effect in Reloaded.</item>
+/// <item>Reloaded reads the mouse once a frame (DirectInput GetDeviceState, 0x100b6920).</item>
+/// <item><c>aMouseX = counts x Speed x 0.1</c> (game 0x109fc165). Reloaded forces Speed to 1.0 (hook at
+/// 0x109fda59).</item>
+/// <item>Reloaded's look multiplier (hook at 0x109fc177, 0x100b6d00): <c>aMouseX x multiplier / 10</c>.</item>
+/// <item>UInput::ReadInput scales by 2 / DeltaTime (0x109fea16), which cancels the DeltaTime of the rotation
+/// code.</item>
+/// <item>aTurn = SizeX aMouseX / 640 and aLookUp = SizeY aMouseY / 480. Both sizes (Player+0xa0, +0xa4) stay 640 and
+/// 480 in a match, so aTurn = aMouseX. fTurnValue is 0.75 aTurn
+/// (<see cref="OpenScct.Game.Movement.ControlInput"/>).</item>
+/// <item>Reloaded sets fSensibiliteSouris every frame (0x10019b20): 4.0, or 0.4 in a camera view, where aTurn and
+/// aLookUp are also scaled by the camera setting x 10. The profile's MouseSensitivity has no effect.</item>
 /// </list>
-/// So a count turns <c>3 x multiplier</c> rotation units (spy free look 1.4: 4.2), at any tick rate and any window
-/// size. As in Reloaded, the look multipliers are the only sensitivity settings.
 /// </summary>
 public sealed record MouseLook
 {
@@ -61,8 +60,7 @@ public sealed record MouseLook
     private static readonly string[] CurveNames = ["Linear", "CurveSoft", "CurveMedium", "CurveAggressive"];
 
     /// <summary>
-    /// Rotation units a count turns with a multiplier of 1:
-    /// 0.75 x 0.1 x Speed / 10 x 2 x 4 x 50 = 3.
+    /// Rotation units a count turns with a multiplier of 1: 0.75 x 0.1 x Speed / 10 x 2 x 4 x 50 = 3.
     /// </summary>
     public static float UnitsPerCount => OpenScct.Game.Movement.MovementK.LookScale * AxisEventScale / MultiplierDivisor * ReadInputScale
         * ReloadedSensibilite * OpenScct.Game.Movement.MovementK.RotationRateScale;
@@ -94,8 +92,8 @@ public sealed record MouseLook
     public float MercScope { get; init; } = 0.75f;
 
     /// <summary>
-    /// The merc scope's vertical scale (scope_vertical): the stock scope turns up and down at about 40.8 % of its
-    /// sideways speed, and 2.45 brings that back to 1:1; 1 is Reloaded's legacy sniper mode (the stock speed).
+    /// The merc scope's vertical scale (scope_vertical). The stock scope is slower up and down (about 40.8 %). 2.45
+    /// makes it 1:1 and 1 is the stock speed.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:input.sens: merc kbm scope_vertical 2.45; 2.45 x 0.408 = 1")]
     public float MercScopeVertical { get; init; } = 2.45f;
@@ -132,10 +130,7 @@ public sealed record MouseLook
     /// <summary>The fSensibiliteSouris Reloaded gives the controller in its current view.</summary>
     public static float SensibiliteFor(SPlayerController pc) => InCameraView(pc) ? CameraSensibilite : ReloadedSensibilite;
 
-    /// <summary>
-    /// Writes the look axes of one tick: aMouseX and aMouseY from the counts, then aTurn and aLookUp by the input
-    /// mapping; and Reloaded's sensitivity and the profile's spy X inversion.
-    /// </summary>
+    /// <summary>Writes one tick's look axes, sensitivity and the spy X inversion to the controller.</summary>
     public void Apply(SPlayerController pc, float countsX, float countsY)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -145,10 +140,7 @@ public sealed record MouseLook
         pc.UseObjectMouseInput = !Pad;
     }
 
-    /// <summary>
-    /// The aMouseX, aMouseY, aTurn and aLookUp <see cref="Apply"/> would write for these counts (one tick's worth),
-    /// without writing them. aTurn and aLookUp include Reloaded's camera-view scale (camera setting x 10).
-    /// </summary>
+    /// <summary>The axes <see cref="Apply"/> would write. Turn and LookUp include the camera-view scale.</summary>
     [Provenance(ProvenanceKind.Decoded, "aMouseX = counts x Speed x 0.1 x multiplier / 10 x 2 / DeltaTime (game 0x109fc165, Reloaded 0x100b6d00, ReadInput 0x109fea16); aTurn = SizeX aMouseX / 640 (game 0x10aaa919)")]
     [Provenance(ProvenanceKind.Measured, "live read of the original in a match (Reloaded V4.0c, 2560 x 1440 window): Player+0xa0 = 640, +0xa4 = 480, fSensibiliteSouris 4.0")]
     [Provenance(ProvenanceKind.Estimated, "ReadInput's DeltaTime is our fixed tick (the counts are summed per tick, as Reloaded sums them per frame)")]
@@ -164,17 +156,15 @@ public sealed record MouseLook
     }
 
     /// <summary>
-    /// Reloaded's sideways and vertical look multipliers for the mouse in the view the controller is in
-    /// (Reloaded.Core 0x100b6b70, mouse path):
+    /// Reloaded's look multipliers for the mouse in the controller's current view (Reloaded.Core 0x100b6b70). The
+    /// groups' <c>vertical</c> is never used.
     /// <list type="bullet">
-    /// <item>a camera view (sticky camera, camera network): the side's <c>cam</c> (with the camera axis scale and
-    /// sensitivity, <see cref="Axes"/>);</item>
-    /// <item>the merc: <c>look</c>, times <c>scope</c> in the sniper scope, the vertical also times
-    /// <c>scope_vertical</c>;</item>
-    /// <item>the spy: <c>gun_look</c> with the gun drawn (WeaponLoaded 2), else <c>free_look</c> over its response
-    /// curve's divisor; times <c>binoculars</c> under the binoculars.</item>
+    /// <item>A camera view (sticky cam, camera network): the side's <c>cam</c>.</item>
+    /// <item>The merc: <c>look</c>, times <c>scope</c> in the sniper scope and <c>scope_vertical</c> for its
+    /// vertical.</item>
+    /// <item>The spy: <c>gun_look</c> with the gun drawn (WeaponLoaded 2), else <c>free_look</c> over its response
+    /// curve's divisor. Times <c>binoculars</c> under the binoculars.</item>
     /// </list>
-    /// Neither the mouse nor the controller groups (<see cref="Pad"/>) use the groups' <c>vertical</c>.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b6b70 (mouse: cl = 0): spy group 0x103ff9b0 (free 9b0, gun 9b4, sticky cam 9bc, binoculars 9c0, free curve 9cc), merc group 0x103ffa04 (look a04, cam net a0c, scope a10, scope vertical a14); bBinocularVision (0xc38 & 0x2000000) multiplies; vertical only on the pad path")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b2840 (pad): the same group fields from 0x103ff988 (spy) and 0x103ff9d8 (merc); the groups' vertical is not read")]

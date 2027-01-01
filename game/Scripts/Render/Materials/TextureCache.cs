@@ -10,13 +10,13 @@ using Godot;
 namespace OpenScctGame.Render.Materials;
 
 /// <summary>
-/// Textures of a render folder, loaded once by their relative URI (<c>textures/X.png</c>). The images keep their
-/// stored bytes: no sRGB decode anywhere, since the Faithful materials work on display values. Colour textures get a
-/// plain box-filtered mip chain; lightmaps have none (UE2 lightmaps are sampled bilinear from one level).
+/// Textures of a render folder, loaded once by relative URI (<c>textures/X.png</c>). Bytes are not decoded from sRGB,
+/// because Faithful materials work on display values. Colour textures get a box-filtered mip chain. Lightmaps have one
+/// level, as in UE2.
 /// </summary>
 public sealed class TextureCache
 {
-    // File textures of every Shared cache, by full path and preparation, so a PNG used by several models is made once.
+    // By full path and preparation, so a PNG used by several models is made once.
     private static readonly object s_sharedLock = new();
     private static readonly Dictionary<string, Texture2D> s_shared = new(StringComparer.Ordinal);
 
@@ -33,10 +33,8 @@ public sealed class TextureCache
     public int Count => _textures.Count;
 
     /// <summary>
-    /// File textures come from (and go to) a process-wide store shared by every Shared cache, keyed by the file's full
-    /// path, the mip flag and <see cref="MipDrop"/>/<see cref="MipDropMinSize"/>. Textures added with <see cref="Add"/>,
-    /// CPU images (<see cref="GetImage"/>), <see cref="Missing"/> and <see cref="Count"/> stay this cache's own.
-    /// Off by default.
+    /// Shares file textures with every other Shared cache in the process, by full path, mip flag and
+    /// <see cref="MipDrop"/>. Textures from <see cref="Add"/> and CPU images stay this cache's own.
     /// </summary>
     public bool Shared { get; init; }
 
@@ -70,17 +68,16 @@ public sealed class TextureCache
     }
 
     /// <summary>
-    /// Top mip levels left out of colour textures (the original's TextureDetail settings drop levels of large
-    /// textures); textures stay at least <see cref="MipDropMinSize"/> wide. Lightmaps keep every texel.
+    /// Top mip levels left out of colour textures (TextureDetail), down to <see cref="MipDropMinSize"/> wide. Never
+    /// lightmaps.
     /// </summary>
     public int MipDrop { get; init; }
 
     public int MipDropMinSize { get; init; } = 64;
 
-    /// <summary>URIs that could not be loaded.</summary>
     public List<string> Missing { get; } = [];
 
-    /// <summary>Decodes the PNGs on worker threads ahead of <see cref="Get"/>; textures are made on the caller's thread.</summary>
+    /// <summary>Decodes PNGs on worker threads ahead of <see cref="Get"/>, which makes the textures.</summary>
     public void Prefetch(IEnumerable<(string Uri, bool Mipmaps)> textures, int workers = -1)
     {
         var work = new List<(string Uri, bool Mipmaps)>();
@@ -134,7 +131,7 @@ public sealed class TextureCache
             return _textures[key] = stored;
         }
 
-        // A CPU image kept for GetImage stays; any other image is only the source of the upload.
+        // A CPU image kept for GetImage stays. Any other is only the upload's source.
         Image? source = null;
         bool retained = !mipmaps && _images.TryGetValue(uri, out source);
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -162,10 +159,7 @@ public sealed class TextureCache
         return texture;
     }
 
-    /// <summary>
-    /// A retained CPU image without mipmaps, decoded from the PNG rather than read back from a GPU texture.
-    /// Only images explicitly requested here are retained. Callers must copy it before changing or disposing it.
-    /// </summary>
+    /// <summary>A CPU image without mipmaps, kept once asked for. Copy it before changing or disposing it.</summary>
     public Image? GetImage(string? uri)
     {
         if (string.IsNullOrEmpty(uri)) return null;
@@ -209,7 +203,7 @@ public sealed class TextureCache
         }
         else
         {
-            // glTF colour textures can be JPEG or PNG; the JPEG signature also covers .jpeg and mixed-case names.
+            // glTF textures can be JPEG or PNG. The signature also covers .jpeg and mixed-case names.
             bool jpeg = bytes.Length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
             Error decoded = jpeg ? image.LoadJpgFromBuffer(bytes) : image.LoadPngFromBuffer(bytes);
             if (decoded != Error.Ok) return null;
@@ -235,7 +229,7 @@ public sealed class TextureCache
 
     private static string Key(string uri, bool mipmaps) => mipmaps ? uri : uri + "#nomip";
 
-    // The full path names the file; the rest names how it was prepared, so no cache gets a texture made differently.
+    // Path and preparation, so no cache gets a texture made differently.
     private string SharedKey(string uri, bool mipmaps) =>
         SharedKey(Path.Combine(_root, uri.Replace('/', Path.DirectorySeparatorChar)), Key(uri, mipmaps));
 

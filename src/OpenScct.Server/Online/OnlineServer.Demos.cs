@@ -142,8 +142,8 @@ public sealed partial class OnlineServer
     }
 
     /// <summary>
-    /// A hosted round someone else played in goes online through the host's game. Practice rounds do not, nor do rounds
-    /// whose guests are only bots: nobody would look for them.
+    /// A hosted round someone else played in goes online through the host's game. Practice rounds and rounds with only
+    /// bots as guests do not.
     /// </summary>
     private System.Threading.Tasks.Task<bool>? UploadHostedDemo(string path) =>
         Settings.UploadHostedDemo is { } upload && Settings.Master is not null && !_practiceRound &&
@@ -249,7 +249,7 @@ public sealed partial class OnlineServer
         string command = transfer.Training ? "demotrainingoffer" : "demooffer";
         string line = SessionProtocol.Line(command, [.. fields]);
 
-        // The host's own player runs in this process: he copies the file instead of having it sent to him.
+        // The host's own player runs in this process and copies the file instead of having it sent.
         if (player.IsHost)
         {
             string local = SessionProtocol.Line(command, [.. fields, Path.GetFullPath(transfer.Source.Path)]);

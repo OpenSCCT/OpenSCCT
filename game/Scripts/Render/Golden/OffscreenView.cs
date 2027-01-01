@@ -6,9 +6,8 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Render.Golden;
 
 /// <summary>
-/// A <see cref="RenderMap"/> in its own world inside a fixed-size SubViewport, seen through a
-/// <see cref="FaithfulView"/>: pictures at an exact size whatever the window does, for golden renders and render
-/// statistics. Optionally holds a spy pawn for third-person views.
+/// A <see cref="RenderMap"/> in its own world inside a fixed-size SubViewport, for golden renders and render
+/// statistics. Can hold a pawn for third-person views.
 /// </summary>
 public sealed class OffscreenView : IDisposable
 {
@@ -44,13 +43,12 @@ public sealed class OffscreenView : IDisposable
 
     public SkeletalModel? Pawn { get; private set; }
 
-    /// <summary>Adds the spy (SPerso.ATT_01) when the shared packs have it; false otherwise.</summary>
+    /// <summary>Adds the spy (SPerso.ATT_01). False when the shared packs lack it.</summary>
     public bool AddSpy(string? sharedRoot = null) => AddPawn(spy: true, sharedRoot);
 
     /// <summary>
-    /// Adds the spy (SPerso.ATT_01) or the merc (SPerso.DEF_01) when the shared packs have it, with the vision values a
-    /// pawn of that side has at spawn: HeatIntensity 1; in EMF the merc is drawn and the spy, weapon holstered, is not
-    /// (SBasePawn.TestAndSetEMFVisible, spec/equipment/vision-goggles.md rule 12).
+    /// Adds the spy (SPerso.ATT_01) or the merc (SPerso.DEF_01) with its vision values at spawn. EMF shows the merc but
+    /// not the spy, whose weapon is holstered (spec/equipment/vision-goggles.md rule 12).
     /// </summary>
     public bool AddPawn(bool spy, string? sharedRoot = null)
     {

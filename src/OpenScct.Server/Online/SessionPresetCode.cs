@@ -14,10 +14,10 @@ public sealed record SessionPresetCodeResult(IReadOnlyList<SessionPreset> Preset
 
 /// <summary>
 /// Session presets as text to share (docs/MENUS.md, "Session presets"), built like <see cref="BotProfileCode"/>:
-/// <c>SCCTRECIPE1-</c>, base64, and a full stop that shows the code is whole. The bytes are a checksum and the deflated
-/// presets (<see cref="SessionPreset.ToText"/>) one after another. The same text is the content of a <c>.scctrecipe</c> file.
-/// A code comes from anyone, so its size is limited before and after inflating, and every value is checked. A map's name in
-/// it is only looked up among the installed maps. Nothing in it is ever opened or run.
+/// <c>SCCTRECIPE1-</c>, base64 and a full stop. The bytes are a checksum and the deflated presets
+/// (<see cref="SessionPreset.ToText"/>). A <c>.scctrecipe</c> file holds the same text. A code can come from anyone, so
+/// its size is limited before and after inflating, and every value is checked. A map's name is only looked up among the
+/// installed maps.
 /// </summary>
 public static class SessionPresetCode
 {

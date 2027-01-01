@@ -16,13 +16,10 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-traversal</c>: the ledge mount and the zip line on SteeE at the keys, the way a player plays
-/// them offline (Play Level rules, host thread, wall clock, HUD). For each recorded scenario (tests/scenarios
-/// traversal/spy-ledge-pull-up and spy-zip-line-29) the server places the spy at the scenario's spot and reinitialises
-/// the client there, as a respawn does; then <see cref="KeyPilot"/> plays the scenario's inputs as key presses.
-/// The server's corrections and reinits that reach the client are counted (<see cref="InspectNet"/>). Fails on a
-/// reinit, on a correction during the mount or the ride, or when the spy does not get onto the container top or
-/// along the line to the deck. With a window and <c>SVM_PLAY_SHOTS</c> it saves a screenshot every half second.
+/// <c>--svm-smoke=play-traversal</c>: the ledge mount and the zip line on SteeE, with the inputs of recorded scenarios
+/// (tests/scenarios traversal/spy-ledge-pull-up and spy-zip-line-29) as key presses. Fails on a client reinit, on a
+/// correction during the move (<see cref="InspectNet"/>), or when the spy does not arrive. <c>SVM_PLAY_SHOTS</c> saves
+/// a picture every half second.
 /// </summary>
 public sealed class PlayTraversalSmoke : SmokeTest
 {

@@ -5,8 +5,8 @@ using EngineTrigger = OpenScct.Core.Engine.Trigger;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.Trigger: an invisible cylinder that fires its Event when something relevant enters (and untriggers when
-/// it leaves), written from spec/devices/triggers.md. SteeE uses it for one-shot ambient sounds.
+/// Engine.Trigger: an invisible cylinder that fires its Event when something relevant enters and untriggers when it
+/// leaves (spec/devices/triggers.md).
 /// </summary>
 public partial class Trigger
 {
@@ -85,8 +85,8 @@ public partial class Trigger
     }
 
     /// <summary>
-    /// Bot path helper. Players are never affected; it answers None for an inactive trigger without trigger actors,
-    /// and itself otherwise (the shoot-special and nearest-trigger-actor choices only matter to bots).
+    /// Bot path helper. None for an inactive trigger without trigger actors, else itself. The original's shoot-special
+    /// and nearest-trigger-actor choices only matter to bots.
     /// </summary>
     [Uc("Engine.Trigger.SpecialHandling", Sha1 = "5b71785076945653ea7042301ec2961e5b7edf07")]
     [PortOf("uc:Engine.Trigger:SpecialHandling", Spec = "spec/devices/triggers.md#enginetrigger")]
@@ -150,8 +150,8 @@ public partial class Trigger
     }
 
     /// <summary>
-    /// A relevant toucher fires the Event (after the retrigger delay), with its instigator; then collision off for
-    /// once-only triggers, or the repeat timer.
+    /// A relevant toucher fires the Event after the retrigger delay. A once-only trigger then drops its collision, a
+    /// repeating one starts its timer.
     /// </summary>
     [Uc("Engine.Trigger.Touch", Sha1 = "7b71b55b9b5fb4da332e497e1958f22165e0b123")]
     [PortOf("uc:Engine.Trigger:Touch", Spec = "spec/devices/triggers.md#enginetrigger")]

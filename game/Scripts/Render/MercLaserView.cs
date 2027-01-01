@@ -16,15 +16,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The merc laser sight on screen (SGadTorcheLaser, spec/equipment/merc-laser.md rules 8 and 9): one SLaserBeam per
-/// laser that is on while its merc has the rifle drawn (or looks through a network camera), drawn in every vision
-/// mode (the class does not hide in normal vision). The beam is the SLaserBeam class mesh
-/// (SGameplayObjects.Objects.LaserBeam, 1 uu along X) stretched from its start to the end (DrawScale3D.X = length + 1).
-/// The local merc's beam runs from his first-person rifle's FX bone and follows the animated barrel, including idle
-/// breathing, hidden where his first-person arms and rifle are drawn (the original's weapon
-/// overlay); he sees no corona of his own (decoded: bCorona cleared on the owner's machine).
-/// Other mercs' beams follow NativeReplaceLaserDistant from the FX bone of the rifle drawn in their hands, with the SCoronaLight glint (sfx.Flare.ATT_flare, at least
-/// 15 pixels) at the beam's start.
+/// The merc laser sight (SGadTorcheLaser, spec/equipment/merc-laser.md rules 8 and 9). The local merc's beam follows
+/// the animated barrel and has no corona, as the original clears bCorona on the owner's machine. Other mercs' beams
+/// follow NativeReplaceLaserDistant and have a glint of at least 15 pixels.
 /// </summary>
 [PortOf("nat:SBase.SGadTorcheLaser.NativeReplaceLaserLocal", Spec = "spec/equipment/merc-laser.md#rules")]
 public sealed partial class MercLaserView : Node3D
@@ -51,7 +45,6 @@ public sealed partial class MercLaserView : Node3D
 
     public FirstPersonView? FirstPerson { get; set; }
 
-    /// <summary>Beams drawn last frame.</summary>
     public int BeamsDrawn { get; private set; }
 
     /// <summary>The local merc's beam was drawn last frame, from <see cref="LocalStart"/> to <see cref="LocalEnd"/> (UE).</summary>
@@ -61,7 +54,7 @@ public sealed partial class MercLaserView : Node3D
 
     public FVector LocalEnd { get; private set; }
 
-    /// <summary>The beams drawn last frame: whose, from where to where (UE), and whether it is the local merc's.</summary>
+    /// <summary>The beams drawn last frame (uu).</summary>
     public IReadOnlyList<(SBasePawn Pawn, FVector Start, FVector End, bool Local)> Drawn => _drawn;
 
     private readonly List<(SBasePawn Pawn, FVector Start, FVector End, bool Local)> _drawn = new();
@@ -126,17 +119,15 @@ public sealed partial class MercLaserView : Node3D
             FVector d = end - start;
             float length = d.Size();
             FRotator rotation = length > 0f ? d.Rotation() : default;
-            // The whole beam is drawn, from 50 uu behind the muzzle: the original draws the first-person rifle over the
-            // world (the weapon overlay), so the gun covers that stretch on screen and the beam leaves the drawn gun
-            // wherever its silhouette ends. The first-person model here is drawn in the world and marks its pixels in
-            // the stencil (FirstPersonView.MaskShaderPath), which the beam skips. Starting the mesh at the FX bone
-            // instead left a gap: the bone sits ahead of the drawn barrel, so the beam floated in front of the gun.
+            // Draw the beam from behind the muzzle. The drawn gun marks the stencil and covers that stretch, as the
+            // original's weapon overlay does. Starting at the FX bone leaves a gap, as that bone is ahead of the drawn
+            // barrel.
             DrawnFrom = isLocal ? start : DrawnFrom;
             beam.Transform = UeSpace.TransformToGodot(start, rotation, new FVector(MathF.Max(length, 0.01f) + 1f, 1f, 1f), default);
             beam.Visible = true;
             if (PackMesh && _beamLook is not null)
             {
-                // The glow quad at the local merc's beam start sits inside his rifle, where the overlay hides it.
+                // The glow quad at the local beam's start is inside the rifle, where the overlay hides it.
                 OpenScctGame.Fx.SpyLaserView.ApplyBeamLook(beam, _beamLook, _finLook, showFin: !(isLocal && _localFromFx));
             }
 
@@ -161,8 +152,7 @@ public sealed partial class MercLaserView : Node3D
     }
 
     /// <summary>
-    /// Calibrate the sight against the neutral pose; follow the drawn barrel through idle, reload, recoil and transitions.
-    /// Camera-network lasers retain their simulation placement because no held weapon supplies their frame.
+    /// The local beam, mounted to the drawn barrel. Camera-network lasers keep the simulation's placement.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT weapon-mounted laser: animated FX frame relative to a calibrated neutral idle pose")]
     private (FVector Start, FVector End, FVector Corona) LocalBeam(SGadTorcheLaser laser, SBasePawn pawn, (FVector Location, FRotator Rotation)? view)
@@ -177,9 +167,8 @@ public sealed partial class MercLaserView : Node3D
             if (pawn.MyWeapon is SWeaponDefense weapon)
             {
                 Transform3D? reference = null;
-                // Keep the sight mounted to the animated gun even during idle breathing. Calibrate against a
-                // fixed pose because the rigs use different FX axes; aiming from each animated muzzle directly
-                // at the crosshair instead makes the beam swivel relative to the barrel.
+                // Calibrate against a fixed pose, as the rigs use different FX axes. Aiming from each animated muzzle
+                // would make the beam swivel.
                 if (model.Sampler.Find("FirstWaitStFd2") is { } idle)
                 {
                     if (!_sightReferences.TryGetValue(model, out Transform3D zero))
@@ -199,9 +188,8 @@ public sealed partial class MercLaserView : Node3D
     }
 
     /// <summary>
-    /// The nearest the sight's zero comes to the eye (uu). The point under the centre of the view is the zero; against
-    /// a wall that point lies beside or behind the drawn muzzle (the FX bone is 65 uu ahead of the eye), and a zero
-    /// there would swing the beam sideways or backwards.
+    /// The nearest the sight's zero comes to the eye (uu). Nearer, the zero could be behind the muzzle (65 uu ahead of
+    /// the eye) and turn the beam around.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: about twice the FX bone's distance ahead of the eye")]
     internal const float SightZeroMin = 150f;
@@ -215,28 +203,23 @@ public sealed partial class MercLaserView : Node3D
         return ray.Start + along * reach;
     }
 
-    /// <summary>
-    /// Zero the neutral sight on the point under the centre of the view, turn it with the animated barrel, then trace
-    /// along it to the first obstruction.
-    /// </summary>
+    /// <summary>Aims the sight at the view's centre, turns it with the barrel and traces to the first hit.</summary>
     internal static (FVector Start, FVector End) TraceMountedBeam(SWeaponDefense weapon, Transform3D barrel,
         Transform3D? reference, FRotator aim, (FVector Location, FRotator Rotation)? view = null)
     {
         IHitZones zones = CombatServices.HitZones(weapon);
-        // Local rendering uses the same interpolated camera frame as the weapon. Mixing a drawn muzzle with
-        // the simulation tick's eye/desired aim made beams judder during movement and pending mouse turns.
+        // Use the weapon's interpolated camera frame. The tick's aim would make the beam judder.
         var ray = view is { } drawn
             ? (Start: drawn.Location, End: drawn.Location + drawn.Rotation.Vector() * K.TraceLength)
             : weapon.AimRay(aim);
-        // The beam ends where the centre of the screen points (Ryan 2026-11-13). A zero at full range left the beam
-        // parallel to the view, the muzzle's 11 uu to the side and 13 uu under the eye away from the centre at every range.
+        // Zero at what the view's centre hits. At full range the beam would stay beside the centre by the muzzle's
+        // offset.
         FVector at = SightZero(weapon, ray);
         FVector muzzle = UeSpace.ToUe(barrel.Origin);
         FVector direction = (at - muzzle).SafeNormal();
         if (reference is { } zero)
         {
-            // The sight is mounted to the gun: zeroed from the neutral pose, it turns with the animated barrel
-            // (idle breathing, reload, recoil) and does not re-aim each frame.
+            // The sight is mounted to the gun: it turns with the animated barrel and does not re-aim each frame.
             Vector3 zeroDirection = UeSpace.DirectionToGodot((at - UeSpace.ToUe(zero.Origin)).SafeNormal());
             Basis rotation = barrel.Basis.Orthonormalized() * zero.Basis.Orthonormalized().Inverse();
             direction = UeSpace.DirectionToUe(rotation * zeroDirection).SafeNormal();
@@ -248,11 +231,9 @@ public sealed partial class MercLaserView : Node3D
     }
 
     /// <summary>
-    /// Another merc's beam (NativeReplaceLaserDistant, decoded game 0x10a99430): it starts at his third-person gun's FX
-    /// bone and points along his packed desired aim (signed pitch and yaw words of iDesiredYawPitch; the FX bone's own
-    /// direction while IK_Type is IKT_NONE) toward his location raised by 55.5 uu (48 crouched) plus 15000 uu of that
-    /// direction; a line to there stops it at the first hit, else it ends 15000 uu from the start. The corona sits at
-    /// the start, turned along the beam.
+    /// Another merc's beam (NativeReplaceLaserDistant, game 0x10a99430): from the gun's FX bone towards the pawn's
+    /// location raised by 55.5 uu (48 crouched) plus 15000 uu along iDesiredYawPitch. While IK_Type is IKT_NONE the
+    /// bone gives the direction.
     /// </summary>
     [PortOf("nat:SBase.SGadTorcheLaser.NativeReplaceLaserDistant", Spec = "spec/equipment/merc-laser.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "NativeReplaceLaserDistant game 0x10a99430: end raise 55.5 / 48.0, corona at the beam start")]
@@ -268,7 +249,7 @@ public sealed partial class MercLaserView : Node3D
         FVector start = pawn.Location + new FVector(0f, 0f, pawn.EyeHeight * 0.6f) + (dir * 40f);
         if (Pawns?.ViewOf(pawn)?.Attachments is { } att && att.TryGetWeaponBone(BoneFx, out Transform3D fx))
         {
-            // The FX bone of the rifle drawn in his hands (SWeaponDefenseDummy, SWeaponFirst.M160, on B R Hand).
+            // The FX bone of the rifle drawn in the merc's hands (SWeaponDefenseDummy, SWeaponFirst.M160, on B R Hand).
             start = UeSpace.ToUe(fx.Origin);
         }
         else if (Pawns is not null && Pawns.TryGetBone(pawn, BoneRightHand, out Transform3D hand))
@@ -366,7 +347,7 @@ public sealed partial class MercLaserView : Node3D
         return (beam, dot);
     }
 
-    // A corona must fade to black/transparent at its edges; an untextured additive quad is a red square.
+    // A corona must fade to black at its edges, or the additive quad shows as a red square.
     private static Texture2D CoronaFallback() => new GradientTexture2D
     {
         Width = 64,
@@ -382,10 +363,8 @@ public sealed partial class MercLaserView : Node3D
     };
 
     /// <summary>
-    /// The beam is hidden where the local merc's first-person arms and rifle are drawn (they mark the stencil,
-    /// MaterialCompiler.StencilFirstPerson), as the original's weapon overlay draws the gun over it. Its vision pass
-    /// draws heat in thermal and the same non-glowing EMF surface as detector beams, in the transparent pass so the
-    /// gun has marked the stencil before it draws.
+    /// Hides the beam behind the first-person arms and rifle (MaterialCompiler.StencilFirstPerson). The vision pass is
+    /// transparent too, so the gun has marked the stencil first.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The first-person gun covers the beam through the stencil (the original's weapon overlay draws it over the world)")]
     private static void ConfigureBeamMaterial(EffectMaterial? material)
@@ -426,8 +405,7 @@ public sealed partial class MercLaserView : Node3D
             return _mesh;
         }
 
-        // Stand-in until the pack carries the beam mesh: a 1 uu long, 0.4 uu thick red bar along +X (UE), so the
-        // stretch is the same as the class mesh's.
+        // Stand-in for a missing beam mesh: a bar 1 uu long and 0.4 uu thick on +X (UE).
         float w = UeSpace.LengthToGodot(0.4f);
         var box = new BoxMesh { Size = new Vector3(UeSpace.LengthToGodot(1f), w, w) };
         var mesh = new ArrayMesh();

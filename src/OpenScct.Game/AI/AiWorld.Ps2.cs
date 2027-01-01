@@ -9,10 +9,7 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The original PS2 objectives as the bots see them (docs/PS2-OBJECTIVES.md, "Bots"): the modems on the walls, where one
-/// can be put, and what everybody knows of a stolen vial.
-/// </summary>
+/// <summary>The original PS2 objectives for bots (docs/PS2-OBJECTIVES.md, "Bots").</summary>
 public sealed partial class AiWorld
 {
     private readonly List<Ps2Modem> _modems = new();
@@ -36,12 +33,12 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>What a merc shoots or removes: the modem of a PS2 target, else the bomb site itself.</summary>
+    /// <summary>What a merc shoots or removes: the modem of a PS2 target, or else the bomb site.</summary>
     internal SGamePlayObject ChargeOn(SBombTargetObjectiveTrigger bomb) => bomb.bPS2Objective && ModemOn(bomb) is { } modem ? modem : bomb;
 
     // ---- places for a modem --------------------------------------------------------------------------------------
 
-    /// <summary>Stand on <paramref name="Floor"/>, look at <paramref name="Wall"/>, and the modem goes on there.</summary>
+    /// <summary>A floor to stand on and the wall to face for placing a modem.</summary>
     internal readonly record struct ModemPlace(int Node, FVector Floor, FVector Wall);
 
     private sealed class ModemSite
@@ -60,10 +57,7 @@ public sealed partial class AiWorld
     private readonly Dictionary<SBombTargetObjectiveTrigger, ModemSite> _modemSites = new(ReferenceEqualityComparer.Instance);
     private readonly List<int> _modemNear = new();
 
-    /// <summary>
-    /// The places from which a standing spy can put a modem on a wall for <paramref name="target"/>, by the game's own
-    /// placement checks. Map knowledge, looked for once, a few floors a tick. Null while that goes on.
-    /// </summary>
+    /// <summary>Places from which a standing spy can put a modem on a wall. Null while being searched.</summary>
     internal IReadOnlyList<ModemPlace>? ModemPlaces(SBombTargetObjectiveTrigger target, SBasePawn spy, float[] costs)
     {
         if (!_modemSites.TryGetValue(target, out ModemSite? site)) _modemSites[target] = site = new ModemSite();
@@ -93,7 +87,7 @@ public sealed partial class AiWorld
         site.Nodes.Clear();
         float reach = target.Ps2TargetRadius + Ps2ModemRules.Reach;
         float eye = AiK.StandingHeight + (AiK.EyeHeightStanding * .5f);
-        // The node lookup takes in 120 uu of height each way.
+        // The node lookup covers 120 uu of height each way.
         for (float z = target.Location.Z - target.Ps2TargetHeight - eye; z < target.Location.Z + target.Ps2TargetHeight + Ps2ModemRules.Reach - eye + 120f; z += 200f)
         {
             SpyNav.NodesNear(new FVector(target.Location.X, target.Location.Y, z), reach, _modemNear);
@@ -106,7 +100,7 @@ public sealed partial class AiWorld
         float Far(int node) => (SpyNav.Node(node).Floor - center).SizeSquared();
     }
 
-    /// <summary>The nearest wall round a spy who stands on <paramref name="floor"/> that takes a modem for the target.</summary>
+    /// <summary>The nearest wall that takes a modem for a spy standing on <paramref name="floor"/>.</summary>
     private bool ModemWall(SBombTargetObjectiveTrigger target, SBasePawn spy, FVector floor, out FVector wall)
     {
         wall = default;
@@ -133,10 +127,7 @@ public sealed partial class AiWorld
 
     // ---- a stolen vial -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// A vial off its place, by what the messages and the HUD tell both sides: it was taken from <see cref="From"/> at
-    /// <see cref="TakenAt"/>, or it lies there. Where its carrier is now is nobody's to know.
-    /// </summary>
+    /// <summary>A vial off its place, as both sides' HUDs show it. Nobody knows where its carrier is now.</summary>
     internal sealed class VialRun(SFlag flag)
     {
         public SFlag Flag { get; } = flag;
@@ -145,7 +136,7 @@ public sealed partial class AiWorld
         public bool Carried;
         public bool Lies;
 
-        /// <summary>The merc who stays at the drop zone while the others go for the carrier.</summary>
+        /// <summary>The merc who guards the drop zone while the others chase the carrier.</summary>
         public SBasePawn? Holder;
     }
 
@@ -171,18 +162,18 @@ public sealed partial class AiWorld
 
             run.Carried = carried;
             run.Lies = !carried && VialLies(flag);
-            // At rest the HUD shows it to everybody.
+            // The HUD shows a vial at rest to everybody.
             if (!carried && flag.FlagCarrier is null && flag.Physics != EPhysics.PHYS_Falling) run.From = flag.Location;
         }
 
         _vials.RemoveAll(v => v.Flag.bDeleteMe);
     }
 
-    /// <summary>Dropped off its place. A merc's touch sends it home and a spy's takes it up.</summary>
+    /// <summary>True for a dropped vial. A merc's touch returns it and a spy's picks it up.</summary>
     internal static bool VialLies(SFlag flag) => !flag.bDeleteMe && flag.bActive && !flag.bHidden && !flag.bPickable && flag.FlagCarrier is null &&
         flag.Objective is not { ObjectiveTaken: true } && NavFollower.Horizontal(flag.Location - flag.InitialLocation) > 1f;
 
-    /// <summary>A PS2 drop zone that a spy with a vial makes for. It has no lid and no Use entry, so it is never "active".</summary>
+    /// <summary>True for a PS2 drop zone for a vial. It has no Use entry and is never "active".</summary>
     internal static bool AwaitsVial(AiWorld world, SFlagDropZone zone)
     {
         foreach (VialRun run in world._vials)
@@ -190,7 +181,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>The floor of <paramref name="graph"/> in or beside a drop volume, or -1.</summary>
+    /// <summary>The floor node in or beside a drop zone, or -1.</summary>
     internal static int ZoneNode(NavGraph graph, SFlagDropZone zone)
     {
         int node = graph.NearestNode(zone.Location - new FVector(0f, 0f, zone.CollisionHeight), 0f, 120f);
@@ -198,7 +189,7 @@ public sealed partial class AiWorld
         return node;
     }
 
-    /// <summary>The merc bots' walks from every floor to a drop zone. Map knowledge, measured over some ticks. Null until then.</summary>
+    /// <summary>Walking cost for mercs from every floor to a drop zone. Null until measured.</summary>
     internal float[]? WayToZone(SFlagDropZone zone)
     {
         if (!_zoneWays.TryGetValue(zone, out float[]? costs))

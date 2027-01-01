@@ -19,8 +19,8 @@ public sealed record LauncherPlatform
     public static LauncherPlatform Current => OperatingSystem.IsLinux() ? LinuxX64 : WindowsX64;
 
     /// <summary>
-    /// Windows x64 for the Unreal Engine build's own install root (<see cref="Unreal.UnrealService"/>): the same
-    /// runtime and launcher names, with the build's starter exe in place of the Godot game's.
+    /// Windows x64 for the Unreal build's own install root, with that build's starter exe
+    /// (<see cref="Unreal.UnrealService"/>).
     /// </summary>
     internal static LauncherPlatform UnrealWindowsX64 { get; } = new("win-x64", "OpenSCCT.Launcher.exe", "OpenSCCTUnreal.exe", false);
 

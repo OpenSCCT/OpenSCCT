@@ -12,11 +12,9 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// The match the lobby sets up, as the original's network match creation page holds it (spec/game/match-options.md
-/// rules 26 and 27, spec/game/game-modes.md): map, mode, time limit, both sides' lives (the kill limit in Merc
-/// Deathmatch), respawn delay, the disk counts of Disk Hunt, revenge and the number of games in a row.
-/// <see cref="ForMap"/> starts from the page's untouched values (<see cref="ModeSetup.Defaults"/>);
-/// <see cref="ToGameOptions"/> is the URL the launch travels with and <see cref="ApplyTo"/> the host settings the
-/// rules read.
+/// rules 26 and 27, spec/game/game-modes.md). <see cref="ForMap"/> starts from the page's untouched values
+/// (<see cref="ModeSetup.Defaults"/>). <see cref="ToGameOptions"/> is the URL the launch travels with, and
+/// <see cref="ApplyTo"/> writes the host settings the rules read.
 /// </summary>
 public sealed record LobbySetup
 {
@@ -100,8 +98,8 @@ public sealed record LobbySetup
     public int MaxPlayers { get; init; } = DefaultMaxPlayers;
 
     /// <summary>
-    /// The host's "Voice Chat" mode (Enhanced 4.0's Create Session row): who hears whom in the match
-    /// (spec/game/voice-chat.md). Modern by default.
+    /// The host's "Voice Chat" mode (Enhanced 4.0): who hears whom in the match (spec/game/voice-chat.md). Modern by
+    /// default.
     /// </summary>
     public EVoiceChatMode VoiceMode { get; init; } = EVoiceChatMode.VCM_Modern;
 
@@ -112,10 +110,10 @@ public sealed record LobbySetup
     public bool RandomMap { get; init; }
 
     /// <summary>
-    /// "Auto balance" (Game_Settings' AutoBalance row, SPersistentData.bAutoBalance): a player who joins asking for the
-    /// bigger side goes to the smaller one, and in the lobby nobody may switch to a side that would then have two more
-    /// people than the other (SGameInfo.PickTeam with bPlayersBalanceTeams; bots are not counted). The original's row is hidden and always on; the rewrite makes it
-    /// the host's choice, off by default.
+    /// "Auto balance" (SPersistentData.bAutoBalance): a player who joins asking for the bigger side goes to the smaller
+    /// one, and in the lobby nobody may switch to a side that would then have two more people than the other
+    /// (SGameInfo.PickTeam with bPlayersBalanceTeams). Bots are not counted. OpenSCCT: off by default and the host's
+    /// choice. The original hides the row and always has it on.
     /// </summary>
     public bool AutoBalance { get; init; }
 
@@ -123,8 +121,8 @@ public sealed record LobbySetup
     public AlternateRules Alternate { get; init; } = AlternateRules.Default;
 
     /// <summary>
-    /// Server bots (not in the original, which has no bots in its network sessions): off, a number on each side, or
-    /// filling the empty places. They join the lobby as rows and play the rounds on the server with the game's AI.
+    /// OpenSCCT's server bots: off, a number on each side, or filling the empty places. They join the lobby as rows and
+    /// play on the server with the game's AI.
     /// </summary>
     public BotFill Bots { get; init; }
 
@@ -141,15 +139,15 @@ public sealed record LobbySetup
     public OpenScct.Game.AI.AiSkill BotSkill { get; init; } = OpenScct.Game.AI.AiSkill.Normal;
 
     /// <summary>
-    /// Practice server (FEATURES rl:net.practice): the round plays with no time limit, unlimited lives on both sides
-    /// and the shortest respawn (and, OpenSCCT additions, unlimited ammunition, gadget charges and gas mask air and
-    /// instant gear changes: <see cref="OpenScct.Game.Modes.PracticeRules"/>), players may use the practice chat commands (<c>!heal</c>, <c>!regen</c>, <c>!tank</c>,
-    /// <c>!kill</c>), and its results do not count for stats or achievements.
+    /// Practice server (FEATURES rl:net.practice): no time limit, unlimited lives, the shortest respawn and the
+    /// practice chat commands (<c>!heal</c>, <c>!regen</c>, <c>!tank</c>, <c>!kill</c>). OpenSCCT adds unlimited
+    /// ammunition, gadget charges, gas mask air and instant gear changes
+    /// (<see cref="OpenScct.Game.Modes.PracticeRules"/>). Results do not count for stats or achievements.
     /// </summary>
     public bool Practice { get; init; }
 
-    // Added guns and carried pistols left the game after 0.8.172. Servers and clients up to that release turn them on
-    // unless the options say otherwise, so the options always do. The values are never read.
+    // Servers and clients up to 0.8.172 turn added guns and carried pistols on unless the options say otherwise, so
+    // always send these. The values are never read.
     internal const string NoRetiredWeapons = "?SvmSidearms=0?SvmRifles=0";
 
     /// <summary>Geometry-filling spy smoke. The host's choice applies to all players for the round.</summary>

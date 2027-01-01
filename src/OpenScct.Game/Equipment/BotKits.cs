@@ -9,10 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The gadgets of a bot whose host chose none (an OpenSCCT addition, docs/AI.md "Varied kits"). Each match deals the
-/// gadgets its rules allow among the bots of a side, so team mates carry different ones. Every bot keeps the thing its
-/// side depends on: a spy his smoke to get away in, a merc his mines. Where beams lock the terminals every spy brings
-/// chaff as well.
+/// The gadgets of a bot whose host chose none (an OpenSCCT addition, docs/AI.md "Varied kits"). Every spy gets an
+/// escape gadget and every merc a trap where the rules allow it.
 /// </summary>
 public static class BotKits
 {
@@ -22,18 +20,16 @@ public static class BotKits
     private const string Smoke = "SBase.SGadSmokeGrenade";
     private const string Chaff = "SBase.SGadChaffeGrenade";
 
-    // Smoke saves a spy more often than anything else he can throw. These stand in where the rules forbid it.
+    // Smoke saves a spy more often than any other gadget. These stand in where the rules forbid it.
     private static readonly string[] s_smoke = [Smoke];
     private static readonly string[] s_escapes = ["SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
     private static readonly string[] s_traps = ["SBase.SGadMultiMinesLauncher"];
 
-    // With one slot a side of nothing but mine layers would be dull.
+    // With one slot, a side that only lays mines would be dull.
     private static readonly string[] s_onlyOne = ["SBase.SGadFragGrenade", "SBase.SGadMultiMinesLauncher"];
 
     /// <summary>
-    /// The kit of bot <paramref name="number"/> (from 0) of a side with <paramref name="slots"/> gadget slots. The same
-    /// match, side and number give the same kit, so a bot keeps it through its lives. With <paramref name="beams"/>
-    /// (<see cref="BeamsLockTerminals"/>) a spy with three slots or more has chaff among his.
+    /// The kit of bot <paramref name="number"/> (from 0) of a side. The same match, side and number give the same kit.
     /// </summary>
     public static ClassRef[] Deal(STeamInfo team, bool spy, int number, int slots, ulong matchSeed, bool beams = false)
     {
@@ -65,7 +61,7 @@ public static class BotKits
 
         int dealt = Math.Max(slots - kit.Count, 1);
 
-        // Each bot takes the cards after those of the bot before it, round the deck.
+        // Each bot takes the next cards after the previous bot's, round the deck.
         int start = number * dealt;
         for (int i = 0; i < deck.Count && kit.Count < slots; i++) kit.Add(deck[(start + i) % deck.Count]);
         foreach (ClassRef spare in core)

@@ -13,8 +13,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// The account side of the master (docs/ONLINE.md, "Accounts"): Discord sign-in from the game, the account calls,
-/// join tickets, ban kicks for heartbeats and round results from trusted servers.
+/// The account side of the master (docs/ONLINE.md, "Accounts"): Discord sign-in, account calls, join tickets, bans and
+/// round results.
 /// </summary>
 internal sealed partial class AccountApi
 {
@@ -177,10 +177,10 @@ internal sealed partial class AccountApi
                 "This sign-in link is unknown or has expired. Start the sign-in again from the game.");
         }
 
-        // A confirm step before Discord: someone could send a player his own sign-in link, and Discord passes an
-        // approved app straight through, so the player would sign the stranger's game into his account. The page
-        // shows the code to compare with the game, and the button only works in the browser that saw this page (its
-        // cookie carries the same one-time value as the button's link).
+        // Confirm before going to Discord. Someone could send a player their own sign-in link, and Discord passes an
+        // approved app straight through, which would sign the stranger's game into the player's account. The page shows
+        // the code to compare with the game. Its button only works in the browser that saw the page, by a one-time
+        // cookie.
         string go = context.Request.Query["go"].ToString();
         if (go.Length > 0 && context.Request.Cookies[LinkCookie] is { Length: > 0 } cookie &&
             System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(go), Encoding.UTF8.GetBytes(cookie)))
@@ -341,8 +341,8 @@ internal sealed partial class AccountApi
     }
 
     /// <summary>
-    /// A game server whose heartbeat says this account dropped out of the round it is playing (loading or match)
-    /// and is not back on it: the game offers the rejoin (docs/ONLINE.md, "Rejoining a round").
+    /// A server with a running round this account dropped out of, for the game's rejoin offer (docs/ONLINE.md,
+    /// "Rejoining a round").
     /// </summary>
     private RejoinOffer? RejoinFor(long accountId)
     {
@@ -418,8 +418,8 @@ internal sealed partial class AccountApi
     // ---- Tickets, kicks, results -----------------------------------------------------------------------------
 
     /// <summary>
-    /// The join ticket for the signed-in asker of <paramref name="serverId"/>: (null, null) when the join was sent
-    /// signed out, else the ticket or why there is none.
+    /// The join ticket of the signed-in asker for <paramref name="serverId"/>, or why there is none. Both are null for
+    /// a join sent signed out.
     /// </summary>
     public (string? Ticket, string? Problem) Ticket(HttpContext context, string serverId)
     {

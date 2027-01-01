@@ -9,9 +9,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>light-access</c>: the settings of the Accessibility page on the light pages. Every page opens with blue and orange
-/// sides and the largest text. The text has to be larger than without the setting on every screen, 4K included. Nothing may
-/// keep the original side colours or be cut off, and everything that takes the focus needs a name for a screen reader.
+/// <c>light-access</c>: every light page with blue and orange sides and the largest text. The text must be larger on
+/// every screen, no original side colour may remain, nothing may be cut off, and everything focusable needs a screen
+/// reader name.
 /// </summary>
 internal sealed class LightAccessSmoke : SmokeTest
 {

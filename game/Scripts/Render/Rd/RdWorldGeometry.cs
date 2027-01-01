@@ -9,9 +9,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// Code the world pass leaves out of a draw's shader where its term is exactly zero. A shader that holds less code
-/// shades faster on integrated GPUs whether or not the code runs, so every draw gets the smallest shader that draws
-/// the same pixels.
+/// Shader code left out of a draw where its term is exactly zero. Less code shades faster on integrated GPUs, whether
+/// or not it would run.
 /// </summary>
 [Flags]
 internal enum RdFeatures
@@ -32,8 +31,8 @@ internal static class RdShaderLibrary
     private static readonly Dictionary<(string Code, RdFeatures Features, int Actor), (RdTranslatedShader? Shader, string? Reason)> s_shaders = [];
 
     /// <summary>
-    /// Ends the code of a material drawn in thermal and EMF vision (a comment: the code is the same): its shader keeps
-    /// the vision outputs, and merged map geometry reads each instance's heat and EMF values from its vertices.
+    /// Ends the code of a thermal or EMF material. Its shader keeps the vision outputs, and merged geometry reads heat
+    /// and EMF values from its vertices.
     /// </summary>
     public const string VisionMark = "\n// svm_rd_vision\n";
 
@@ -48,7 +47,7 @@ internal static class RdShaderLibrary
             | (code.Contains("#define " + ResponsiveSmokeShaders.PortalFogDefine, StringComparison.Ordinal) ? RdFeatures.NoPortalFog : 0);
     }
 
-    /// <summary>The shader of <paramref name="code"/> without <paramref name="features"/>, or null with the reason.</summary>
+    /// <summary>The shader without <paramref name="features"/>, or null with the reason.</summary>
     public static RdTranslatedShader? Get(string code, RdFeatures features, out string? reason, int actor = 0)
     {
         lock (s_shaders)
@@ -93,18 +92,18 @@ internal static class RdShaderLibrary
 /// <summary>One Godot material as the world pass draws it: its shader code, value block and textures.</summary>
 internal sealed class RdMaterial
 {
-    /// <summary>The Godot shader's code; the pass draws it with some features left out (<see cref="RdShaderLibrary"/>).</summary>
+    /// <summary>The Godot shader's code. Draws leave some features out (<see cref="RdShaderLibrary"/>).</summary>
     public required string Code { get; init; }
     /// <summary>The features that change the code (the others are dropped from a draw's request).</summary>
     public required RdFeatures Applicable { get; init; }
     /// <summary>The shader with every feature: the layout of <see cref="Values"/> and <see cref="Textures"/>.</summary>
     public required RdTranslatedShader Shader { get; init; }
     public required byte[] Values { get; set; }
-    /// <summary>One per <see cref="RdTranslatedShader.Textures"/> entry; null draws the hint's default.</summary>
+    /// <summary>One per <see cref="RdTranslatedShader.Textures"/> entry. Null draws the hint's default.</summary>
     public required Texture2D?[] Textures { get; set; }
-    /// <summary>0: merged map geometry; 1 and 2: an actor's material, for rigid and skinned meshes.</summary>
+    /// <summary>0 for merged map geometry, 1 for a rigid and 2 for a skinned actor's material.</summary>
     public int Actor { get; init; }
-    /// <summary>Counted up when the values, or the textures, were read again and had changed (actor materials).</summary>
+    /// <summary>Counted up when a reread found changed values or textures (actor materials).</summary>
     public int Version, TextureVersion;
     private int _flags = -1;
 
@@ -128,8 +127,7 @@ internal sealed class RdMaterial
     /// <summary>Blended into the frame (translucent, additive, multiplied): drawn after the solid scene, far to near, writing no depth.</summary>
     public bool Blended => (Flags & 2) != 0;
     /// <summary>
-    /// More than one texture times a light: layers, animated coordinates, a combiner, an environment, an authored
-    /// material. The own frame's small shaders do not hold these; such a surface is drawn by the whole template.
+    /// Whether only the whole template can draw it: layers, animated coordinates, a combiner, an environment.
     /// </summary>
     public bool Layered => (Flags & 4) != 0;
     /// <summary>Lit by its baked vertex colours (a static mesh).</summary>
@@ -143,17 +141,15 @@ internal sealed class RdMaterial
 }
 
 /// <summary>
-/// SVM_RD_WORLD=1: the merged map geometry the world pass draws on the RenderingDevice (RdWorldRenderer), copied out
-/// as MapBuilder flushes its cells. A bucket is taken when its material is solid or masked and its normal vision twin
-/// translates (<see cref="GdShaderTranslator"/>); every other bucket stays with Godot's renderer. Taken buckets keep
-/// their Godot mesh too, on a layer of their own: the shadow cameras draw it, and the main view when the world pass is
-/// off (thermal, EMF, responsive smoke, a failure).
+/// The merged map geometry the world pass draws (RdWorldRenderer), copied out as MapBuilder flushes its cells. A bucket
+/// is taken when its normal vision twin translates (<see cref="GdShaderTranslator"/>). It keeps its Godot mesh on a
+/// layer of its own, for the shadow cameras and for when the world pass is off.
 /// </summary>
 internal sealed class RdWorldGeometry
 {
     /// <summary>
-    /// On with the options' Fast renderer (read after <see cref="RdWorldRenderer.LatchOwnFrame"/>, when a map is
-    /// built); SVM_RD_WORLD=1 or 0 overrides that.
+    /// On with the Fast renderer. SVM_RD_WORLD=1 or 0 overrides that. Read it after
+    /// <see cref="RdWorldRenderer.LatchOwnFrame"/>, when a map is built.
     /// </summary>
     public static bool Enabled => s_forced ?? RdWorldRenderer.OwnFrame;
 
@@ -178,8 +174,8 @@ internal sealed class RdWorldGeometry
         public required bool Sky { get; init; }
         public required RdMaterial Material { get; init; }
         /// <summary>
-        /// What draws the batch in thermal and EMF vision: the material with its vision outputs, and for partly
-        /// see-through actors the blended pass drawn over it. Null: not drawn there (the sky zone).
+        /// The material in thermal and EMF, and the blended pass over it for partly see-through actors. Null: not drawn
+        /// (the sky zone).
         /// </summary>
         public RdMaterial? VisionMaterial { get; init; }
         public RdMaterial? VisionOver { get; init; }
@@ -187,8 +183,8 @@ internal sealed class RdWorldGeometry
         public uint IndexCount { get; set; }
         public Aabb Bounds { get; set; }
         /// <summary>
-        /// The box a dynamic world light is tested against: <see cref="Bounds"/> merged with the box around the light
-        /// spheres of the batch's vertices (a static mesh is lit from as far as the light's radius from its sphere).
+        /// The box for dynamic light tests: <see cref="Bounds"/> with the light spheres of its vertices. A static mesh
+        /// is lit by its sphere.
         /// </summary>
         public Aabb LightBounds { get; set; }
         /// <summary>The zones of the batch's vertices (the colour's alpha byte), one bit each.</summary>
@@ -238,10 +234,8 @@ internal sealed class RdWorldGeometry
     private readonly Dictionary<Builder, int[]> _remap = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// The side of a batch's block (m; SVM_RD_WORLD_BLOCK). A draw is one material's triangles in one block of this
-    /// grid, by triangle centre: MapBuilder's own cells are 4096 uu (78 m) wide, and a draw that large touches most
-    /// lights of a map, so nearly every pixel would pay for light code that lights a few. Small boxes keep the costly
-    /// shader variants to the surfaces a light can reach, and cull better.
+    /// The side of a batch's block in metres (SVM_RD_WORLD_BLOCK). MapBuilder's cells are 78 m wide and touch most of a
+    /// map's lights. Smaller boxes keep the costly shader variants to what a light can reach, and cull better.
     /// </summary>
     public static float BlockSize { get; } =
         float.TryParse(System.Environment.GetEnvironmentVariable("SVM_RD_WORLD_BLOCK"), System.Globalization.NumberStyles.Float,
@@ -260,10 +254,11 @@ internal sealed class RdWorldGeometry
     public SortedDictionary<string, int> Reasons { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Takes one flushed cell bucket if the world pass can draw it; false leaves it with Godot's renderer.
+    /// Takes a flushed cell bucket if the world pass can draw it. False leaves it to Godot's renderer.
     /// </summary>
-    /// <param name="seeThrough">The bucket of partly see-through actors (MaterialCompiler.GetSeeThrough draws it in thermal and EMF).</param>
-    /// <param name="spheres">The map's light spheres, which the UV2 stream of a vertex-lit surface names (SurfaceBuilder.HasSphere).</param>
+    /// <param name="seeThrough">The bucket holds partly see-through actors (MaterialCompiler.GetSeeThrough).</param>
+    /// <param name="spheres">The map's light spheres, named by the UV2 stream of a vertex-lit surface
+    /// (SurfaceBuilder.HasSphere).</param>
     public bool TryAdd((int X, int Y, int Sky) cell, string name, LightSource light, MaterialEntry? entry, SurfaceBuilder surface, bool seeThrough = false,
         MeshLightSpheres? spheres = null)
     {
@@ -386,14 +381,14 @@ internal sealed class RdWorldGeometry
         string? reason = null;
         if (Array.Exists(s_leave, part => name.Contains(part, StringComparison.OrdinalIgnoreCase))) reason = "left by SVM_RD_WORLD_LEAVE";
         else if (entry is null) reason = "no material entry";
-        // The own frame draws blended surfaces itself; inside Godot's frame they stay with Godot's transparent pass.
+        // The own frame draws blended surfaces. Inside Godot's frame they stay with its transparent pass.
         else if (entry.Blend is not (MaterialBlend.Opaque or MaterialBlend.Masked) && !RdWorldRenderer.OwnFrame) reason = "blended";
         else if (entry.Authored is not null) reason = "authored";
         else if (entry.Sequences.Count > 0) reason = "sequence";
         else
         {
-            // The normal vision twin with every light term (the pass leaves terms out per draw itself); the sky zone has
-            // one material for every state.
+            // The normal vision twin with every light term, as draws leave terms out themselves. The sky zone has one
+            // material.
             Material? source = sky ? _compiler.GetSky(name, light) : _compiler.GetNormalVision(name, light, plain: false) ?? _compiler.Get(name, light);
             if (source is ShaderMaterial shaderMaterial) material = MaterialOf(shaderMaterial, sky, out reason);
             else reason = "no normal vision material";
@@ -405,8 +400,7 @@ internal sealed class RdWorldGeometry
     }
 
     /// <summary>
-    /// The materials that draw a batch in thermal and EMF vision: the map material with its vision outputs (the one
-    /// Godot's renderer swaps in there, LightReach), and its blended see-through pass when it has one.
+    /// A batch's thermal and EMF materials (LightReach swaps in the same ones): the solid one and its see-through pass.
     /// </summary>
     private (RdMaterial? Solid, RdMaterial? Over) VisionOf(string name, LightSource light, bool seeThrough)
     {
@@ -477,10 +471,9 @@ internal sealed class RdWorldGeometry
     }
 
     /// <summary>
-    /// An actor's material as the own frame draws it with the whole template (main thread), or null when the template
-    /// cannot be carried: the caller then draws the surface plainly, or not at all.
+    /// An actor's material for the whole template (main thread), or null when it cannot be translated.
     /// </summary>
-    /// <param name="vision">The material as thermal and EMF vision draw it (its vision outputs kept).</param>
+    /// <param name="vision">Keeps the vision outputs, for thermal and EMF.</param>
     public static RdMaterial? ActorMaterial(ShaderMaterial source, int actor, bool vision = false)
     {
         if (source.Shader is not { } shader) return null;
@@ -507,7 +500,7 @@ internal sealed class RdWorldGeometry
     {
         try
         {
-            // Read into a kept block: most values are what they were, and this runs for every live material each frame.
+            // Read into a kept block: this runs for every live material each frame, and most values have not changed.
             int size = material.Shader.ValueBlockSize;
             if (t_values is null || t_values.Length < size) t_values = new byte[Math.Max(size, 1024)];
             Span<byte> values = t_values.AsSpan(0, size);
@@ -522,8 +515,8 @@ internal sealed class RdWorldGeometry
             Rid server = slots.Count > 0 ? source.GetRid() : default;
             for (int i = 0; i < slots.Count; i++)
             {
-                // The rendering server's record is a plain ID. The material's own answer is an object, tracked and
-                // finalized at every read: asked only when the ID is another one.
+                // The server's record is a plain ID. Asking the material makes an object, so do that only when the ID
+                // changed.
                 Texture2D? held = material.Textures[i];
                 Rid shown = RenderingServer.MaterialGetParam(server, KeyOf(slots[i].Name)).AsRid();
                 if (held is null ? !shown.IsValid : GodotObject.IsInstanceValid(held) && held.GetRid() == shown) continue;

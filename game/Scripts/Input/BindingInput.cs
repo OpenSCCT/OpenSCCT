@@ -8,8 +8,8 @@ namespace OpenScctGame.Controls;
 public readonly record struct BindingResolution(ulong EventId, string? Key, IReadOnlyList<BindingInputEvent> Events);
 
 /// <summary>
-/// Observes physical input before Godot's UI dispatch. Consumers share one immutable event result; only
-/// PlayInput's unhandled stage accepts gameplay presses. Releases cannot be swallowed by a later UI handler.
+/// Observes physical input before Godot's UI dispatch, so a UI handler cannot swallow a release. Gameplay presses are
+/// accepted only in PlayInput's unhandled stage.
 /// </summary>
 public sealed partial class BindingInput : Node
 {
@@ -81,8 +81,7 @@ public sealed partial class BindingInput : Node
     /// <summary>Deliver synthetic input in order through the same observer, including consumed UI releases.</summary>
     public static void Inject(InputEvent input)
     {
-        // ParseInputEvent normally buffers. Observe immediately before its own dispatch, never ahead of
-        // an older buffered physical event or of the release belonging to a later synthetic event.
+        // ParseInputEvent buffers. Flush first, so this event is not observed ahead of older physical events.
         Input.FlushBufferedEvents();
         Options.PadMirror.MarkSynthetic(input);
         Current?.Resolve(input);

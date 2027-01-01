@@ -10,10 +10,8 @@ using Vector2N = System.Numerics.Vector2;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// The stock suits' textures redrawn for meshes laid out differently (spec/additions/map-outfits.md), through a
-/// <see cref="SurfaceTransfer"/>: a map outfit's own model gets the heat and EMF masks, dry and wet, of the stock mesh
-/// it stands in for, and the merc's first-person arms get the dressed merc's sleeves and gloves. Made in memory once
-/// per pair of meshes, while the map loads (<see cref="PawnOutfits.Prepare"/>).
+/// Redraws the stock suits' textures for other meshes (spec/additions/map-outfits.md): heat and EMF masks for a map
+/// outfit, and the dressed merc's sleeves for the first-person arms. Made once per pair of meshes while the map loads.
 /// </summary>
 public sealed class OutfitSkins
 {
@@ -39,16 +37,10 @@ public sealed class OutfitSkins
         _pack = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(stockGlb))) is { } shared ? RenderPack.Load(shared) : null;
     }
 
-    /// <summary>
-    /// The merc's first-person arms in his outfit: the texture, and the name it is kept under in the view model's
-    /// texture cache (one name per outfit, so a later map's outfit never meets the material made for an earlier one).
-    /// </summary>
+    /// <summary>The merc's first-person arms in an outfit, and the texture's cache name (one per outfit).</summary>
     public sealed record ArmsSkin(Texture2D Texture, string Key);
 
-    /// <summary>
-    /// The skins of the outfit model <paramref name="modelGlb"/> standing in for the stock mesh
-    /// <paramref name="stockGlb"/>, or null when either cannot be read as a skinned mesh.
-    /// </summary>
+    /// <summary>An outfit model's skins. Null when it or the stock mesh is not a skinned mesh.</summary>
     public static OutfitSkins? For(string modelGlb, string stockGlb)
     {
         var key = (Path.GetFullPath(modelGlb), Path.GetFullPath(stockGlb));
@@ -74,10 +66,7 @@ public sealed class OutfitSkins
     /// <summary>The name of a model material's wet skin, for the local player's side.</summary>
     public static string WetName(string material, bool localSpy) => material + (localSpy ? "+wet-spy-machine" : "+wet-merc-machine");
 
-    /// <summary>
-    /// The heat and EMF masks of a material of the model, or of its wet skin (<see cref="WetName"/>): each texel takes
-    /// the stock skin's heat and EMF at the nearest point of the stock mesh. Null for a material the model lacks.
-    /// </summary>
+    /// <summary>The heat and EMF masks of a material or its wet skin (<see cref="WetName"/>), or null.</summary>
     public VisionMasks? Vision(string material)
     {
         if (_vision.TryGetValue(material, out VisionMasks? made))
@@ -92,10 +81,7 @@ public sealed class OutfitSkins
         return made;
     }
 
-    /// <summary>
-    /// True when the model's material <paramref name="material"/> lies over a stock surface that has a wet skin on the
-    /// local player's side (<see cref="WetSkins"/>): only those get one.
-    /// </summary>
+    /// <summary>True when the material covers a stock surface that has a wet skin (<see cref="WetSkins"/>).</summary>
     public bool GetsWet(string material, bool localSpy)
     {
         int index = _transfer.Target.MaterialIndex(material);
@@ -117,12 +103,9 @@ public sealed class OutfitSkins
     }
 
     /// <summary>
-    /// The texture, with its cache name, of the material <paramref name="armsMaterial"/> of the view model
-    /// <paramref name="viewModelGlb"/> redrawn from the merc mesh <paramref name="mercGlb"/> as dressed
-    /// (<paramref name="diffuse"/>: full paths of textures drawn over its own materials, by material). Texels the arms
-    /// do not cover keep the view model's own.
-    /// Null when a mesh cannot be read or the view model's rig shares no bones with the merc's (the pistols' arms are
-    /// a model of their own and keep their look).
+    /// The view model's arms texture redrawn from the dressed merc mesh. <paramref name="diffuse"/> maps materials to
+    /// the full paths of textures drawn over them. Null when a mesh cannot be read or the rigs share no bones (the
+    /// pistols' arms).
     /// </summary>
     public static ArmsSkin? Arms(string viewModelGlb, string armsMaterial, string mercGlb, IReadOnlyDictionary<string, string> diffuse)
     {
@@ -172,9 +155,8 @@ public sealed class OutfitSkins
         return made;
     }
 
-    // The heat as HEATTEX_Cool (heat = 4 x lum x HeatIntensity): a cool skin's texel as it is, a HEATTEX_Heat skin's
-    // (lum + HeatIntensity) divided back, and a surface without a heat skin at its flat HeatIntensity. The EMF white
-    // where the stock surface has none, inverted skins turned back.
+    // Bake heat as HEATTEX_Cool (heat = 4 x lum x HeatIntensity). A HEATTEX_Heat texel is (lum + HeatIntensity),
+    // divided back. Without a heat skin it is the flat HeatIntensity. EMF is white where the stock surface has none.
     [Provenance(ProvenanceKind.Estimated, "HEATTEX_Heat texels converted to the cool form at the pawns' HeatIntensity 1 (RenderK.PawnHeatIntensity)")]
     private VisionMasks BakeVision(TexelMap map, bool wet, bool localSpy)
     {
@@ -286,7 +268,7 @@ public sealed class OutfitSkins
             _data = data;
         }
 
-        /// <summary>The PNG at <paramref name="path"/>, resized to <paramref name="size"/> squared unless 0; null when missing.</summary>
+        /// <summary>The PNG at <paramref name="path"/>, resized to a square unless 0. Null when missing.</summary>
         public static TexelImage? Load(string path, int size)
         {
             if (!File.Exists(path))

@@ -3,9 +3,8 @@ using System;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Several transports seen as one by a server driver, for a listen server that takes its local player over
-/// loopback and remote players over UDP. Endpoint ids carry the transport index in their low 3 bits.
-/// Server side only: <see cref="Connect"/> is not supported.
+/// Several transports seen as one by a listen server: loopback for its local player and UDP for the others. Endpoint
+/// ids carry the transport index in their low 3 bits. Server side only: <see cref="Connect"/> is not supported.
 /// </summary>
 public sealed class CompositeTransport : ITransport
 {

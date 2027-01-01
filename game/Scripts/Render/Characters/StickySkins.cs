@@ -10,11 +10,9 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// The Stickess skins of a shocked pawn (SBasePawn.BeginStickySkin, spec/equipment/sticky-shock-effect.md rule 3.6):
-/// SPersoTextures.alpha_ATT02.Stickess_ATT02_body and _head on the spy's Skins 0 and 1, alpha_DEF01.Stickess_DEF01_body
-/// on the merc's Skins 0 and 2. Each is a Shader: the body's own Diffuse with SPersoTextures.sfx_perso.pan_sticky (a
-/// TexPanner of shadwagent_sticky_1, rate 0.5 along V) as SelfIllumination and its mask. Read from the converted
-/// effects (shared/fx/effects.json "skins"); built once per shared root.
+/// The Stickess skins of a shocked pawn (SBasePawn.BeginStickySkin, spec/equipment/sticky-shock-effect.md rule 3.6),
+/// from the converted effects (shared/fx/effects.json "skins"). Each adds a panning glow to the body's own diffuse.
+/// Built once per shared root.
 /// </summary>
 public sealed class StickySkins
 {
@@ -29,7 +27,7 @@ public sealed class StickySkins
 
     public int Count => _byDiffuse.Count;
 
-    /// <summary>The skins of a shared content root (cached), or null when the effects were not converted.</summary>
+    /// <summary>The cached skins of a shared content root. Null when the effects were not converted.</summary>
     public static StickySkins? For(string? sharedRoot)
     {
         if (sharedRoot is null)

@@ -7,19 +7,15 @@ using OpenScct.Server;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The client world's event sink in play: passes every tick's events to the sink that was there (the HUD's tap) and
-/// the sound events to the sound system, where a sound this machine played itself and the server's copy of it
-/// (ClientHearSound, <see cref="SimEvent.Heard"/>) play once. The original's script runs on both machines for many
-/// actors (the pawns' footsteps, their gear), and the server also sends each player what it plays; whichever copy of
-/// a call on the same actor arrives first plays, the other is dropped when it comes within
-/// <see cref="DuplicateSeconds"/>. Godot-free.
+/// The client world's event sink in play: passes events on to the HUD's sink and sounds to the sound system. Scripts of
+/// many actors run on both machines, so a sound can arrive twice. The copy that comes second within
+/// <see cref="DuplicateSeconds"/> is dropped. Godot-free.
 /// </summary>
 public sealed class PlayAudioRouter : ISimEventSink
 {
     /// <summary>
-    /// How close two copies of a sound on the same actor must be to count as one call: below the shortest gap
-    /// between two calls of a repeating sound (a running step every 0.3 s or so), above the gap between the two
-    /// machines' copies (the client's prediction, the proxies' interpolation delay).
+    /// Two copies of a sound on one actor this close count as one call. Below the shortest repeat (a running step,
+    /// about 0.3 s), above the delay between the two machines' copies.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Network adaptation of the rewrite: the client's own and the server's copy of one call")]
     public const float DuplicateSeconds = 0.2f;
@@ -41,10 +37,7 @@ public sealed class PlayAudioRouter : ISimEventSink
 
     private ClientSession? _client;
 
-    /// <summary>
-    /// A router in front of <paramref name="sound"/> as <paramref name="client"/>'s world event sink (wrapping the sink
-    /// there), also taking the late events before each of its steps. Install it before the HUD wraps the sink.
-    /// </summary>
+    /// <summary>Puts a router before <paramref name="client"/>'s sink. Install before the HUD wraps it.</summary>
     public static PlayAudioRouter Install(ClientSession client, ISimEventSink sound)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -90,10 +83,7 @@ public sealed class PlayAudioRouter : ISimEventSink
         Route(tick, events);
     }
 
-    /// <summary>
-    /// The sound events <paramref name="world"/> raised since its last tick (a call received before the step, an input
-    /// command): they play with the next tick. Call it before each step; events already taken are not taken again.
-    /// </summary>
+    /// <summary>Takes the sounds raised since the last tick, to play with the next. Call before each step.</summary>
     public void TakeLate(World world)
     {
         ArgumentNullException.ThrowIfNull(world);

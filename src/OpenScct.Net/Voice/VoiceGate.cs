@@ -57,8 +57,8 @@ public sealed class VoiceSettings
     }
 
     /// <summary>
-    /// Noise suppression before the gate (<c>voice_noise_suppression</c>). Reloaded's default is on (the game's
-    /// settings); a bare VoiceSettings has it off, so test tones pass untouched.
+    /// Noise suppression before the gate (<c>voice_noise_suppression</c>). On in the game's settings, as in Reloaded.
+    /// Off in a bare VoiceSettings, so test tones pass untouched.
     /// </summary>
     public bool NoiseSuppression { get; set; }
 
@@ -79,14 +79,9 @@ public sealed class VoiceSettings
 }
 
 /// <summary>
-/// Decides, frame by frame, whether the microphone transmits and on which channel (FEATURES rl:voice.activation).
-/// <list type="bullet">
-/// <item>Self mute: never.</item>
-/// <item>The team key held: transmit on the team channel, in either mode.</item>
-/// <item>Push to talk: transmit while the talk key is held.</item>
-/// <item>Activation: the gate opens when the level reaches the threshold (0 always, 1 never), stays open while the level
-/// is at least 60% of it, and closes after the level stayed below that for the hold time.</item>
-/// </list>
+/// Decides, frame by frame, whether the microphone transmits and on which channel (FEATURES rl:voice.activation). Self
+/// mute wins. The team key transmits on the team channel in either mode. With activation the gate opens at the
+/// threshold (0 always, 1 never) and closes after the level stayed below 60% of it for the hold time.
 /// </summary>
 public sealed class VoiceGate
 {
@@ -97,7 +92,8 @@ public sealed class VoiceGate
     public bool IsOpen => _open;
 
     /// <summary>
-    /// One frame: <paramref name="level"/> is its RMS after gain (0 to 1). Returns whether to send it, and on which channel.
+    /// One frame: <paramref name="level"/> is its RMS after gain (0 to 1). Returns whether to send it, and on which
+    /// channel.
     /// </summary>
     public bool Step(VoiceSettings settings, float level, bool talkKey, bool teamKey, out EVoiceChannel channel)
     {

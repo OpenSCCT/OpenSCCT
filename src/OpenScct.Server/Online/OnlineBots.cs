@@ -25,8 +25,8 @@ public enum BotFill : byte
 }
 
 /// <summary>
-/// A bot of the session as the round's map logs it in: its session id, name, lobby side, skill, and the login options
-/// after its name and side (a revenge series' <c>?GamesInARow=</c>, so Login swaps it in the second game).
+/// A bot of the session as the round's map logs it in. The login options come after its name and side (a revenge
+/// series' <c>?GamesInARow=</c>, so Login swaps it in the second game).
 /// </summary>
 public sealed record OnlineBot(int Id, string Name, byte Team, AiSkill Skill, string LoginOptions)
 {
@@ -55,16 +55,15 @@ public interface IOnlineBotRunner : IDisposable
 }
 
 /// <summary>
-/// Makes the bots of a round's map (OpenScct.Bots provides one, <c>OnlineServerBots.Factory</c>). Called on the
-/// server's thread right after the map's server was created, before any player joins it; the bots log in before the
-/// first world tick so they play the round from its start.
+/// Makes the bots of a round's map (OpenScct.Bots' <c>OnlineServerBots.Factory</c>). Called on the server's thread
+/// right after the map's server was created. The bots log in before the first world tick.
 /// </summary>
 public delegate IOnlineBotRunner OnlineBotFactory(ServerHost host, MapCatalog maps, IReadOnlyList<OnlineBot> bots);
 
 /// <summary>
 /// Prepares a map's bot navigation while the session keeps ticking. A null activation mask uses the map's initial
-/// traversal state; live practice commands pass the current mask. The task must use its own world and finish
-/// before <see cref="OnlineBotFactory"/> uses the prepared navigation.
+/// traversal state. Live practice commands pass the current one. The task must use its own world and finish before
+/// <see cref="OnlineBotFactory"/> uses the navigation.
 /// </summary>
 public delegate Task OnlineBotPreparation(MapCatalog maps, string map, byte? activationMask);
 
@@ -78,10 +77,8 @@ public static class OnlineBotRoster
     public const int MaxCustomPerTeam = LobbySetup.MaxMaxPlayers;
 
     /// <summary>
-    /// Bots wanted on the spies (index 0) and the mercenaries (index 1) for <paramref name="setup"/> with
-    /// <paramref name="spies"/> and <paramref name="mercs"/> human players, in a session of <paramref name="maxPlayers"/>
-    /// players. Bots never take a human's place: humans plus bots stay within <paramref name="maxPlayers"/>, and
-    /// in Merc Deathmatch every bot is a mercenary.
+    /// Bots wanted on the spies and the mercenaries for <paramref name="setup"/> with this many human players. Humans
+    /// plus bots stay within <paramref name="maxPlayers"/>. In Merc Deathmatch every bot is a mercenary.
     /// </summary>
     public static (int Spies, int Mercs) Wanted(LobbySetup setup, int spies, int mercs, int maxPlayers)
     {

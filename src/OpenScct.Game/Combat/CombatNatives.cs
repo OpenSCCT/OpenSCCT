@@ -9,8 +9,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// Natives the combat port depends on. The decoded ones say so; each stand-in still marked Estimated
-/// sits behind <see cref="ICombatPorts"/>, so a decoded port replaces it in one place.
+/// Natives the combat code depends on. Those marked Estimated are stand-ins behind <see cref="ICombatPorts"/>.
 /// </summary>
 public static class CombatNatives
 {
@@ -20,11 +19,8 @@ public static class CombatNatives
     private static readonly Name NAME_s_PlayerWalkingCr2H = new("s_PlayerWalkingCr2H");
 
     /// <summary>
-    /// The merc's rifle FX bone from his eye at a frag's release, along his aim (MyDesiredRotation's axes: forward,
-    /// right, up). Measured on the original's frag throws (FX + 40 along the aim, rounded): the same at pitches -30 to
-    /// +3 degrees, standing and crouched; spec/equipment/grenade-throw.md rule 4a. The aimed rifle's FX bone is 80 uu
-    /// further forward (<see cref="MercAimFxForward"/>, measured on the laser): at the release it is not where the aim
-    /// holds it.
+    /// The merc's rifle FX bone at a frag's release, from the eye along the aim. Measured at pitches -30 to +3 degrees
+    /// (spec/equipment/grenade-throw.md rule 4a).
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "sandbox capture of four merc frag throws (local/reticle/capture2.py): spawn 25.3 forward, 11.0 right, 12.9 down of the eye, minus the decoded 40 along the aim")]
     public const float MercFxForward = -14.7f;
@@ -36,9 +32,8 @@ public static class CombatNatives
     public const float MercFxUp = -12.9f;
 
     /// <summary>
-    /// The aimed merc rifle's FX bone from his eye along his aim (forward, right, up): his laser beam starts there
-    /// pulled back 50 uu along the bone (merc-laser.md rule 9), measured at 15.4 forward, 12.0 right, 12.7 down of the
-    /// eye at pitches -25 to +14 degrees, standing and crouched (spec/equipment/merc-laser.md "Where the beam starts").
+    /// The aimed merc rifle's FX bone from the eye along the aim. Measured at pitches -25 to +14 degrees
+    /// (spec/equipment/merc-laser.md rule 9).
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "sandbox capture local/lasers/capture.py --side merc: SLaserBeam Location + 50 along its Rotation, four aims, within 0.5 uu")]
     public const float MercAimFxForward = 65.4f;
@@ -49,17 +44,14 @@ public static class CombatNatives
     [Provenance(ProvenanceKind.Measured, "as MercAimFxForward")]
     public const float MercAimFxUp = -13.0f;
 
-    /// <summary>The aimed FX bone's direction against the aim: a little down and left (the beam's Rotation).</summary>
+    /// <summary>The aimed FX bone's direction against the aim: a little down and left.</summary>
     [Provenance(ProvenanceKind.Measured, "local/lasers/capture.py --side merc: beam pitch 82 to 98 units under MyDesiredRotation's, yaw 185 to 205 units left")]
     public const int MercAimFxPitch = -95;
 
     [Provenance(ProvenanceKind.Measured, "as MercAimFxPitch")]
     public const int MercAimFxYaw = -190;
 
-    /// <summary>
-    /// The merc's rifle FX bone as the aimed rifle holds it (laser, muzzle clearance, tracers, the laser's fire start),
-    /// from his eye along <paramref name="aim"/>.
-    /// </summary>
+    /// <summary>The FX bone of the merc's aimed rifle, for the laser, muzzle clearance and tracers.</summary>
     [UcNative("AActor::execGetBoneCoords")]
     [Provenance(ProvenanceKind.Measured, "local/lasers/capture.py --side merc (MercAimFx constants)")]
     public static FCoords MercAimFxCoords(Pawn merc, FRotator aim)
@@ -71,10 +63,7 @@ public static class CombatNatives
         return c;
     }
 
-    /// <summary>
-    /// The merc's rifle FX bone at a frag's release (grenade-throw.md rule 4a): from his eye along <paramref name="aim"/>,
-    /// with the aim's axes. UseGren throws from here.
-    /// </summary>
+    /// <summary>The merc's rifle FX bone at a frag's release (grenade-throw.md rule 4a).</summary>
     [UcNative("AActor::execGetBoneCoords")]
     [Provenance(ProvenanceKind.Measured, "local/reticle/capture2.py (MercFx constants)")]
     public static FCoords MercThrowFxCoords(Pawn merc, FRotator aim)
@@ -85,11 +74,7 @@ public static class CombatNatives
         return c;
     }
 
-    /// <summary>
-    /// The drawn spy pistol (attached to B R Hand) in the original, against the controller's view rotation: the pistol's
-    /// pitch is this share of the view pitch plus a stance offset (its yaw is the view's, its roll under 45 units).
-    /// Measured on a crouched and a standing spy at view pitches -4639 to +2694 (spec/equipment/spy-shocker.md rule 14a).
-    /// </summary>
+    /// <summary>The pistol's pitch as a share of the view pitch (spec/equipment/spy-shocker.md rule 14a).</summary>
     [Provenance(ProvenanceKind.Measured, "sandbox capture local/spyhand/capture.py (SteeE lane, 72 frames): pistol pitch = 0.8498 view pitch + 1.7 crouched, + 22.1 standing; residual under 23 units")]
     public const float SpyPistolPitchShare = 0.85f;
 
@@ -100,8 +85,7 @@ public static class CombatNatives
     public const float SpyPistolStandingPitchOffset = 22.1f;
 
     /// <summary>
-    /// The pistol's place from the pawn's Location in the view's yaw frame (forward, right, up), each a + b * view pitch
-    /// (65536 a turn), crouched and standing. Residuals under 0.5 uu over the measured pitches.
+    /// The pistol's place from Location in the view's yaw frame: forward, right, up, each a + b * view pitch.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "local/spyhand/capture.py: crouched forward -2.558 - 0.000808 p, right 16.243, up 38.407 + 0.001584 p")]
     public static readonly (float A, float B) SpyPistolCrouchedForward = (-2.558f, -0.000808f);
@@ -121,12 +105,7 @@ public static class CombatNatives
     [Provenance(ProvenanceKind.Measured, "as SpyPistolStandingForward")]
     public static readonly (float A, float B) SpyPistolStandingUp = (46.344f, 0.001410f);
 
-    /// <summary>
-    /// The drawn spy pistol's world placement (the pistol actor at B R Hand, which the shot and the laser start from;
-    /// spy-shocker.md rules 9 and 14): measured offsets from the pawn in the view's yaw frame, turned to
-    /// <see cref="SpyPistolPitchShare"/> of the view pitch. The simulation has no skeleton, so the pose the aim
-    /// animations give is replaced by these fits (still pose, drawn, WeaponLoaded 2).
-    /// </summary>
+    /// <summary>The drawn spy pistol, where the shot and laser start (spy-shocker.md rules 9 and 14).</summary>
     [UcNative("AActor::execGetBoneCoords")]
     [Provenance(ProvenanceKind.Measured, "local/spyhand/capture.py: pistol Location and Rotation of a drawn spy, crouched and standing, 12 aims")]
     public static FCoords SpyPistolCoords(Pawn spy, FRotator view)
@@ -150,9 +129,8 @@ public static class CombatNatives
     }
 
     /// <summary>
-    /// The corner pistol stays out past the wall end as the view pans. The walking fit rotates its right-hand offset
-    /// around the body and puts both corner shots back behind the supporting wall. Without a skeletal pose, use the
-    /// corner camera's wall-relative target as the hand anchor, aimed along the full view rotation.
+    /// The pistol while firing round a corner, at the corner camera's target. The walking fit would put it behind the
+    /// wall.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "BTW pistol without skeletal data: decoded BTW FP camera target (15 forward, +/-60 sideways, CollisionHeight - 20 - 10 high) holds the weapon beyond the wall end; right corner uses the left hand")]
     private static FCoords BtwPistolCoords(SBasePawn spy, FRotator view)
@@ -169,12 +147,7 @@ public static class CombatNatives
     [Provenance(ProvenanceKind.Estimated, "FX bone of the first-person weapon, about 60 uu in front of the eye")]
     public const float EstimatedMuzzleForward = 60f;
 
-    /// <summary>
-    /// The downed flags the native action handler sets for the KO actions (execute-action.md cases 320 and 11):
-    /// SA_REMOVE_COLLISION lays the pawn down (no attacker or target, finishable and lying, sleeping while alive,
-    /// collision (1, 0, 0)); SA_STANDUP clears the finishable and sleeping flags (the rest of case 11 and the wake time
-    /// are in <see cref="Animation.CombatActionAnimation"/>).
-    /// </summary>
+    /// <summary>The downed flags of the KO actions (execute-action.md cases 320 and 11).</summary>
     [UcNative("ASBasePawn::execExecuteAction", Exe = 0x10ad6800)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 320 and 11 (ANSWERS-actions 11): no team test on bCanBeTerminated, bSleeping only while Health > 0")]
@@ -217,9 +190,8 @@ public static class CombatNatives
     }
 
     /// <summary>
-    /// ChooseDeathAnimation (native 1405, game 0x10acd3e0, editor 0x11212f30): a zero momentum dies in place; else the
-    /// normalised momentum against the pawn's forward axis picks forward (at least 0.7), backward (at most -0.7) or the
-    /// side of <c>M.X F.Y - M.Y F.X</c> (left when not negative), then <see cref="ValidDeathDirection"/> looks for room.
+    /// ChooseDeathAnimation (native 1405, game 0x10acd3e0, editor 0x11212f30): falls along the momentum where there is
+    /// room. Zero momentum dies in place.
     /// </summary>
     [UcNative("ASBasePawn::execChooseDeathAnimation", Exe = 0x10acd390, Editor = 0x11212f30)]
     [PortOf("nat:SBase.SBasePawn.ChooseDeathAnimation", Spec = "spec/combat/damage-pipeline.md#rules")]
@@ -256,9 +228,8 @@ public static class CombatNatives
     }
 
     /// <summary>
-    /// GetValidDeathDirection (game 0x10acd4d0, editor 0x11206c00): up to four directions are tried, the asked one, its
-    /// opposite, then the other axis (left for forward and backward, else forward) and its opposite; the first with
-    /// room wins, none dies in place.
+    /// GetValidDeathDirection (game 0x10acd4d0, editor 0x11206c00): the asked direction, its opposite, then the other
+    /// axis. Dies in place when none has room.
     /// </summary>
     [UcNative("ASBasePawn::GetValidDeathDirection", Exe = 0x10acd4d0, Editor = 0x11206c00)]
     [PortOf("nat:SBase.SBasePawn.ChooseDeathAnimation", Spec = "spec/combat/damage-pipeline.md#rules")]
@@ -300,9 +271,8 @@ public static class CombatNatives
     }
 
     /// <summary>
-    /// The room test of one direction D (unit, from the pawn's rotation axes: forward, -forward, -right, right): the box
-    /// (R + 20, R + 20, H - 15) at Location + 2R D clear of the level's BSP, and a floor under Location + 1.5R D and
-    /// Location + 2.5R D (a line 1.25 H down, flags 0x2df, from the pawn).
+    /// The room test of a direction D: the box (R + 20, R + 20, H - 15) at Location + 2R D is clear, with floor within
+    /// 1.25 H below Location + 1.5R D and + 2.5R D (flags 0x2df).
     /// </summary>
     private static bool HasRoomToFall(ICollisionWorld World, SBasePawn Pawn, EDeathDirection Dir)
     {
@@ -332,8 +302,7 @@ public static class CombatNatives
         World.LineCheck(out _, Pawn, Start + Down, Start, default, (ETraceFlags)K.DeathFloorTraceFlags);
 
     /// <summary>
-    /// The armed spy's pistol points at what his behind camera looks at: the first world surface or pawn on the camera's
-    /// line (as last drawn, the camera is not solved again), or null without a camera (see <see cref="TurnTowardCameraTarget"/>).
+    /// Turns the armed spy's pistol at the first surface or pawn on the camera's line. Null without a camera.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The pistol bone follows the aim animation toward the reticle; here it is turned straight at the camera's target")]
     public static FRotator? AimedAtCameraTarget(SPlayerController pc, Pawn owner, FVector muzzle)
@@ -352,9 +321,8 @@ public static class CombatNatives
     }
 
     /// <summary>
-    /// The turn toward the camera's target: null (the camera's own direction is kept) when the target is less than
-    /// <see cref="MinCameraTargetDistance"/> ahead of the muzzle along the camera's look, as when a pawn stands between
-    /// the camera and the estimated muzzle point; turning toward it would point the pistol back at the camera.
+    /// The turn toward the camera's target. Null when it is not far enough ahead of the muzzle, or a pawn behind the
+    /// muzzle would turn the pistol back.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The animated pistol never points behind the reticle's direction; a target behind or at the estimated muzzle keeps the camera's direction")]
     public static FRotator? TurnTowardCameraTarget(FVector muzzle, FRotator look, FVector target)
@@ -368,11 +336,8 @@ public static class CombatNatives
     public const float MinCameraTargetDistance = 16f;
 
     /// <summary>
-    /// The placement of a weapon's FX bone without the skeletal data: a player merc's aimed rifle and a spy's pistol where
-    /// the original holds them (measured, <see cref="MercAimFxCoords"/> and <see cref="SpyPistolCoords"/>), any other weapon in
-    /// front of the owner's eye along the aim (the merc's desired rotation, the spy's camera), else the actor's own
-    /// placement. The spy's pistol used to be the eye point plus 60 uu along the camera turned at its target, so the
-    /// crouched spy's shots rose and fell with his eye height.
+    /// The placement of a weapon's FX bone without the skeleton: measured for an aimed merc rifle and a spy's pistol,
+    /// else in front of the owner's eye.
     /// </summary>
     [UcNative("AActor::execGetBoneCoords")]
     [Provenance(ProvenanceKind.Estimated, "FX bone placement without the skeletal mesh: eye point plus 60 uu along the aim")]
@@ -380,15 +345,15 @@ public static class CombatNatives
     {
         if (Actor is Inventory { Instigator: { } owner })
         {
-            // A merc's mouse moves his desired rotation (the rifle's aim); a spy's moves only his camera, which the
-            // armed spy's pistol follows.
+            // A merc's mouse moves the desired rotation (the rifle's aim). A spy's moves only the camera, which the
+            // drawn pistol follows.
             FRotator aim = owner.Controller is SPlayerController pc
                 ? owner is SPawnAttaque ? pc.Rotation : pc.MyDesiredRotation
                 : owner.Rotation;
             if (owner.Controller is null)
             {
-                // Another machine's spy: his view comes packed in iYawPitchFromView (replicated to simulated proxies,
-                // SBasePawn.TurnHead), which also aims his drawn arms; the pawn's own rotation has no pitch.
+                // A spy on another machine: the view comes packed in iYawPitchFromView (SBasePawn.TurnHead). The pawn's
+                // own rotation has no pitch.
                 aim = owner is SPawnAttaque { iYawPitchFromView: not 0 } remoteSpy
                     ? new FRotator((short)(remoteSpy.iYawPitchFromView >> 16), remoteSpy.iYawPitchFromView & 0xffff, 0)
                     : owner.Rotation;
@@ -398,7 +363,7 @@ public static class CombatNatives
             c.Origin = owner.Location + new FVector(0f, 0f, owner.EyeHeight) + c.XAxis * EstimatedMuzzleForward;
             if (owner is SPAWNDEFENSE && owner.Controller is SPlayerController)
             {
-                // The merc's aimed rifle as the original places its FX bone (his laser's start, measured).
+                // The measured FX bone of the aimed rifle, where the laser starts.
                 return MercAimFxCoords(owner, aim);
             }
 

@@ -14,17 +14,10 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// The spy pistol's laser on screen (spec/equipment/spy-shocker.md, "Laser drawing"): the dot of every spy pistol
-/// (its SLaserProjector, on every machine) and the beam of the local spy's own pistol (its SLaserBeam). As the native
-/// places them on each machine from that machine's bones, both are drawn from the drawn hand of the pistol's pawn
-/// (30 X - 4 Y + 8 Z of B R Hand, a few uu behind the drawn pistol's FX bone) along the hand's X axis to the first
-/// hit during draw/holster. The ready sight converges on the shot target at the rendered aim. In the local eye view,
-/// the visible beam starts at the first-person socket and uses the same hit and dot as the third-person view.
-/// The simulation's placement is used when the pawn is not drawn. The dot is RET_Laser (SWeaponTex.Reticules, 32 x 32, additive) projected
-/// along the line, 32 uu times its DrawScale wide, on whatever it hit; the beam is the SLaserBeam class mesh
-/// (SGameplayObjects.Objects.LaserBeam, 1 uu along X) at DrawScale3D (length + 1, 0.5, 0.5), in every vision mode.
-/// The spy may wear another colour (SpyLaserView.Colour.cs).
-/// Drawn nodes join the groups <c>svm_spy_laser_beam</c> and <c>svm_spy_laser_dot</c> so checks can see them.
+/// The spy pistol's laser (spec/equipment/spy-shocker.md, "Laser drawing"): every spy's dot, and the local spy's own
+/// beam. Both start at the drawn hand, or at the simulation's place when the pawn is not drawn. In first person the
+/// beam starts at the first-person socket and keeps the same hit. Nodes join the groups <c>svm_spy_laser_beam</c> and
+/// <c>svm_spy_laser_dot</c> for checks.
 /// </summary>
 [PortOf("nat:SBase.SWeaponAttaque.TickSWeaponAttaque", Spec = "spec/equipment/spy-shocker.md#rules")]
 public sealed partial class SpyLaserView : Node3D
@@ -62,7 +55,7 @@ public sealed partial class SpyLaserView : Node3D
 
     public int DotsDrawn { get; private set; }
 
-    /// <summary>The last beam drawn (the local spy's own), from <see cref="BeamStart"/> to <see cref="BeamEnd"/> (UE).</summary>
+    /// <summary>The local spy whose beam was last drawn.</summary>
     public SBasePawn? BeamPawn { get; private set; }
 
     public FVector BeamStart { get; private set; }
@@ -150,10 +143,8 @@ public sealed partial class SpyLaserView : Node3D
     }
 
     /// <summary>
-    /// The laser's line as this machine draws it (rule 14.4, run per machine from the drawn bones): from the drawn hand
-    /// bone (B R Hand, B L Hand in the other hand) at 30 X - 4 Y + 8 Z of its frame (- 8 Z in the other hand), a few uu
-    /// behind the drawn pistol's FX bone. While ready it converges on the zero-spread shot hit, including the
-    /// animated hand's offset; draw and holster use the hand's X axis. Without a drawn hand, use the simulation line.
+    /// The laser's line from the drawn hand bone (rule 14.4). While ready it converges on the zero-spread shot hit.
+    /// While drawing or holstering it follows the hand's X axis. Without a drawn hand it uses the simulation's line.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "laser placement helper (game 0x10ab7c80): start = hand bone origin + 30 X - 4 Y +/- 8 Z, a line of ShootingRange along X, the first hit not bBulletGoTru")]
     private (FVector Start, FVector Hit, FVector Dir) LineFromHand(SWeaponAttaque pistol)
@@ -220,10 +211,7 @@ public sealed partial class SpyLaserView : Node3D
     private static readonly Name BoneRightHand = new("B R Hand");
     private static readonly Name BoneLeftHand = new("B L Hand");
 
-    /// <summary>
-    /// Project RET_Laser onto visible surfaces inside the original's short volume around the hit. A flat quad
-    /// perpendicular to the beam intersects an oblique wall, clipping half the dot even with a small surface gap.
-    /// </summary>
+    /// <summary>Projects the dot onto surfaces near the hit. A flat quad would cut into an oblique wall.</summary>
     [Provenance(ProvenanceKind.Estimated, "SLaserProjector's near-orthographic texture projected onto the visible depth within MaxTraceDistance, centred on the drawn beam hit")]
     internal static void PlaceDot(MeshInstance3D dot, FVector hit, FVector dir, float drawScale,
         float maxTraceDistance, bool projectOnBackfaces = true)
@@ -338,7 +326,7 @@ public sealed partial class SpyLaserView : Node3D
             }
             else
             {
-                // A 1 uu long bar along +X (UE), 2.06 uu thick like the class mesh, so DrawScale3D stretches it the same way.
+                // 1 uu long on +X (UE) and 2.06 uu thick like the class mesh, so DrawScale3D stretches it alike.
                 float w = UeSpace.LengthToGodot(2.06f);
                 var box = new BoxMesh { Size = new Vector3(UeSpace.LengthToGodot(1f), w, w) };
                 var array = new ArrayMesh();
@@ -361,8 +349,7 @@ public sealed partial class SpyLaserView : Node3D
 
     private bool _packedBeam;
 
-    // The packed beam mesh and beam textures of a map, made once for all its laser views (merc, spy, detectors) and
-    // kept only while the map lives. Neither is changed after it is made: the views set their own materials.
+    // A map's beam mesh and textures, shared by its laser views. Never change them: each view sets its own materials.
     private sealed class BeamAssets
     {
         public bool MeshTried { get; set; }
@@ -392,10 +379,7 @@ public sealed partial class SpyLaserView : Node3D
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjects.LaserBeam (UseVertexColor): colour 115,115,115,115 on the four axis vertices of section 0, 3,3,0,0 on its eight edge vertices, 255 on the fin quad of section 1")]
     internal const float BeamAxisColour = 115f / 255f;
 
-    /// <summary>
-    /// The packed mesh with the original's vertex colours, which the render pack's file does not carry: each crossed
-    /// quad fades from its axis to nothing at its edges, so the beam reads as one soft line instead of two red planes.
-    /// </summary>
+    /// <summary>Adds the original's vertex colours, which the render pack lacks: bright axis, black edges.</summary>
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjects.LaserBeam vertex colours; the edge colour's 3 of 255 in two channels is drawn as 0")]
     private static ArrayMesh WithBeamColours(ArrayMesh source)
     {
@@ -424,7 +408,7 @@ public sealed partial class SpyLaserView : Node3D
         return mesh;
     }
 
-    // The PNG at path as a texture (as it is stored: no mipmaps), read once per map; null when missing or empty.
+    // The PNG at path as a texture without mipmaps, read once per map. Null when missing or empty.
     private static ImageTexture? BeamTextureOf(RenderMap map, string path)
     {
         BeamAssets assets = s_beamAssets.GetOrCreateValue(map);
@@ -439,9 +423,8 @@ public sealed partial class SpyLaserView : Node3D
     }
 
     /// <summary>
-    /// The beam's look: the SLaserBeam mesh's LaserBeamShader adds its texture (a dark red band with a bright core) to
-    /// the picture. The render pack keeps the texture but not the shader's blending (its material is opaque), which drew
-    /// a solid red bar; the laser views draw the packed mesh with this material instead.
+    /// The LaserBeamShader look, added to the picture. The pack's own material lacks the blending and would draw a
+    /// solid red bar.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Bridge docs/EFFECTS_COVERAGE.md: SGameplayObjects_LaserBeam with the additive LaserBeamShader")]
     internal static EffectMaterial? AdditiveBeamMaterial(RenderMap? map, string texture = BeamTexture)
@@ -468,10 +451,7 @@ public sealed partial class SpyLaserView : Node3D
         };
     }
 
-    /// <summary>
-    /// <see cref="AdditiveBeamMaterial"/> for the SLaserBeam class mesh (<see cref="PackedBeamMesh"/>): the texture's
-    /// display values times the mesh's vertex colours, the same sum on both renderers.
-    /// </summary>
+    /// <summary><see cref="AdditiveBeamMaterial"/> times the vertex colours of <see cref="PackedBeamMesh"/>.</summary>
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjectsTex.LaserBeamShader and lasebeam2fin: Diffuse only, OutputBlending 5 (OB_Brighten), LaserBeamShader TwoSided; the mesh has UseVertexColor")]
     [Provenance(ProvenanceKind.Estimated, "OB_Brighten drawn as the source's colour times its alpha, added: with the vertex colour in both, the axis adds 123 x 0.45 x 0.45 = 25 levels, the level of the original's capture (local/lasers/orig/merc-00-stand_level.png, about 20); colour alone gave 55")]
     internal static EffectMaterial? WeaponBeamMaterial(RenderMap? map, string texture = BeamTexture)
@@ -483,7 +463,7 @@ public sealed partial class SpyLaserView : Node3D
         return material;
     }
 
-    /// <summary>The original pan_laserbeam moves the beam's diffuse along U; the muzzle fin is stationary.</summary>
+    /// <summary>The original pan_laserbeam moves the beam's diffuse along U. The muzzle fin does not move.</summary>
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjectsTex.LaserBeamShader Diffuse=pan_laserbeam; TexPanner PanRate=-0.05, PanDirection=(0,0,0)")]
     internal const float BeamPanRate = -0.05f;
 
@@ -499,10 +479,8 @@ public sealed partial class SpyLaserView : Node3D
     }
 
     /// <summary>
-    /// The beam in thermal vision: an SLaserBeam (the spy pistol's beam, the merc's laser sight) is HeatIntensity 1 by
-    /// class default, so it draws hot like the map's detector beams. The additive red look adds only to the red channel,
-    /// which the thermal post pass does not read, so without this pass the beam vanished in thermal. The heat follows the
-    /// lit texels of <paramref name="mask"/> (the beam's core); null heats the whole mesh (the stand-in bar).
+    /// The beam's heat in thermal vision, which does not read the red channel of the additive look. Heat follows the
+    /// lit texels of <paramref name="mask"/>. Null heats the whole mesh.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.SLaserBeam defaults HeatIntensity 1.0")]
     internal static ShaderMaterial ThermalBeamPass(Texture2D? mask)
@@ -525,9 +503,8 @@ public sealed partial class SpyLaserView : Node3D
     internal const string FinTexture = "SGameplayObjectsTex_lasebeam2fin";
 
     /// <summary>
-    /// The beam mesh's two sections with their own additive textures: the body and the glow quad at its start. One
-    /// material over the whole mesh put the body's streak on the start quad, which drew as a short dashed red line
-    /// across the beam's start (the merc's muzzle). <paramref name="showFin"/> false hides the start quad.
+    /// Gives the body and the glow quad at its start their own additive textures. <paramref name="showFin"/> false
+    /// hides the glow quad.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjects.LaserBeam sections: material 0 LaserBeamShader (crossed quads, V 0.425 to 0.575), material 1 lasebeam2fin (one quad at X 0)")]
     internal static void ApplyBeamLook(MeshInstance3D beam, EffectMaterial? body, EffectMaterial? fin, bool showFin)

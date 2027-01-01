@@ -5,10 +5,8 @@ using System.Threading.Tasks;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// OpenSCCT's own: other balaclavas painted over the retail merc face (SPersoTextures.DEF_01_A_Face, whose balaclava has
-/// a hole for each eye and one for the mouth). The picture is made in memory from the player's own content: the holes
-/// are filled from the cloth round them, the skin of the eyes is carried on across the nose, and a knit, a hem and its
-/// shadow are drawn on top. Everything outside the face stays as it is. Godot-free.
+/// OpenSCCT's own: other balaclavas painted in memory over the retail merc face. Fills the three holes from the cloth
+/// around them, carries the eye skin across the nose, and draws a knit, a hem and its shadow. Godot-free.
 /// </summary>
 public static class BalaclavaPaint
 {
@@ -33,16 +31,10 @@ public static class BalaclavaPaint
 
     private const float NoseU = 0.643f;
 
-    /// <summary>
-    /// The face <paramref name="rgba"/> (8-bit RGBA, <paramref name="size"/> square) with the balaclava
-    /// <paramref name="cut"/>, and the width of the result.
-    /// </summary>
+    /// <summary>Paints the balaclava <paramref name="cut"/> on a square 8-bit RGBA face.</summary>
     public static (byte[] Rgba, int Size) Paint(ReadOnlySpan<byte> rgba, int size, string cut) => Paint(rgba, size, cut, heat: false);
 
-    /// <summary>
-    /// The face's heat skin with the same balaclava: what the cloth covers takes the warmth of the cloth round it. The
-    /// openings keep the warmth of the skin. The retail picture shows its three holes, whatever is worn over them.
-    /// </summary>
+    /// <summary>The same for the face's heat skin. Covered holes take the warmth of the cloth around them.</summary>
     public static (byte[] Rgba, int Size) PaintHeat(ReadOnlySpan<byte> rgba, int size, string cut) => Paint(rgba, size, cut, heat: true);
 
     private static (byte[] Rgba, int Size) Paint(ReadOnlySpan<byte> rgba, int size, string cut, bool heat)
@@ -52,7 +44,7 @@ public static class BalaclavaPaint
         for (int i = 0; i < source.Rgb.Length; i++) source.Rgb[i] = rgba[(i / 3 * 4) + (i % 3)] / 255f;
 
         Texels cloth = Fill(source, (u, v) => s_left.At(u, v) < 1.02f || s_right.At(u, v) < 1.02f || s_mouth.At(u, v) < 1.02f, static (_, _) => true);
-        // Only the skin inside the eye holes is known, so the rest of the band is filled from it alone.
+        // Only the skin inside the eye holes is known. Fill the rest of the band from it.
         static bool Eyes(float u, float v) => s_left.At(u, v) < CleanSkin || s_right.At(u, v) < CleanSkin;
         Texels skin = Fill(source, (u, v) => u is > FaceLeft and < FaceRight && v is > 0.38f and < 0.68f && !Eyes(u, v), Eyes);
 
@@ -86,7 +78,7 @@ public static class BalaclavaPaint
 
     private static Rgb Face(Rgb cloth, Rgb skin, float u, float v, int wide, string cut)
     {
-        // How far a point lies outside the opening, in UVs, and whether the edge there is the upper one.
+        // How far a point lies outside the opening (UVs), and whether that edge is the upper one.
         float outside = Outside(u, v, cut);
         float upper = Step(0.02f, -0.02f, v - 0.528f);
 
@@ -95,7 +87,7 @@ public static class BalaclavaPaint
         float rib = MathF.Cos(bend * MathF.Tau * 118f), stitch = MathF.Cos(((v * 150f) + (0.25f * rib)) * MathF.Tau);
         float knit = 1f + (0.15f * rib) + (0.05f * stitch * (0.5f + (0.5f * rib))) + (0.10f * (Noise(u * wide * 0.5f, v * wide * 0.5f) - 0.5f));
 
-        // The cloth is drawn over the face: a soft fold from each side of the nose to the jaw, and one under the lip.
+        // A soft fold from each side of the nose to the jaw, and one under the lip.
         float folds = Fold(u, v, side: -1f) + Fold(u, v, side: 1f) - (0.10f * Bell((v - 0.872f) / 0.014f) * Bell((u - 0.65f) / 0.09f));
         float light = 1f + folds;
 
@@ -143,10 +135,7 @@ public static class BalaclavaPaint
 
     // ---- pictures ---------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// <paramref name="source"/> with the texels of <paramref name="hole"/> spread in from those round it that are
-    /// <paramref name="known"/>, as smoothly as they allow.
-    /// </summary>
+    /// <summary>Fills the <paramref name="hole"/> texels from the <paramref name="known"/> ones around.</summary>
     private static Texels Fill(Texels source, Func<float, float, bool> hole, Func<float, float, bool> known)
     {
         int size = source.Size;

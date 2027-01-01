@@ -6,13 +6,12 @@ using OpenScct.Core;
 namespace OpenScct.Game.GameFlow;
 
 /// <summary>
-/// Collects the states a class declares as nested <see cref="ActorState"/> classes, each with its own
-/// <c>public static readonly Instance</c>, sorted by state name. It lets several partial files of one class add
-/// states without editing a shared list:
+/// Collects the states a class declares as nested <see cref="ActorState"/> classes with a public static
+/// <c>Instance</c>, sorted by name. Partial files can then add states without editing a shared list. Runs once per
+/// class.
 /// <code>
 /// public static new readonly StateTable ClassStates = new(Parent.ClassStates, NestedStates.Of(typeof(MyClass)));
 /// </code>
-/// Runs once per class, when its state table is built.
 /// </summary>
 public static class NestedStates
 {

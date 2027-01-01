@@ -12,10 +12,9 @@ namespace OpenScct.Launcher.Editor;
 public sealed partial class EditorService
 {
     /// <summary>
-    /// Removes this launcher's editor installation. The complete folder is first moved to a unique sibling, then
-    /// only unchanged, manifest-listed package files are deleted. User projects, modified files and unknown folders
-    /// stay in that sibling. No recursive delete is used, and game/shared files and preferences are never visited.
-    /// Cancellation is honoured until the move; afterwards cleanup finishes and returns any retained location.
+    /// Removes the editor installation. The folder is first moved to a unique sibling, then only unchanged files from
+    /// the manifest are deleted. User projects and modified or unknown files stay there. Never deletes recursively.
+    /// Cancellation works until the move.
     /// </summary>
     public async Task<EditorUninstallResult> UninstallAsync(IProgress<EditorProgress>? progress, CancellationToken cancel)
     {
@@ -57,9 +56,9 @@ public sealed partial class EditorService
         }
 
         RestoreUninstallBarrier(root, editor);
-        // The updater also uses this lock from helpers outside the editor directory. Windows cannot rename a
-        // directory with open files inside it: relocate the held lock, then put a marked directory at its old path.
-        // The updater's OpenOrCreate fails closed against that directory until the editor folder is moved.
+        // Helpers outside the editor directory also take this lock. Windows cannot rename a directory with open files
+        // inside it: move the held lock, then put a marked directory at its old path. The updater's OpenOrCreate fails
+        // against that directory until the editor folder is moved.
         string update = Child(editor, ".update");
         Directory.CreateDirectory(update);
         string lockPath = Child(update, "swap.lock");

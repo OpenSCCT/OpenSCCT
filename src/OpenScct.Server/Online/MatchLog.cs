@@ -31,11 +31,7 @@ public sealed record MatchLogEntry
 
 /// <summary>
 /// The server's match log (FEATURES rl:qol.matchlog, Reloaded's <c>[MatchInfo]</c> lines in ChaosTheory.log): one JSON
-/// line per finished round, appended to a local file, in UTC. Each line has the start and end times and the duration,
-/// the map and mode, the round's settings (time limit, lives, respawn, kill limit, disks, revenge, games in a row,
-/// practice, Alternate Mode), the objectives taken and needed, the winner and the end reason in the end menu's words,
-/// each side's total score, and every player (name, side, score, kills, deaths, lives left, bot, account, player key,
-/// ping). Community tools read the file; nothing is sent anywhere.
+/// line per finished round, appended to a local file, in UTC. Community tools read the file. Nothing is sent anywhere.
 /// </summary>
 public sealed class MatchLog
 {

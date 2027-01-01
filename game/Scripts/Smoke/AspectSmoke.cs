@@ -11,14 +11,10 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=aspect</c>: the play scene at 4:3, 16:10, 16:9 and 21:9 (1024 x 768, 1152 x 720, 1280 x 720,
-/// 1680 x 720), as the spy and as the merc, set up as the launchers do. For each window it checks Reloaded's
-/// widescreen rules (Hud/HudLayout, docs/HUD.md): the camera keeps the 4:3 vertical angle and opens up to 16:9; a
-/// wider window shows the 16:9 picture stretched across it; every HUD area keeps its side at the 4:3 scale and stays
-/// on the picture; the full-frame overlays (sticky cam, camera network, both binoculars) cover the picture from edge to
-/// edge; the gas mask area is drawn. Then the choices of the Display page: the full ultrawide view at 21:9 and 32:9, and
-/// a 1280 x 1024 picture stretched over a wide window or kept in shape. With a window and <c>SVM_PLAY_SHOTS</c> (a folder under local/) it saves each
-/// view, the 21:9 ones stretched to the window as the player sees them. Headless it lays the HUD out for each size.
+/// <c>--svm-smoke=aspect</c>: the play scene at 4:3, 16:10, 16:9 and 21:9 for both sides. Checks the widescreen rules
+/// (Hud/HudLayout, docs/HUD.md): camera angle, HUD areas and full-frame overlays. Then the Display page's ultrawide and
+/// stretch choices.
+/// Saves each view with <c>SVM_PLAY_SHOTS</c>. Headless it only lays out the HUD.
 /// </summary>
 public sealed class AspectSmoke : SmokeTest
 {
@@ -357,8 +353,8 @@ public sealed class AspectSmoke : SmokeTest
     }
 
     /// <summary>
-    /// Every unrotated image of a left- or right-hand area sits where HudLayout puts its page rect, and with
-    /// <paramref name="onPicture"/> no side area leaves the picture. Returns how many images were checked.
+    /// Checks that every unrotated side-area image sits where HudLayout puts it and, with <paramref name="onPicture"/>,
+    /// stays on the picture. Returns how many were checked.
     /// </summary>
     private int CheckAnchors(MagmaDrawList list, Vector2 picture, bool onPicture)
     {

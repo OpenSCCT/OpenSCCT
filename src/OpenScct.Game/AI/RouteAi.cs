@@ -9,24 +9,20 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// A stop of a scripted route: a floor point (<paramref name="Point"/>), or a placed actor (<paramref name="Target"/>),
-/// reached where the game's use test lets the walker use it when it has a Use entry, else on the floor under it. Both
-/// null: the map has no actor of that name.
+/// A stop of a scripted route: a floor point or a placed actor. Both are null when the map has no actor of that name.
 /// </summary>
 public sealed record AiRouteStop(string Name, FVector? Point, Actor? Target);
 
-/// <summary>A scripted route for a bot: its stops in order and where its report lines go.</summary>
+/// <summary>A scripted route for a bot: its stops in order and the receiver of its report lines.</summary>
 public sealed record AiRoute(IReadOnlyList<AiRouteStop> Stops, Action<string> Report);
 
 /// <summary>
-/// A bot that walks a scripted route instead of playing: the side's own navigation (walks, crouches, drops, ladders,
-/// pipes, ledges, zip lines and the GEs), closed doors opened as the other bots open them (<see cref="DoorAi"/>), no
-/// fighting and no gadgets. Lifts are ridden (<see cref="LiftAi"/>). It reports as it goes: where it started, each stop reached and when, or where it got
-/// stuck and why. The map editor's route check reads these lines.
+/// A bot that walks a scripted route and reports each stop and where it got stuck. The map editor's route check reads
+/// these lines.
 /// </summary>
 public sealed class RouteAi : AiBrain
 {
-    /// <summary>How long the walker steps on toward an entry it arrived next to but cannot use yet.</summary>
+    /// <summary>How long the walker steps toward an entry that it reached but cannot use yet (s).</summary>
     private const float ApproachSeconds = 1.5f;
 
     private readonly AiRoute _route;
@@ -42,7 +38,7 @@ public sealed class RouteAi : AiBrain
         _route = route ?? throw new ArgumentNullException(nameof(route));
     }
 
-    /// <summary>The stops reached so far.</summary>
+    /// <summary>Stops reached so far.</summary>
     public int Reached => _next;
 
     public bool Finished => _finished;
@@ -53,7 +49,7 @@ public sealed class RouteAi : AiBrain
 
     protected override int Choose(float now) => 0;
 
-    /// <summary>The walker lost its pawn: a route under way ends there.</summary>
+    /// <summary>Ends the route when the walker loses its pawn.</summary>
     public override void Reset()
     {
         base.Reset();
@@ -95,8 +91,8 @@ public sealed class RouteAi : AiBrain
             return;
         }
 
-        // A ladder exit or jump can pass through the arrival radius before landing. Clearing the path then
-        // makes the next stop plan from mid-animation, where there may be no reachable floor node yet.
+        // A ladder exit or jump can pass the arrival radius before landing. Clearing the path then would plan the next
+        // stop from mid-animation, where there may be no reachable floor node.
         if (!Follower.Arrived || Pawn.Physics != EPhysics.PHYS_Walking)
         {
             return;
@@ -104,8 +100,7 @@ public sealed class RouteAi : AiBrain
 
         if (stop.Target is SBasicGamePlayObject { InteractionObj: { } entry } && !CanUse(entry, Pawn.Location))
         {
-            // The walk ends a few units off the floor it planned for, which can be outside the use cylinder: step on
-            // toward the entry for a moment, as a player would.
+            // The walk can end a few units off and outside the use cylinder. Step toward the entry for a moment.
             _approachUntil ??= now + ApproachSeconds;
             if (now < _approachUntil)
             {
@@ -168,7 +163,7 @@ public sealed class RouteAi : AiBrain
         return null;
     }
 
-    /// <summary>The cheapest floor the walker gets to from where it stands from which the game's use test passes.</summary>
+    /// <summary>The cheapest floor to walk to from which the game's use test passes.</summary>
     private FVector? UseFloor(SInteractObject entry)
     {
         NavGraph graph = Follower.Graph;

@@ -9,23 +9,17 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Enhanced proxy pawns (<see cref="PawnProxyMode.Interpolate"/>, rl:net.clientsync; docs/NETCODE.md "Proxy pawn
-/// interpolation"): each other player's pawn is shown from a buffer of received states (<see cref="ProxyMotion"/>) at the
-/// client's render time, about two server send intervals in the past, in place of the Stock dead reckoning of
-/// <see cref="PawnProxyReceiver.Tick"/>.
-/// <para>
-/// The server keeps the Stock sample schedule: it sends a position sample only when its own dead reckoning from the
-/// last one fails (spec/native/net-proxy.md rule 2). So every packet from the server that brings no sample for a pawn
-/// says that prediction still holds, and the client buffers one state per new packet tick: the sample when one came,
-/// else the prediction from the newest state (gravity while falling, as the server predicts), each with the latest
-/// received Rotation and aim words (the server pushes those every pass for this mode). The pawn tick interpolates
-/// position, velocity (the animation's input), rotation and aim between the two states around the render time, and
-/// extrapolates by velocity for at most <see cref="NetDriverSettings.MaxExtrapolationTicks"/> when the buffer runs dry.
-/// </para>
-/// <para>A snap (the buffer reset to the newest state) happens only on a teleport (a sample more than six collision
-/// radii from where the buffer had the pawn) and on the first sample. Root motion and follow-parent run the stock
-/// physics (rule 12) while the buffer holds the pawn where it is shown, so leaving them is seamless; other physics
-/// changes ride the buffer (rule 11's snap would pop the pawn forward by the delay, as Physics arrives undelayed).</para>
+/// Enhanced proxy pawns (<see cref="PawnProxyMode.Interpolate"/>, rl:net.clientsync, docs/NETCODE.md "Proxy pawn
+/// interpolation"): each other player's pawn is shown from a buffer of received states (<see cref="ProxyMotion"/>) at
+/// the client's render time, in place of the Stock dead reckoning of <see cref="PawnProxyReceiver.Tick"/>.
+/// <para>The server keeps the Stock sample schedule: it sends a position sample only when its own dead reckoning from
+/// the last one fails (spec/native/net-proxy.md rule 2). A packet without a sample therefore says that the prediction
+/// still holds. The client buffers one state per new packet tick: the sample, or the prediction from the newest state,
+/// each with the latest received Rotation and aim.</para>
+/// <para>The buffer only snaps on the first sample and on a teleport (more than six collision radii off). In root
+/// motion and follow-parent (rule 12) the stock physics run and the buffer holds the pawn where it is shown, so leaving
+/// them is seamless. Rule 11's snap is left out: Physics arrives undelayed, so it would pop the pawn forward by the
+/// delay.</para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.clientsync, Enhanced): snapshot interpolation of proxy pawns over the decoded sample schedule")]
 public sealed class PawnInterpolation
@@ -89,9 +83,8 @@ public sealed class PawnInterpolation
     }
 
     /// <summary>
-    /// Before a bunch of <paramref name="pawn"/>: the latest received aim words go back on the pawn, so after the bunch
-    /// the pawn holds the received ones whether or not the bunch had them (as <see cref="ProxyMotion"/> does for
-    /// replicated movement).
+    /// Before a bunch of <paramref name="pawn"/>: puts the latest received aim words back on the pawn, so after the
+    /// bunch it holds the received ones whether or not the bunch had them.
     /// </summary>
     internal void BeginReceive(SBasePawn pawn)
     {
@@ -113,8 +106,8 @@ public sealed class PawnInterpolation
     }
 
     /// <summary>
-    /// After the client received this tick's packets (<paramref name="newestTick"/>: the newest server tick seen):
-    /// buffers each pawn's state at that tick.
+    /// After the client received this tick's packets: buffers each pawn's state at <paramref name="newestTick"/>, the
+    /// newest server tick seen.
     /// </summary>
     public void AfterReceive(long newestTick)
     {
@@ -199,8 +192,8 @@ public sealed class PawnInterpolation
 
     /// <summary>
     /// Resets the buffer to <paramref name="state"/> at <paramref name="tick"/>. When the render time is behind it, a
-    /// state backed off along the velocity is put at the render time too, so the pawn moves on from the snap at once
-    /// instead of waiting there for the delay.
+    /// state backed off along the velocity goes in at the render time too, so the pawn moves on at once instead of
+    /// waiting for the delay.
     /// </summary>
     private void Snap(Track t, long tick, in ProxyState state)
     {
@@ -217,9 +210,8 @@ public sealed class PawnInterpolation
     }
 
     /// <summary>
-    /// Rule 12: in root motion or following a parent the buffer holds where the stock physics put the pawn, at the render
-    /// time, so when the pawn leaves that physics the buffer carries on from where it is shown (the forced sample of the
-    /// physics change then arrives as an ordinary state, or as a teleport).
+    /// Rule 12: in root motion or following a parent the buffer holds where the stock physics put the pawn, at the
+    /// render time, so afterwards it carries on from where the pawn is shown.
     /// </summary>
     internal void Follow(SBasePawn pawn)
     {

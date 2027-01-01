@@ -6,9 +6,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The master's own version, asked once per run from its status answer (<see cref="MasterStatus.MasterVersion"/>)
-/// and shown under the game's version (<see cref="UI.BuildLabel"/>). Asked again when the master address changes, and
-/// a minute after a failed answer. Smoke runs never ask. Read on the main thread only.
+/// The master's version, shown under the game's (<see cref="UI.BuildLabel"/>). Asked once per run, when the address
+/// changes, and a minute after a failure. Never in smoke runs. Main thread only.
 /// </summary>
 public static class MasterVersionCheck
 {
@@ -19,8 +18,7 @@ public static class MasterVersionCheck
     private static ulong _failedAt;
 
     /// <summary>
-    /// The line to show: "Master 1.0.0  build 20261027.1200 (abc1234)", or what stands in for it ("Master: checking...",
-    /// "Master: not reached", "Master: none set"). Starts the check when needed.
+    /// The line to show, such as "Master 1.0.0 build 20261027.1200 (abc1234)". Starts the check if needed.
     /// </summary>
     public static string Line()
     {

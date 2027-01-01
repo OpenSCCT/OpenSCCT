@@ -4,8 +4,8 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// OpenSCCT's own replicated members of PlayerReplicationInfo: the cosmetic look (two ints), sent to every client so
-/// each draws the others' skins and light colours, and the rank (level, prestige and title) the scoreboards show.
+/// OpenSCCT's own replicated members of PlayerReplicationInfo: the cosmetic look (two ints) and the rank (level,
+/// prestige and title).
 /// </summary>
 public static class PlayerLookNet
 {

@@ -23,10 +23,7 @@ public enum SimEventKind : byte
     SetSwitch = 7,
 }
 
-/// <summary>
-/// One presentation event raised by the simulation for views (sound, particles, generic notifies). Views read these;
-/// they never feed back into the simulation.
-/// </summary>
+/// <summary>One presentation event for the views. Views never feed back into the simulation.</summary>
 public struct SimEvent
 {
     public SimEventKind Kind;
@@ -60,20 +57,20 @@ public struct SimEvent
     public Name Bone;
 
     /// <summary>
-    /// Raised by PlayOwnedSound: the owner's machine plays the sound through its own simulated call, so a view that
-    /// also receives the owner's copy from elsewhere drops it (spec/native/audio.md rule 4).
+    /// Raised by PlayOwnedSound. The owner's machine plays the sound itself, so a view drops a second copy
+    /// (spec/native/audio.md rule 4).
     /// </summary>
     public bool Owned;
 
     /// <summary>
-    /// Raised by ClientHearSound: the server's call of a sound that reached this player (spec/native/audio.md rule 5),
-    /// rather than a call this machine's own simulation made.
+    /// Raised by ClientHearSound: a server sound that reached this player, not a call of this machine's own simulation
+    /// (spec/native/audio.md rule 5).
     /// </summary>
     public bool Heard;
 
     /// <summary>
     /// Played without 3D: an unattenuated call of the actor the local player views (spec/native/audio.md rule 5),
-    /// decided on this machine when the call was made.
+    /// decided when the call was made.
     /// </summary>
     public bool Flat;
 }
@@ -85,11 +82,9 @@ public interface ISimEventSink
 }
 
 /// <summary>
-/// Per-tick buffer of presentation events. Cleared at the start of every <see cref="World.Step()"/>; read it after
-/// the step through <see cref="Current"/> or a <see cref="World.EventSink"/>. Events raised between two ticks (a
-/// network call received before the step, an input command, a view after it) are in <see cref="Late"/> until the
-/// next step clears them. Nothing is recorded while the world is replaying (resimulating ticks that were already
-/// presented).
+/// Per-tick buffer of presentation events, cleared at the start of every <see cref="World.Step()"/>. Read it after the
+/// step through <see cref="Current"/> or a <see cref="World.EventSink"/>. Events raised between two ticks are in
+/// <see cref="Late"/>. Nothing is recorded while the world is replaying.
 /// </summary>
 public sealed class SimEvents
 {
@@ -112,10 +107,7 @@ public sealed class SimEvents
 
     public int Count => _count;
 
-    /// <summary>
-    /// The events raised since the last tick ended (all of them before the first tick): a reader that wants them takes
-    /// them before the next step, which drops them.
-    /// </summary>
+    /// <summary>The events raised since the last tick ended. The next step drops them.</summary>
     public ReadOnlySpan<SimEvent> Late => _buffer.AsSpan(_closed, _count - _closed);
 
     /// <summary>Drops effects produced while opening a demo checkpoint, before the original stream resumes.</summary>

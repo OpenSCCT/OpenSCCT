@@ -9,9 +9,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-bots</c>: SteeE Story with 3 server bots next to the player (a 2v2). The player stands
-/// still; the client must draw a pawn for every bot and at least two of them must walk away from where they
-/// were 10 s into the match, so bots are seen in play and not only in headless matches.
+/// <c>--svm-smoke=play-bots</c>: SteeE Story with 3 server bots. The client must draw every bot, and at least two must
+/// walk away from where they were 10 s into the match.
 /// </summary>
 public sealed class PlayBotsSmoke : PlaySmoke
 {

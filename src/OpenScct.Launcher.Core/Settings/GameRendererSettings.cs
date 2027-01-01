@@ -16,8 +16,7 @@ public static class GameRendererSettings
     private const string DriverKey = "rendering_device/driver.windows";
 
     /// <summary>
-    /// Reads the next-start renderer: Vulkan, whatever the file names (Direct3D 12 was a choice until game 0.8.125).
-    /// An override file that cannot be read is still reported.
+    /// Always Vulkan, the only choice. Reads the override file so that an unreadable one is still reported.
     /// </summary>
     public static string Load(string userDataDirectory)
     {

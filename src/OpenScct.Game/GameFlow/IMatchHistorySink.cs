@@ -1,6 +1,6 @@
 namespace OpenScct.Game.GameFlow;
 
-/// <summary>Optional authoritative round-event recorder; never changes game rules.</summary>
+/// <summary>Optional recorder of round events on the server. Never changes game rules.</summary>
 public interface IMatchHistorySink
 {
     void Record(string kind, string text);

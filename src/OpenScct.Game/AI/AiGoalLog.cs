@@ -8,26 +8,23 @@ namespace OpenScct.Game.AI;
 /// <summary>How a goal ended.</summary>
 public enum AiGoalEnd : byte
 {
-    /// <summary>It did what it was for.</summary>
+    /// <summary>The goal achieved its purpose.</summary>
     Done,
 
-    /// <summary>It could not be done: no way there, no answer, given up.</summary>
+    /// <summary>It could not be done: no route, no response, or given up.</summary>
     Failed,
 
-    /// <summary>Something else came first.</summary>
+    /// <summary>Something else took priority.</summary>
     Left,
 
-    /// <summary>The bot went down on it.</summary>
+    /// <summary>The bot died or was knocked out while on it.</summary>
     Died,
 }
 
-/// <summary>One way a goal ended: how, how far it had come and why.</summary>
+/// <summary>One way a goal ended: the goal, the outcome, how far it had come and why.</summary>
 public readonly record struct AiGoalEnding(int Goal, AiGoalEnd End, string Stage, string Reason);
 
-/// <summary>
-/// How a bot's goals ended over a match, counted by goal, stage and reason, for finding out what stops the bots on a
-/// map. Diagnostics only: nothing a bot decides reads it (docs/AI.md, "Goal endings").
-/// </summary>
+/// <summary>Counts how a bot's goals ended. Diagnostics only (docs/AI.md, "Goal endings").</summary>
 public sealed class AiGoalLog
 {
     private readonly Dictionary<AiGoalEnding, (int Times, float Seconds)> _endings = new();

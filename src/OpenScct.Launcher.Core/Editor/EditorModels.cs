@@ -16,8 +16,10 @@ public sealed record EditorOffer(VersionedRelease Release, ReleaseAsset Archive,
 }
 public sealed record EditorCheck(ReleaseFeed Feed, EditorOffer? Latest, EditorInstallation? Installed, bool UpdateAvailable);
 public sealed record EditorProgress(string Phase, long Received = 0, long Total = 0, double BytesPerSecond = 0, bool CanCancel = true);
-/// <summary>The install path is free again. Modified or unlisted files, and any files cleanup could not remove,
-/// remain in RetainedPath. Failures name cleanup errors, not ordinary user files deliberately kept.</summary>
+/// <summary>
+/// The install path is free again. RetainedPath holds modified or unlisted files and anything cleanup could not remove.
+/// Failures lists cleanup errors, not the user files kept on purpose.
+/// </summary>
 public sealed record EditorUninstallResult(string? RetainedPath, IReadOnlyList<string> Failures);
 
 /// <summary>The format-1 package contract also used by the editor's own updater.</summary>

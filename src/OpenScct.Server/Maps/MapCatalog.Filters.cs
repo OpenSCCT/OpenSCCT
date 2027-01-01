@@ -15,8 +15,9 @@ public sealed partial class MapCatalog
     public const string ThreeVsThreeMapsFilter = "3v3 optimised maps";
 
     /// <summary>
-    /// The map browser's groups, available even without the optional Reloaded playlists. Enhanced excludes 3v3
-    /// variants; Community excludes stock maps, the Double Agent maps and the enhanced family, including its 3v3 variants. Maps stay in host order.
+    /// The map browser's groups, available without the optional Reloaded playlists. Enhanced excludes 3v3 variants.
+    /// Community excludes stock maps, the Double Agent maps and the enhanced family with its 3v3 variants. Maps stay in
+    /// host order.
     /// </summary>
     public IReadOnlyList<MapPlaylist> GetMapFilters()
     {
@@ -40,8 +41,8 @@ public sealed partial class MapCatalog
     private static bool IsEnhancedMap(MapCatalogEntry map) =>
         !MapFamilies.IsChaosTheory(map.Id) && (MapFamilies.IsEnhanced(map.Id, map.Name) || MapFamilies.IsEnhanced(map.Id, map.SettingsName));
 
-    // A map's own identity counts too: a 3v3 tag, or exactly six recommended players (a map made for 8 or 24 is not a
-    // 3v3 map).
+    // A map's own identity counts too: a 3v3 tag, or exactly six recommended players. A map made for 8 or 24 is not a
+    // 3v3 map.
     private static bool IsThreeVsThreeMap(MapCatalogEntry map) =>
         map.Playlists.Any(name => string.Equals(name, "3v3", StringComparison.OrdinalIgnoreCase)) ||
         map.Tags.Contains("3v3") || map.RecommendedPlayers == 6 ||

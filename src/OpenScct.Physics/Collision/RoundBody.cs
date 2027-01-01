@@ -4,9 +4,8 @@ using OpenScct.Core;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// The room test of a round body: an upright capsule (a cylinder whose two ends are half balls) swept along a line
-/// against a convex set of points, a triangle or a hull. Everything the capsule's axis passes on the way is a flat
-/// four-cornered patch, so the body is clear when that patch keeps its radius from the set.
+/// The room test of an upright capsule swept along a line against a triangle or a hull. The capsule's axis sweeps a
+/// flat four-cornered patch. The body is clear when that patch keeps its radius from the set.
 /// </summary>
 internal static class RoundBody
 {
@@ -22,9 +21,8 @@ internal static class RoundBody
     }
 
     /// <summary>
-    /// True when the body gets nearer to <paramref name="set"/> than its radius. A body that starts within it is only
-    /// stopped by going deeper, so it can always move out, unless <paramref name="solid"/> says that the set is a
-    /// closed body, which nothing may start in.
+    /// Whether the body gets nearer to <paramref name="set"/> than its radius. A body that starts within it is only
+    /// stopped by going deeper, so it can move out. Nothing may start inside a <paramref name="solid"/> set.
     /// </summary>
     public static bool Meets(ReadOnlySpan<FVector> set, FVector from, FVector delta, float radius, float halfHeight, bool solid)
     {

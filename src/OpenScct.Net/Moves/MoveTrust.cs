@@ -4,10 +4,10 @@ using OpenScct.Core;
 namespace OpenScct.Net.Moves;
 
 /// <summary>
-/// How much of what a big move claims the server takes on the owner's word: where he is, how fast he goes, and the
-/// speed flag. An action (a grab, a crouch, a jump) puts the owner a little off the server's pawn, and the snap settles
-/// that. Each allowance refills with the time of the moves that arrive, so claims cannot be repeated into free movement.
-/// An OpenSCCT addition: the original takes any place within 100 uu, any velocity and the flag as they come.
+/// How much of a big move's claimed place, velocity and speed flag the server takes on the owner's word. An action (a
+/// grab, a crouch, a jump) puts the owner a little off the server's pawn, and the snap settles that. Each allowance
+/// refills with the time of the moves that arrive, so claims cannot add up to free movement. An OpenSCCT addition: the
+/// original takes any place within 100 uu, any velocity and the flag.
 /// </summary>
 internal sealed class MoveTrust
 {
@@ -38,8 +38,8 @@ internal sealed class MoveTrust
     }
 
     /// <summary>
-    /// Whether the pawn may be put at a place <paramref name="off"/> from where it is. What it could have covered in the
-    /// move's own time is free; the rest comes from the allowance.
+    /// Whether the pawn may be put <paramref name="off"/> from where it is. What it could cover in the move's own time
+    /// is free. The rest comes from the allowance.
     /// </summary>
     public bool TakePlace(FVector off, FVector velocity, float runningSpeed, bool falling, float seconds)
     {
@@ -63,9 +63,10 @@ internal sealed class MoveTrust
     }
 
     /// <summary>
-    /// The velocity the server's pawn takes: the claim, no faster than an honest pawn goes (a slope or a drop attack turns a fall into pace) and no new lift past the
-    /// allowance. What the server's pawn had <paramref name="before"/> the move's actions or has <paramref name="after"/>
-    /// them needs no trust. In root motion the owner sends his yaw in X (move-protocol.md rule 13), which is no speed.
+    /// The velocity the server's pawn takes: the claim, no faster than an honest pawn goes (a slope or a drop attack
+    /// turns a fall into pace), with no new lift past the allowance. What the server's pawn had
+    /// <paramref name="before"/> or <paramref name="after"/> the move's actions needs no trust. In root motion the
+    /// owner sends their yaw in X (move-protocol.md rule 13), which is no speed.
     /// </summary>
     public FVector TakeVelocity(FVector claimed, FVector before, FVector after, bool rootMotion = false)
     {
@@ -94,7 +95,7 @@ internal sealed class MoveTrust
     public bool TakeSprint(float seconds)
     {
         if (_sprint < seconds) return false;
-        // What the time itself gives back does not count while he charges.
+        // What the time itself gives back does not count during the charge.
         _sprint -= seconds * (1f + SprintPerSecond);
         return true;
     }

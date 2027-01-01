@@ -12,10 +12,9 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// The spy's laser colour from the Armoury (OpenSCCT's own): the retail beam, start glow and dot textures with each texel
-/// in the colour, as bright to the eye as the retail red (<see cref="LaserColour"/>). The shaders stay as they are, so both
-/// renderers draw it. Night, thermal, motion and EMF vision keep the retail textures: some of them read a colour channel
-/// as heat or field strength, where another colour would show up more or less than the red.
+/// The spy's laser colour from the Armoury (OpenSCCT's own), as bright to the eye as the retail red
+/// (<see cref="LaserColour"/>). Vision modes keep the retail textures, because some read a colour channel as heat or
+/// field strength.
 /// </summary>
 public sealed partial class SpyLaserView
 {
@@ -23,7 +22,7 @@ public sealed partial class SpyLaserView
 
     private readonly Dictionary<uint, ColourLook> _colourLooks = [];
 
-    /// <summary>The colour each pistol's nodes are drawn in now (0 for the retail red).</summary>
+    /// <summary>The colour each pistol's nodes are drawn in, 0 for the retail red.</summary>
     private readonly Dictionary<SWeaponAttaque, uint> _drawnColours = new(ReferenceEqualityComparer.Instance);
 
     private Image? _dotImage;

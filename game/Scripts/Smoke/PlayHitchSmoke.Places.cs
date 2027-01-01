@@ -13,9 +13,8 @@ using OpenScctGame.Play;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Where in the map the frames of <see cref="PlayHitchSmoke"/> were slow. <c>SVM_HITCH_STOPS=x,y,z;...</c> gives the
-/// tour its stops (an outdoor and an indoor route can be compared), <c>SVM_HITCH_CSV=file</c> writes every frame, and a
-/// <c>SVM_HITCH place</c> line per zone of the map has the frame times, draw calls and GPU times there.
+/// Where in the map the frames of <see cref="PlayHitchSmoke"/> were slow: one <c>SVM_HITCH place</c> line per zone.
+/// <c>SVM_HITCH_STOPS=x,y,z;...</c> sets the tour's stops and <c>SVM_HITCH_CSV=file</c> writes every frame.
 /// </summary>
 public sealed partial class PlayHitchSmoke
 {
@@ -32,8 +31,8 @@ public sealed partial class PlayHitchSmoke
     private bool _walking;
 
     /// <summary>
-    /// <c>SVM_HITCH_WALK=1</c>: the forward key is held, so that with the tour's turning view the player walks in circles.
-    /// Work that follows the camera's place (rain sheets, light choice) is not done for a player who only turns.
+    /// <c>SVM_HITCH_WALK=1</c>: holds forward, so the player walks in circles. Some work follows the camera's place
+    /// (rain sheets, light choice) and is not done for a player who only turns.
     /// </summary>
     private void KeepWalking(PlayRoot root)
     {
@@ -54,10 +53,7 @@ public sealed partial class PlayHitchSmoke
     private int _shotsTaken;
     private long _shotStop = -1;
 
-    /// <summary>
-    /// <c>SVM_HITCH_SHOTS=folder</c>: the view stands still and the window is saved near the end of each stop of the tour, for
-    /// comparing two builds in play. Saving takes long: such a run measures nothing.
-    /// </summary>
+    /// <summary><c>SVM_HITCH_SHOTS=folder</c>: saves a view near the end of each stop. Measures nothing.</summary>
     private void SaveStop(Viewport window, long ticks)
     {
         if (s_shots is null || ticks / (2 * Sim.Hz) == _shotStop || ticks % (2 * Sim.Hz) < 7 * Sim.Hz / 4)

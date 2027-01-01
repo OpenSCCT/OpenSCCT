@@ -7,16 +7,16 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// The Pacifist achievement's streak (docs/ONLINE.md "Achievements"): matches in a row finished as a spy without a kill. A match
-/// is one counted round, as everywhere in the stats. When the sides swap, the round after the swap is a match of its own.
+/// The Pacifist achievement's streak (docs/ONLINE.md "Achievements"): matches in a row finished as a spy without a
+/// kill. A match is one counted round. The round after a side swap is its own match.
 /// </summary>
 public static class Pacifist
 {
     public const int Target = 5;
 
     /// <summary>
-    /// The streak after a counted round, or null when the round leaves it alone: played as a merc, left early, or without a
-    /// single point or spy action, so waiting in a corner earns nothing. A reached target stays.
+    /// The streak after a counted round, or null when the round leaves it alone: played as a merc, left early, or
+    /// without a point or spy action, so waiting in a corner earns nothing. A reached target stays.
     /// </summary>
     public static int? After(int streak, ResultsReportRow row, ResultsReport report)
     {

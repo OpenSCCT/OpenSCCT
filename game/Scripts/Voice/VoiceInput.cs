@@ -6,10 +6,9 @@ using OpenScct.Net.Voice;
 namespace OpenScctGame.Voice;
 
 /// <summary>
-/// Voice key binds (Enhanced 4.0's Communications rows "Push To Talk" and "Mute Microphone", FEATURES enh:voice.binds),
-/// plus a team push to talk. The actions are added to the InputMap with these defaults when the key layout does not
-/// already define them; the layout owner may rebind them. The stock Hack Comm key (H, <c>bSpecialsChat</c>) is a
-/// gameplay input and stays with the controller.
+/// The voice keys: push to talk, mute microphone (FEATURES enh:voice.binds) and team push to talk. Defaults are added
+/// to the InputMap only when the key layout does not define them. Hack Comm (H, <c>bSpecialsChat</c>) is a gameplay
+/// input and is not here.
 /// </summary>
 public static class VoiceInput
 {

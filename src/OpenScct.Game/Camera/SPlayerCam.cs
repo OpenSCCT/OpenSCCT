@@ -10,11 +10,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SPlayerCam: the player's camera actor. The script side (smoothing, fixed target, bone attach, view windows,
-/// the reset states) and the natives (the mode table, SetMode, UpdateView, the following-camera solver and the
-/// first-person view), written from spec/native/camera.md. The camera is local to the machine that draws: it never
-/// changes the simulation, apart from the controller's Location, which the solver moves to the camera spot as the
-/// original does.
+/// SBase.SPlayerCam, the player's camera actor (spec/native/camera.md). Local to the machine that draws. Of the
+/// simulation it only changes the controller's Location, as the original does.
 /// </summary>
 public partial class SPlayerCam
 {
@@ -29,7 +26,7 @@ public partial class SPlayerCam
     private bool _prevPawnCrouched;
     private bool _prevPawnCrawling;
 
-    /// <summary>The pawn has just crawled out and the camera still backs away from him slowly.</summary>
+    /// <summary>The pawn has just crawled out and the camera still backs away slowly.</summary>
     private bool _leavingCrawl;
 
     [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HCOut]: distance 125, interSpeed 100")]
@@ -42,7 +39,9 @@ public partial class SPlayerCam
     /// <summary>Reloaded's fly-in slow start: Level.TimeSeconds at the last fly-in call (global 0x1036ab8c).</summary>
     internal float SmoothStickyLastTime;
 
-    /// <summary>Reloaded's fly-in slow start: the timer, the step is slowed while it is above 0 (global 0x1036ab90).</summary>
+    /// <summary>
+    /// Reloaded's fly-in slow start: steps are slowed while this timer is above 0 (global 0x1036ab90).
+    /// </summary>
     internal float SmoothStickySlowTimer;
 
     /// <summary>The class default object (reset speeds are scaled from it).</summary>
@@ -53,7 +52,7 @@ public partial class SPlayerCam
         ? CrawlParam
         : m_camParam[(int)m_camMode < CameraK.ModeCount ? (int)m_camMode : 0];
 
-    /// <summary>The camera behind a crawling spy (docs/CRAWLSPACES.md): the crouched one, nearer.</summary>
+    /// <summary>The camera behind a crawling spy (docs/CRAWLSPACES.md): the crouched mode, nearer.</summary>
     private static readonly FECamParam CrawlParam = MakeCrawlParam();
 
     [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HyperCrouch]: distance 70, pitch -4500 to 3000, no pitch curve, target height 500 a second. The rest is the crouched walk's")]
@@ -138,12 +137,11 @@ public partial class SPlayerCam
     {
     }
 
-    /// <summary>The current mode's entry.</summary>
     [Uc("SBase.SPlayerCam.GetCurrentParam", Sha1 = "ea729c53d4e97f255bd9fd1c5838c1fd243b47f4")]
     [PortOf("uc:SBase.SPlayerCam:GetCurrentParam", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     public FECamParam GetCurrentParam() => CurrentParam;
 
-    /// <summary>Smoothing on; a value of 0 takes the side's default (150 spy, 15000 merc).</summary>
+    /// <summary>Turns smoothing on. A value of 0 takes the side's default (150 spy, 15000 merc).</summary>
     [Uc("SBase.SPlayerCam.ActivateSmooth", Sha1 = "ef52fc2af3b875304f9163370684c451fc1f7d2c")]
     [PortOf("uc:SBase.SPlayerCam:ActivateSmooth", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     public void ActivateSmooth(float SmoothValue = 0f, bool SmoothIsAlwaysActive = false)
@@ -158,7 +156,7 @@ public partial class SPlayerCam
         m_SmoothIsAlwaysActive = SmoothIsAlwaysActive;
     }
 
-    /// <summary>Lets the smoothing end once caught up; with <paramref name="TurnOffImmediatly"/> the script sets the flag instead.</summary>
+    /// <summary>Ends the smoothing once caught up. With TurnOffImmediatly the script sets the flag instead.</summary>
     [Uc("SBase.SPlayerCam.DesactivateSmooth", Sha1 = "4ed24669b624cacd8467bfcf80bc4bb47c66f17f")]
     [PortOf("uc:SBase.SPlayerCam:DesactivateSmooth", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     public void DesactivateSmooth(bool TurnOffImmediatly = false)
@@ -219,7 +217,7 @@ public partial class SPlayerCam
     [PortOf("uc:SBase.SPlayerCam:GetMaxPitch", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     public int GetMaxPitch() => CurrentParam.maxPitch;
 
-    /// <summary>Debug camera: 0 or 1 only; clears the controller's roll.</summary>
+    /// <summary>Debug camera, 0 or 1 only. Clears the controller's roll.</summary>
     [Uc("SBase.SPlayerCam.SetDebugCamMode", Sha1 = "230f290652034b03ce1db309b212102d33edea05")]
     [PortOf("uc:SBase.SPlayerCam:SetDebugCamMode", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     public void SetDebugCamMode(int iMode)
@@ -242,9 +240,8 @@ public partial class SPlayerCam
     public void InitCameraSettings() => CamParamTable.Fill(m_camParam);
 
     /// <summary>
-    /// Changes the mode: leaving mode 34 turns smoothing on; Walking to Running and WalkingCr to RunningCr only
-    /// switch; otherwise a collision mode left for one without collision keeps the pulled-in distance as the ideal,
-    /// else the ideal distance jumps to the new mode's.
+    /// Changes the mode. The ideal distance jumps to the new mode's, except from walking to running. Leaving a mode
+    /// with collision for one without keeps the pulled-in distance.
     /// </summary>
     [UcNative("ASPlayerCam::execSetMode", Exe = 0x10a967c0, Editor = 0x111f5170)]
     [PortOf("nat:SBase.SPlayerCam.SetMode", Spec = "spec/native/camera.md#7-setmode-and-the-camera-state-natives")]
@@ -276,9 +273,8 @@ public partial class SPlayerCam
     }
 
     /// <summary>
-    /// ResettingRotation: true once the controller's yaw and pitch are each less than 5 units from
-    /// m_resettingRotation (raw differences, no wrap); false while the game is paused. It only tests: nothing in the
-    /// native turns the controller toward the target.
+    /// True once yaw and pitch are each less than 5 units from m_resettingRotation (raw, no wrap). Despite its name it
+    /// turns nothing.
     /// </summary>
     [UcNative("ASPlayerCam::execResettingRotation", Exe = 0x10a96750, Editor = 0x111f5130)]
     [PortOf("nat:SBase.SPlayerCam.ResettingRotation", Spec = "spec/native/camera.md#7-setmode-and-the-camera-state-natives")]
@@ -296,9 +292,7 @@ public partial class SPlayerCam
     }
 
     /// <summary>
-    /// FollowingRotation (native 1395), the s_Following rotation update: outside a pause, when the controller's pawn
-    /// (SBPawn, else SpecTarget) is the view actor, it becomes m_sam and m_rotatedSam is set; otherwise m_rotatedSam is
-    /// cleared. It turns nothing.
+    /// FollowingRotation (native 1395): makes the viewed pawn m_sam. Despite its name it turns nothing.
     /// </summary>
     [UcNative("ASPlayerCam::execFollowingRotation", Exe = 0x10a964f0, Editor = 0x111f5060)]
     [PortOf("nat:SBase.SPlayerCam.FollowingRotation", Spec = "spec/native/camera.md#7-setmode-and-the-camera-state-natives")]
@@ -321,25 +315,20 @@ public partial class SPlayerCam
         m_rotatedSam = false;
     }
 
-    /// <summary>The mode's name, as SGetCamModeStringFromEnum prints it.</summary>
     [UcNative("ASPlayerCam::execSGetCamModeStringFromEnum")]
     [PortOf("nat:SBase.SPlayerCam.SGetCamModeStringFromEnum", Spec = "spec/native/camera.md#7-setmode-and-the-camera-state-natives")]
     public static string SGetCamModeStringFromEnum(ECamMode Mode) => Mode.ToString();
 
     /// <summary>
-    /// The share of the shake, tilt and walking sway that the view shows (the client's reduced camera motion,
-    /// spec/additions/accessibility.md). The effects themselves, the aim and the recoil do not depend on it.
+    /// The share of the shake, tilt and walking sway the view shows (spec/additions/accessibility.md).
     /// </summary>
     public float MotionScale { get; set; } = 1f;
 
     private int Shown(int effect) => MotionScale == 1f ? effect : SvmMath.Trunc(effect * MotionScale);
 
     /// <summary>
-    /// UpdateView: the view effects on a rotation. A live hit roll replaces the roll and fades toward 0 at
-    /// m_hitFadeOut; a live shake replaces the roll (after the hit), its target moves toward 0 at m_shakeFadeOut per
-    /// second and flips sign once reached (<see cref="SwingTarget"/>), while the shake follows it at m_shakeSpeed, so the roll swings
-    /// from side to side as it dies down; a live tilt is added to the pitch and swings the same way. The values applied
-    /// are the ones from before this frame's step. Every step is speed x Level.m_dT, truncated toward zero.
+    /// UpdateView: the hit roll, shake and tilt on a rotation. A hit or shake replaces the roll and a tilt is added to
+    /// the pitch. Applies the values from before this frame's step.
     /// </summary>
     [UcNative("ASPlayerCam::execUpdateView", Exe = 0x10a96220, Editor = 0x111f4e50)]
     [PortOf("nat:SBase.SPlayerCam.UpdateView", Spec = "spec/native/camera.md#6-shake-tilt-and-hit-roll-updateview-editor-0x111f4e50")]
@@ -375,10 +364,8 @@ public partial class SPlayerCam
     }
 
     /// <summary>
-    /// The next swing target of a shake or tilt. The original fades the target only on the frames where the swing
-    /// reaches it, so the fade depends on the frame rate: a merc hit (800 at speed 20000, fade-out 500) swayed for
-    /// about 10 s at 60 fps and over 20 s at 144 fps. Here the target fades every frame, so the swing dies out in
-    /// target / fade-out seconds at any frame rate. A reached target still flips sign, so the view swings side to side.
+    /// The next swing target of a shake or tilt. The original only fades it on frames where the swing reaches it, so a
+    /// hit sways longer at higher frame rates. Here it fades every frame.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Deviation from game 0x10a96280: the target fades every frame instead of only on the frame it is reached")]
     private static int SwingTarget(int value, int target, float fadeStep)
@@ -390,13 +377,13 @@ public partial class SPlayerCam
 
     // ---- the views --------------------------------------------------------------------------------------------
 
-    /// <summary>Reanchor the next following solve after a view that does not track the pawn's movement.</summary>
+    /// <summary>Makes the next following solve start afresh, after a view that does not track the pawn.</summary>
     internal void InvalidateFollowingPosition() => _hasPrevPawn = false;
 
-    /// <summary>Track whether this updating calc-view uses the following camera.</summary>
+    /// <summary>Starts tracking whether this view update uses the following camera.</summary>
     internal void BeginViewUpdate() => _followingViewUsed = false;
 
-    /// <summary>A paused following view keeps its smoothing anchor until the simulation resumes.</summary>
+    /// <summary>Keeps the smoothing anchor of a following view while the game is paused.</summary>
     internal void KeepFollowingPosition() => _followingViewUsed = true;
 
     internal void EndViewUpdate()
@@ -404,7 +391,7 @@ public partial class SPlayerCam
         if (!_followingViewUsed) InvalidateFollowingPosition();
     }
 
-    /// <summary>The behind view of the current state, or false when the state has none (only s_Following solves).</summary>
+    /// <summary>The behind view of the current state. False when it has none (only s_Following solves).</summary>
     public bool BehindView(SPlayerController PC, SBasePawn Pawn, float DeltaTime, out FVector CameraLocation, out FRotator CameraRotation)
     {
         if (StateNode is IBehindView s)
@@ -417,11 +404,7 @@ public partial class SPlayerCam
         return false;
     }
 
-    /// <summary>
-    /// The following camera (rule 3): start point, smoothing or fixed target, offset, twig, close-up lift, target
-    /// sweep, target height, ideal distance, pitch curve, rate limit, collision and final clearance; the controller is
-    /// moved to the camera spot and the view rotation gets the effects.
-    /// </summary>
+    /// <summary>The following camera (rule 3). Moves the controller to the camera spot.</summary>
     [UcNative("ASPlayerCam::SolveFollowing", Exe = 0x10a94e00, Editor = 0x111f56a0)]
     [PortOf("nat:SBase.SPlayerCam.UpdateView", Spec = "spec/native/camera.md#3-following-camera-splayercam-s_following-editor-0x111f6af0-and-the-solver-0x111f56a0")]
     [Provenance(ProvenanceKind.Decoded, "camera.md rule 3 steps 1 to 15")]
@@ -433,8 +416,8 @@ public partial class SPlayerCam
     public void SolveFollowing(SPlayerController PC, SBasePawn Pawn, float DeltaTime, out FVector CameraLocation, out FRotator CameraRotation)
     {
         m_EPC ??= PC;
-        // FollowingRotation can already have changed m_sam before this solve. Keep the identity belonging to
-        // the cached position separately, so a respawn or spectator target change cannot reuse its old anchor.
+        // FollowingRotation can already have changed m_sam. Compare with the pawn of the cached position, so a respawn
+        // or a new spectator target cannot reuse the old anchor.
         if (!ReferenceEquals(_previousFollowPawn, Pawn)) InvalidateFollowingPosition();
         m_sam = Pawn;
         m_volSize = EVolumeSize.EVS_Normal;
@@ -445,17 +428,14 @@ public partial class SPlayerCam
             : new FVector(CameraK.SmallBox, CameraK.SmallBox, CameraK.SmallBox);
         int pitch = FRotator.NormalizeAxis(PC.Rotation.Pitch);
         FVector forward = PC.Rotation.Vector();
-        // Traversal end snaps, root motion after a FarMoveActor and mover carry can move the pawn without
-        // updating its gameplay velocity. The original follow rate includes the pawn's speed; account for
-        // the displacement we actually saw too, so slow traversal easing cannot leave the orbit behind.
-        // _prevPawnLocation is updated after each solve: repeated views in one frame consume this only once.
+        // Traversal snaps, root motion and movers move the pawn without changing its velocity. Count the displacement
+        // seen as well, or the camera falls behind.
         FVector pawnDisplacement = _hasPrevPawn ? Pawn.Location - _prevPawnLocation : default;
         FVector followDisplacement = pawnDisplacement;
         if (_hasPrevPawn && (Pawn.bIsCrouched != _prevPawnCrouched || Pawn.IsCrawling != _prevPawnCrawling))
         {
-            // Crouching/standing recentres the cylinder while its feet stay put. That is a stance change
-            // for the height ease, not world travel that should speed it up (especially at either end of
-            // a dive roll). Preserve any simultaneous vertical travel from stairs, a mover or a correction.
+            // A stance change recentres the cylinder while the feet stay put. Take it out so the height ease does not
+            // speed up, but keep vertical travel from stairs, a mover or a correction.
             followDisplacement.Z -= Pawn.CollisionHeight - _prevPawnCollisionHeight;
         }
 
@@ -516,7 +496,7 @@ public partial class SPlayerCam
             m_minCleanDist = m_absoluteMinDist + m_closeupDist;
             if (p.useCylColl != 0 && m_prevDistance < m_minCleanDist)
             {
-                // The lift is smoothed with the last frame's raw lift, and the raw one is kept.
+                // Smoothed with the last frame's raw lift. The raw one is kept.
                 float adjust = (m_minCleanDist - m_prevDistance) / m_closeupDist * m_closeupHeight;
                 closeup = m_closeupDamping * adjust + (1f - m_closeupDamping) * m_prevCloseupAdjust;
                 m_prevCloseupAdjust = adjust;
@@ -556,7 +536,7 @@ public partial class SPlayerCam
         float idealGap = dist0 - m_prevIdealDistance;
         if (SvmMath.Abs(idealGap) > interSpeed * dt)
         {
-            // Shrinks at interSpeed; grows only as the pawn moves away along the view, at most interSpeed.
+            // Shrinks at interSpeed. Grows only as the pawn moves away along the view, at most at interSpeed.
             m_prevIdealDistance = idealGap < 0f
                 ? m_prevIdealDistance - interSpeed * dt
                 : m_prevIdealDistance + SvmMath.Min(SvmMath.Max(pawnMove, 0f), interSpeed * dt);
@@ -588,11 +568,8 @@ public partial class SPlayerCam
             // With a fixed target, a hit that starts inside a blocker (Time 0) is ignored.
             if (Sweep(Pawn, sweepStart, camera - lift, box, flags, out FCheckResult hit) && (!m_fixedTarget || hit.Time != 0f))
             {
-                // The hit distance, reached from the last frame's distance (m_prevDistance) at the collision speed. From the
-                // step 10 distance instead, which already moved out by interSpeed dt, a camera at a wall never came in
-                // past the final 12 uu clearance and stood 8 uu further out than the original's. collCBInterSpeed is for
-                // camera-only blockers (bBlockCamera without bBlockActors or bBlockPlayers, the level's geometry among
-                // them); anything else uses collInterSpeed.
+                // Approach the hit distance from m_prevDistance, not from the step 10 distance, which has already moved
+                // out. collCBInterSpeed is for camera-only blockers such as level geometry.
                 float hitDistance = (hit.Location - sweepStart).Size();
                 bool cameraOnly = hit.Actor is { bBlockCamera: true, bBlockActors: false, bBlockPlayers: false };
                 float speed = cameraOnly ? p.collCBInterSpeed : p.collInterSpeed;
@@ -629,8 +606,8 @@ public partial class SPlayerCam
                 camera = target - forward * distance;
                 if (Sweep(Pawn, target, camera, clear, flags, out FCheckResult h2))
                 {
-                    // The second hit is held at m_absoluteMinDist too: with a wall right behind the pawn the camera stays
-                    // 30 uu out, inside the pawn, as the original's does.
+                    // Held at m_absoluteMinDist too. With a wall right behind the pawn the camera stays 30 uu out,
+                    // inside the pawn, as in the original.
                     distance = SvmMath.Max((h2.Location - target).Size(), m_absoluteMinDist);
                     camera = target - forward * distance;
                 }
@@ -667,13 +644,8 @@ public partial class SPlayerCam
     }
 
     /// <summary>
-    /// The first-person view (rule 5). Without a bone: the controller's rotation (roll 0), the view target's location
-    /// plus WalkBob and EyeHeight, then UpdateView. On a bone (when the level can say where it is): the bone's location,
-    /// a view frame whose X, Y and Z axes are the bone's -Y, -Z and X; the spy's view 15 uu higher in world Z, the
-    /// merc's controller turned to the view rotation; m_vRelativeLocation added along the view axes; no UpdateView.
-    /// Then ShakeOffset; with smoothing the yaw follows from the last view's yaw at m_Smoothvalue per second, and the
-    /// smoothing ends once caught up unless m_SmoothIsAlwaysActive. The view is kept in m_PrevRotation (and vFixedPos
-    /// outside debug camera mode 1).
+    /// The first-person view (rule 5), from the pawn's eyes or on a bone. On a bone the view's X, Y and Z axes are the
+    /// bone's -Y, -Z and X. UpdateView's effects only apply to the view from the eyes.
     /// </summary>
     [UcNative("ASPlayerCam::FirstPersonCalcView", Exe = 0x10a98390, Editor = 0x111f5230)]
     [PortOf("nat:SBase.SPlayerCam.UpdateView", Spec = "spec/native/camera.md#5-first-person-view-editor-0x111f5230")]
@@ -709,8 +681,8 @@ public partial class SPlayerCam
                 location += (MotionScale == 1f ? pawn.WalkBob : pawn.WalkBob * MotionScale) + new FVector(0f, 0f, pawn.EyeHeight);
             }
 
-            // The original's UpdateView turns the controller, not this view, whose roll stays 0: in first person the
-            // hit and shake rolls never show. The port keeps the tilt on the view pitch (open question 2).
+            // The original's UpdateView turns the controller and not this view, so hit and shake rolls never show in
+            // first person. The port keeps the tilt on the view pitch (camera.md open question 2).
             FRotator effects = UpdateView(rotation);
             rotation = new FRotator(effects.Pitch, effects.Yaw, 0);
         }
@@ -736,16 +708,16 @@ public partial class SPlayerCam
         CameraRotation = rotation;
     }
 
-    /// <summary>A camera sweep: start, end, box extent and trace flags; true on a hit.</summary>
+    /// <summary>A camera sweep. True on a hit.</summary>
     internal delegate bool SweepFn(FVector start, FVector end, FVector extent, ETraceFlags flags, out FCheckResult hit);
 
-    /// <summary>Test seam: when set, the solver's sweeps go here instead of the level's collision world.</summary>
+    /// <summary>For tests: when set, the solver's sweeps go here instead of the level's collision world.</summary>
     internal SweepFn? SweepOverride;
 
     /// <summary>The corrected mode 33 pitch: ftol(pitch + speed x dt), truncated after the add.</summary>
     internal static int PushPitch(int pitch, float speed, float dt) => SvmMath.Trunc(pitch + speed * dt);
 
-    /// <summary>A box sweep through the level's collision world; false without one.</summary>
+    /// <summary>A box sweep through the level's collision world. False without one.</summary>
     private bool Sweep(Actor source, FVector start, FVector end, FVector extent, ETraceFlags flags, out FCheckResult hit)
     {
         if (SweepOverride is { } over)
@@ -764,7 +736,7 @@ public partial class SPlayerCam
 
     // ---- states -----------------------------------------------------------------------------------------------
 
-    /// <summary>The auto state: the following camera solves the behind view; ResetRotation can start a reset.</summary>
+    /// <summary>The auto state: the following camera solves the behind view. ResetRotation can start a reset.</summary>
     [Uc("SBase.SPlayerCam.s_Following")]
     public class s_Following : UcActorState, IUpdateRotation, IResetRotation, IBehindView
     {

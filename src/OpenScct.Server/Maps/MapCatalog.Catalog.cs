@@ -49,13 +49,13 @@ public sealed record MapCatalogEntry
 
     /// <summary>
     /// The name every page shows, upper case as in the original's menus: the map's own name (<c>ui/identity.json</c>,
-    /// translated into the game's language when the map has a translation) upper-cased, else <c>SMapSettings.MapName</c>
-    /// (ENHANCED AQUARIUS), else the code.
+    /// translated when possible), else <c>SMapSettings.MapName</c>, else the code.
     /// </summary>
     public required string DisplayName { get; init; }
 
-    /// <summary>The map's own name when it has one (in the map's own language, untranslated), else the name Reloaded's
-    /// lobby shows (Enhanced Aquarius).</summary>
+    /// <summary>
+    /// The map's own name in its own language, else the name Reloaded's lobby shows (Enhanced Aquarius).
+    /// </summary>
     public required string Name { get; init; }
 
     /// <summary><c>SMapSettings.MapName</c> (ENHANCED AQUARIUS, never translated), or null.</summary>
@@ -93,8 +93,10 @@ public sealed record MapCatalogEntry
     /// </summary>
     public int RecommendedPlayers { get; init; } = 4;
 
-    /// <summary>The lobby size the map itself recommends (its identity), which a lobby preselects; null when the map
-    /// states none and <see cref="RecommendedPlayers"/> is the catalog's guess.</summary>
+    /// <summary>
+    /// The lobby size the map itself states, which a lobby preselects. Null when it states none and
+    /// <see cref="RecommendedPlayers"/> is the catalog's guess.
+    /// </summary>
     public int? StatedPlayers { get; init; }
 
     /// <summary>One or two sentences about the map (its identity's description, else its dossier's summary), or null.</summary>
@@ -172,9 +174,9 @@ public sealed partial class MapCatalog
         [EGameMode.GM_Multi, EGameMode.GM_DiskHunt, EGameMode.GM_DeathMatch, EGameMode.GM_MercDeathMatch];
 
     /// <summary>
-    /// The modes the rules play but the original's menu never offers (no stock map has a mission or a settings entry
-    /// for them, docs/MODES.md): listed after <see cref="MenuModes"/> only for a map that has a mission or a settings
-    /// entry of the mode (an OpenSCCT choice, for custom maps).
+    /// The modes the rules play but the original's menu never offers (docs/MODES.md). Listed after
+    /// <see cref="MenuModes"/> only for a map with a mission or a settings entry of the mode (an OpenSCCT choice, for
+    /// custom maps).
     /// </summary>
     public static IReadOnlyList<EGameMode> ExtraModes { get; } =
         [EGameMode.GM_Extraction, EGameMode.GM_Sabotage, EGameMode.GM_Neutralization];
@@ -184,8 +186,8 @@ public sealed partial class MapCatalog
     private MapCatalogData? _catalogData;
 
     /// <summary>
-    /// Forgets what was read from the content folders, so maps converted while the game runs (a map fetched for a
-    /// lobby) are listed and a map converted again is read again. Loaded maps already in use are not touched.
+    /// Forgets what was read from the content folders, so maps converted or downloaded while the game runs are listed
+    /// and read again. Loaded maps in use are not touched.
     /// </summary>
     public void Refresh()
     {
@@ -213,10 +215,7 @@ public sealed partial class MapCatalog
         _ => "Undefined",
     };
 
-    /// <summary>
-    /// The <c>PlaySettings.Mode</c> name of a mode (Story, DiskHunt, Deathmatch, MercDeathMatch, Extraction, Sabotage,
-    /// Neutralization); Story for any other.
-    /// </summary>
+    /// <summary>The <c>PlaySettings.Mode</c> name of a mode. Story for any other.</summary>
     public static string ModeKey(EGameMode mode) => mode switch
     {
         EGameMode.GM_DiskHunt => "DiskHunt",
@@ -289,8 +288,8 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Every map of the catalog (SVMap folders, maps built in code, the TestBox stub), menu and training maps too,
-    /// in host order (the host list's maps first, then training, menu and test maps). Built once per catalog.
+    /// Every map of the catalog, menu and training maps too, in host order: the host list's maps first, then training,
+    /// menu and test maps. Built once per catalog.
     /// </summary>
     public IReadOnlyList<MapCatalogEntry> GetCatalog()
     {
@@ -321,8 +320,8 @@ public sealed partial class MapCatalog
     public IReadOnlyList<MapCatalogEntry> GetHostMaps() => GetCatalog().Where(e => e.Kind == MapKind.Versus).ToList();
 
     /// <summary>
-    /// The maps a session moves through without the host picking one (<c>!next</c>, <c>!prev</c>, Random Map): the
-    /// host list in its order, or every listed map (<see cref="ListMaps"/>) when no converted map is installed.
+    /// The maps a session moves through without the host picking one (<c>!next</c>, <c>!prev</c>, Random Map): the host
+    /// list in its order, or every listed map when no converted map is installed.
     /// </summary>
     public IReadOnlyList<string> RotationMaps()
     {
@@ -452,8 +451,8 @@ public sealed partial class MapCatalog
             entries.Add(CodeEntry(TestBox, StubContentHash));
         }
 
-        // Host order: the host list's maps by name without the variant word (Reloaded), then training (tutorials
-        // menu order), menu and test maps.
+        // Host order: the host list's maps by name without the variant word (Reloaded), then training (tutorials menu
+        // order), menu and test maps.
         var training = data.TrainingSpy.Concat(data.TrainingMerc).ToList();
         int KindRank(MapCatalogEntry e) => e.Kind switch
         {
@@ -489,12 +488,12 @@ public sealed partial class MapCatalog
     private MapCatalogEntry FolderEntry(MapListEntry listed, SvMapManifest? manifest, MapFacts facts, MapCatalogData data,
         Dictionary<string, int> originalIndex, Dictionary<string, List<string>> playlistsOf)
     {
-        // docs/MAPS.md "Map identity": the map's own ui/identity.json first, then the shared catalog (Reloaded's
-        // names, the pictures svmbuild exported), then a downloaded map's catalog/entry.json, then SMapSettings.
+        // docs/MAPS.md "Map identity": the map's own ui/identity.json first, then the shared catalog (Reloaded's names,
+        // svmbuild's pictures), then a downloaded map's catalog/entry.json, then SMapSettings.
         string id = listed.Id;
         MapIdentity identity = facts.Identity;
 
-        // Pages show the map's texts in the game's language; its name in its own language sorts it and picks its
+        // Pages show the map's texts in the game's language. Its name in its own language sorts it and picks its
         // playlists, so neither changes with the language.
         MapIdentity shown = identity.Translated(facts.Text);
         MapKind kind = KindOf(id, manifest, data, originalIndex);
@@ -592,9 +591,9 @@ public sealed partial class MapCatalog
             return MapKind.Versus;
         }
 
-        // Maps outside the original's host list (community maps, downloads) are hostable when converted from a real
-        // map or made in the map editor (FolderEntry keeps an authored map with no playable mode out); our own
-        // synthetic levels (TestBox) are test maps.
+        // Maps outside the original's host list are hostable when converted from a real map or made in the map editor.
+        // FolderEntry leaves out an authored map with no playable mode. Our own synthetic levels (TestBox) are test
+        // maps.
         return manifest?.Source.Kind is "converted" or "authored" ? MapKind.Versus : MapKind.Test;
     }
 

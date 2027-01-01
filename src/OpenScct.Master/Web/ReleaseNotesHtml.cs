@@ -154,8 +154,8 @@ internal static class ReleaseNotesHtml
             }
             else if (text[cursor] == '[')
             {
-                // Nested links are unsupported. Stop at the next bracket to avoid repeatedly
-                // scanning the rest of a malformed note containing many opening brackets.
+                // Nested links are unsupported. Stopping at the next bracket avoids rescanning a malformed note with
+                // many open brackets.
                 int labelEnd = text.IndexOfAny(['[', ']'], cursor + 1);
                 bool hasTarget = labelEnd > cursor && text[labelEnd] == ']' && labelEnd + 1 < text.Length && text[labelEnd + 1] == '(';
                 int targetEnd = hasTarget ? text.IndexOf(')', labelEnd + 2) : -1;

@@ -25,9 +25,8 @@ public enum EMenuRelease
 }
 
 /// <summary>
-/// The objective side of the Use menu on the player controller (spec/objectives/interaction-system.md rules 10 to
-/// 19): when the menu opens, what releasing Use does, and the three reliable server calls that reach the objects.
-/// The controller port calls these from its states; animation actions and HUD texts stay there.
+/// The objective side of the Use menu (spec/objectives/interaction-system.md rules 10 to 19), without animations or HUD
+/// texts.
 /// </summary>
 public static class InteractionMenuRules
 {
@@ -37,9 +36,7 @@ public static class InteractionMenuRules
     public static bool CanAddInteract(SPlayerController pc, SInteractObject IntObj) => true;
 
     /// <summary>
-    /// <c>SPlayerController.DoInteraction</c> (rule 11): opens the menu when Use is held,
-    /// the current state allows interacting (<paramref name="canInteract"/>, the controller's CanInteract) and an
-    /// entry other than Exit is usable. True when the menu opened.
+    /// DoInteraction (rule 11): opens the menu when an entry other than Exit is usable. True when it opened.
     /// </summary>
     [Uc("SBase.SPlayerController.DoInteraction", Sha1 = "f5ce506da1120de79540f11990bb198fde90e71f")]
     [PortOf("uc:SBase.SPlayerController:DoInteraction", Spec = "spec/objectives/interaction-system.md#rules")]
@@ -70,9 +67,8 @@ public static class InteractionMenuRules
     }
 
     /// <summary>
-    /// The Use release in <c>s_MenuInteraction.PlayerMove</c> (rule 14), objective part. Changes state for Exit and
-    /// Give (back to PreviousState), returns <see cref="EMenuRelease.PressButton"/> for button entries (the caller
-    /// picks the standing or crouched press state), and otherwise sends InteractionInit for the selected entry.
+    /// The Use release in s_MenuInteraction (rule 14). On <see cref="EMenuRelease.PressButton"/> the caller picks the
+    /// standing or crouched press state.
     /// </summary>
     [Uc("SBase.SPlayerController.s_MenuInteraction.PlayerMove", Sha1 = "3a9193e29e3c3aea762145118b0c882a7fa34e1b")]
     [PortOf("uc:SBase.SPlayerController:s_MenuInteraction.PlayerMove", Spec = "spec/objectives/interaction-system.md#rules")]
@@ -118,10 +114,8 @@ public static class InteractionMenuRules
     }
 
     /// <summary>
-    /// <c>SPlayerController.GetBestMineIndexToRemove</c> (mine-launcher.md rule 26): with several wall mines or sticky
-    /// cams in reach, the one the player looks at most squarely is removed. Among the menu's entries that are mine or
-    /// sticky cam entries usable now, the one whose object lies furthest along the view axis from the eye (the pawn's
-    /// rotation, or the desired rotation for a merc); the selection stays when none goes further. Ties keep the first.
+    /// GetBestMineIndexToRemove (mine-launcher.md rule 26): selects the usable mine or sticky cam furthest along the
+    /// view axis. Ties keep the first.
     /// </summary>
     [UcNative("ASPlayerController::execGetBestMineIndexToRemove", Exe = 0x10ab24a0, Editor = 0x111f2030)]
     [PortOf("nat:SBase.SPlayerController.GetBestMineIndexToRemove", Spec = "spec/equipment/mine-launcher.md#rules")]
@@ -158,14 +152,14 @@ public static class InteractionMenuRules
         return best;
     }
 
-    /// <summary>A plain switch (neither hackable nor a hold switch) or a wall gadget: pressed with a button animation.</summary>
+    /// <summary>A plain switch or a wall gadget: pressed with a button animation.</summary>
     public static bool IsButtonEntry(SInteractObject entry) =>
         entry is STriggerInteraction { bHackable: false, bMaintain: false } or SMineProxInteraction or SStickyCamInteraction
             or SMineTrapInteraction;
 
     /// <summary>
-    /// <c>s_InteractWithObjectWaitingEvent.AnimEnd</c> on the interact channel (rule 19): the press animation ended,
-    /// so the server is told to use the entry. The caller plays SA_HANDINTERACT_BACK and goes to the waiting state.
+    /// The press animation ended (rule 19), so the server is told to use the entry. The caller plays
+    /// SA_HANDINTERACT_BACK.
     /// </summary>
     [Uc("SBase.SPlayerController.s_InteractWithObjectWaitingEvent.AnimEnd", Sha1 = "0f27e380c87135472794dfd551eb1eb29a2cd5df")]
     [PortOf("uc:SBase.SPlayerController:s_InteractWithObjectWaitingEvent.AnimEnd", Spec = "spec/objectives/interaction-system.md#rules")]
@@ -179,10 +173,7 @@ public static class InteractionMenuRules
 
     // ---- reliable client-to-server calls (rule 17) -------------------------------------------------------------
 
-    /// <summary>
-    /// <c>SPlayerController.InteractionInit(Obj, Index)</c> (server): stamps the use time and lets the object decide.
-    /// The server validates the current pawn, target, range, visibility, usability and action before dispatch.
-    /// </summary>
+    /// <summary>InteractionInit(Obj, Index) (server): checks the request and lets the object decide.</summary>
     [Uc("SBase.SPlayerController.InteractionInit", Sha1 = "dfb163e2813cc884d84449c5ff7e75c261c2e1ba")]
     [PortOf("uc:SBase.SPlayerController:InteractionInit", Spec = "spec/objectives/interaction-system.md#rules")]
     [PortOf("rep:SBase.SPlayerController.InteractionInit", Spec = "spec/objectives/interaction-system.md#network")]
@@ -195,8 +186,8 @@ public static class InteractionMenuRules
 
         if (!InteractionAuthorization.Begin(pc, Obj, Index))
         {
-            // The reliable request can arrive before the owner's movement/menu state. Always answer a
-            // rejected use from an otherwise interactable state, or its owner can wait in the menu forever.
+            // The request can arrive before the owner's movement or menu state. Always answer a refused use, or the
+            // owner can wait in the menu forever.
             if (ObjectiveNatives.IsAlive(pc) && pc.eventCanInteract())
             {
                 pc.InvalidateOwnerStateAcknowledgement();
@@ -243,10 +234,7 @@ public static class InteractionMenuRules
         }
     }
 
-    /// <summary>
-    /// On a client the three calls are reliable server functions (rule 17): they go to the server's copy of the
-    /// controller (the game host sends them as the replicated function), which runs them. True when sent.
-    /// </summary>
+    /// <summary>Sends one of the three calls from a client to the server (rule 17). True when sent.</summary>
     private static bool SendToServer(SPlayerController pc, string function, SInteractObject? Obj, int Index)
     {
         if (pc.Role >= ENetRole.ROLE_Authority)
@@ -258,10 +246,7 @@ public static class InteractionMenuRules
         return true;
     }
 
-    /// <summary>
-    /// <c>SPlayerController.Possess</c>, manager part (rule 9): the first possession spawns the controller's menu,
-    /// owned by it; later possessions keep it.
-    /// </summary>
+    /// <summary>Possess, manager part (rule 9): the first possession spawns the controller's menu.</summary>
     [PortOf("uc:SBase.SPlayerController:Possess", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "interaction-system.md rule 9: spawned once per controller on the server, kept across respawns")]
     public static SInteractionManager? EnsureManager(SPlayerController pc)

@@ -7,11 +7,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-exit</c>: two play sessions in one process, each left the way the in-game menu leaves one
-/// (the session stops, the main menu opens, the play scene is freed), then the game quits. A crash at exit happens after
-/// the verdict line, so the run passes only when the process also ends with code 0 and prints no crash report:
-/// <c>tools/ci/godot-smoke.ps1</c> checks the exit code, and a windowed run shows what the player sees (audio, HUD and
-/// renderer on). <c>SVM_EXIT_SESSIONS</c> sets the number of sessions (default 2).
+/// <c>--svm-smoke=play-exit</c>: plays and leaves <c>SVM_EXIT_SESSIONS</c> sessions (default 2), then quits. A crash at
+/// exit comes after the verdict line, so the run passes only when the process ends with code 0.
+/// <c>tools/ci/godot-smoke.ps1</c> checks that.
 /// </summary>
 public sealed class PlayExitSmoke : SmokeTest
 {

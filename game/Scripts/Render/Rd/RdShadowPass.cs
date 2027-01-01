@@ -8,29 +8,24 @@ using RD = Godot.RenderingDevice;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// SVM_RD_SHADOWS=1: the moving casters of a spot shadow light drawn by our own code on the RenderingDevice, instead of
-/// a Godot SubViewport per light per frame. A light whose static world is cached (SpotShadowLight's static tile) gets
-/// its tile of the shadow atlas as a copy of the cached tile with the other casters in its frustum drawn over it: each
-/// writes its distance along the light's axis, and the nearest wins (minimum blending), the same value the viewport
-/// pass and its depth copy produce. Skinned meshes are skinned in the vertex shader from the skeleton's pose.
-/// <para>
-/// What it can draw: MeshInstance3D nodes with an ArrayMesh of triangles whose surfaces are never rewritten (see
-/// <see cref="MarkMutable"/>), up to four bone weights a vertex, with Faithful template materials that are solid, cut
-/// out by their diffuse texture's alpha, or cast nothing (blended, cloaked). Anything else in a light's frustum leaves
-/// that light to its viewport pass for the frame.
-/// </para>
+/// Draws a spot shadow light's moving casters on the RenderingDevice, in place of a Godot SubViewport per light. The
+/// light's atlas tile is a copy of its cached static tile with the casters drawn over it. Each writes its distance
+/// along the light's axis and the nearest wins, as in the viewport pass.
 /// </summary>
+/// <remarks>
+/// It takes MeshInstance3D nodes with an ArrayMesh of triangles, up to four bone weights a vertex and solid or
+/// alpha-tested template materials. Anything else in the frustum leaves the light to its viewport pass for that frame.
+/// </remarks>
 internal static class RdShadowPass
 {
-    /// <summary>On with the options' Fast renderer; SVM_RD_SHADOWS=1 or 0 overrides that.</summary>
+    /// <summary>On with the Fast renderer. SVM_RD_SHADOWS=1 or 0 overrides that.</summary>
     public static bool Enabled => s_forced ?? RdWorldRenderer.OwnFrame;
 
     private static readonly bool? s_forced = System.Environment.GetEnvironmentVariable("SVM_RD_SHADOWS") switch { "1" => true, "0" => false, _ => null };
 
     /// <summary>
-    /// SVM_RD_SHADOWS=verify: the viewport passes keep writing the atlas, and now and then this pass draws the same
-    /// tiles of the same frame into a scratch texture; both are read back and compared, one "SVM_RD_SHADOW verify" line
-    /// a tile. A check of this pass against Godot's own drawing, not a way to play.
+    /// SVM_RD_SHADOWS=verify: the viewport passes write the atlas while this pass draws some of the same tiles into a
+    /// scratch texture. Prints one "SVM_RD_SHADOW verify" line per compared tile.
     /// </summary>
     public static bool Verify { get; } = System.Environment.GetEnvironmentVariable("SVM_RD_SHADOWS") == "verify";
 
@@ -50,7 +45,7 @@ internal static class RdShadowPass
 
     private static volatile bool s_failed;
 
-    /// <summary>How a surface casts: nothing, its whole triangles, or cut out by a texture's alpha at 0.5.</summary>
+    /// <summary>How a surface casts: not at all, its whole triangles, or cut out by alpha at 0.5.</summary>
     private enum Cast : byte
     {
         Unsupported,
@@ -78,7 +73,7 @@ internal static class RdShadowPass
         public bool Uploaded;
         /// <summary>The mesh's own box (a rewritten mesh: of its current shape).</summary>
         public Aabb Bounds;
-        /// <summary>A rewritten mesh (<see cref="SetDynamic"/>): the version its vertex bytes hold, and whether the GPU copy is behind.</summary>
+        /// <summary>The version held (<see cref="SetDynamic"/>), and whether the GPU copy is behind.</summary>
         public int Version = -1;
         public bool Stale;
 
@@ -116,10 +111,10 @@ internal static class RdShadowPass
     /// <summary>One light's tile to write this frame.</summary>
     private sealed class Job
     {
-        // The tile's pixels the casters can cover, a box each, or everything when a caster's box cannot be placed.
+        // The tile's pixels the casters can cover, or everything when a caster's box cannot be placed.
         public readonly List<Rect2I> Covered = [];
         public bool CoversAll;
-        // The pixels copied from the cached static tile: what the casters cover now and covered at the last write.
+        // The pixels to copy from the static tile: what the casters cover now and covered at the last write.
         public readonly List<Rect2I> Copy = [];
         public Vector2I Origin, Size;
         public Projection Clip;
@@ -148,8 +143,8 @@ internal static class RdShadowPass
     private static ulong s_frame;
 
     /// <summary>
-    /// Marks a mesh whose surfaces are rewritten after it is built (a soft body, steps rebuilt each frame): this pass
-    /// keeps a copy of a mesh's geometry from its first use, so it leaves such a mesh to the viewport pass.
+    /// Marks a mesh that is rewritten after it is built (a soft body, steps). This pass keeps its first copy of a mesh,
+    /// so it leaves such a one to the viewport pass unless <see cref="SetDynamic"/> supplies its shape.
     /// </summary>
     public static void MarkMutable(Mesh mesh)
     {
@@ -160,7 +155,7 @@ internal static class RdShadowPass
     /// <summary>True for a mesh marked <see cref="MarkMutable"/>: its surfaces and its box can change while its resource stays.</summary>
     internal static bool IsMutable(Mesh mesh) => s_mutable.TryGetValue(mesh, out _);
 
-    /// <summary>The current shape of a mesh that is rewritten in place, handed over by whoever rewrites it.</summary>
+    /// <summary>The current shape of a mesh that is rewritten in place.</summary>
     private sealed class DynamicSource
     {
         public Vector3[] Positions = [];
@@ -172,9 +167,8 @@ internal static class RdShadowPass
     private static readonly ConditionalWeakTable<Mesh, DynamicSource> s_dynamic = new();
 
     /// <summary>
-    /// The current shape of a mesh marked <see cref="MarkMutable"/> (one surface of triangles with a fixed vertex count
-    /// and index list): called each time it is rewritten, with the arrays it was rewritten from. The pass then draws it
-    /// from these instead of leaving it to the viewport pass.
+    /// Gives the current shape of a <see cref="MarkMutable"/> mesh, so that this pass can draw it. Call it at each
+    /// rewrite. One surface of triangles with a fixed vertex count and index list.
     /// </summary>
     public static void SetDynamic(Mesh mesh, Vector3[] positions, Vector2[] uvs, int[] indices)
     {
@@ -219,7 +213,7 @@ internal static class RdShadowPass
     /// <summary>Frees every RenderingDevice object of the pass (the last spot shadow light is gone).</summary>
     public static void Release() => RenderingServer.CallOnRenderThread(Callable.From(Gpu.Free));
 
-    /// <summary>Starts a light's tile: the casters are added with <see cref="TryAdd"/>, then <see cref="Commit"/> or <see cref="Discard"/>.</summary>
+    /// <summary>Starts a light's tile. Add casters, then <see cref="Commit"/> or <see cref="Discard"/> it.</summary>
     public static object Begin(Vector2I origin, Vector2I size, Camera3D camera)
     {
         ulong frame = Engine.GetProcessFrames();
@@ -246,8 +240,8 @@ internal static class RdShadowPass
     }
 
     /// <summary>
-    /// Adds a caster to the tile. False when the pass cannot draw it as Godot would: the light then keeps its viewport
-    /// pass this frame. <paramref name="moves"/> is set when its shape can change without its node moving (a skeleton).
+    /// Adds a caster. False when the pass cannot draw it, which leaves the light to its viewport pass this frame.
+    /// <paramref name="moves"/> is set when its shape can change without its node moving (a skeleton).
     /// </summary>
     public static bool TryAdd(object tile, MeshInstance3D node, ref bool moves)
     {
@@ -282,8 +276,8 @@ internal static class RdShadowPass
         }
 
         Transform3D model = node.GlobalTransform;
-        // Where the caster can fall in the tile: its mesh's box, or for a skinned one its posed bones' box widened by
-        // the furthest a vertex lies from a bone that moves it (a skinned vertex stays within that of its bones).
+        // Where the caster can fall: its mesh's box, or the posed bones' box widened by the furthest a vertex lies from
+        // its bones.
         Aabb box = data.Bounds;
         if (paletteBase >= 0 && s_skins.TryGetValue(node, out SkinInfo? posed))
         {
@@ -324,8 +318,7 @@ internal static class RdShadowPass
         if (job.CoversAll) return;
         Vector3 low = box.Position, high = box.End;
         float minX = float.PositiveInfinity, minY = float.PositiveInfinity, maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
-        // The box's corners in clip space; only the part in front of the near plane (depth z up to w) is drawn, so
-        // the corners behind it are replaced by where the box's edges cross it.
+        // The box in clip space. Corners behind the near plane are replaced by where the box's edges cross it.
         Span<Vector4> clip = stackalloc Vector4[8];
         for (int corner = 0; corner < 8; corner++)
         {
@@ -376,7 +369,7 @@ internal static class RdShadowPass
         int y0 = Math.Clamp((int)MathF.Floor(minY) - 2, 0, job.Size.Y), y1 = Math.Clamp((int)MathF.Ceiling(maxY) + 2, 0, job.Size.Y);
         if (x1 <= x0 || y1 <= y0) return;
         var rect = new Rect2I(x0, y0, x1 - x0, y1 - y0);
-        // Boxes that overlap become one, so no pixel is copied twice; many boxes are not worth their copies.
+        // Join overlapping boxes, so no pixel is copied twice.
         for (int i = job.Covered.Count - 1; i >= 0; i--)
         {
             if (!job.Covered[i].Intersects(rect)) continue;
@@ -417,9 +410,8 @@ internal static class RdShadowPass
     }
 
     /// <summary>
-    /// The tile is written this frame (before anything draws). <paramref name="written"/> is what the casters covered
-    /// at the tile's last write by this pass (null: the whole tile, it was written by something else), and takes what
-    /// they cover now: only those pixels are copied from the cached static tile.
+    /// Queues the tile for this frame. <paramref name="written"/> is what the casters covered at this pass's last write
+    /// (null: copy the whole tile) and receives what they cover now.
     /// </summary>
     public static void Commit(object tile, ref List<Rect2I>? written)
     {
@@ -437,7 +429,7 @@ internal static class RdShadowPass
         }
         else
         {
-            // The boxes of now and of the last write, overlapping ones as one.
+            // The boxes of now and of the last write, overlapping ones joined.
             job.Copy.AddRange(job.Covered);
             foreach (Rect2I last in written)
             {
@@ -578,7 +570,7 @@ internal static class RdShadowPass
         return true;
     }
 
-    /// <summary>How a material casts in a shadow camera (svm_world.gdshaderinc, the SVM_SHADOW_PASS branches of fragment()).</summary>
+    /// <summary>How a material casts (svm_world.gdshaderinc, the SVM_SHADOW_PASS branches of fragment()).</summary>
     private static MaterialCast CastOf(Material? material)
     {
         if (material is null) return s_solid;
@@ -753,7 +745,7 @@ internal static class RdShadowPass
 
             """;
 
-        // SVM_SHADOW_STATS=1 prints, now and then, what a tile drew and copied.
+        // SVM_SHADOW_STATS=1 prints now and then what a tile drew and copied.
         private static readonly bool s_stats = System.Environment.GetEnvironmentVariable("SVM_SHADOW_STATS") == "1";
         private static int s_statFrames;
         private static RenderingDevice? s_rd;
@@ -790,8 +782,8 @@ internal static class RdShadowPass
                 }
             }
 
-            // Everything a draw list needs is made before any list opens.
-            // With room past the last row for the highest bone index a vertex can hold (three rows a bone).
+            // Make everything before a draw list opens. Leave room for the highest bone index a vertex can hold (three
+            // rows a bone).
             uint paletteBytes = (uint)Math.Max(48, paletteRows * 16) + ((RdObjects.MaxBone + 1) * 48);
             if (paletteBytes > s_paletteBytes)
             {
@@ -845,7 +837,7 @@ internal static class RdShadowPass
             for (int j = 0; j < jobs.Count; j++)
             {
                 Job job = jobs[j];
-                // The cached static world first, where the casters are or were; they then keep the nearer distance.
+                // The cached static world first. The casters then keep the nearer distance.
                 long copied = 0;
                 foreach (Rect2I copy in job.Copy)
                 {

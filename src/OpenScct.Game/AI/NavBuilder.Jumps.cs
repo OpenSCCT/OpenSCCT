@@ -27,8 +27,8 @@ public sealed partial class NavBuilder
 
     private void AddJumps(int first, int end)
     {
-        // Only launch near a break in standing walk connectivity. Ordinary floor must not acquire thousands of
-        // redundant jumps, and every takeoff needs a supported run-up behind it.
+        // Only jump near a break in the walkable floor, or ordinary floor would get thousands of useless jumps. Every
+        // takeoff needs a supported run-up.
         ReadOnlySpan<(int X, int Y)> directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
         float gravity = -OpenScct.Physics.K.DefaultGravity;
         float peak = _profile.JumpZ * _profile.JumpZ / (2f * gravity);
@@ -62,11 +62,11 @@ public sealed partial class NavBuilder
                         if (!_nodes[to].Standing || rise < -_profile.StepUp || rise > peak - 16f) continue;
                         float time = (_profile.JumpZ + MathF.Sqrt(_profile.JumpZ * _profile.JumpZ - 2f * gravity * rise)) / gravity;
                         float distance = (b - a).Size2D();
-                        // The destination is near the descending portion of a full-speed jump. Require floor beyond
-                        // it too, so a small timing difference cannot turn a planned jump into an unsafe drop.
+                        // Land near the falling part of a full-speed jump, with floor beyond it, so small timing
+                        // differences are safe.
                         if (distance < time * _profile.JumpSpeed * 0.7f || distance > time * _profile.JumpSpeed - 12f) continue;
-                        // Reject tall walls before the more expensive support queries. The same takeoff is reused
-                        // for all destinations in this direction, so validate its run-up only once, on demand.
+                        // Reject tall walls before the slower support checks. The run-up is shared by all destinations
+                        // in this direction, so check it once.
                         if (CrossesLadder(runup, b, a.Z, peak)) continue;
                         if (!JumpArcClear(a, direction, time, gravity)) continue;
                         runupClear ??= ContinuousStep(runup, a, 3) && Sweep(runup, a, a.Z, _profile.StandingHeight);
@@ -83,7 +83,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    // The ladders in play (their line, bottom first), noted before the jumps are planned.
+    // The active ladders, bottom first. Collected before the jumps are planned.
     private readonly List<(FVector Bottom, FVector Top)> _ladders = new();
 
     private void NoteLadders(IReadOnlyList<GERecord>? ges, byte mask)
@@ -96,12 +96,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// The run-up and flight from <paramref name="from"/> to <paramref name="to"/> pass a ladder at the body's
-    /// height. A pawn that runs onto a ladder's top or brushes it in the air takes hold of it, so a jump planned
-    /// across a hatch with a ladder in it (MoonD's tunnel shafts) sent the bot back down the ladder it had just
-    /// climbed, again and again.
-    /// </summary>
+    /// <summary>True when the run-up or flight passes a ladder, which the pawn would grab.</summary>
     private bool CrossesLadder(FVector from, FVector to, float floorZ, float peak)
     {
         float reach = _profile.Radius + 24f;
@@ -146,10 +141,7 @@ public sealed partial class NavBuilder
         return true;
     }
 
-    /// <summary>
-    /// Vaults over a rail (LG) onto floor about as high beyond it. A rail up to <paramref name="highest"/> above the
-    /// floor and a landing up to <paramref name="drop"/> lower are taken when given.
-    /// </summary>
+    /// <summary>Adds vaults over a rail (LG) onto floor of about the same height.</summary>
     private void AddBarrierHops(GERecord ge, float highest = 0f, float drop = 0f)
     {
         FVector along = ge.P1 - ge.P0;
@@ -168,7 +160,7 @@ public sealed partial class NavBuilder
                 FVector start = at - forward * 45f;
                 if (FloorNear(start, at.Z - 75f, at.Z - 135f) is not { } z) continue;
                 float height = at.Z - z;
-                // CheckBarrier accepts the rail between centre - 5 and centre + 40. The animation moves 200 forward.
+                // CheckBarrier accepts a rail between centre - 5 and centre + 40. The animation moves 200 forward.
                 if (height < _profile.StandingHeight - 5f || height > MathF.Max(highest, _profile.StandingHeight + 38f)) continue;
                 start.Z = z;
                 FVector end = start + forward * 200f;
@@ -179,7 +171,7 @@ public sealed partial class NavBuilder
                 FVector bodyStart = start + new FVector(0f, 0f, Lift(_profile.StandingHeight));
                 if (!_world.LineCheck(out _, CollisionProbe, bodyStart + forward * 65f, bodyStart,
                     Body(_profile.StandingHeight), WorldFlags)) continue;
-                // No solid wall above the rail, no thick platform in place of a vaultable barrier.
+                // No solid wall above the rail and no thick platform instead of a rail.
                 if (!Sweep(start, end, at.Z + 4f, _profile.StandingHeight) || !Fits(end, _profile.StandingHeight)) continue;
                 if (!Vaults(start, forward, at.Z)) continue;
                 AddLink(new NavLink(NavEdgeKind.BarrierHop, from, to, start, FaceYaw(forward),
@@ -188,23 +180,20 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// The room a vault needs behind the rail, as SPlayerController.CheckBarrier asks for it: the same box, along the
-    /// same way. Without it the jump goes straight up, onto the rail or back down before it.
-    /// </summary>
+    /// <summary>True when there is the room behind the rail that SPlayerController.CheckBarrier needs.</summary>
     private bool Vaults(FVector start, FVector forward, float rail)
     {
-        // He runs up to the rail from the start: a body and the gap the game keeps to a wall before it.
+        // The spy runs up to the rail and stops a body radius plus the game's wall gap before it.
         float reach = 45f - _profile.Radius - K.GE.WallGap;
         FVector from = start + forward * reach;
-        // Stopped sooner: this is the far edge of a wall, and the near one is what his hands take.
+        // Stopped earlier: this is the far edge of a wall, and the hands catch the near one.
         FVector body = start + new FVector(0f, 0f, Lift(_profile.StandingHeight));
         if (_world.LineCheck(out FCheckResult wall, CollisionProbe, body + forward * reach, body, Body(_profile.StandingHeight), WorldFlags) &&
             wall.Time * reach < reach - 6f) return false;
         return VaultsFrom(from, forward, rail);
     }
 
-    /// <summary><see cref="Vaults"/> for a body that stands at the rail already.</summary>
+    /// <summary><see cref="Vaults"/> for a body already standing at the rail.</summary>
     private bool VaultsFrom(FVector from, FVector forward, float rail)
     {
         from.Z = rail + K.GE.BarrierAbove;
@@ -214,7 +203,7 @@ public sealed partial class NavBuilder
             !_world.LineCheck(out _, CollisionProbe, beyond - new FVector(0f, 0f, K.GE.BarrierDown), beyond, box, WorldFlags);
     }
 
-    /// <summary>The graph without the vaults the game does not let him make: stored graphs have some.</summary>
+    /// <summary>The graph without vaults that the game refuses. Stored graphs contain some.</summary>
     internal static NavGraph WithoutShutVaults(NavGraph graph, ICollisionWorld world)
     {
         NavBuilder? b = null;

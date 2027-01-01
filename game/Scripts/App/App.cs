@@ -3,10 +3,7 @@ using OpenScctGame.Smoke;
 
 namespace OpenScctGame;
 
-/// <summary>
-/// Autoload at /root/App. Reads the launch options and, when a smoke test is requested,
-/// starts the smoke runner instead of the normal flow.
-/// </summary>
+/// <summary>Autoload at /root/App. Reads the launch options and starts a requested smoke test.</summary>
 public partial class App : Node
 {
     public const string NodePath = "/root/App";
@@ -19,8 +16,7 @@ public partial class App : Node
     public bool IsMapShotRun => Options.MapShotRequest is not null;
 
     /// <summary>
-    /// A test round for the map editor: one it marks as such (<c>--svm-test-round</c>), a route bot's walk, or an online
-    /// round with a client from the command line.
+    /// A map editor test round (<c>--svm-test-round</c>), a route bot's walk or a command-line online round.
     /// </summary>
     public bool IsTestRound => Options.TestRound || Options.PlayRoute is not null || Options.NetHostPort is not null || Options.NetJoin is not null;
 
@@ -32,10 +28,7 @@ public partial class App : Node
         Render.Characters.SkeletalModel.ReleaseTemplates();
     }
 
-    /// <summary>
-    /// Direct3D 12 is no longer offered (0.8.126), but an older launcher still passes the driver a player chose there,
-    /// and a stored start override can name it. Started that way, the game starts itself again on Vulkan, once.
-    /// </summary>
+    /// <summary>Restarts on Vulkan when an older launcher or a stored override asked for Direct3D 12.</summary>
     private bool RestartedOnVulkan()
     {
         if (!System.OperatingSystem.IsWindows() || DisplayServer.GetName() == "headless" ||
@@ -138,8 +131,8 @@ public partial class App : Node
         }
         else if (OpenScctGame.Controls.InputMirror.Wanted(OS.GetCmdlineUserArgs()) is null && DisplayServer.GetName() != "headless")
         {
-            // Local smoke-test override.cfg files can start every editor run with no_focus=true.
-            // A normal game must activate on click; mouse capture alone cannot override WS_EX_NOACTIVATE.
+            // A smoke test's override.cfg can start every editor run with no_focus=true. A normal game must activate on
+            // click.
             GetWindow().Unfocusable = false;
             if (GetWindow().Mode == Window.ModeEnum.Minimized) GetWindow().Mode = Window.ModeEnum.Windowed;
         }
@@ -154,8 +147,8 @@ public partial class App : Node
 
         // Controller use of the menus (focus, B and Start back out).
         AddChild(new OpenScctGame.Options.PadMenus());
-        // Drops Steam Input's keyboard and mouse copies of controller input in play. Last child of the root, so it
-        // sees every event first (the root is still adding its own children here, hence deferred).
+        // Drops Steam Input's keyboard and mouse copies of controller input. The last child of the root sees every
+        // event first. Deferred, because the root is still adding its own children.
         GetTree().Root.CallDeferred(Node.MethodName.AddChild, new OpenScctGame.Options.PadMirror());
         AddChild(new OpenScctGame.Audio.MenuFeedback { Name = "MenuFeedback" });
         AddChild(new OpenScctGame.Options.AccessibilityRuntime { Name = "AccessibilityRuntime" });

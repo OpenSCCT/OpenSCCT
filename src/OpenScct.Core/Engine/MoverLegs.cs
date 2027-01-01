@@ -5,9 +5,9 @@ using System.Linq;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// One mover key's own timing (OpenSCCT, spec/additions/mover-legs.md): <see cref="Time"/> is the seconds of the leg
-/// between this key and the key before it, run either way; <see cref="Smooth"/> says whether the mover eases in and
-/// out at this key. Null keeps the mover's own <c>MoveTime</c> or <c>MoverGlideType</c>.
+/// One mover key's own timing (OpenSCCT, spec/additions/mover-legs.md). <see cref="Time"/> is the seconds of the leg
+/// between this key and the one before it, either way. <see cref="Smooth"/> eases in and out at this key. Null keeps
+/// the mover's own <c>MoveTime</c> or <c>MoverGlideType</c>.
 /// </summary>
 public readonly record struct MoverKeyTiming(float? Time = null, bool? Smooth = null)
 {
@@ -15,10 +15,9 @@ public readonly record struct MoverKeyTiming(float? Time = null, bool? Smooth = 
 }
 
 /// <summary>
-/// A mover's per-key timing (SVMap 1.2 <c>sim/movers.json</c>). The game's mover has one <c>MoveTime</c> for every leg
-/// and one glide type; this gives each leg between two neighbouring keys its own time, and each key its own easing, so
-/// a lift can crawl into a floor and race between floors. A leg eases at a key that is smooth: smooth at both ends is
-/// the game's glide (3a^2 - 2a^3), at one end a quadratic ease, at neither a constant speed.
+/// A mover's per-key timing (SVMap 1.2 <c>sim/movers.json</c>). The original has one <c>MoveTime</c> and one glide type
+/// for all legs. A leg smooth at both ends is the game's glide (3a^2 - 2a^3), at one end a quadratic ease, at neither a
+/// constant speed.
 /// </summary>
 public sealed class MoverLegs
 {
@@ -41,8 +40,10 @@ public sealed class MoverLegs
     /// <summary>Key 0 first; keys past the end keep the mover's own timing.</summary>
     public IReadOnlyList<MoverKeyTiming> Keys { get; }
 
-    /// <summary>The seconds of the leg between neighbouring keys <paramref name="a"/> and <paramref name="b"/> (either
-    /// way), or null for the mover's own time (no entry, or keys that are not neighbours).</summary>
+    /// <summary>
+    /// The seconds of the leg between neighbouring keys <paramref name="a"/> and <paramref name="b"/>, either way. Null
+    /// means the mover's own time.
+    /// </summary>
     public float? LegTime(int a, int b) =>
         Math.Abs(a - b) == 1 && Math.Max(a, b) < Keys.Count ? Keys[Math.Max(a, b)].Time : null;
 
@@ -54,8 +55,8 @@ public sealed class MoverLegs
         key >= 0 && key < Keys.Count && Keys[key].Smooth is { } smooth ? smooth : moverGlides;
 
     /// <summary>
-    /// How far along a leg the mover is after <paramref name="alpha"/> of its time, easing at the start and the end as
-    /// asked. Each shape turned round is the shape with its ends swapped, so a leg reversed half way does not jump.
+    /// How far along a leg the mover is after <paramref name="alpha"/> of its time. Each shape reversed equals the
+    /// shape with its ends swapped, so a leg reversed half way does not jump.
     /// </summary>
     public static double Ease(double alpha, bool smoothStart, bool smoothEnd) => (smoothStart, smoothEnd) switch
     {

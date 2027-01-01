@@ -7,11 +7,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// The key tokens of on-screen texts (spec/hud/counters-and-prompts.md, "Key tokens"): every text the canvas or a
-/// Magma page draws that holds a backslash goes through the native token pass first (the text helper 0x10a02e40 calls
-/// 0x10a02900 when <c>wcschr(text, '\\')</c> finds one). A token names a binding string; the first key, in
-/// EInputKey order, whose whole binding equals that string (case ignored) gives its localized key name, which replaces
-/// the backslash and the token. A token with no such key, or an unknown one, stays as it is.
+/// Replaces key tokens such as <c>\USE</c> in on-screen texts with the name of the bound key
+/// (spec/hud/counters-and-prompts.md "Key tokens", native 0x10a02900). The first key in EInputKey order whose whole
+/// binding matches wins, case ignored. A token without a key stays as it is.
 /// </summary>
 public static class KeyTokens
 {
@@ -56,9 +54,8 @@ public static class KeyTokens
     ];
 
     /// <summary>
-    /// The key (IK name without the prefix, as the layout spells it) whose whole binding is <paramref name="binding"/>:
-    /// the native walks KEYNAME 0..254 and asks KEYBINDING of each named key (0x10a03060).
-    /// Also accepts the same whole binding after alias expansion, since saved layouts can store expanded commands.
+    /// The key (IK name without the prefix) whose whole binding is <paramref name="binding"/> (native 0x10a03060). A
+    /// binding stored with its aliases expanded also matches, because saved layouts can hold those.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "key lookup 0x10a03060: KEYNAME %i for i < 255, KEYBINDING %s, _wcsicmp with the binding")]
     public static string? KeyBoundTo(KeyLayout? layout, string binding)
@@ -97,8 +94,8 @@ public static class KeyTokens
     }
 
     /// <summary>
-    /// Loading and tutorial hints follow the action editor's bindings and preferred input order. Modern layouts
-    /// can split the original command groups, combine actions, or omit the original aliases entirely.
+    /// Expands loading and tutorial hints with the action editor's bindings. Saved layouts can split, combine or omit
+    /// the original aliases, so the plain token pass is not enough.
     /// </summary>
     public static string ExpandHint(string text, KeyLayout layout, bool merc, Func<string, string>? keyName = null)
     {
@@ -130,9 +127,8 @@ public static class KeyTokens
     }
 
     /// <summary>
-    /// The token pass: each <c>\TOKEN</c> whose binding has a key becomes that key's name (from
-    /// <paramref name="keyName"/>, which takes a binding string and gives the localized name of its key, or null).
-    /// After a replacement the scan goes on one character past the inserted name, as the native does.
+    /// The token pass. <paramref name="keyName"/> takes a binding string and gives its key's localized name, or null.
+    /// After a replacement the scan skips one character past the inserted name, as the native does.
     /// </summary>
     [UcNative("UCanvas::ExpandKeyTokens", Exe = 0x10a02900)]
     public static string Expand(string text, Func<string, string?>? keyName)

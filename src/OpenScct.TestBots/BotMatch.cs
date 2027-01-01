@@ -19,7 +19,7 @@ public sealed record BotMatchSettings
 {
     public string Map { get; init; } = "SteeE";
 
-    /// <summary>SteeE Story as the map's own settings give it: 10 minutes, 4 spy lives, 3 merc lives, 10 s respawn.</summary>
+    /// <summary>Default: SteeE Story, 10 minutes, 4 spy lives, 3 merc lives, 10 s respawn.</summary>
     public string GameOptions { get; init; } = StoryOptions;
 
     public const string StoryOptions = "?GameMode=5?TimeLimit=10?LivesATT=4?TimesRespawnsATT=10?LivesDEF=3";
@@ -32,7 +32,7 @@ public sealed record BotMatchSettings
 
     public NetProfile Profile { get; init; } = NetProfile.Enhanced;
 
-    /// <summary>Server driver settings; null keeps the server default.</summary>
+    /// <summary>Server driver settings, or null for the server's default.</summary>
     public NetDriverSettings? ServerNet { get; init; }
 
     public NetClassRegistry? Classes { get; init; }
@@ -42,13 +42,12 @@ public sealed record BotMatchSettings
     public NavCache? Nav { get; init; }
 
     /// <summary>
-    /// Terminals block players as the map says (default). False turns their player blocking off on every machine, for
-    /// the converted terminal collision that keeps a spy's walk to the use spot 4 uu short of it (docs/NETCODE.md,
-    /// "Bot matches"); a test that needs the hack to finish sets it.
+    /// True when terminals block players as the map says. Then a spy stops 4 uu short of the use spot, so a test that
+    /// needs a hack to finish sets false (docs/NETCODE.md, "Bot matches").
     /// </summary>
     public bool TerminalsBlockPlayers { get; init; } = true;
 
-    /// <summary>The 2v2 scripts: <paramref name="spies"/> and <paramref name="mercs"/> brains, two of each.</summary>
+    /// <summary>Two spies against two mercs with these brains.</summary>
     public static IReadOnlyList<BotSpec> TwoVersusTwo(Func<int, BotBrain> spies, Func<int, BotBrain> mercs) =>
     [
         new BotSpec("Spy1", BotTeam.Spy, () => spies(0)),
@@ -103,10 +102,8 @@ public sealed record BotMatchReport(
 }
 
 /// <summary>
-/// A server running the SBase game rules and a bot client per <see cref="BotMatchSettings.Bots"/> entry, stepped
-/// together on one thread at 60 Hz from a clock the caller advances (a virtual clock for SimLink and loopback, the
-/// wall clock for UDP). Measures each connection's bandwidth, the move protocol's corrections and reinits, the
-/// error between a resting pawn's client and server positions, and the end of the round as each client sees it.
+/// A server and its bot clients, stepped together at 60 Hz on one thread from the caller's clock. Measures bandwidth,
+/// move corrections, the position error of resting pawns and the round's end as each client sees it.
 /// </summary>
 public sealed class BotMatch : IDisposable
 {
@@ -120,10 +117,7 @@ public sealed class BotMatch : IDisposable
     private bool _disposed;
     public event Action<BotClient, float>? RestDiverged;
 
-    /// <summary>
-    /// Creates the server (bound with <paramref name="bind"/>(<c>"server"</c>)) and the bots (bound with their names,
-    /// connecting to <paramref name="serverAddress"/>).
-    /// </summary>
+    /// <summary>Creates and binds the server (as <c>"server"</c>) and the bots (by name).</summary>
     public BotMatch(BotMatchSettings settings, Func<string, ITransport> bind, string serverAddress, long nowMicros)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -171,7 +165,7 @@ public sealed class BotMatch : IDisposable
         return samples;
     }
 
-    /// <summary>Bots for a server that already runs (<paramref name="server"/> is not disposed with the match).</summary>
+    /// <summary>Creates only the bots, for a running server that is not disposed with the match.</summary>
     public BotMatch(ServerHost server, BotMatchSettings settings, Func<string, ITransport> bind, string serverAddress, long nowMicros)
     {
         ArgumentNullException.ThrowIfNull(server);
@@ -210,7 +204,7 @@ public sealed class BotMatch : IDisposable
 
     public GameReplicationInfo? ServerGri => Server.Game?.GameReplicationInfo;
 
-    /// <summary>True once the server's round has a winner.</summary>
+    /// <summary>True when the server's round has a winner.</summary>
     public bool Ended => ServerGri is { WinningTeam: not 255 } && Server.Game is { bGameEnded: true };
 
     /// <summary>One frame: the server ticks, then every bot.</summary>
@@ -220,7 +214,7 @@ public sealed class BotMatch : IDisposable
         StepBots(nowMicros);
     }
 
-    /// <summary>The bots' half of a frame, for a server ticked elsewhere.</summary>
+    /// <summary>The bots' half of a frame, for a server that is ticked elsewhere.</summary>
     public void StepBots(long nowMicros)
     {
         Frame++;
@@ -245,10 +239,8 @@ public sealed class BotMatch : IDisposable
         }
     }
 
-    // The client and server copies of a resting pawn must agree: both copies alive and still (no velocity, and
-    // neither has moved, a stance change included, for 30 frames), while the round runs (in GameEnded, or dead, the
-    // client sends no moves, so nothing corrects its copy) and while neither copy rests against another pawn
-    // (PressedAgainstPawn).
+    // Compare the two copies of a resting pawn, alive and still for 30 frames. Skip the time after the round and after
+    // death, when the client sends no moves and nothing corrects its copy.
     private void MeasureRest(int i)
     {
         BotClient bot = _bots[i];
@@ -280,10 +272,8 @@ public sealed class BotMatch : IDisposable
             _restError[i] = error;
         }
 
-        // One sample per second of rest, from the second second: a resting client the server disagrees with is only
-        // sure of a correction after the forced one (more than 1 s after the last, net-moves.md rule 12) and the link's
-        // round trip, and an unreliable correction is dropped while the connection is saturated, as after a stalled
-        // frame (IsNetReady); a rest that the protocol has not yet had the chance to correct does not measure it.
+        // Sample once per second, from the second second of rest. A correction is only certain after the forced one
+        // (net-moves.md rule 12) plus the round trip, and a saturated connection drops unreliable ones (IsNetReady).
         if (_restFrames[i] % Sim.Hz == 0 && _restFrames[i] >= RestSampleFrom)
         {
             _restSamples[i].Add(error);
@@ -294,15 +284,12 @@ public sealed class BotMatch : IDisposable
     /// <summary>Frames of rest before the rest error is sampled (2 s).</summary>
     private const int RestSampleFrom = 2 * Sim.Hz;
 
-    /// <summary>Contact band of two pawn cylinders (uu): a pawn closer than the sum of the radii plus this touches.</summary>
+    /// <summary>A pawn closer than the sum of the radii plus this touches (uu).</summary>
     private const float PawnContactBand = 1f;
 
     /// <summary>
-    /// True when <paramref name="pawn"/> rests against another blocking pawn of <paramref name="world"/>. Such a rest is
-    /// not sampled: when the two copies touch the other pawn at different points of its cylinder, the correction is a
-    /// chord into that cylinder, and MovePawn (a single sweep, net-moves.md rule 16) is refused by the cylinder rule
-    /// for a start inside the radius moving inward (collision-primitives.md), in the original as here. Nothing can
-    /// make such copies agree until one of the pawns moves, so they do not measure the move protocol.
+    /// True when the pawn rests against another blocking pawn. Such a rest is not sampled: MovePawn's single sweep
+    /// (net-moves.md rule 16) can refuse the correction, as in the original (collision-primitives.md).
     /// </summary>
     private static bool PressedAgainstPawn(Pawn pawn, World world)
     {
@@ -324,7 +311,7 @@ public sealed class BotMatch : IDisposable
         return false;
     }
 
-    /// <summary>The server's controller of <paramref name="bot"/>, or null.</summary>
+    /// <summary>The server's controller for <paramref name="bot"/>, or null.</summary>
     public SPlayerController? ServerController(BotClient bot)
     {
         foreach (PlayerSlot slot in Server.Players)
@@ -338,7 +325,7 @@ public sealed class BotMatch : IDisposable
         return null;
     }
 
-    /// <summary>The report after the run: <paramref name="seconds"/> is the wall or virtual time the bandwidth is averaged over.</summary>
+    /// <summary>The report after the run. <paramref name="seconds"/> is the time for the averages.</summary>
     public BotMatchReport Report(double seconds)
     {
         var connections = new List<BotConnectionReport>();
@@ -418,10 +405,7 @@ public sealed class BotMatch : IDisposable
         return null;
     }
 
-    /// <summary>
-    /// The results the bot's client holds equal the server's: the winner and reason, and every player's lives,
-    /// deaths and score as replicated on its PRI.
-    /// </summary>
+    /// <summary>True when the bot's client holds the server's results, including every PRI.</summary>
     public bool ResultsMatch(BotClient bot)
     {
         GameReplicationInfo? client = ClientGri(bot);

@@ -54,13 +54,9 @@ public sealed record MatchSummary(int Players, int Objectives, int Needed, int R
 }
 
 /// <summary>
-/// The match-size rules applied to a map's missions (spec/additions/match-size-rules.md), shared by the server, the
-/// editor's preview and Map Check so they always agree. It is RE+'s SMatchSizeRules prune, step for step, widened to
-/// 24 players and 12v12: an objective outside its range comes out of its mission; a mission left with nothing comes
-/// out of its parent; each mission then asks for as many fewer completions as it lost, never more than it can still
-/// give and never below 1 while something remains; an author's target for the match size replaces that, as far as
-/// the objectives left can reach; RandomObjectives is clamped to what is left. Top missions are never left out.
-/// It works on a copy of the authored missions, so every round computes from the same start.
+/// Applies the match-size rules to a map's missions (spec/additions/match-size-rules.md). The server, the editor's
+/// preview and Map Check share it so they always agree. It is RE+'s SMatchSizeRules prune, step for step, widened to 24
+/// players and 12v12. Works on a copy of the authored missions, so every round starts from the same state.
 /// </summary>
 public static class MatchLayout
 {
@@ -143,7 +139,7 @@ public static class MatchLayout
     }
 
     /// <summary>
-    /// Player counts where a mission's target asks for more than the match can give: "With 5 players (3v3), Main asks
+    /// Player counts where a mission asks for more than the match can give, such as "With 5 players (3v3), Main asks
     /// for 5 objectives to win but only 4 can be done there; it will ask for 4."
     /// </summary>
     public static List<string> TargetWarnings(IReadOnlyList<MatchMission> missions, MatchRuleSet rules, Func<string, string>? name = null)
@@ -268,8 +264,8 @@ public static class MatchLayout
                     continue;
                 }
 
-                // A mission that lists itself or one above it (a loop) counts as one entry here: pruning it again
-                // would change the list this loop walks.
+                // A mission that lists itself or one above it counts as one entry. Pruning it again would change the
+                // list this loop walks.
                 if (!mission || depth >= MatchRuleSet.MaxDepth || _pruning.Contains(child))
                 {
                     capacity++;

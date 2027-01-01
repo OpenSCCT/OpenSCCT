@@ -5,10 +5,7 @@ using OpenScct.Core;
 
 namespace OpenScctGame;
 
-/// <summary>
-/// Options read from the user part of the command line, everything after "--":
-/// <c>OpenSCCT.exe --headless -- --svm-smoke=boot</c> or <c>OpenSCCT.exe -- --svm-map=TestBox --svm-bots=3</c>.
-/// </summary>
+/// <summary>Options after "--" on the command line, as in <c>OpenSCCT.exe -- --svm-map=TestBox</c>.</summary>
 public sealed class LaunchOptions
 {
     public const string SmokePrefix = "--svm-smoke=";
@@ -84,8 +81,7 @@ public sealed class LaunchOptions
     public int PlayNetRate { get; private init; }
 
     /// <summary>
-    /// A simulated bad link to the play host (<c>--svm-simlink=A|B|C|D</c>: 0, 60, 120 or 250 ms ping with growing
-    /// loss), or null for none. Plays with the inline host.
+    /// Simulated link to the inline host (<c>--svm-simlink=A|B|C|D</c>: 0, 60, 120, 250 ms), or null.
     /// </summary>
     public string? PlaySimLink { get; private init; }
 
@@ -93,14 +89,14 @@ public sealed class LaunchOptions
     public string? GameRoot { get; private init; }
 
     /// <summary>
-    /// The content folder the launcher built from the player's install (<c>--svm-content=</c>, with shared/ and
-    /// svmap/), or null (then SVM_CONTENT, then a checkout's .content).
+    /// The content folder built by the launcher (<c>--svm-content=</c>, with shared/ and svmap/). Null falls back to
+    /// SVM_CONTENT, then a checkout's .content.
     /// </summary>
     public string? ContentRoot { get; private init; }
 
     /// <summary>
-    /// The maps downloaded from SCCT-Maps (<c>--svm-map-downloads=</c>, the launcher's maps folder), or null (then the
-    /// launcher's default folder): where a map a lobby picks is fetched to (docs/LAUNCHER.md "Downloaded maps").
+    /// Where maps from SCCT-Maps are downloaded to (<c>--svm-map-downloads=</c>, docs/LAUNCHER.md "Downloaded maps").
+    /// Null means the launcher's default folder.
     /// </summary>
     public string? MapsRoot { get; private init; }
 
@@ -111,8 +107,8 @@ public sealed class LaunchOptions
     public string PlayDifficulty { get; private init; } = "normal";
 
     /// <summary>
-    /// The player count the map's match-size rules lay an offline play out for (<c>--players=6</c>, 1 to 24; the map
-    /// editor's Play passes its preview size), 0 to count the players.
+    /// The player count that the map's match-size rules use in an offline play (<c>--players=6</c>, 1 to 24). 0 counts
+    /// the players.
     /// </summary>
     public int PlayPlayers { get; private init; }
 
@@ -134,15 +130,15 @@ public sealed class LaunchOptions
     public string? MapShotRequest { get; private init; }
 
     /// <summary>
-    /// Where the local player of an offline play first spawns (<c>--start-at=X,Y,Z[,Yaw[,Pitch]]</c>, Unreal units and
-    /// rotation units; the map editor's Play From Camera), or null for a PlayerStart (spec/additions/test-start.md).
+    /// Where the local player first spawns in an offline play (<c>--start-at=X,Y,Z[,Yaw[,Pitch]]</c>, Unreal and
+    /// rotation units), or null for a PlayerStart (spec/additions/test-start.md).
     /// </summary>
     public (FVector Location, FRotator Rotation)? PlayStartAt { get; private init; }
 
     /// <summary>
-    /// The stops a route bot walks in order in an offline play, on <see cref="PlaySide"/>'s side while the local player
-    /// takes the other (<c>--svm-route=x,y,z;SInfirmary245</c>: floor points or placed actors by map id), printing
-    /// each stop reached or where it got stuck (<see cref="OpenScct.Game.AI.RouteAi"/>), or null.
+    /// The stops a route bot (<see cref="OpenScct.Game.AI.RouteAi"/>) walks in order on <see cref="PlaySide"/>'s side,
+    /// or null. A stop is a floor point or the map id of an actor (<c>--svm-route=x,y,z;SInfirmary245</c>). The local
+    /// player takes the other side.
     /// </summary>
     public IReadOnlyList<string>? PlayRoute { get; private init; }
 
@@ -150,23 +146,20 @@ public sealed class LaunchOptions
     public string? PlayRouteFrom { get; private init; }
 
     /// <summary>
-    /// Host the <see cref="PlayMap"/> as an online round on this UDP port, loopback only and unlisted, and launch it
-    /// once <see cref="PlayPlayers"/> players (2 when not given) are in the lobby and ready (<c>--svm-lan-host=27100</c>), or null.
+    /// Hosts <see cref="PlayMap"/> as an unlisted, loopback-only online round on this UDP port
+    /// (<c>--svm-lan-host=27100</c>), or null. Launches once <see cref="PlayPlayers"/> players (default 2) are ready.
     /// </summary>
     public int? NetHostPort { get; private init; }
 
     /// <summary>Join the online round at this address and get ready on <see cref="PlaySide"/>'s team (<c>--svm-join=127.0.0.1:27100</c>), or null.</summary>
     public string? NetJoin { get; private init; }
 
-    /// <summary>
-    /// A map editor test round (<c>--svm-test-round</c>): default settings, signed out, nothing of the player's written
-    /// or recorded. Route and online command-line rounds are test rounds without it.
-    /// </summary>
+    /// <summary>A map editor test round: default settings, signed out, nothing saved or recorded.</summary>
     public bool TestRound { get; private init; }
 
     /// <summary>
     /// Settings for this run only (<c>--svm-setting=key=value</c>, repeatable, keys as in settings.json), in order.
-    /// <see cref="Options.SettingsStore"/> applies them and never saves them.
+    /// <see cref="Options.SettingsStore"/> never saves them.
     /// </summary>
     public IReadOnlyList<KeyValuePair<string, string>> SettingOverrides { get; private init; } = [];
 
@@ -438,10 +431,7 @@ public sealed class LaunchOptions
         return (new FVector(numbers[0], numbers[1], numbers[2]), new FRotator((int)MathF.Round(numbers[4]), (int)MathF.Round(numbers[3]), 0));
     }
 
-    /// <summary>
-    /// Stops as <c>x,y,z;Id;...</c>, or null when one is neither three numbers nor a map id (a stop with a comma must
-    /// be a point).
-    /// </summary>
+    /// <summary>Stops as <c>x,y,z;Id;...</c>, or null when one is neither three numbers nor a map id.</summary>
     private static List<string>? ParseRoute(string text)
     {
         var stops = new List<string>();

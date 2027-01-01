@@ -5,8 +5,8 @@ using System.IO;
 namespace OpenScct.Net.Discovery;
 
 /// <summary>
-/// The fingerprints of servers a player visited by address (trust on first use, spec/net/secure-transport.md): one
-/// "address fingerprint" line each, the latest visit last. It only ever informs, it refuses nobody.
+/// The fingerprints of servers a player visited by address (trust on first use, spec/net/secure-transport.md), one
+/// "address fingerprint" line each, latest visit last. It only informs and refuses nobody.
 /// </summary>
 public sealed class KnownHosts(string path)
 {

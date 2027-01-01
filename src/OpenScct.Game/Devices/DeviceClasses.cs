@@ -6,20 +6,14 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Devices;
 
-/// <summary>
-/// Class lookups for the device ports: every generated class of the Core, Engine and SBase packages (UnrealScript
-/// <c>Spawn(class&lt;Actor&gt;)</c> and <c>ClassIsChildOf</c> resolve through it), and the registration of the ported
-/// device classes with a map loader.
-/// </summary>
+/// <summary>Finds Core, Engine and SBase classes by name for UnrealScript Spawn and ClassIsChildOf.</summary>
 public static class DeviceClasses
 {
-    /// <summary>Index of every generated class.</summary>
     public static readonly UcClassIndex Index = new(CorePackage.Info, EnginePackage.Info, SBasePackage.Info, Svm.SvmPackage.Gadgets);
 
     /// <summary>
-    /// UnrealScript <c>Spawn(Class, SpawnOwner, SpawnTag, SpawnLocation, SpawnRotation)</c> from
-    /// <paramref name="spawner"/>: creates the class's generated (or ported) type. Null for None, abstract or
-    /// non-actor classes and failed spawns.
+    /// UnrealScript Spawn from <paramref name="spawner"/>. Null for None, abstract or non-actor classes and failed
+    /// spawns.
     /// </summary>
     public static Actor? Spawn(Actor spawner, ClassRef Class, Actor? SpawnOwner, Name SpawnTag, FVector SpawnLocation,
         FRotator SpawnRotation)

@@ -3,8 +3,8 @@ using Godot;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// The main camera's compositor hook of the world pass: between Godot's depth pre-pass and its opaque pass it hands
-/// the frame's colour and depth buffers and scene data to <see cref="RdWorldGpu.Render"/>.
+/// Hands the frame's buffers and scene data to <see cref="RdWorldGpu.Render"/>, between Godot's depth pre-pass and its
+/// opaque pass.
 /// </summary>
 internal sealed partial class RdWorldEffect : CompositorEffect
 {

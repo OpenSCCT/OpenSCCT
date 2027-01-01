@@ -14,22 +14,13 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-lasers</c>: where the lasers leave the drawn guns, played from the keys as the launchers run the
-/// game (SteeE, Play Level rules, the listen server on its own thread, wall clock, HUD). Every press is a Godot input
-/// event sent by <see cref="KeyPilot"/> for the key the layout binds, read by PlayInput and sent over loopback.
-/// <para>
-/// Spy leg (one merc bot): a tap of E draws the pistol with its laser; with the view level, up, down, crouched and
-/// walking, the drawn beam must start on the drawn pistol where the original starts it (the hand's frame plus
-/// 30 X - 4 Y + 8 Z, spy-shocker.md rule 14.4: a few uu behind the pistol's FX bone) and run to the dot. Then the
-/// server turns the merc bot's laser on (the only test hook, on the server's thread: it also holds the bot in view and
-/// keeps the spy alive) and the bot's beam, drawn on the spy's screen, must start at the FX bone of the rifle drawn in
-/// the bot's hands (merc-laser.md, NativeReplaceLaserDistant).
-/// </para>
-/// <para>
-/// Merc leg (one spy bot): Q turns the laser on; the local merc's beam must start at his first-person rifle's FX bone
-/// pulled back 50 uu (rule 9), level, up and down.
-/// </para>
-/// With a window and SVM_PLAY_SHOTS naming a folder (under local/) the window is saved at each check.
+/// <c>--svm-smoke=play-lasers</c>: where the lasers leave the drawn guns on SteeE, with every key sent by
+/// <see cref="KeyPilot"/>.
+/// <para>Spy leg: the beam starts at the hand's frame plus 30 X - 4 Y + 8 Z (spy-shocker.md rule 14.4) at every pitch,
+/// crouched and walking. A merc bot's beam starts at its drawn rifle's FX bone (merc-laser.md,
+/// NativeReplaceLaserDistant).</para>
+/// <para>Merc leg: the beam starts at the first-person rifle's FX bone pulled back 50 uu (rule 9).</para>
+/// SVM_PLAY_SHOTS saves the window at each check.
 /// </summary>
 public sealed class PlayLasersSmoke : SmokeTest
 {
@@ -88,8 +79,8 @@ public sealed class PlayLasersSmoke : SmokeTest
         Add(PlaySide.Merc, "merc beam, view level", 6, s => s.AimPitch(0), s => s.CheckMercBeam(0));
         Add(PlaySide.Merc, "merc beam, aiming up", 6, s => s.AimPitch(2500), s => s.CheckMercBeam(2500));
         Add(PlaySide.Merc, "merc beam, aiming down", 6, s => s.AimPitch(-3500), s => s.CheckMercBeam(-3500));
-        // grenade-throw.md open question, seen in the sandbox (local/lasers/capture.py --side wall): the original's merc
-        // backed into the wall east of the SteeE yard lane (35 uu behind his eye) fires his rifle and throws a frag.
+        // grenade-throw.md open question, seen in the sandbox (local/lasers/capture.py --side wall): the original's
+        // merc, backed into the wall east of the SteeE yard lane (35 uu behind the eye), still fires and throws a frag.
         Add(PlaySide.Merc, "back into the wall (S)", 10, s => s.BackToWall(), s => s.AtWall());
         Add(PlaySide.Merc, "rifle shot with the wall behind (left mouse)", 4, s => s.Shoot(), s => s.Shot());
         Add(PlaySide.Merc, "frag with the wall behind (right mouse)", 6, s => s.Throw(), s => s.Thrown());
@@ -321,8 +312,8 @@ public sealed class PlayLasersSmoke : SmokeTest
     }
 
     /// <summary>
-    /// The local spy's drawn beam against his drawn pistol: the start must be the hand frame's 30 X - 4 Y + 8 Z (the
-    /// pistol's actor frame at WeaponLoaded 2), a few uu behind the pistol mesh's FX bone; the end the dot's line.
+    /// Checks the local spy's drawn beam: it starts at the hand frame's 30 X - 4 Y + 8 Z (WeaponLoaded 2), a few uu
+    /// behind the pistol's FX bone, and ends on the dot's line.
     /// </summary>
     private string? CheckSpyBeam(int? pitch, bool crouched, bool moving = false)
     {
@@ -464,7 +455,7 @@ public sealed class PlayLasersSmoke : SmokeTest
         return null;
     }
 
-    /// <summary>The local merc's beam: his first-person rifle's FX bone pulled back 50 uu along the beam (rule 9).</summary>
+    /// <summary>The merc's beam: the first-person rifle's FX bone pulled back 50 uu along it (rule 9).</summary>
     private string? CheckMercBeam(int pitch)
     {
         if (!PitchNear(pitch) || Ticks < 20 || _root!.MercLasers is not { } lasers || _root.FirstPerson is not { } fp)
@@ -496,8 +487,8 @@ public sealed class PlayLasersSmoke : SmokeTest
             return Fail(string.Create(CultureInfo.InvariantCulture, $"the merc's beam starts {off:F1} uu from his rifle's FX bone pulled back 50 uu: {st.Sample}"));
         }
 
-        // What he sees: the whole beam is drawn from its start; the rifle covers the stretch behind the muzzle (the
-        // original's weapon overlay, here the first-person model's stencil mark).
+        // The whole beam is drawn from its start. The first-person model's stencil mark covers the stretch behind the
+        // muzzle.
         float drawn = FVector.Dist(lasers.DrawnFrom, lasers.LocalStart);
         st.WorstMuzzle = MathF.Max(st.WorstMuzzle, drawn);
         if (drawn > StartTolerance)
@@ -526,8 +517,8 @@ public sealed class PlayLasersSmoke : SmokeTest
 
     private void BackToWall()
     {
-        // Test setup: the same jump on the server and on the client (the client's moves carry its own place), at the
-        // spot the sandbox merc stopped at, repeated until he stands there.
+        // Setup: put the merc where the sandbox merc stopped, on both machines, because the client's moves carry its
+        // own place. Repeat until it holds.
         if (Pawn is { } pawn && (_frame == 1 || (_frame % 60 == 0 && MathF.Abs(pawn.Location.X - WallSpot.X) + MathF.Abs(pawn.Location.Y - WallSpot.Y) > 40f)))
         {
             _server.Teleport = WallSpot;
@@ -627,9 +618,8 @@ public sealed class PlayLasersSmoke : SmokeTest
     // ---- the server's thread ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Runs on the listen server's thread before each world step. Once asked: holds the merc bot 300 uu in front of
-    /// the spy, turned across his view, with its rifle drawn and its laser on (SGadTorcheLaser TorcheON's effect:
-    /// bInUse and SPAWNDEFENSE.bLaserOn), and keeps the spy's health up so the bot cannot end the leg.
+    /// Runs on the server's thread before each world step. Once asked, holds the merc bot 300 uu in front of the spy
+    /// with its rifle and laser on, and keeps the spy alive.
     /// </summary>
     private sealed class ServerHook
     {
@@ -687,7 +677,7 @@ public sealed class PlayLasersSmoke : SmokeTest
         /// <summary>Set by the main thread: put the local player's pawn here once, facing east.</summary>
         public FVector? Teleport;
 
-        /// <summary>How far behind the player's eye the world is, along his facing (-1: nothing within 200 uu).</summary>
+        /// <summary>How far behind the player's eye the world is (-1: nothing within 200 uu).</summary>
         public volatile float WallBehind = -1f;
 
         public volatile int Frags;

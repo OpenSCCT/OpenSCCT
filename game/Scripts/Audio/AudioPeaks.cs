@@ -7,9 +7,7 @@ using Godot;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// The loudest output of the audio buses since the last <see cref="Reset"/>: Master and every bus of the sound system
-/// (SvmWorld, SvmFlat, SvmMusic, SvmReverbN), sampled from the audio server's peak meters whenever
-/// <see cref="Sample"/> runs (once a frame). A bus that never played reads <see cref="Silence"/>.
+/// The loudest output of each bus since <see cref="Reset"/>. An unused bus reads <see cref="Silence"/>.
 /// </summary>
 public sealed class AudioPeaks
 {
@@ -19,16 +17,10 @@ public sealed class AudioPeaks
     /// <summary>A peak above this counts as sound (the voices start far louder; the floor is -200 dB).</summary>
     public const float AudibleDb = -90f;
 
-    /// <summary>
-    /// The Master volume of a quiet run (tests, unattended runs): the mix still reaches the output and its meter, about
-    /// 80 dB below what a player would hear.
-    /// </summary>
+    /// <summary>The Master volume of a quiet run. The mix still reaches the output meter.</summary>
     public const float QuietMasterDb = -80f;
 
-    /// <summary>
-    /// Turns Master down to <see cref="QuietMasterDb"/>; returns the volume it had. The settings set Master again when
-    /// they are applied, so a quiet run calls it every frame.
-    /// </summary>
+    /// <summary>Turns Master down and returns its old volume. Call every frame: settings set it again.</summary>
     public static float Quiet()
     {
         float before = AudioServer.GetBusVolumeDb(0);

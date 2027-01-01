@@ -2,10 +2,7 @@ using OpenScct.Provenance;
 
 namespace OpenScctGame.Audio;
 
-/// <summary>
-/// Numbers of the original's sound playback (UNIAudio on DirectSound 3D), each with its evidence. The rules that use
-/// them are in spec/native/audio.md; the content they apply to in docs/AUDIO.md.
-/// </summary>
+/// <summary>Numbers of the original's sound playback, with evidence. Rules: spec/native/audio.md.</summary>
 public static class AudioK
 {
     /// <summary>Sources the subsystem mixes at once.</summary>
@@ -110,8 +107,7 @@ public static class AudioK
     public const float MaxDopplerSpeed = 300f;
 
     /// <summary>
-    /// Audio zoom (SetAudioZoom, the scope and binoculars): a 3D sound's off-axis measure is this over the view FOV times
-    /// its sideways share; 1 at about the edge of the view.
+    /// SetAudioZoom: off-axis measure = this / view FOV x the sound's sideways share. 1 is the view's edge.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10b06280 (audio zoom gain): 112.5 / camera FOV x |projected xy|, clamped to 1")]
     [Provenance(ProvenanceKind.Estimated, "|projected xy| read as the sideways part of the unit direction to the sound (the projection's operands were not recovered)")]
@@ -124,18 +120,14 @@ public static class AudioK
     [Provenance(ProvenanceKind.Decoded, "game 0x10b06280: (3 - 3.9 r) x zoom + 1")]
     public const float AudioZoomEdge = 3.9f;
 
-    /// <summary>
-    /// Radius of a gadget page's sound (the heart sensor's heartbeat and scan ping): the page natives call the
-    /// subsystem's PlaySound with no actor, slot 0, volume 1, this radius, pitch 1 and the 2D flag.
-    /// </summary>
+    /// <summary>Radius of a gadget page's sound (heartbeat, scan ping), which plays with no actor.</summary>
     [Provenance(ProvenanceKind.Decoded, "HUD sound helper game 0x10b26920: Audio->PlaySound(None, 0, Sound, loc, 1.0, 4096.0, 1.0, 0x10, ...)")]
     public const float HudSoundRadius = 4096f;
 
     /// <summary>
-    /// Rule 18: the direct-path factor of each Material.OcclusionType (EOcclusionType: Generic, None, Full,
-    /// SingleWindow, DoubleWindow, ThinDoor, ThickDoor, WoodWall, BrickWall, StoneWall, Curtain). These are the EAX
-    /// material presets' occlusion as a linear factor (-1000 mB is 0.316); the subsystem's constructor also stores
-    /// each preset's LF and room ratios, used only by the EAX path.
+    /// Rule 18: the direct-path factor per Material.OcclusionType (Generic, None, Full, SingleWindow, DoubleWindow,
+    /// ThinDoor, ThickDoor, WoodWall, BrickWall, StoneWall, Curtain). EAX preset occlusion as a linear factor: -1000 mB
+    /// is 0.316.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UUNIAudioSubsystem constructor game 0x10b029a0: 11 x 3 floats at +0x74; GetOcclusion 0x10b07100 reads the first")]
     public static readonly float[] OcclusionMaterialFactor =

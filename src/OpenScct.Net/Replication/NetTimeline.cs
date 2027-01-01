@@ -3,11 +3,10 @@ using System;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Client estimate of the server tick, used to pick the render time for interpolation. Every packet from the
-/// server gives a sample (server tick minus local tick); the offset follows the largest recent sample (the
-/// least delayed packet) and moves forward at most 1/16 tick per local tick, so displayed time stays smooth. When
-/// the server itself falls behind, the offset follows the newest packets back. Times are fixed point with
-/// <see cref="Fraction"/> steps per tick.
+/// Client estimate of the server tick, used to pick the render time for interpolation. Every server packet gives a
+/// sample (server tick minus local tick). The offset follows the largest recent one, the least delayed packet, by at
+/// most 1/16 tick per local tick so displayed time stays smooth. Times are fixed point with <see cref="Fraction"/>
+/// steps per tick.
 /// </summary>
 public sealed class NetTimeline
 {
@@ -60,10 +59,9 @@ public sealed class NetTimeline
             best = Math.Max(best, _samples[i]);
         }
 
-        // A server that stalls or ticks below its rate (a listen server on a busy machine) falls behind for good:
-        // every newer packet then gives a smaller sample, and the largest of the whole window would keep the
-        // estimate ahead of the data for a second and more. When even the best of the newest packets is two ticks
-        // behind, the server's time moved, not one packet's delay.
+        // A server that stalls or ticks below its rate falls behind for good: every newer packet then gives a smaller
+        // sample, and the largest of the whole window keeps the estimate ahead for over a second. When even the best of
+        // the newest packets is two ticks behind, the server's time moved, not one packet's delay.
         if (_count >= Recent)
         {
             long recent = long.MinValue;
@@ -86,8 +84,8 @@ public sealed class NetTimeline
         }
         else
         {
-            // Back towards a server that fell behind in proportion to the distance: at 1/16 tick per tick the
-            // estimate cannot follow a server running a few ticks per second slow.
+            // Go back in proportion to the distance: at 1/16 tick per tick the estimate cannot follow a server running
+            // a few ticks per second slow.
             _offsetFixed += Math.Clamp(diff, -Math.Max(MaxStep, -diff / 8), MaxStep);
         }
     }

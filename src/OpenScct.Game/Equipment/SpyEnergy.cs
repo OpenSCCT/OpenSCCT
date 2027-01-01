@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The spy energy bar (spec/equipment/spy-energy.md): the Shocker's ammunition and the camo suit's power. It lives on
-/// the spy's own machine only (the server never checks it).
+/// The spy energy bar (spec/equipment/spy-energy.md). Exists on the spy's own machine only and the server never checks
+/// it.
 /// </summary>
 public static class SpyEnergy
 {
@@ -26,10 +26,7 @@ public static class SpyEnergy
     }
 
     /// <summary>
-    /// OpenSCCT's continuous battery, on the controlling machine only: drain while cloak is requested, including
-    /// activation and active flicker. Switching off stops spending immediately; the battery holds during the
-    /// remaining fade before refilling smoothly up to its maximum.
-    /// The decoded original's whole-second refill and perturbation grace are retained in the reference spec.
+    /// OpenSCCT's continuous battery, on the controlling machine only. The original refills in whole seconds.
     /// </summary>
     [UcNative("ASPawnAttaque::execComputeEnergyLevel", Exe = 0x10af5fa0)]
     [PortOf("nat:SBase.SPawnAttaque.ComputeEnergyLevel", Spec = "spec/equipment/spy-energy.md#rules")]
@@ -55,8 +52,7 @@ public static class SpyEnergy
             return;
         }
 
-        // The off request ends spending immediately. Residual visibility still prevents recharge, so a quick
-        // reversal cannot recharge the suit while it is fading and active flicker never grants free on-time.
+        // Nothing recharges while the suit still fades, so quick toggling gives no free cloak time.
         if (SpyCloak.IsEngaged(Spy)) return;
 
         Spy.EnergyLevel = Math.Clamp(Spy.EnergyLevel + DeltaTime * Spy.EnergyRefillAmount,

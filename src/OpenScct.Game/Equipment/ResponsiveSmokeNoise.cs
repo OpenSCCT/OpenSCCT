@@ -4,8 +4,7 @@ using OpenScct.Core;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// Shared periodic macro-noise lattice. Its bytes are uploaded unchanged as an R8 texture by the renderer;
-/// hardware trilinear sampling evaluates the same field as the CPU sampler below.
+/// The periodic noise lattice. The renderer uploads these bytes as they are, so both sides sample the same noise.
 /// </summary>
 public static class ResponsiveSmokeNoise
 {
@@ -15,8 +14,8 @@ public static class ResponsiveSmokeNoise
     public static ReadOnlySpan<byte> Lattice => Data.Values;
     public static void Warmup() => _ = Data.Values;
 
-    // Fixed simulation data, shared by every field. Loading 256 KiB avoids generating the volume
-    // on the first gameplay sample. The original generator verifies every byte in ResponsiveSmokeNoiseTests.
+    // Loading these 256 KiB avoids generating the volume on the first sample in a game. ResponsiveSmokeNoiseTests
+    // checks every byte against the original generator.
     private static class Data
     {
         internal static readonly byte[] Values = LoadLattice();

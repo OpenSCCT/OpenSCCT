@@ -4,8 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core;
 
 /// <summary>
-/// UE2 FRotator: Pitch, Yaw and Roll as ints with 65536 units per full turn. Arithmetic does not wrap values;
-/// use <see cref="Clamp"/> (0..65535) or <see cref="Normalize"/> (-32768..32767) when a canonical form is needed.
+/// UE2 FRotator: Pitch, Yaw and Roll as ints, 65536 per turn. Arithmetic does not wrap. Use <see cref="Clamp"/>
+/// (0..65535) or <see cref="Normalize"/> (-32768..32767) for a canonical form.
 /// </summary>
 public struct FRotator : IEquatable<FRotator>
 {

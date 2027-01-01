@@ -8,14 +8,14 @@ using OpenScct.Physics.Movement;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The server's check of a reposition target (vVandammePos): the walk to it ends with a snap that ignores the world, so an
-/// unchecked target is a teleport. An OpenSCCT addition: the original takes any.
+/// The server's check of a reposition target (vVandammePos). The walk to it ends with a snap that ignores the world, so
+/// an unchecked target is a teleport. An OpenSCCT addition: the original takes any.
 /// </summary>
 public static class RepositionCheck
 {
     /// <summary>
-    /// The longest honest walks: 350 uu to a pawn to terminate, 300 to a terminal, 130 back and 297 down from a hoist. The
-    /// rest is room for the way the server's pawn is behind its owner.
+    /// The longest honest walks: 350 uu to a pawn to terminate, 300 to a terminal, 130 back and 297 down from a hoist.
+    /// The rest is room for how far the server's pawn is behind its owner.
     /// </summary>
     public const float FlatReach = 600f, HeightReach = 500f;
 
@@ -29,8 +29,8 @@ public static class RepositionCheck
         float more = pawn.Base is { bWorldGeometry: false } ? MoverReach : 0f;
         if (way.Size2D() > FlatReach + more || Math.Abs(way.Z) > HeightReach + more) return Refuse(pawn, guards);
         if (pawn.XLevel?.PhysicsDriver is not PhysicsDriver driver) return target;
-        // Thin lines: the target may stand close to a wall or behind a low edge, and only a wall between the two matters. A
-        // lift or a drop goes round its edge.
+        // Thin lines: the target may stand close to a wall or behind a low edge, and only a wall between the two
+        // matters. A lift or a drop goes round its edge.
         ReadOnlySpan<float> heights = [0f, 40f, 70f, -30f];
         foreach (float height in heights)
         {

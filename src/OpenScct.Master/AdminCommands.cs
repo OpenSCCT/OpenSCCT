@@ -9,9 +9,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// <c>svm-master admin ...</c>: bans, names and lookups on the account database, run on the VPS next to the
-/// running master. The master reads bans fresh on every ticket, heartbeat and sign-in, so changes apply at once.
-/// Exit codes: 0 done, 1 not found, 2 usage.
+/// <c>svm-master admin ...</c>: bans, names and lookups on the account database, next to the running master. The master
+/// reads bans fresh each time, so changes apply at once. Exit codes: 0 done, 1 not found, 2 usage.
 /// </summary>
 internal static class AdminCommands
 {

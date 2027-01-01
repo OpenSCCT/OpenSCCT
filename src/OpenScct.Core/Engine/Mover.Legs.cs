@@ -4,8 +4,8 @@ namespace OpenScct.Core.Engine;
 public partial class Mover
 {
     /// <summary>
-    /// The map's own time and easing per key (SVMap 1.2 <c>sim/movers.json</c>), or null for the game's timing: one
-    /// MoveTime and one glide type for every leg. Set at load on the server and on every client from the same file.
+    /// The map's own time and easing per key (SVMap 1.2 <c>sim/movers.json</c>), or null for the game's timing. Server
+    /// and clients load it from the same file.
     /// </summary>
     public MoverLegs? Legs { get; set; }
 
@@ -14,10 +14,9 @@ public partial class Mover
     private bool _legSmoothEnd;
 
     /// <summary>
-    /// The seconds of the leg just set up from PreviousKey to CurrentKey: the key's own time when the map gives one (also on
-    /// a mover whose MoveTime is 0), else <paramref name="seconds"/>. A move that is not between neighbouring keys,
-    /// such as the match-size rules' hold at the key the mover is at, keeps <paramref name="seconds"/>. Also picks the
-    /// leg's easing.
+    /// The seconds of the leg from PreviousKey to CurrentKey: the key's own time when the map gives one, else
+    /// <paramref name="seconds"/>. Keys that are not neighbours keep <paramref name="seconds"/>. Also picks the leg's
+    /// easing.
     /// </summary>
     private float LegSeconds(float seconds)
     {
@@ -31,11 +30,9 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Client: the rate of the leg the server started from PreviousKey to CurrentKey. The replicated rate is rounded
-    /// to a whole number x 100 on the wire, which makes a leg end at a different time on the client (a MoveTime of
-    /// 8.6 s arrives as 8.33 s: the client ran on into the next leg and was pulled back when the server started it).
-    /// A leg with its own time runs at that time from the map file, as on the server; any other leg runs at the map's
-    /// MoveTime, or a whole number of them (a lift crossing several keys), when that rounds to the rate received.
+    /// Client: the exact rate of the leg the server started. The wire rounds the rate to a whole number x 100, so a
+    /// MoveTime of 8.6 s arrives as 8.33 s and the client would run ahead. Uses the key's own time from the map, else
+    /// the map's MoveTime, or a whole number of them, when it rounds to the received rate.
     /// </summary>
     private float ClientLegRate(float replicatedRate)
     {

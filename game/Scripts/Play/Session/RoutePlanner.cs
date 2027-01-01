@@ -7,10 +7,8 @@ using OpenScct.Physics.Collision;
 namespace OpenScctGame.Play.Session;
 
 /// <summary>
-/// Finds a walking route through a map's collision for scripted runs (smoke tests, demos): a breadth-first search
-/// over a grid of floor spots reachable by a pawn's cylinder, stepping up at most a step, dropping down at most
-/// <see cref="MaxDrop"/>, then the route pulled straight where the cylinder can sweep. A test tool, not part of the
-/// game: the game has no navigation in this mode.
+/// Finds a walking route through a map's collision for smoke tests and demos: a breadth-first search over floor spots,
+/// then pulled straight. Steps down at most <see cref="MaxDrop"/>. A test tool, not part of the game.
 /// </summary>
 public sealed class RoutePlanner
 {
@@ -41,9 +39,8 @@ public sealed class RoutePlanner
     public int MaxNodes { get; init; } = 60000;
 
     /// <summary>
-    /// A route from <paramref name="start"/> (the pawn's location) to within <paramref name="reach"/> of
-    /// <paramref name="goal"/> (horizontally, and within <paramref name="reachZ"/> vertically), as pawn locations;
-    /// null when none is found within the budget.
+    /// A route of pawn locations from <paramref name="start"/> to within <paramref name="reach"/> (horizontal) and
+    /// <paramref name="reachZ"/> (vertical) of <paramref name="goal"/>. Null when none is found within the budget.
     /// </summary>
     public List<FVector>? Find(FVector start, FVector goal, float reach, float reachZ = 120f)
     {

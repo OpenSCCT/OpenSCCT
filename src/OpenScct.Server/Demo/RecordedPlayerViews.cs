@@ -31,8 +31,8 @@ public sealed partial class ServerHost
         if (_lastRecordedView.TryGetValue(slot.PlayerId, out long last) && now - last < Sim.Hz / 20) return true;
         if (!DemoViewFrame.TryDecode(text[DemoViewPrefix.Length..], out var view)) return true;
         _lastRecordedView[slot.PlayerId] = now;
-        // All identity/timing is authoritative. The reported camera is stored only in the replay; it cannot move
-        // a pawn, alter aim, reveal actors to another connection, or affect collision/weapon validation.
+        // Identity and timing come from the server. The reported camera is only stored in the replay: it cannot move a
+        // pawn, alter aim, reveal actors or affect weapon checks.
         recorder.Writer.WriteView(view with { Tick = (uint)now, PlayerId = pri.PlayerID, PawnId = pawn.ActorId });
         return true;
     }

@@ -3,8 +3,7 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// The music this machine is playing (the audio subsystem's current track), read by GetCurrentMusic. One per level,
-/// kept as a level service so every actor sees the same value.
+/// The music this machine is playing, read by GetCurrentMusic. A level service, so every actor sees the same value.
 /// </summary>
 public sealed class MusicState
 {

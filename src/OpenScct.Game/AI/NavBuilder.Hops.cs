@@ -8,16 +8,13 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class NavBuilder
 {
-    /// <summary>A part of the map with this many nodes is worth a climb (some 280 by 280 uu of floor).</summary>
+    /// <summary>Fewest nodes that make a part of the map worth a climb (about 280 by 280 uu of floor).</summary>
     private const int WorthwhileNodes = 80;
 
-    /// <summary>Links between the same two parts of the map start at least this far apart (uu).</summary>
+    /// <summary>Shortest distance between links that join the same two parts (uu).</summary>
     private const float HopSpread = 96f;
 
-    /// <summary>
-    /// The climbs that open a part of the map the graph cannot reach from where they start: hops onto steps, low
-    /// ledges, rails and short fences, tested with the builder's own rules.
-    /// </summary>
+    /// <summary>Finds climbs (steps, low ledges, rails, fences) that open parts the graph cannot reach.</summary>
     internal static List<(NavLink Link, float Cost)> ShortClimbs(NavGraph graph, ICollisionWorld world, IReadOnlyList<GERecord> ges, byte mask)
     {
         NavBuilder b = Over(graph, world);
@@ -49,7 +46,7 @@ public sealed partial class NavBuilder
                 }
                 else if (ge.Kind == GEKind.ZL)
                 {
-                    // A line that starts out of reach is taken where it passes over a roof or a walkway.
+                    // When a line starts out of reach, catch it where it passes over a roof or walkway.
                     float length = (ge.P1 - ge.P0).Size2D();
                     for (float t = 236f; t < length - 400f; t += 200f) b.AddZip(ge, t, t + 184f);
                 }
@@ -65,10 +62,7 @@ public sealed partial class NavBuilder
         return kept;
     }
 
-    /// <summary>
-    /// The zip lines the graph has no ride on, taken where they first pass over a floor and left at the ledge they end
-    /// at. A long ride is worth having even where a walk leads to the same place: it goes past the whole map.
-    /// </summary>
+    /// <summary>Adds zip lines the graph has no ride on, and long rides even when a walk leads there.</summary>
     private static void AddLongRides(NavGraph graph, NavBuilder b, IReadOnlyList<GERecord> ges, byte mask, List<(NavLink Link, float Cost)> kept)
     {
         var ridden = new HashSet<int>();
@@ -93,10 +87,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>
-    /// Hops from the nodes <paramref name="first"/> to <paramref name="end"/> onto a floor up to three cells on that a
-    /// standing jump against its side gets onto.
-    /// </summary>
+    /// <summary>Adds hops from a range of nodes onto higher floors up to three cells away.</summary>
     private void AddStepHops(int first, int end, NavParts parts)
     {
         ReadOnlySpan<(int X, int Y)> directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
@@ -126,13 +117,13 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>Hops onto a ledge too low for the pull-up of <see cref="AddLedge"/>: by the feet or the waist.</summary>
+    /// <summary>Adds hops onto ledges too low for the pull-up of <see cref="AddLedge"/>.</summary>
     private void AddLedgeHops(GERecord ge, NavParts parts)
     {
         FVector along = ge.P1 - ge.P0;
         float length = along.Size2D(), margin = AiK.LedgeEndMargin + _profile.Radius;
         if (length < 2f * (_profile.Radius + 2f) || MathF.Abs(along.Z) > 8f) return;
-        // The mouth of a duct has an edge hardly wider than the body: its middle is the one place to climb it.
+        // A duct opening is hardly wider than the body, so only its middle can be climbed.
         bool narrow = length < 2f * margin;
         along = Flat(along);
         FVector side = new(-along.Y, along.X, 0f);
@@ -147,7 +138,7 @@ public sealed partial class NavBuilder
                 if (FloorNear(at + inward * 40f, at.Z + 20f, at.Z - 20f) is not { } top ||
                     FloorNear(stand, at.Z - _profile.StepUp - 4f, at.Z - AiK.LedgeReach) is not { } bottom) continue;
                 float rise = at.Z - bottom;
-                // The builder's own pull-ups cover what lies between.
+                // AddLedge covers the heights between.
                 if (!narrow && rise > AiK.LedgeJumpMin && rise <= AiK.LedgeJumpMax) continue;
                 stand.Z = bottom;
                 int from = NearestTo(stand, 40f), to = NearestTo(new FVector(at.X, at.Y, top) + inward * 50f, 48f);
@@ -159,25 +150,22 @@ public sealed partial class NavBuilder
 
     private static FVector Flat(FVector v) => new FVector(v.X, v.Y, 0f).SafeNormal();
 
-    /// <summary>
-    /// Adds the hop from <paramref name="stand"/> facing <paramref name="forward"/> onto <paramref name="top"/> when a
-    /// body is stopped by the step, has room to rise in front of it, and room to go over and stand on it.
-    /// </summary>
+    /// <summary>Adds the hop onto <paramref name="top"/> when there is room to rise, go over and stand.</summary>
     private void TryHop(int from, int to, FVector stand, FVector forward, FVector top, bool crouchedTop, int ge)
     {
         float h = _profile.StandingHeight, rise = top.Z - stand.Z;
         FVector body = stand + new FVector(0f, 0f, Lift(h));
-        // The step itself stops the walker close in front, on floor that goes on up to it.
+        // The step must stop the walker close in front, with floor all the way to it.
         if (!_world.LineCheck(out FCheckResult wall, CollisionProbe, body + forward * 64f, body, Body(h), WorldFlags) || wall.bStartPenetrating) return;
         FVector foot = stand + forward * (64f * wall.Time);
         if (FloorNear(foot, stand.Z + _profile.StepUp, stand.Z - _profile.StepUp) is null) return;
         FVector up = new(foot.X, foot.Y, stand.Z);
         FVector high = up + new FVector(0f, 0f, rise);
         float over = crouchedTop && !Sweep(high, top, top.Z, h) ? _profile.CrouchHeight : h;
-        // A spy does not land on a thin rail of this height: the same jump vaults it (AddBarrierHops).
+        // A spy vaults a thin rail of this height instead of landing on it (AddBarrierHops).
         if (_profile.Traversal && ge >= 0 && rise > h - 5f && rise < AiK.BarrierHopRise + 2f &&
             FloorNear(top + forward * 90f, top.Z + 20f, top.Z - 85f) is null && VaultsFrom(foot, forward, top.Z)) return;
-        // The pull by the waist starts with the body lower than the top: only the head must be free above it.
+        // A waist pull starts with the body below the top, so only the head needs free space above it.
         var head = new FVector(0f, 0f, Lift(over));
         if (_world.LineCheck(out _, CollisionProbe, high + head, up + head, Body(over), AnyHit) || !Sweep(high, top, top.Z, over)) return;
         AddLink(new NavLink(NavEdgeKind.HopUp, from, to, stand, FaceYaw(forward), top, ge, rise),
@@ -185,10 +173,7 @@ public sealed partial class NavBuilder
     }
 }
 
-/// <summary>
-/// The parts of a graph that plain walking joins, and which parts lead to which: tells whether a new climb opens
-/// anything.
-/// </summary>
+/// <summary>The parts of a graph joined by plain walking. Shows whether a new climb opens anything.</summary>
 internal sealed class NavParts
 {
     private readonly int[] _part;
@@ -239,14 +224,10 @@ internal sealed class NavParts
         }
     }
 
-    /// <summary>Walking alone joins the two nodes.</summary>
+    /// <summary>True when walking alone joins the two nodes.</summary>
     public bool Same(int a, int b) => _part[a] == _part[b];
 
-    /// <summary>
-    /// The links that lead, with the other links' help, to a part of <paramref name="nodes"/> nodes or more that the
-    /// graph does not reach from where they start. Links between the same two parts are kept <paramref name="spread"/>
-    /// uu apart.
-    /// </summary>
+    /// <summary>The links that lead to large parts the graph does not reach from their start.</summary>
     public List<(NavLink Link, float Cost)> Worthwhile(List<(NavLink Link, float Cost)> links, int nodes, float spread)
     {
         var kept = new List<(NavLink Link, float Cost)>();
@@ -273,7 +254,7 @@ internal sealed class NavParts
         return kept;
     }
 
-    /// <summary>For each part, the large parts it leads to (a bit each).</summary>
+    /// <summary>The large parts each part leads to, one bit each.</summary>
     private ulong[][] Reach(List<int> large, HashSet<(int From, int To)> ways)
     {
         var into = new List<int>[_size.Length];

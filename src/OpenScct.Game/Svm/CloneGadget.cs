@@ -15,7 +15,7 @@ public sealed class CloneGadget : SpyDeployableGadget
     private long _lastDeploymentTick = -1;
     public const float RechargeSeconds = 60f;
     private float _rechargeUntil;
-    // Remaining time is replicated, so owner HUDs do not subtract clocks from different worlds.
+    // The server sends the time left, so the owner's HUD never compares clocks of two machines.
     public float RechargeLeft;
     public float RechargeRemaining => RechargeLeft;
     private bool Ready => Charge > 0 && RechargeRemaining <= 0f;
@@ -53,7 +53,7 @@ public sealed class CloneGadget : SpyDeployableGadget
         FVector standing = spy.Location + new FVector(0f, 0f, clone.CollisionHeight - spy.CollisionHeight);
         if (spy.XLevel.SpawnActor(clone, standing, heading) is null) return;
 
-        // A mouse button can run both alternate fire and the legacy quick-slot command on the same tick.
+        // One mouse button can run both alternate fire and the old quick-slot command in the same tick.
         _lastDeploymentTick = XLevel.TickCount;
         Charge = 0;
         _rechargeUntil = Level.TimeSeconds + RechargeSeconds;

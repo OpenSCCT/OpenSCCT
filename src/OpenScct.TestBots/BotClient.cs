@@ -13,10 +13,8 @@ public enum BotTeam : byte
 }
 
 /// <summary>
-/// A headless bot client: a <see cref="ClientSession"/> with the gameplay services that logs in on a team and, each
-/// tick before its world ticks, lets its <see cref="BotBrain"/> write the local player's input, as a player at the
-/// keyboard would (PawnRig-style input bytes and view). Everything else (moves, corrections, replication, the combat
-/// calls) is the normal client. Create it, then call <see cref="Tick"/> on the client's thread.
+/// A headless client whose <see cref="BotBrain"/> writes the local player's input before each world tick. Everything
+/// else is the normal <see cref="ClientSession"/>. Call <see cref="Tick"/> on the client's thread.
 /// </summary>
 public sealed class BotClient : IDisposable
 {
@@ -54,7 +52,7 @@ public sealed class BotClient : IDisposable
     /// <summary>The local player's controller, once it arrived.</summary>
     public SPlayerController? Controller => Session.LocalPlayer as SPlayerController;
 
-    /// <summary>Frames the brain decided (the player had a pawn).</summary>
+    /// <summary>Frames in which the brain decided something (the player had a pawn).</summary>
     public long ThinkFrames { get; private set; }
 
     /// <summary>The last input written.</summary>

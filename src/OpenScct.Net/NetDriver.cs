@@ -18,8 +18,8 @@ public enum ProxyMotionMode : byte
 }
 
 /// <summary>
-/// How other players' pawns move on a client (the Stock/Enhanced split of rl:net.clientsync, docs/NETCODE.md "Proxy pawn
-/// interpolation"). The server's send schedule follows its own driver's setting.
+/// How other players' pawns move on a client (the Stock/Enhanced split of rl:net.clientsync, docs/NETCODE.md "Proxy
+/// pawn interpolation"). The server's send schedule follows its own driver's setting.
 /// </summary>
 public enum PawnProxyMode : byte
 {
@@ -29,8 +29,8 @@ public enum PawnProxyMode : byte
     DeadReckoning = 0,
 
     /// <summary>
-    /// Enhanced: the client shows each proxy pawn from a buffer of received states about two send intervals in the
-    /// past; the server pushes Rotation and the aim properties every pass instead of every 0.09 s.
+    /// Enhanced: the client shows each proxy pawn about two send intervals in the past, from a buffer of received
+    /// states. The server pushes Rotation and the aim properties every pass instead of every 0.09 s.
     /// </summary>
     Interpolate = 1,
 }
@@ -39,8 +39,8 @@ public enum PawnProxyMode : byte
 public enum SendBudgetMode : byte
 {
     /// <summary>
-    /// The game build: one budget per driver. A server's client connections share one adaptive rate
-    /// (<see cref="NetDriver.NetSpeed"/>, the CONF* law); a client spends its connection's rate.
+    /// The game build: one budget per driver. A server's clients share one adaptive rate
+    /// (<see cref="NetDriver.NetSpeed"/>, the CONF* law). A client spends its connection's rate.
     /// </summary>
     SharedAdaptive,
 
@@ -51,11 +51,10 @@ public enum SendBudgetMode : byte
     Unlimited,
 
     /// <summary>
-    /// Enhanced hosts (<see cref="NetProfile.Enhanced"/>): a budget per client connection at that connection's own
-    /// adaptive rate (<see cref="NetConnection.SendRate"/>), so one saturated client stalls only itself. The CONF* law
-    /// steers each rate from that connection's lag with the server row's thresholds and full step, between the row's
-    /// minimum and <see cref="NetDriverSettings.MaxClientRate"/>. A client driver spends its connection's rate, as
-    /// with <see cref="SharedAdaptive"/>.
+    /// Enhanced hosts (<see cref="NetProfile.Enhanced"/>): a budget per client at that connection's own rate
+    /// (<see cref="NetConnection.SendRate"/>), so one saturated client stalls only itself. The CONF* law steers each
+    /// rate from that connection's lag, between the server row's minimum and
+    /// <see cref="NetDriverSettings.MaxClientRate"/>. A client driver spends its connection's rate.
     /// </summary>
     PerClientAdaptive,
 }
@@ -67,8 +66,8 @@ public enum RateControlMode : byte
     Decoded,
 
     /// <summary>
-    /// Enhanced hosts and every client: queues and loss, from <see cref="Net.RateControl"/> (an OpenSCCT addition). On a
-    /// server it needs <see cref="SendBudgetMode.PerClientAdaptive"/>.
+    /// Enhanced hosts and every client: queues and loss, from <see cref="Net.RateControl"/> (an OpenSCCT addition). On
+    /// a server it needs <see cref="SendBudgetMode.PerClientAdaptive"/>.
     /// </summary>
     Congestion,
 }
@@ -86,10 +85,9 @@ public enum NetUpdateGate : byte
     Always,
 
     /// <summary>
-    /// The decoded rule plus a starvation guard: an actor that fails it still goes when its channel on this
-    /// connection has not sent for <c>1 / NetUpdateFrequency</c> seconds, or has never sent. It only adds passes the
-    /// decoded rule refuses, at most at the actor's own update frequency; with passes stalled on the budget it is
-    /// the decoded rule. The dedicated server default (docs/NETCODE.md, "Update frequency on a dedicated server").
+    /// The decoded rule plus a starvation guard: an actor that fails it still goes when its channel has not sent for
+    /// <c>1 / NetUpdateFrequency</c> seconds, or never. The dedicated server default (docs/NETCODE.md, "Update
+    /// frequency on a dedicated server").
     /// </summary>
     DecodedGuarded,
 }
@@ -126,12 +124,12 @@ public sealed record NetDriverSettings
 
     /// <summary>
     /// Server, with <see cref="RateControlMode.Congestion"/>: the rate a client may reach during a
-    /// <see cref="NetConnection.BulkTransfer"/>, bytes per second; 0 keeps it to <see cref="MaxClientRate"/>.
+    /// <see cref="NetConnection.BulkTransfer"/>, bytes per second. 0 keeps it to <see cref="MaxClientRate"/>.
     /// </summary>
     public int BulkClientRate { get; init; }
 
     /// <summary>
-    /// Server, with <see cref="RateControlMode.Congestion"/>: the most all clients together are sent, bytes per second;
+    /// Server, with <see cref="RateControlMode.Congestion"/>: the most all clients together are sent, bytes per second.
     /// 0 for no limit. Null, the default, limits only a host someone plays on (<see cref="K.ListenHostUploadRate"/>).
     /// </summary>
     public int? MaxUploadRate { get; init; }
@@ -173,8 +171,8 @@ public sealed record NetDriverSettings
 }
 
 /// <summary>
-/// Callbacks from a driver to its host (UE2 FNetworkNotify). Calls happen inside
-/// <see cref="NetDriver.TickDispatch"/> or <see cref="NetDriver.TickFlush"/> on the driver's thread.
+/// Callbacks from a driver to its host (UE2 FNetworkNotify). Calls happen inside <see cref="NetDriver.TickDispatch"/>
+/// or <see cref="NetDriver.TickFlush"/> on the driver's thread.
 /// </summary>
 public interface INetworkNotify
 {
@@ -195,8 +193,8 @@ public interface INetworkNotify
     }
 
     /// <summary>
-    /// This side is about to close a connection for <paramref name="reason"/>: the last chance to send the other side
-    /// a control message about it.
+    /// This side is about to close a connection for <paramref name="reason"/>: the last chance to send a control
+    /// message about it.
     /// </summary>
     void NotifyConnectionClosing(NetConnection connection, string reason)
     {
@@ -259,12 +257,11 @@ public sealed class NetDriverStats
 }
 
 /// <summary>
-/// The network driver (UE2 UNetDriver plus the level's server replication): owns a transport and the connections
-/// on it. A server driver accepts connections and replicates the actors of its <see cref="World"/>; a client
-/// driver has one <see cref="ServerConnection"/> and spawns or binds replicated actors in its World.
-/// <para>The host calls <see cref="TickDispatch"/> at the start of every simulation tick (receive, run
-/// handshakes and remote functions) and <see cref="TickFlush"/> when the network frame ends: a server at its
-/// replication rate (the frame of a tick-capped dedicated server), a client every tick.</para>
+/// The network driver (UE2 UNetDriver plus the level's server replication): owns a transport and its connections. A
+/// server replicates the actors of its <see cref="World"/>. A client has one <see cref="ServerConnection"/> and spawns
+/// or binds replicated actors in its World.
+/// <para>The host calls <see cref="TickDispatch"/> at the start of every simulation tick and <see cref="TickFlush"/>
+/// when the network frame ends: a server at its replication rate, a client every tick.</para>
 /// </summary>
 public sealed class NetDriver : IDisposable
 {
@@ -341,10 +338,9 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// Server ticks the host's wall-clock loop dropped after stalls (it does not run them later). The world's tick
-    /// count runs this far behind real time, and behind the clients, which kept ticking: per-client input clocks
-    /// (<see cref="Moves.SequencedMoveTransport"/>) add it so a stall does not leave every later input held back.
-    /// On a client: the ticks its own loop dropped, which its input ticks count the same way.
+    /// Ticks this side's loop dropped after stalls and never runs. On a server the world's tick count runs this far
+    /// behind the clients, which kept ticking. Per-client input clocks (<see cref="Moves.SequencedMoveTransport"/>) add
+    /// it, or a stall holds back every later input. A client's input ticks count its own the same way.
     /// </summary>
     public long SkippedTicks { get; set; }
 
@@ -386,8 +382,8 @@ public sealed class NetDriver : IDisposable
     public NetDriverStats Stats { get; } = new();
 
     /// <summary>
-    /// The camera of a connection's pass (PlayerCalcView). Defaults to the connection actor's location; game hosts
-    /// resolve it from authoritative pawn, camera and spectator state when rendering happens only on the client.
+    /// The camera of a connection's pass (PlayerCalcView). Defaults to the connection actor's location. Game hosts
+    /// resolve it from the server's pawn, camera and spectator state.
     /// </summary>
     public Func<NetConnection, FVector>? ViewPoint { get; set; }
 
@@ -456,23 +452,23 @@ public sealed class NetDriver : IDisposable
     public IReadOnlyList<NetConnection> ClientConnections => _connections;
 
     /// <summary>
-    /// A class's native list adding a property its condition leaves out, per connection and update (as
-    /// ASBasePawn::GetOptimizedRepList pushes a pawn's Rotation on its own schedule, spec/native/net-proxy.md rule 3).
-    /// The property still goes only when it differs from what the connection last got.
+    /// A class's native list adding a property its condition leaves out, per connection and update, as
+    /// ASBasePawn::GetOptimizedRepList pushes a pawn's Rotation (spec/native/net-proxy.md rule 3). The property still
+    /// goes only when it differs from what the connection last got.
     /// </summary>
     public Func<Actor, NetConnection, RepProperty, bool>? PropertyPush { get; set; }
 
     /// <summary>
-    /// A class's native list leaving out a property its condition includes, per connection and update (as
-    /// ASBasePawn::GetOptimizedRepList sends a pawn's aim properties only every 0.09 s, spec/native/net-proxy.md rule 3).
-    /// A withheld change stays different from what the connection last got, so it goes on a later update.
+    /// A class's native list leaving out a property its condition includes, per connection and update, as
+    /// ASBasePawn::GetOptimizedRepList sends a pawn's aim only every 0.09 s (spec/native/net-proxy.md rule 3). A
+    /// withheld change goes on a later update.
     /// </summary>
     public Func<Actor, NetConnection, RepProperty, bool>? PropertyWithhold { get; set; }
 
     /// <summary>
-    /// Client: a class's native PreNetReceive, run before the properties of each received bunch of an actor (after
-    /// the spawn of an opening bunch). The engine's own saves (rule 24) are not here; this is for a class that adds
-    /// its own, as ASBasePawn does (spec/native/net-proxy.md rule 15a).
+    /// Client: a class's own PreNetReceive, run before the properties of each received bunch (after the spawn of an
+    /// opening one), as ASBasePawn has (spec/native/net-proxy.md rule 15a). The engine's own saves (rule 24) are not
+    /// here.
     /// </summary>
     public Action<Actor>? PreNetReceive { get; set; }
 
@@ -512,8 +508,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// Server: the connection owns <paramref name="actor"/> (bNetOwner): the top of its Owner chain is the
-    /// connection's actor, normally its player controller (spec/native/net-replication.md rule 10).
+    /// Server: whether the connection owns <paramref name="actor"/> (bNetOwner): the top of its Owner chain is the
+    /// connection's actor (spec/native/net-replication.md rule 10).
     /// </summary>
     public bool IsNetOwner(Actor actor, NetConnection connection) =>
         connection.Actor is { } viewer && ReferenceEquals(TopOwner(actor), viewer);
@@ -574,8 +570,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// A random, non-zero connection salt. It never touches the simulation, so it comes from the system's random
-    /// source: someone who cannot see the traffic must not be able to guess it.
+    /// A random, non-zero connection salt. From the system's random source, because someone who cannot see the traffic
+    /// must not be able to guess it. Never touches the simulation.
     /// </summary>
     private static uint NewSalt()
     {
@@ -593,10 +589,9 @@ public sealed class NetDriver : IDisposable
     // ---- demo recording ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Server: opens a demo recorder connection (docs/DEMOS.md). It looks like a client whose control channel the
-    /// remote opened, but its packets go to <paramref name="sink"/> instead of the transport and count as acked once
-    /// written. The host logs it in as a spectator; <see cref="NetConnection.IsRecorder"/> makes every actor relevant
-    /// to it (see <see cref="NetRelevancy"/>).
+    /// Server: opens a demo recorder connection (docs/DEMOS.md). Its packets go to <paramref name="sink"/> and count as
+    /// acked once written. The host logs it in as a spectator. <see cref="NetConnection.IsRecorder"/> makes every actor
+    /// relevant to it (<see cref="NetRelevancy"/>).
     /// </summary>
     public NetConnection OpenRecorderConnection(IDemoSink sink, long now)
     {
@@ -615,9 +610,9 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// Writes a seek-only copy of the recorder's open channels at a flushed packet boundary. The ordinary recorder
-    /// keeps sending the original packet stream. After reading the bootstrap, playback restores its wire counters
-    /// from <paramref name="continuation"/> and consumes the original stream from the next packet.
+    /// Writes a seek-only copy of the recorder's open channels at a flushed packet boundary. After reading it, playback
+    /// restores its wire counters from <paramref name="continuation"/> and continues with the original stream's next
+    /// packet.
     /// </summary>
     public bool TryWriteDemoCheckpoint(NetConnection source, IDemoSink sink, Action<NetConnection> writeWelcome,
         Func<NetConnection, bool>? writeExtra, out byte[] continuation)
@@ -639,8 +634,8 @@ public sealed class NetDriver : IDisposable
             if (!channel.CanWriteDemoCheckpoint) return false;
         }
 
-        // The synthetic connection uses the existing recorder's spectator as an ownership anchor. It is never
-        // registered with the driver or the game, so it cannot occupy a slot, log out or affect live replication.
+        // The synthetic connection borrows the recorder's spectator as its owner. Never register it with the driver or
+        // the game: it would take a slot and affect live replication.
         var checkpoint = new NetConnection(this, EndpointId.None, source.ConnectionId, Time, sink)
         {
             Actor = source.Actor,
@@ -660,8 +655,8 @@ public sealed class NetDriver : IDisposable
                 if (!channel.WriteDemoCheckpoint(target, references: false)) return false;
             }
 
-            // All of the actor opens must precede object references on the wire. Flushing also acknowledges
-            // them locally, making those references writable through the normal connection object map.
+            // All actor opens must come before object references on the wire. Flushing also acknowledges them locally,
+            // which makes those references writable.
             checkpoint.FlushNet(Time);
             foreach (ActorChannel channel in source.ActorChannelList)
             {
@@ -669,8 +664,8 @@ public sealed class NetDriver : IDisposable
                 if (!channel.WriteDemoCheckpoint(target, references: true)) return false;
             }
 
-            // Dynamic actors can initialize against the complete object graph before restoring extra
-            // demo state such as movers' current phase or projectiles' remaining fuse.
+            // Send the ready mark first, so dynamic actors can initialize against the complete object graph before
+            // extra demo state is restored (a mover's phase, a projectile's fuse).
             checkpoint.ControlChannel!.Send(ControlMessage.TextLine(NetConnection.DemoBootstrapReady));
             if (writeExtra?.Invoke(checkpoint) == false || checkpoint.State != EConnectionState.USOCK_Open) return false;
             checkpoint.MarkFlushComplete();
@@ -724,8 +719,8 @@ public sealed class NetDriver : IDisposable
                 continue;
             }
 
-            // One peer's packet must not end the server for everyone, nor a server's packet the game: whatever it
-            // makes fail closes that connection, with the reason for the player and the log.
+            // One peer's packet must not end the server for everyone, nor a server's packet the game. Whatever it makes
+            // fail closes that connection, with the reason for the player and the log.
 #pragma warning disable CA1031
             try
             {
@@ -772,8 +767,8 @@ public sealed class NetDriver : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_lastFlush == now) return;
         Time = now;
-        // A clock that steps back (a caller switching clocks) must not count as negative time: the refill would turn
-        // into a send debt of twice the step, and every unreliable call would be dropped until it was paid off.
+        // A clock that steps back (a caller switching clocks) must not count as negative time. The refill would become
+        // a send debt, and every unreliable call would be dropped until it was paid off.
         FrameMicros = _lastFlush < 0 ? 0 : Math.Max(0, now - _lastFlush);
         _lastFlush = now;
         for (int i = 0; i < _connections.Count; i++)
@@ -836,8 +831,8 @@ public sealed class NetDriver : IDisposable
     public void ReplicatePriorityOwners()
     {
         if (!IsServer || World is null) return;
-        // Only the close of destroyed actors must come first. What changed is found once per send, by the main pass:
-        // an actor sent here is captured on demand.
+        // Only the close of destroyed actors must come first. The main pass finds what changed, once per send. An actor
+        // sent here is captured on demand.
         long stamp = ++_captureStamp;
         CloseDestroyed();
         foreach (NetConnection connection in _connections)
@@ -862,8 +857,8 @@ public sealed class NetDriver : IDisposable
     private bool PriorityActor(NetConnection connection, Actor? actor, long stamp, bool force = false)
     {
         if (actor is null || actor.bDeleteMe || actor.RemoteRole == ENetRole.ROLE_None || !connection.IsNetReady) return false;
-        // Temporary effects close and release their channel after their initial bunch. Its absence must not
-        // reopen the same owned effect every frame; the normal replication pass has the same send-once gate.
+        // Temporary effects close their channel after their first bunch. A missing channel must not reopen the same
+        // effect every frame. The normal pass has the same send-once gate.
         if (connection.SentTemporaries.Contains(actor.ActorId)) return false;
         ActorChannel? channel = connection.FindActorChannel(actor);
         if (!force && channel is { SentInitial: true, OpenAcked: true }) return true;
@@ -891,7 +886,7 @@ public sealed class NetDriver : IDisposable
 
     /// <summary>
     /// GetMaxTickRate: a dedicated server's tick cap (the lanplay one with <see cref="NetDriverSettings.LanPlay"/>),
-    /// clamped to 10..120; 0 (no cap) for a listen server and a client. The pass's frequency gate uses it.
+    /// clamped to 10..120. 0 (no cap) for a listen server and a client. The pass's frequency gate uses it.
     /// </summary>
     [UcNative("UGameEngine::GetMaxTickRate", Exe = 0x109ecb10)]
     public int GetMaxTickRate() => IsServer && NetMode == ENetMode.NM_DedicatedServer
@@ -900,7 +895,7 @@ public sealed class NetDriver : IDisposable
 
     /// <summary>
     /// Rule 2: time pays the budget off at the rate (a client's connection speed, a server's shared
-    /// <see cref="NetSpeed"/>); at most two frames of unused rate are saved up.
+    /// <see cref="NetSpeed"/>). At most two frames of unused rate are saved up.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/net-driver.md rule 2, game 0x109eeff0")]
     private void RefillBudget(long frameMicros)
@@ -950,8 +945,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// A client's own budget saves up a fixed time instead of a number of frames, and a server that stood still for a
-    /// second does not follow it with a second's worth of packets at once.
+    /// A client's own budget saves up a fixed time instead of a number of frames, so a server that stood still for a
+    /// second does not follow it with a second's worth of packets.
     /// </summary>
     private static long RefillClient(long queued, int rate, long frameMicros)
     {
@@ -998,8 +993,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// Rule 8, once per statistics period of a connection: a client steers its own rate by its lag; a server
-    /// steers the shared rate by the worst lag of its client connections, one share of the step per connection.
+    /// Rule 8, once per statistics period of a connection: a client steers its own rate by its lag. A server steers the
+    /// shared rate by the worst lag of its clients, one share of the step per connection.
     /// </summary>
     [UcNative("UNetConnection::AdaptNetSpeed", Exe = 0x10a0eac0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/net-driver.md rule 8 (CONF* control law)")]
@@ -1077,10 +1072,9 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// PlayerController.resetConnectionPing (rule 9): the adaptive rate goes to its maximum and is held there for
-    /// 2 s; the lag and loss accumulators of <paramref name="connection"/> (every connection when null) are zeroed. The
-    /// driver's shared rate is one for all; a connection with its own rate is reset alone. With
-    /// <see cref="RateControlMode.Congestion"/> the rate stays: a respawn says nothing about the link.
+    /// PlayerController.resetConnectionPing (rule 9): the adaptive rate goes to its maximum and stays there for 2 s.
+    /// Zeroes the lag and loss sums of <paramref name="connection"/>, or of all when null. With
+    /// <see cref="RateControlMode.Congestion"/> the rate stays, because a respawn says nothing about the link.
     /// </summary>
     [UcNative("APlayerController::execresetConnectionPing", Exe = 0x10a21f00)]
     public void ResetConnectionPing(NetConnection? connection = null)
@@ -1114,8 +1108,8 @@ public sealed class NetDriver : IDisposable
     // ---- server replication --------------------------------------------------------------------------------
 
     /// <summary>
-    /// ULevel::TickNetServer: dirty propagation, then a pass per connection (spec/native/net-replication.md rules
-    /// 1 to 8).
+    /// ULevel::TickNetServer: dirty propagation, then a pass per connection (spec/native/net-replication.md rules 1 to
+    /// 8).
     /// </summary>
     [UcNative("ULevel::TickNetServer", Exe = 0x10a30ba0, Editor = 0x11184200)]
     private void ServerReplicateActors(long now)
@@ -1237,7 +1231,7 @@ public sealed class NetDriver : IDisposable
             if (!candidate)
             {
                 // An owner-only actor this viewer no longer owns or watches (a spectator moved on, a weapon changed
-                // hands): its channel closes after the timeout like any other that stopped being relevant.
+                // hands). Its channel closes after the timeout like any other that is no longer relevant.
                 if (!recorder && !IsNetOwner(actor, connection) && connection.FindActorChannel(actor) is { Closing: false } unowned &&
                     now - unowned.RelevantTime >= RelevantTimeoutMicros)
                 {
@@ -1411,7 +1405,10 @@ public sealed class NetDriver : IDisposable
         return distance > 500f && (facing | to) < 0f ? weight * 0.5f : weight;
     }
 
-    /// <summary>The direction a viewer looks in: his controller's while he looks through his own pawn, else the camera's or watched actor's.</summary>
+    /// <summary>
+    /// The direction a viewer looks in: the controller's when they look through their own pawn, else the camera's or
+    /// watched actor's.
+    /// </summary>
     public static FVector FacingOf(in NetViewer viewer)
     {
         FRotator rotation = viewer.RealViewer is Controller { Pawn: { } own } && ReferenceEquals(own, viewer.Viewer)
@@ -1505,8 +1502,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// A map actor (bStatic or bNoDelete) can only be named by its SVMap index; one the map binding does not know
-    /// cannot be sent (a client cannot spawn it).
+    /// A map actor (bStatic or bNoDelete) can only be named by its SVMap index. One the map binding does not know
+    /// cannot be sent, because a client cannot spawn it.
     /// </summary>
     private bool CanBeNamed(Actor actor) => !(actor.bStatic || actor.bNoDelete) || MapBinding.IndexOf(actor) >= 0;
 
@@ -1531,8 +1528,8 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// <see cref="NetUpdateGate.DecodedGuarded"/>: an actor the decoded gate refuses goes when its channel never sent
-    /// on this connection or last sent at least <c>1 / NetUpdateFrequency</c> seconds ago.
+    /// <see cref="NetUpdateGate.DecodedGuarded"/>: an actor the decoded gate refuses goes when its channel never sent,
+    /// or last sent at least <c>1 / NetUpdateFrequency</c> seconds ago.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Starvation guard for a steady dedicated server (net-replication.md open question 1)")]
     private bool PassesStarvationGuard(Actor actor, ActorChannel? channel, long now)
@@ -1623,10 +1620,10 @@ public sealed class NetDriver : IDisposable
     // ---- replicated function calls -------------------------------------------------------------------------
 
     /// <summary>
-    /// AActor::ProcessRemoteFunction (spec/native/net-replication.md rules 19 and 20): decides whether a call of
-    /// <paramref name="functionName"/> on <paramref name="actor"/> runs here, is swallowed or goes to the other side,
-    /// and sends it. Ports call this where the script calls a replicated function; with
-    /// <see cref="ENetCallResult.RunLocally"/> or <see cref="ENetCallResult.SentAndRunLocally"/> they run the body.
+    /// AActor::ProcessRemoteFunction (spec/native/net-replication.md rules 19 and 20): decides whether a call runs
+    /// here, is swallowed or goes to the other side, and sends it. Call it where the script calls a replicated
+    /// function. With <see cref="ENetCallResult.RunLocally"/> or <see cref="ENetCallResult.SentAndRunLocally"/> the
+    /// caller runs the body.
     /// </summary>
     [UcNative("AActor::ProcessRemoteFunction", Exe = 0x10a29830, Editor = 0x1118fa40)]
     public ENetCallResult ProcessRemoteFunction(Actor actor, string functionName, NetCallArgs? args = null)
@@ -1719,8 +1716,8 @@ public sealed class NetDriver : IDisposable
 
     /// <summary>
     /// Rule 20 on a listen server: the original runs a broadcast locally, so the host's own players see it wherever
-    /// they are. Here they are loopback clients, so a local connection without a channel for the actor gets one opened
-    /// (as rule 19.7 does) and the call; remote clients still need an open channel.
+    /// they are. Here they are loopback clients, so one without a channel for the actor gets it opened (as in rule
+    /// 19.7). Remote clients still need an open channel.
     /// </summary>
     private void SendBroadcastToLocalPlayers(Actor actor, RepFunction f, NetCallArgs? args)
     {
@@ -1746,9 +1743,9 @@ public sealed class NetDriver : IDisposable
     }
 
     /// <summary>
-    /// The channel a hand-written call of <paramref name="actor"/> goes on to <paramref name="connection"/> (rule 19.7
-    /// for extension functions): on a server a missing channel is opened and the actor replicated first; on a client
-    /// only an existing one is used. Null when there is none.
+    /// The channel a hand-written call of <paramref name="actor"/> uses (rule 19.7 for extension functions). A server
+    /// opens a missing channel and replicates the actor first. A client only uses an existing one. Null when there is
+    /// none.
     /// </summary>
     public ActorChannel? ChannelForCall(Actor actor, NetConnection connection)
     {
@@ -1945,9 +1942,8 @@ public sealed class NetDriver : IDisposable
 }
 
 /// <summary>
-/// Map actors by SVMap actor index (index 0 is the LevelInfo). Server and client bind the actors of the same map,
-/// so a channel or an object reference can name a map actor by index (spec/native/net-replication.md rule 12,
-/// spec/net/model.md rule 14).
+/// Map actors by SVMap actor index (index 0 is the LevelInfo). Server and client bind the same map, so a channel or an
+/// object reference can name a map actor by index (spec/native/net-replication.md rule 12, spec/net/model.md rule 14).
 /// </summary>
 public sealed class NetMapBinding
 {
@@ -1981,12 +1977,11 @@ public sealed class NetMapBinding
     public Actor? Get(int index) => (uint)index < (uint)_actors.Length && _actors[index] is { bDeleteMe: false } a ? a : null;
 
     /// <summary>
-    /// Server: records, for each bound bStatic or bNoDelete actor, which replicated properties the map placed at a
-    /// value other than the class default. Call once after <see cref="Bind"/>, when the map has loaded and before any
-    /// client connects. The original opens every channel against the class defaults only, so a map actor's property
-    /// set back to its default before a client's channel opens never reaches that client, which keeps the map's
-    /// value; a channel to a map actor sends these properties in its first update as well (an OpenSCCT addition,
-    /// spec/net/model.md rule 14a).
+    /// Server: records which replicated properties of each bound bStatic or bNoDelete actor the map placed at a value
+    /// other than the class default. Call once after <see cref="Bind"/>, before any client connects. OpenSCCT
+    /// (spec/net/model.md rule 14a): a new channel sends these in its first update. The original compares with the
+    /// class defaults only, so a property set back to its default before a client's channel opens never reaches that
+    /// client.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (spec/net/model.md rule 14a): the original's SetChannelActor (editor 0x11140b30) baselines map actors on class defaults only")]
     public void CapturePlaced(NetClassRegistry classes)
@@ -2028,16 +2023,15 @@ public sealed class NetMapBinding
 
     /// <summary>
     /// Per replicated property of <paramref name="actor"/>, whether the map placed it at a value other than the class
-    /// default (<see cref="CapturePlaced"/>); null when none was, or the actor is not a bound map actor.
+    /// default (<see cref="CapturePlaced"/>). Null when none was or the actor is not a bound map actor.
     /// </summary>
     internal bool[]? PlacedDiffers(Actor actor) =>
         IndexOf(actor) >= 0 && _placedByActorId.TryGetValue(actor.ActorId, out bool[]? differs) ? differs : null;
 
     /// <summary>
-    /// UE2 client map setup: map actors that are bStatic or bNoDelete exchange Role and RemoteRole (a class with
-    /// RemoteRole None keeps Role None on the client), every other map actor is destroyed; the server sends those
-    /// back if they matter (spec/net/model.md rule 14). Call between <see cref="Level.BeginLoad"/> and
-    /// <see cref="Level.EndLoad"/>, before the begin-play passes.
+    /// UE2 client map setup (spec/net/model.md rule 14): bStatic or bNoDelete map actors exchange Role and RemoteRole,
+    /// except that RemoteRole None keeps Role None. Every other map actor is destroyed, and the server sends back what
+    /// matters. Call between <see cref="Level.BeginLoad"/> and <see cref="Level.EndLoad"/>.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "spec/net/model.md rule 14 (UE2 client load; to confirm in the client load path)")]
     public static void PrepareClientMap(Level level, IReadOnlyList<Actor?> mapActors)

@@ -28,11 +28,8 @@ public enum PilotArrival
 }
 
 /// <summary>
-/// A scripted local player for smoke runs: it presses the keys a player would (stand up, fast speed, forward, Use)
-/// while turning the view toward the next waypoint of a <see cref="RoutePlanner"/> route to a use spot, then faces
-/// the object and, for an interaction target, presses and releases Use. Positioning targets finish after facing.
-/// Turning writes the view rotation directly, as the scenario format's
-/// view step does; everything else goes through the per-tick input. A test driver, not part of the game.
+/// A scripted local player for smoke runs. Follows a <see cref="RoutePlanner"/> route with the keys a player would
+/// press, faces the target and, for an interaction, presses Use. Only the view rotation is written directly.
 /// </summary>
 public sealed class ScriptedPilot
 {
@@ -96,8 +93,8 @@ public sealed class ScriptedPilot
 
                 break;
             case PilotPhase.StandUp:
-                // The spy starts crouched and slow; the route is planned for the stance the pawn has, and fast speed
-                // keeps a slow spy's back-ledge grab from catching the edges it walks off.
+                // The spy starts crouched and slow. Plan for the stance the pawn has. Fast speed keeps a slow spy's
+                // back-ledge grab from catching the edges it walks off.
                 if (_phaseTicks == 4 && pawn is SPawnAttaque && !pc!.bFastSpeed)
                 {
                     input.Commands.Add(new InputCommand("ChangeSpeed"));
@@ -218,9 +215,8 @@ public sealed class ScriptedPilot
                         break;
                     }
 
-                    // The route stops within a tolerance, and smoke tests deliberately offset the use spot.
-                    // Walk up to the actual interaction prompt before pressing Use, as a player would; otherwise
-                    // an 18 uu arrival tolerance plus a 30 uu offset can stop just outside the usable radius.
+                    // The route ends within a tolerance (18 uu), and tests can offset the use spot (30 uu). Walk on
+                    // until the interaction prompt shows before pressing Use.
                     if (pc?.IManager?.HasUsableInteractions() != true)
                     {
                         input.Set("BT_Up", true);

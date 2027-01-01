@@ -8,10 +8,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Tutorials;
 
 /// <summary>
-/// The tutorial pages' words, read from the converted GUI.int (the ui content step's strings.json): single captions,
-/// the pages' localized string arrays (written in the ini as <c>("a","b",...)</c>), the <c>|</c> line breaks of the
-/// legends and the key tokens of the tips (<c>\USE</c> becomes the key bound to Use). Without the converted strings
-/// each call gives its fallback, so the pages still open (with their titles and empty texts).
+/// The tutorial pages' texts from the converted GUI.int (strings.json). Handles ini string arrays
+/// (<c>("a","b",...)</c>), <c>|</c> line breaks and key tokens. Without the strings each call gives its fallback.
 /// </summary>
 public static class TutorialText
 {

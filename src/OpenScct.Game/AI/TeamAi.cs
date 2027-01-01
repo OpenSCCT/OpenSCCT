@@ -15,178 +15,172 @@ public enum TeamGoal : byte
 {
     None,
 
-    /// <summary>A mate lies knocked out: walk up to him, face him, press Use (FindPawnToReanimate).</summary>
+    /// <summary>Revive a teammate who is knocked out: walk up, face them, press Use (FindPawnToReanimate).</summary>
     Revive,
 
-    /// <summary>A mate is hurt: stand in front of him, facing him, and pick Heal Mate in the Use menu.</summary>
+    /// <summary>Heal a hurt teammate: stand in front, face to face, and choose Heal Mate in the Use menu.</summary>
     Heal,
 
-    /// <summary>A mate carries a spy mark: the same, with Unspy Mate.</summary>
+    /// <summary>Remove a teammate's spy mark: the same with Unspy Mate.</summary>
     Unspy,
 
-    /// <summary>A mate crouches ready to boost: walk to him and press the co-op key to be boosted.</summary>
+    /// <summary>Climb on a teammate who crouches ready to boost: walk up and press the co-op key.</summary>
     ClimbBoost,
 
-    /// <summary>A mate hangs ready to hoist: stand under him and press the co-op key.</summary>
+    /// <summary>Climb over a teammate who hangs ready to hoist: stand under them and press the co-op key.</summary>
     ClimbHoist,
 
-    /// <summary>A human mate waits at the foot of a high ledge: take the boost spot and press the co-op key.</summary>
+    /// <summary>Boost a person who waits below a high ledge: take the boost spot and press the co-op key.</summary>
     OfferBoost,
     Watch,
     Check,
 
-    /// <summary>A mate's back pack holds a charge for an empty gadget: the Use menu's Refill.</summary>
+    /// <summary>Take a charge for an empty gadget from a teammate's back pack: Refill in the Use menu.</summary>
     Refill,
 
-    /// <summary>A mate has used up a gadget the bot still has two of: the Use menu's Give, one charge.</summary>
+    /// <summary>Hand over a charge the teammate has used up and the bot has two of: Give in the Use menu.</summary>
     Give,
 
-    /// <summary>Boosted up by a mate: hang with the legs bent up so that he can climb over the bot.</summary>
+    /// <summary>Boosted up by a teammate: hang with bent legs so that they can climb over the bot.</summary>
     OfferHoist,
 
-    /// <summary>The bot boosted a mate: stand ready under him for the hoist he may offer.</summary>
+    /// <summary>After boosting a teammate: stand ready below for the hoist they may offer.</summary>
     AwaitHoist,
 
-    /// <summary>Under a ledge that takes two: wait there for a mate, and take the move with him.</summary>
+    /// <summary>Wait for a partner under a two-man ledge and do the move together.</summary>
     AskBoost,
 }
 
-/// <summary>Tuning of the bots' team play (choices of the bots, not game values; docs/AI.md).</summary>
+/// <summary>Tuning of the bots' team play. These are bot choices, not game values (docs/AI.md).</summary>
 public static class TeamAiK
 {
-    /// <summary>A mate under this share of his class health is worth healing.</summary>
+    /// <summary>Share of class health below which a teammate is worth healing.</summary>
     public const float HealBelow = 0.8f;
 
     /// <summary>How far the bot goes to help (path start distance, uu).</summary>
     public const float HelpRange = 2500f;
 
-    /// <summary>How far the bot goes to share gadget charges (uu), and from which teamwork on.</summary>
+    /// <summary>How far the bot goes to share gadget charges (uu), and the least teamwork for it.</summary>
     public const float SupplyRange = 1200f, SupplyTeamwork = 0.4f;
 
-    /// <summary>Not hit for this long before sharing, and this long between two times (s).</summary>
+    /// <summary>Time without a hit before sharing, and between two times (s).</summary>
     public const float SupplyQuietSeconds = 8f, SupplyRestSeconds = 60f;
 
-    /// <summary>A bot stops for a bot mate who comes to help within the first distance (uu), for a human who looks at it within the second.</summary>
+    /// <summary>Distance at which a bot stops for a helping bot, and for a person looking at it (uu).</summary>
     public const float HoldRange = 500f, HumanHoldRange = 260f;
 
-    /// <summary>It waits this long at most (s), then goes on for the second time; not within the third of a hit.</summary>
+    /// <summary>Longest wait for a helper, the pause after it, and the time after a hit (s).</summary>
     public const float HoldSeconds = 9f, HoldRestSeconds = 20f, HoldQuietSeconds = 3f;
 
-    /// <summary>A downed mate is not walked to while an enemy is believed within this of him (uu).</summary>
+    /// <summary>A downed teammate is not approached while an enemy is believed this close to them (uu).</summary>
     public const float ReviveDangerRange = 800f;
 
-    /// <summary>A mate lying this near is picked up even while an alarm calls (uu).</summary>
+    /// <summary>A teammate lying this close is revived even during an alarm (uu).</summary>
     public const float BesideRange = 300f;
 
-    /// <summary>A bot without any teamwork takes this long to leave its business for a mate (s).</summary>
+    /// <summary>How long a bot without any teamwork takes to leave its own work (s).</summary>
     public const float HelpDelaySeconds = 2.2f;
 
-    /// <summary>A mate who walks is planned to again this often (s).</summary>
+    /// <summary>Time between two plans to a teammate who is walking (s).</summary>
     public const float ReplanSeconds = 0.4f;
 
-    /// <summary>Stopped by the mate's own body for this long the bot backs off him, for this long at most (s).</summary>
+    /// <summary>How long a teammate must block the bot before it backs off, and for how long (s).</summary>
     public const float PressOnSeconds = 1f, StepBackSeconds = 1.2f;
 
-    /// <summary>With no room to back off he steps at the mate slowly, up to this near him (uu).</summary>
+    /// <summary>Without room to back off the bot steps slowly toward the teammate, up to this distance (uu).</summary>
     public const float CloseStep = 100f;
 
-    /// <summary>A merc believed this near makes a spy go low in the dark (uu).</summary>
+    /// <summary>A merc believed this close makes a spy crouch in the dark (uu).</summary>
     public const float SneakRange = 1400f;
 
-    /// <summary>How far the bot goes to climb on a ready mate.</summary>
+    /// <summary>How far the bot goes to climb on a waiting teammate (uu).</summary>
     public const float ClimbRange = 1500f;
 
-    /// <summary>Where the bot stands to use the Use menu on a mate: this far in front of the mate's facing.</summary>
+    /// <summary>Distance in front of a teammate at which the bot uses the Use menu (uu).</summary>
     public const float MenuStandOff = 110f;
 
-    /// <summary>The point the bot walks to before stepping up to a mate along the line he faces.</summary>
+    /// <summary>Distance in front of a teammate at which the bot starts the straight walk up (uu).</summary>
     public const float MenuStaging = 190f;
 
-    /// <summary>The staging distances tried, farthest first.</summary>
+    /// <summary>The starting distances tried, farthest first (uu).</summary>
     public static readonly float[] MenuStagingSteps = [MenuStaging, 165f, 145f];
 
-    /// <summary>How far off that line the bot may be and still walk straight up.</summary>
+    /// <summary>How far off that line the bot may be and still walk straight up (uu).</summary>
     public const float MenuLaneWidth = 45f;
 
-    /// <summary>How far behind the bot a back-off looks for floor before it steps (test value: a body and a step).</summary>
+    /// <summary>How far behind itself the bot checks for floor before backing off (uu): a body and a step.</summary>
     public const float BackOffProbe = 60f;
 
-    /// <summary>The bot stops walking at the mate this close (closer, a walk into him starts the spy's vault).</summary>
+    /// <summary>Distance at which the bot stops (uu). Walking into the teammate starts a vault.</summary>
     public const float MenuClosest = 125f;
 
-    /// <summary>A Use press for the menu is held this long, then let go for <see cref="UseReleaseSeconds"/> and made again.</summary>
+    /// <summary>How long a Use press is held (s), then released for <see cref="UseReleaseSeconds"/>.</summary>
     public const float UsePressSeconds = 0.4f;
 
     public const float UseReleaseSeconds = 0.15f;
 
-    /// <summary>A bot too close with its body turned away backs off this far before walking up again.</summary>
+    /// <summary>How far a bot that is too close with its body turned away backs off (uu).</summary>
     public const float MenuBackOff = 175f;
 
-    /// <summary>The body counts as facing the mate within this yaw (65536 a turn, about 16 degrees).</summary>
+    /// <summary>Largest yaw error at which the body faces the teammate (65536 a turn, about 16 degrees).</summary>
     public const int BodyFacingTolerance = 3000;
 
-    /// <summary>Where the bot stops before a downed mate (the revive search reaches 250).</summary>
+    /// <summary>Where the bot stops before a downed teammate (uu). The revive search reaches 250.</summary>
     public const float ReviveStandOff = 110f;
 
-    /// <summary>A human mate who stays this long within reach of a boost spot, looking up, gets a boost offered.</summary>
+    /// <summary>How long a person must wait at a boost spot, looking up, to be offered a boost (s).</summary>
     public const float OfferWaitSeconds = 1.0f;
 
-    /// <summary>The human mate must be this close to the boost spot (horizontal, uu).</summary>
+    /// <summary>How close to the boost spot that person must be (horizontal, uu).</summary>
     public const float OfferRadius = 260f;
 
-    /// <summary>How far along the wall from the mate's own spot the bot takes its boost spot.</summary>
+    /// <summary>How far along the wall from the person the bot takes its boost spot (uu).</summary>
     public const float OfferBeside = 90f;
 
-    /// <summary>A side spot counts as on the floor with a graph node this near it (horizontal, uu) ...</summary>
+    /// <summary>A side spot has floor when a graph node is this close horizontally (uu) ...</summary>
     public const float SideFloorReach = 48f;
 
     /// <summary>... and this near its height (uu).</summary>
     public const float SideFloorStep = 24f;
 
-    /// <summary>Looking up: a view pitch above this (65536 a turn, about 11 degrees).</summary>
+    /// <summary>View pitch above which a person is looking up (65536 a turn, about 11 degrees).</summary>
     public const int OfferLookUpPitch = 2000;
 
-    /// <summary>A helper bot waiting this long with nobody climbing stands down.</summary>
+    /// <summary>How long a bot waits ready with nobody climbing (s).</summary>
     public const float OfferGiveUpSeconds = 20f;
 
-    /// <summary>After a goal, the same goal on the same mate waits this long.</summary>
+    /// <summary>Pause before the same goal on the same teammate (s).</summary>
     public const float GoalCooldown = 3f;
 
-    /// <summary>An enemy seen this close keeps the bot from healing, unspying or climbing (reviving goes on).</summary>
+    /// <summary>An enemy seen this close stops healing, unspying and climbing, but not reviving (uu).</summary>
     public const float DangerRange = 1500f;
 
-    /// <summary>A goal with no route and no open line to its spot for this long is given up for a while.</summary>
+    /// <summary>A goal without a route or an open line for this long is given up for a while (s).</summary>
     public const float NoRouteSeconds = 3f;
 
-    /// <summary>A goal that has not finished after this long is given up for a while.</summary>
+    /// <summary>A goal not finished after this long is given up for a while (s).</summary>
     public const float GoalTimeout = 25f;
 
-    /// <summary>After a mate loses health, this long before the bot goes to heal or unspy him (he is in a fight).</summary>
+    /// <summary>Wait after a teammate loses health before healing or unspying them (s).</summary>
     public const float MateUnderFireSeconds = 6f;
 
     /// <summary>
-    /// The bot presses Use only this far inside the game's own reach (revive 250, menu 200): the press acts a tick
-    /// later, after both pawns moved, and a merc's Use that finds nothing is the berserk spin or the elbow.
+    /// Margin inside the game's reach for Use (revive 250, menu 200), which acts a tick later (uu). A merc's Use that
+    /// finds nothing is the berserk spin or the elbow.
     /// </summary>
     public const float ReachMargin = 25f;
 
-    /// <summary>The revive press wants the body facing the mate at least this much (the game takes over -0.5).</summary>
+    /// <summary>How directly the body must face for a revive. The game accepts over -0.5.</summary>
     public const float ReviveFacingDot = -0.2f;
 
-    /// <summary>The menu press wants both facings this much (the game takes over 0.75).</summary>
+    /// <summary>How directly both must face for the menu. The game accepts over 0.75.</summary>
     public const float MenuFacingDot = 0.8f;
 
-    /// <summary>The menu press waits until the bot and the mate are this slow (uu/s).</summary>
+    /// <summary>Highest speed of either pawn for the menu press (uu/s).</summary>
     public const float MenuStillSpeed = 40f;
 }
 
-/// <summary>
-/// The team play of one bot, consulted before its side's brain every tick: revive a knocked-out mate, heal a hurt
-/// one, take a spy mark off one, climb on a mate's boost or hoist, and offer a boost to a human mate waiting at a
-/// high ledge. Everything goes through the player's keys and the game's own rules: Use opens the menu (whose mate
-/// entries find the mate themselves: 200 uu, in front, facing), S moves the selection, releasing Use acts; Use at a
-/// downed mate revives him; the co-op key (T) starts the co-op moves. Godot-free and deterministic.
-/// </summary>
+/// <summary>One bot's team play, asked before its side's brain (docs/AI.md, "Helping team mates").</summary>
 public sealed partial class TeamAi
 {
     private static readonly Name NAME_s_MenuInteraction = new("s_MenuInteraction");
@@ -222,7 +216,7 @@ public sealed partial class TeamAi
 
     public SBasePawn? Target => _target;
 
-    /// <summary>Goals finished (diagnostics), by goal.</summary>
+    /// <summary>Goals finished, by goal (diagnostics).</summary>
     public int[] Done { get; } = new int[(int)TeamGoal.AskBoost + 1];
 
     public string Status => Goal == TeamGoal.None
@@ -231,10 +225,7 @@ public sealed partial class TeamAi
 
     private SPlayerController Pc => _bot.Controller;
 
-    /// <summary>
-    /// One tick. True when a team goal holds the bot this tick (its plan is in <paramref name="plan"/>); false leaves
-    /// the tick to the side's brain.
-    /// </summary>
+    /// <summary>One tick. True when a team goal controls the bot, false for the side's brain.</summary>
     public bool Think(float now, ref AiPlan plan)
     {
         if (_bot.Pawn is not { } pawn || _bot.Difficulty.Teamwork <= 0f)
@@ -245,12 +236,12 @@ public sealed partial class TeamAi
 
         if (_bot.World.FreeForAll)
         {
-            // Everyone on this side is a rival: nobody is helped or waited for.
+            // Everyone on this side is a rival, so there is nobody to help.
             if (Goal != TeamGoal.None) CallOff();
             return false;
         }
 
-        // A spy with a merc after him has no hand free for anyone, and stands still for nobody.
+        // A hunted spy neither helps nor stands still for anyone.
         if (_bot.Brain is SpyAi fleeing && (fleeing.Hunted || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds) && !Committed(pawn) &&
             pawn.Physics is not (EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder))
         {
@@ -282,7 +273,7 @@ public sealed partial class TeamAi
             return HoldForHelper(pawn, now, ref plan);
         }
 
-        // No way to the mate (no route and no open line) for a while, or too long on it: given up for a while.
+        // No route and no open line for a while, or too long on this goal: give it up for a while.
         bool stuck = _stuckSince >= 0f && now - _stuckSince > TeamAiK.NoRouteSeconds;
         if ((stuck || now - _since > TeamAiK.GoalTimeout && Goal != TeamGoal.AskBoost) && !Committed(pawn))
         {
@@ -316,7 +307,7 @@ public sealed partial class TeamAi
         return keep;
     }
 
-    /// <summary>The bot is inside a move a goal started (the menu, a revive, a co-op move): no new choice now.</summary>
+    /// <summary>True inside a move that a goal started (the menu, a revive, a co-op move).</summary>
     private bool Committed(SBasePawn pawn)
     {
         string state = Pc.GetStateName().ToString();
@@ -331,7 +322,7 @@ public sealed partial class TeamAi
 
     private void Choose(SBasePawn pawn, float now)
     {
-        // A charge that is his to remove waits for nobody, a mate at his feet included.
+        // A charge that is this merc's to remove comes before everything, even a teammate at their feet.
         bool bomb = pawn is SPAWNDEFENSE && _bot.World.NeededForBomb(_bot);
         bool busy = bomb || WorkFirst(pawn, now);
         if (busy && Goal != TeamGoal.None && (bomb || !AtTheBody(pawn)))
@@ -349,14 +340,14 @@ public sealed partial class TeamAi
         bool danger = EnemyClose(pawn);
         bool spy = pawn is SPawnAttaque;
 
-        // An enemy in sight near the bot calls off a help on the way (only a revive is worth the risk); a move the bot
-        // is already inside (the menu, a co-op move) is finished first (the decision is not made while committed).
+        // A visible enemy near the bot calls off a help on the way, except a revive. A move already started is
+        // finished, because this is not reached while committed.
         if (danger && Goal is not (TeamGoal.None or TeamGoal.Revive))
         {
             CallOff();
         }
 
-        // A revive under way is called off the same way when a merc turns up at the body.
+        // Call off a revive too when a merc turns up at the body.
         if (Goal == TeamGoal.Revive && _target is { } reviving && (reviving.Location - pawn.Location).Size() >= 150f &&
             EnemyBelievedNear(reviving.Location, TeamAiK.ReviveDangerRange))
         {
@@ -367,7 +358,7 @@ public sealed partial class TeamAi
         SBasePawn? bestTarget = null;
         float bestScore = 0f;
         float range = HelpRange, healBelow = HealBelow;
-        // Going for the goal he has is not weighed against his own business again.
+        // The goal in progress is not weighed against the bot's own work again.
         float work = Goal is TeamGoal.None or TeamGoal.AskBoost ? Work(pawn) : 0f;
         foreach (SBasePawn mate in _bot.World.Level.DynamicActors<SBasePawn>())
         {
@@ -380,8 +371,8 @@ public sealed partial class TeamAi
             if (busy && (spy || d >= TeamAiK.BesideRange)) continue;
             bool called = CalledFor(mate, now);
             float reach = called ? AskedRange : range;
-            // A downed mate with a merc believed beside him is bait: the revive waits until the merc has moved off
-            // (he is looked for again every decision), unless the bot is already at the body.
+            // A merc beside a downed teammate uses them as bait. Wait until the merc has moved away, unless the bot is
+            // already at the body.
             Consider(TeamGoal.Revive, mate, mate.bLyingOnGround && mate.bSleeping && d < reach &&
                 (d < 150f || !EnemyBelievedNear(mate.Location, TeamAiK.ReviveDangerRange)), 1.2f, d);
             if (danger || busy)
@@ -389,14 +380,14 @@ public sealed partial class TeamAi
                 continue;
             }
 
-            // A mate who lost health just now is in a fight: the bot does not walk into it to heal him.
+            // A teammate who just lost health is in a fight. Do not walk into it to heal.
             if (UnderFire(mate, now))
             {
                 continue;
             }
 
-            // The menu's mate entries want him on his feet in front of the bot: a mate hanging from a ledge, climbing
-            // or falling is left until he walks again (a bot sent after a hanging mate hung beside him).
+            // The menu's entries need the teammate on their feet in front of the bot, so wait while they hang, climb or
+            // fall.
             int full = SHealMateInteraction.DefaultHealth(mate);
             bool onFeet = mate.Physics == EPhysics.PHYS_Walking && !mate.bLyingOnGround;
             Consider(TeamGoal.Unspy, mate, mate.bSpyBulletOn && onFeet && d < range, 0.75f, d);
@@ -423,7 +414,7 @@ public sealed partial class TeamAi
 
         if (best == TeamGoal.None && Goal != TeamGoal.None)
         {
-            // Keep a goal whose own end test runs in its act (the target may still need the last step).
+            // Keep a goal that ends itself. It may still need its last step.
             return;
         }
 
@@ -449,8 +440,8 @@ public sealed partial class TeamAi
                 return;
             }
 
-            // Teamwork weighs the will to help against his own business; nearer mates first. A mate who holds a boost
-            // for him or waits for one has asked: that is answered.
+            // Teamwork decides how much a help is worth against the bot's own work, nearer teammates first. Answer one
+            // who holds a boost or waits for one, because they have asked.
             float s = Will(score, d);
             bool asked = goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost;
             if (CalledFor(mate, now)) s *= CalledWorth;
@@ -463,11 +454,11 @@ public sealed partial class TeamAi
         }
     }
 
-    /// <summary>He stands at the mate he came to revive: that is finished whatever else happens.</summary>
+    /// <summary>True when the bot stands at the teammate it came to revive.</summary>
     private bool AtTheBody(SBasePawn pawn) => Goal == TeamGoal.Revive && _target is { } mate &&
         (mate.Location - pawn.Location).SizeSquared() < TeamAiK.BesideRange * TeamAiK.BesideRange;
 
-    /// <summary>An enemy the bot believes (confidence over 0.5) within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    /// <summary>True when an enemy is believed (over 0.5) within <paramref name="range"/> of a place.</summary>
     private bool EnemyBelievedNear(FVector at, float range)
     {
         foreach (AiContact c in _bot.Memory.Contacts)
@@ -480,10 +471,7 @@ public sealed partial class TeamAi
 
         return false;
     }
-    /// <summary>
-    /// True while the mate's health dropped within the last <see cref="TeamAiK.MateUnderFireSeconds"/> (the team's
-    /// health as the HUD shows it, watched every decision).
-    /// </summary>
+    /// <summary>True when the teammate's health on the HUD dropped a moment ago.</summary>
     private bool UnderFire(SBasePawn mate, float now)
     {
         if (!_mateHealth.TryGetValue(mate, out (int Health, float HurtAt) seen))
@@ -515,10 +503,7 @@ public sealed partial class TeamAi
         return false;
     }
 
-    /// <summary>
-    /// A human mate (not a bot) who stands still within reach of a boost spot looking up, for a moment: the bot
-    /// offers the boost. A bot mate climbs by its own goals and never asks.
-    /// </summary>
+    /// <summary>True when a person stands at a boost spot and looks up for a moment.</summary>
     private bool WantsBoost(SBasePawn pawn, SBasePawn mate, float now)
     {
         bool candidate = mate.Controller is SPlayerController { Player: not AiViewport } human && mate.Physics == EPhysics.PHYS_Walking &&
@@ -545,7 +530,7 @@ public sealed partial class TeamAi
 
     private static int Pitch(FRotator r) => ((r.Pitch + 32768) & 0xFFFF) - 32768;
 
-    /// <summary>The boost spot a helper would take near <paramref name="mate"/> (CheckIfCanStartSHL from the mate's place).</summary>
+    /// <summary>The boost spot near <paramref name="mate"/> (CheckIfCanStartSHL from their place).</summary>
     private static bool BoostSpot(SBasePawn mate, out FVector loc, out FVector dir)
     {
         loc = default;
@@ -583,7 +568,7 @@ public sealed partial class TeamAi
         _follower?.Clear();
     }
 
-    /// <summary>A new life, or none: nothing of the last one's team play is carried on.</summary>
+    /// <summary>Forgets everything from the last life.</summary>
     internal void Reset()
     {
         Goal = TeamGoal.None;
@@ -620,13 +605,13 @@ public sealed partial class TeamAi
         string state = Pc.GetStateName().ToString();
         if (state.StartsWith("s_ReanimateFriend", StringComparison.Ordinal))
         {
-            // The revive clip plays: stand still and watch him.
+            // The revive clip plays. Stand still and watch.
             LookAt(pawn, mate.Location, ref plan);
             return true;
         }
 
-        // Lying but no longer asleep: he is getting up (revived by this bot or another). A press now finds nobody to
-        // revive, and a merc's Use that finds nothing is the berserk spin or the elbow, into the mate: done.
+        // Lying but no longer asleep: somebody has revived them. A press now would find nobody, and a merc's Use would
+        // then hit the teammate with the spin or the elbow.
         if (!mate.bLyingOnGround || !mate.bSleeping)
         {
             return false;
@@ -644,7 +629,8 @@ public sealed partial class TeamAi
         LookAt(pawn, mate.Location, ref plan);
         if (to.Size() >= CombatK.ReviveRange - TeamAiK.ReachMargin && d > 40f)
         {
-            // Close on the floor but out of the search's 3D reach (he lies lower or higher): a step closer.
+            // Close horizontally but out of the search's 3D reach, because the teammate lies lower or higher. Step
+            // closer.
             if (WalkStraight(pawn, Floor(mate.Location, pawn), ref plan))
             {
                 plan.Yaw = NavFollower.YawTo(pawn.Location, mate.Location);
@@ -655,8 +641,8 @@ public sealed partial class TeamAi
 
         if (now - _lastUse > 0.4f && AimError(pawn, mate.Location) < 30f && Walking() && ReviveReach(pawn, mate))
         {
-            // Use is a press: the walking states look for a mate to revive on its rising edge. No stick on that tick
-            // (a merc's Use with forward held is the charge).
+            // The walking states act on the rising edge of Use. No stick on that tick, because a merc's Use with
+            // forward is the charge.
             _lastUse = now;
             plan.Keys = default;
             plan.Keys.bUsing = 1;
@@ -666,9 +652,8 @@ public sealed partial class TeamAi
     }
 
     /// <summary>
-    /// The revive search's own test for this mate (FindPawnToReanimate, knockout-and-terminate.md rule 33: same side,
-    /// alive, asleep, within 250 uu, in front of the body), inside <see cref="TeamAiK.ReachMargin"/> and facing him a
-    /// little more than the game asks.
+    /// The revive search's own test for this teammate (FindPawnToReanimate, knockout-and-terminate.md rule 33), with
+    /// <see cref="TeamAiK.ReachMargin"/> and a stricter facing.
     /// </summary>
     public static bool ReviveReach(SBasePawn me, SBasePawn mate)
     {
@@ -680,8 +665,8 @@ public sealed partial class TeamAi
     }
 
     /// <summary>
-    /// The mate menu entries' reach (<see cref="SMateInteraction.MateInReach"/>: 200 uu, in front, facing each other at
-    /// 0.75) with a margin, both pawns nearly still: the menu then opens on the press, never the spin.
+    /// The reach of the menu's teammate entries (<see cref="SMateInteraction.MateInReach"/>) with a margin and both
+    /// nearly still, so that the press opens the menu and never the spin.
     /// </summary>
     private static bool MenuReach(SBasePawn me, SBasePawn mate)
     {
@@ -697,13 +682,10 @@ public sealed partial class TeamAi
         return (to.SafeNormal() | facing) > TeamAiK.MenuFacingDot && -(mate.Rotation.Vector().SafeNormal() | facing) > TeamAiK.MenuFacingDot;
     }
 
-    /// <summary>The controller is in a walking state (the states that act on the Use press).</summary>
+    /// <summary>True in a walking state. Only those act on the Use press.</summary>
     private bool Walking() => Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal);
 
-    /// <summary>
-    /// Heal Mate or Unspy Mate: stand in front of the mate, facing him (the mate search wants both), hold Use until
-    /// the menu opens, move the selection to the entry with S, release Use.
-    /// </summary>
+    /// <summary>Works the Use menu on the teammate: Heal, Unspy, Refill or Give.</summary>
     private bool Menu(SBasePawn pawn, float now, ref AiPlan plan, int slot)
     {
         if (_target is not { } mate || mate.bDeleteMe || mate.Health <= 0 || mate.bLyingOnGround ||
@@ -712,7 +694,7 @@ public sealed partial class TeamAi
             return false;
         }
 
-        // The menu that is open now may be the switch of a door on the way: the door has the keys until it is open.
+        // The open menu may belong to a door switch on the way. The door keeps the keys until it is open.
         if (_doors is { Busy: true } && _follower is { HasGoal: true, Failed: false } way)
         {
             MoveTo(pawn, way.Goal, now, ref plan);
@@ -726,7 +708,7 @@ public sealed partial class TeamAi
             2 => mate.Health != SHealMateInteraction.DefaultHealth(mate),
             _ => !_gave && GadgetToGive(pawn, mate) is not null,
         };
-        // The built-in entries move down as touched objects are inserted ahead of them: find the entry by class.
+        // Touched objects are inserted before the built-in entries. Find the entry by class.
         SInteractObject? entry = Pc.IManager is { } manager
             ? Array.Find(manager.Interactions, e => slot switch
             {
@@ -743,7 +725,7 @@ public sealed partial class TeamAi
             LookAt(pawn, mate.Location, ref plan);
             if (!wanted || entry is null)
             {
-                // Nothing left to do here: release on Exit or whatever is selected leaves the menu.
+                // Nothing left to do here. Releasing Use leaves the menu.
                 plan.Keys.bUsing = 0;
                 return wanted;
             }
@@ -769,10 +751,8 @@ public sealed partial class TeamAi
 
         if (pawn.Physics == EPhysics.PHYS_Ledge)
         {
-            // Caught by the arms on the way (a walk off an edge, or a ledge of the route): the route's own goal goes on,
-            // so a ledge of the route is climbed; with no route the walk climbs up or lets go toward the mate. Left
-            // alone here, the bot hung until the goal timed out; steered at the mate himself, it planned anew from the
-            // hang, whose first point was the floor below, and let go of a ledge of its route each time it caught it.
+            // Caught a ledge on the way. Keep the route's goal, or climb up or let go toward the teammate. Do not plan
+            // anew from a hang: the first point would be the floor below and the bot would let go each time.
             MoveTo(pawn, _follower is { HasGoal: true, Failed: false } onRoute ? onRoute.Goal : Floor(mate.Location, mate), now, ref plan);
             return true;
         }
@@ -784,10 +764,9 @@ public sealed partial class TeamAi
 
         if (SMateInteraction.MateInReach(pawn, mate) && (_pressSince >= 0f || MenuReach(pawn, mate)))
         {
-            // In front of him, facing him, both ways, well inside the reach and both still: press Use. The walking
-            // states act on the press only (its rising edge), so a press that opened nothing is let go and made again.
-            // A press at the edge of the reach could open nothing a tick later, and a merc's Use that opens nothing is
-            // the berserk spin or the elbow, into the mate. No stick while pressing (Use with forward is the charge).
+            // The walking states act on a fresh press of Use, so release one that opened nothing and try again. At the
+            // edge of the reach a merc's press could become the spin or the elbow, and with the stick forward the
+            // charge.
             LookAt(pawn, mate.Location, ref plan);
             plan.Keys = default;
             if (slot == 3 && SelectGift(pawn, mate, now, ref plan)) return true;
@@ -811,24 +790,22 @@ public sealed partial class TeamAi
 
         _pressSince = -1f;
 
-        // The mate search wants the bot in front of the mate and the bot's pawn facing him. A standing spy does not
-        // turn his body with the view, so the bot walks up to him along the line he faces: from a staging point
-        // further out, straight at him.
+        // The bot's pawn must face the teammate from the front, and a standing spy's body does not turn with the view.
+        // So walk straight up along the line the teammate faces, from a point farther out.
         FVector facing = new FRotator(0, mate.Rotation.Yaw, 0).Vector();
         FVector staging = Staging(mate, facing);
         FVector fromMate = pawn.Location - mate.Location;
         float along = fromMate | facing;
         float across = NavFollower.Horizontal(fromMate - (facing * along));
         float d = NavFollower.Horizontal(fromMate);
-        // A mate who has turned to the bot is walked up to as he stands. The lane is for one who looks elsewhere: on its
-        // edge the bot went back and forth between the two while the mate stood waiting for him.
+        // Walk straight up to a teammate who already faces the bot. The line is for one who looks elsewhere.
         bool faced = along > 0f && across < along * FacedSlope && _bot.World.LineOpen(pawn.Location, mate.Location);
         if (!faced && (along < TeamAiK.MenuStandOff * 0.5f || across > TeamAiK.MenuLaneWidth))
         {
             if (StepBackFrom(pawn, mate, d, now, ref plan)) return true;
 
-            // No route to the staging point (the graph can miss a narrow way a body still fits through): straight at
-            // the mate while the line is open, which brings the staging point into an open line too.
+            // No route to that point, because the graph can miss a narrow way. Walk straight at the teammate while the
+            // line is open.
             if (!MoveTo(pawn, Floor(staging, mate), now, ref plan) && WalkStraight(pawn, Floor(mate.Location, mate), ref plan))
             {
                 _stuckSince = -1f;
@@ -846,8 +823,8 @@ public sealed partial class TeamAi
         plan.Pitch = 0;
         plan.Tolerance = 2500;
         plan.Crouched = false;
-        // Too close with the body turned away: back off along the lane (the view stays on him), then walk at him
-        // again so the body turns with the walk; stop short of bumping into him.
+        // Too close with the body turned away. Back off with the view on the teammate, then walk up again so the body
+        // turns.
         bool bodyAway = NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance;
         if (d < TeamAiK.MenuClosest + 10f && bodyAway)
         {
@@ -860,9 +837,8 @@ public sealed partial class TeamAi
 
         if (_backingOff && !GroundBehind(pawn, mate))
         {
-            // No floor behind (the bot stood between the mate and the edge of SteeE's pit and backed off into it, fell
-            // 640 uu and could not come back): out to the staging point on the graph instead, which keeps to floor,
-            // and straight at him again from there.
+            // No floor behind, as at the edge of SteeE's pit. Walk to the starting point over the graph, which keeps to
+            // floor.
             _backingOff = false;
             if (MoveTo(pawn, Floor(staging, mate), now, ref plan))
             {
@@ -872,7 +848,7 @@ public sealed partial class TeamAi
 
         if (_backingOff && NoRoomBehind(pawn, now))
         {
-            // His back is to a wall: a slow step at the mate turns the body as well.
+            // A wall behind. A slow step toward the teammate also turns the body.
             _backingOff = false;
         }
 
@@ -894,11 +870,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>
-    /// True when the ground goes on behind the bot, away from <paramref name="mate"/> (the way a back-off walks): a line
-    /// down from the bot's feet level finds floor within a step at half and all of <see cref="TeamAiK.BackOffProbe"/>.
-    /// A wall there is fine (the back-off stops against it).
-    /// </summary>
+    /// <summary>True when floor continues behind the bot, or a wall stops it.</summary>
     private bool GroundBehind(SBasePawn pawn, SBasePawn mate)
     {
         FVector away = new FVector(pawn.Location.X - mate.Location.X, pawn.Location.Y - mate.Location.Y, 0f).SafeNormal();
@@ -915,10 +887,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>
-    /// The staging point on the mate's facing line: the farthest of a few distances (190 down to 140) with an open
-    /// line from the mate, so a mate facing a wall or a doorway still gets one.
-    /// </summary>
+    /// <summary>Where to start the walk up: the farthest step with an open line from the teammate.</summary>
     private FVector Staging(SBasePawn mate, FVector facing)
     {
         foreach (float d in TeamAiK.MenuStagingSteps)
@@ -933,7 +902,7 @@ public sealed partial class TeamAi
         return mate.Location + (facing * TeamAiK.MenuStagingSteps[^1]);
     }
 
-    /// <summary>Climb on a ready mate: walk to the climber's side, press the co-op key, then let the move run.</summary>
+    /// <summary>Climbs on a ready teammate with the co-op key.</summary>
     private bool Climb(SBasePawn pawn, float now, ref AiPlan plan, bool hoist)
     {
         if (_target is not { } mate || mate.bDeleteMe || mate.Health <= 0)
@@ -953,15 +922,15 @@ public sealed partial class TeamAi
 
             if (Pc.IsInState(NAME_OnLedge) || pawn.Physics == EPhysics.PHYS_Ledge)
             {
-                // Boosted to the ledge: the second part of the move, for the mate below. On a ledge another way (caught
-                // on the walk, a hoist that ended there) it only climbs out.
+                // Boosted to the ledge: start the second part for the teammate below. On a ledge reached another way
+                // only climb out.
                 BeginOfferHoist(now, offer: !hoist && _thrown);
                 return OfferHoist(pawn, now, ref plan);
             }
 
             if (hoist && ClearTheEdge(pawn, mate, now, ref plan)) return true;
 
-            // Walking again (on top, or back down when the move failed): done.
+            // Walking again, on top or back down after a failure: done.
             return pawn.Physics != EPhysics.PHYS_Walking && now - _since < TeamAiK.GoalTimeout;
         }
 
@@ -984,13 +953,13 @@ public sealed partial class TeamAi
         int faceYaw;
         if (hoist)
         {
-            // Under the hanging mate, facing the wall as he does.
+            // Under the hanging teammate, facing the wall as they do.
             spot = mate.Location - (x * 130.7f) - (z * 296.7f);
             faceYaw = mate.Rotation.Yaw & 0xFFFF;
         }
         else
         {
-            // In front of the helper (who faces away from the wall), facing him.
+            // In front of the helper, who faces away from the wall.
             spot = mate.Location + (new FVector(x.X, x.Y, 0f).SafeNormal() * 150f);
             faceYaw = NavFollower.YawTo(spot, mate.Location);
         }
@@ -1013,7 +982,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>Offer a boost: take the spot under the high ledge, press the co-op key, wait for the climb.</summary>
+    /// <summary>Offers a boost: takes the spot, presses the co-op key and waits.</summary>
     private bool Offer(SBasePawn pawn, float now, ref AiPlan plan)
     {
         SBasePawn? mate = _target;
@@ -1021,7 +990,7 @@ public sealed partial class TeamAi
         string state = Pc.GetStateName().ToString();
         if (state.StartsWith("s_ShortLadder_P", StringComparison.Ordinal))
         {
-            // Ready (or walking to the spot): hold still; stand down when nobody comes.
+            // Ready, or walking to the spot: hold still. Stand down when nobody comes.
             if (state == "s_ShortLadder_P_Waiting" && pawn.bReadyForShortLadder)
             {
                 if (requesterGone)
@@ -1045,7 +1014,7 @@ public sealed partial class TeamAi
 
         if (_pressedCoop)
         {
-            // The boost is over (or the offer was taken back).
+            // The boost is over, or the offer was taken back.
             if (_boosted is not { } climber) return false;
             BeginAwaitHoist(climber, now);
             return AwaitHoist(pawn, now, ref plan);
@@ -1058,8 +1027,8 @@ public sealed partial class TeamAi
             return false;
         }
 
-        // A spot of the same ledge near the mate (the spot is the ledge point nearest the helper, so any place along
-        // the wall beside the mate's own spot gives one): press the co-op key, the helper's walk settles on it.
+        // A spot of the same ledge near the teammate. Any place along the wall gives one, because the spot is the ledge
+        // point nearest to the helper. Press the co-op key, and the move walks the bot onto it.
         if (pawn.Physics == EPhysics.PHYS_Walking && pawn.CheckIfCanStartSHL(out FVector mine, out _) &&
             NavFollower.Horizontal(mine - mate.Location) < TeamAiK.OfferRadius && NavFollower.Horizontal(mine - pawn.Location) < 60f)
         {
@@ -1068,13 +1037,11 @@ public sealed partial class TeamAi
             return true;
         }
 
-        // Beside the mate's spot along the wall (not between him and the wall, where there is no room to pass him),
-        // on the bot's side.
+        // Beside the teammate along the wall, on the bot's side. Between them and the wall there is no room to pass.
         FVector along = new FVector(-dir.Y, dir.X, 0f).SafeNormal();
         FVector a = loc + (along * TeamAiK.OfferBeside);
         FVector b = loc - (along * TeamAiK.OfferBeside);
-        // Only a side with walkable floor (a node of the spy graph on the mate's floor, in the open from him): beside a
-        // mate near the end of a ledge the far side was past the floor's edge and the bot walked off it.
+        // Only a side with floor. Near the end of a ledge the far side can be past the floor's edge.
         bool okA = SideFloor(mate, a);
         bool okB = SideFloor(mate, b);
         FVector side = okA != okB ? (okA ? a : b)
@@ -1083,7 +1050,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>True when <paramref name="spot"/> has floor at the mate's height (a spy graph node within reach) and an open line from him.</summary>
+    /// <summary>True when the spot has floor at the teammate's height and an open line from them.</summary>
     private bool SideFloor(SBasePawn mate, FVector spot)
     {
         FVector floor = Floor(spot, mate);
@@ -1115,8 +1082,8 @@ public sealed partial class TeamAi
     {
         NavFollower f = _follower!;
         bool moved = !f.HasGoal || NavFollower.Horizontal(f.Goal - floor) > 48f || MathF.Abs(f.Goal.Z - floor.Z) > 60f;
-        // A mate on the move is followed along the last route for a moment, not planned to anew every tick.
-        // A door that is being opened is opened first.
+        // Follow a moving teammate along the last route for a moment instead of planning every tick. A door that is
+        // being opened comes first.
         if (moved && f is { HasGoal: true, Failed: false, Arrived: false } && (_doors is { Busy: true } ||
             now - _plannedAt is >= 0f and < TeamAiK.ReplanSeconds && (f.Goal - floor).SizeSquared() < 300f * 300f))
         {
@@ -1130,7 +1097,7 @@ public sealed partial class TeamAi
                 return WalkStraight(pawn, floor, ref plan);
             }
 
-            // The tick's budget is spent: the plan waits, a few ticks at most.
+            // The tick's budget is spent. Wait a few ticks at most.
             if (_bot.World.BudgetSpent && _planWaits < AiK.PlanWaitTicks)
             {
                 _planWaits++;
@@ -1157,10 +1124,7 @@ public sealed partial class TeamAi
         return !f.Failed;
     }
 
-    /// <summary>
-    /// No route on the graph (a goal next to a mate off the graph's nodes): walk straight at it while the line is
-    /// open. False when it is not.
-    /// </summary>
+    /// <summary>Walks straight at a goal without a route. False when the line is not open.</summary>
     private bool WalkStraight(SBasePawn pawn, FVector floor, ref AiPlan plan)
     {
         FVector at = new(floor.X, floor.Y, floor.Z + pawn.CollisionHeight);

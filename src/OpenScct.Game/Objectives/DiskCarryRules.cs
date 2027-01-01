@@ -16,16 +16,12 @@ public enum EFlagWalkEnd
 }
 
 /// <summary>
-/// The controller side of carrying the disk (<c>SPlayerController.DiscardFlag</c>, <c>PickupFlag</c>,
-/// <c>SetHandItemFromInteraction</c> and the s_FlagAndDropZone_GoTo, s_Pickup and s_PutFlagInDropZone states,
-/// spec/objectives/disk-flag.md rules 9 to 29), objective part. The controller port calls these from its states;
-/// animation actions stay there.
+/// The controller side of carrying the disk (spec/objectives/disk-flag.md rules 9 to 29), without its animations.
 /// </summary>
 public static class DiskCarryRules
 {
     /// <summary>
-    /// <c>SPlayerController.DiscardFlag</c> (server, rule 16): the carried disk falls with the pawn's velocity and,
-    /// while its objective is open, everyone hears it was dropped.
+    /// DiscardFlag (server, rule 16): drops the carried disk and tells everyone while its objective is open.
     /// </summary>
     [Uc("SBase.SPlayerController.DiscardFlag", Sha1 = "85339f5e50a804c7938b67aafb573ad047052934")]
     [PortOf("uc:SBase.SPlayerController:DiscardFlag", Spec = "spec/objectives/disk-flag.md#rules")]
@@ -45,10 +41,7 @@ public static class DiskCarryRules
         pawn.CarriedFlag = null;
     }
 
-    /// <summary>
-    /// <c>SPlayerController.PickupFlag(flag)</c> (server, rule 22): a spy who touches a resting disk takes it at
-    /// once, with no menu and no animation; it rides on his thigh.
-    /// </summary>
+    /// <summary>PickupFlag (server, rule 22): a spy who touches a resting disk takes it at once.</summary>
     [Uc("SBase.SPlayerController.PickupFlag", Sha1 = "192acb31778ace15c728b36999e8bf6c124ff5ad")]
     [PortOf("uc:SBase.SPlayerController:PickupFlag", Spec = "spec/objectives/disk-flag.md#rules")]
     public static void PickupFlag(SPlayerController pc, SFlag flag)
@@ -72,9 +65,8 @@ public static class DiskCarryRules
     }
 
     /// <summary>
-    /// <c>SPlayerController.SetHandItemFromInteraction(IntObj)</c> (server, rule 11): the object behind a menu pickup
-    /// is taken, unless the pawn's hand is full or someone holds it. A disk goes to <c>CarriedFlag</c> (a second disk
-    /// drops the first); other pickables go to the hand.
+    /// SetHandItemFromInteraction (server, rule 11): takes the object behind a menu pickup. A second disk drops the
+    /// first. Other objects need a free hand.
     /// </summary>
     [Uc("SBase.SPlayerController.SetHandItemFromInteraction", Sha1 = "8aeb893503f573519f72df7564def7e16d843df1")]
     [PortOf("uc:SBase.SPlayerController:SetHandItemFromInteraction", Spec = "spec/objectives/disk-flag.md#rules")]
@@ -102,8 +94,8 @@ public static class DiskCarryRules
             return;
         }
 
-        // Disk Hunt (disk-hunt.md rule 7): the disk joins the front of the pawn's disks and is the hand item until
-        // the pickup animation frees the hand; the spy's PRI shows how many he carries.
+        // Disk Hunt (disk-hunt.md rule 7): the disk joins the front of the pawn's disks and stays the hand item until
+        // the pickup animation ends. The spy's PRI shows how many they carry.
         if (item is SDisk disk)
         {
             pawn.Disks.Insert(0, disk);
@@ -122,8 +114,7 @@ public static class DiskCarryRules
     }
 
     /// <summary>
-    /// <c>s_FlagAndDropZone_GoTo.BeginState</c>, objective part (rules 9 and 27): the stand spot in front of the
-    /// selected disk or zone entry becomes the repositioning target (<c>SBasePawn.vVandammePos</c>).
+    /// s_FlagAndDropZone_GoTo.BeginState (rules 9 and 27): walk to the disk's or drop zone's stand spot.
     /// </summary>
     [Uc("SBase.SPlayerController.s_FlagAndDropZone_GoTo.BeginState", Sha1 = "31ee4c89e68649fccce0ce7534fe42e796807626")]
     [PortOf("uc:SBase.SPlayerController:s_FlagAndDropZone_GoTo.BeginState", Spec = "spec/objectives/disk-flag.md#rules")]
@@ -156,7 +147,7 @@ public static class DiskCarryRules
     public static void PickupBeginState(SPlayerController pc) =>
         SetHandItemFromInteraction(pc, pc.IManager?.GetCurrentInteraction());
 
-    /// <summary><c>SBasePawn.AnimNotifyPickup</c> (server, rule 14): with an empty hand the carried disk goes to the hand.</summary>
+    /// <summary>AnimNotifyPickup (server, rule 14): with an empty hand the carried disk goes to the hand.</summary>
     [Uc("SBase.SBasePawn.AnimNotifyPickup", Sha1 = "fe3cdef63349f279d0c093dd65b3a078e4dae5fc")]
     [PortOf("uc:SBase.SBasePawn:AnimNotifyPickup", Spec = "spec/objectives/disk-flag.md#rules")]
     public static void AnimNotifyPickup(SBasePawn pawn)
@@ -166,7 +157,7 @@ public static class DiskCarryRules
             return;
         }
 
-        // A hand item goes to the hand; a Disk Hunt disk also frees the hand (disk-hunt.md rule 10).
+        // A hand item goes to the hand. A Disk Hunt disk also frees the hand (disk-hunt.md rule 10).
         if (pawn.HandItem is { } item)
         {
             if (item is SDisk)
@@ -214,7 +205,7 @@ public static class DiskCarryRules
         }
     }
 
-    /// <summary><c>s_PutFlagInDropZone.BeginState</c> (server, rule 28): the disk goes to the hand for the drop.</summary>
+    /// <summary>s_PutFlagInDropZone.BeginState (server, rule 28): the disk goes to the hand for the drop.</summary>
     [Uc("SBase.SPlayerController.s_PutFlagInDropZone.BeginState", Sha1 = "e1808c056a94193a2fc49a39677329ec1dee81e0")]
     [PortOf("uc:SBase.SPlayerController:s_PutFlagInDropZone.BeginState", Spec = "spec/objectives/disk-flag.md#rules")]
     public static void PutFlagBeginState(SPlayerController pc)
@@ -238,10 +229,7 @@ public static class DiskCarryRules
         }
     }
 
-    /// <summary>
-    /// <c>s_PutFlagInDropZone.EndState</c> (server, rule 28): a disk still in the hand is delivered (thrown with no
-    /// velocity, then taken). One moved back to the thigh by damage is not.
-    /// </summary>
+    /// <summary>s_PutFlagInDropZone.EndState (server, rule 28): a disk still in the hand is delivered.</summary>
     [Uc("SBase.SPlayerController.s_PutFlagInDropZone.EndState", Sha1 = "e4bd696c055d00b0c585b452ccdbc26d25fded83")]
     [PortOf("uc:SBase.SPlayerController:s_PutFlagInDropZone.EndState", Spec = "spec/objectives/disk-flag.md#rules")]
     public static void PutFlagEndState(SPlayerController pc)
@@ -258,7 +246,7 @@ public static class DiskCarryRules
             pawn.CarriedFlag = null;
             if (flag.bHidden)
             {
-                // Delivered and out of play, it left s_Flying before it could come to rest.
+                // Delivered and out of play: it left s_Flying before it could come to rest.
                 flag.Velocity = FVector.Zero;
                 flag.SetPhysics(EPhysics.PHYS_None);
             }
@@ -266,8 +254,7 @@ public static class DiskCarryRules
     }
 
     /// <summary>
-    /// <c>s_PutFlagInDropZone.PawnTakeDamage</c>, objective part (rule 29): the disk goes back to the thigh (so the
-    /// delivery is cancelled) and a living player returns to walking; the standard damage follows.
+    /// s_PutFlagInDropZone.PawnTakeDamage (rule 29): putting the disk back on the thigh cancels the delivery.
     /// </summary>
     [Uc("SBase.SPlayerController.s_PutFlagInDropZone.PawnTakeDamage", Sha1 = "ff41057029808fb6dc2380acf2921f5c78aed792")]
     [PortOf("uc:SBase.SPlayerController:s_PutFlagInDropZone.PawnTakeDamage", Spec = "spec/objectives/disk-flag.md#rules")]

@@ -9,8 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Traversal;
 
 /// <summary>
-/// GE and geometry helpers over a map's GE index: zone searches by kind, the ledge clearance test and the hang spot.
-/// The zone natives themselves (CheckArmsZone, CheckFeetZone and the per-kind tests) are on <see cref="Movement.PhysicsDriver"/>.
+/// Zone searches by kind, the ledge clearance test and the hang spot. The zone natives (CheckArmsZone, CheckFeetZone
+/// and the per-kind tests) are on <see cref="Movement.PhysicsDriver"/>.
 /// </summary>
 public sealed class GEQueries
 {
@@ -27,8 +27,7 @@ public sealed class GEQueries
     public ICollisionWorld Collision { get; }
 
     /// <summary>
-    /// GEs in a pawn's search zone (the zone's sphere centred at its offset turned by the pawn yaw), of the kinds
-    /// in <paramref name="kindMask"/> and active under the level's GEActivationMask, in GE list order.
+    /// Active GEs of the kinds in <paramref name="kindMask"/> in a pawn's search zone, in GE list order.
     /// </summary>
     public int FindInZone(FVector location, FRotator rotation, GEZone zone, int kindMask, byte activationMask, List<GEHit> results) =>
         Index.QuerySphere(zone.CenterFor(location, rotation), zone.Radius, kindMask, activationMask, results);
@@ -41,9 +40,8 @@ public sealed class GEQueries
     }
 
     /// <summary>
-    /// The ledge clearance test: two box traces with extent (35, 35, 87.5) and flags 0x2DF, from
-    /// <paramref name="from"/> to the hang spot and to the hang spot raised by 50. True when both hit nothing,
-    /// which a Ledge event requires.
+    /// The ledge clearance test that a Ledge event requires: two box traces, extent (35, 35, 87.5) and flags 0x2DF,
+    /// from <paramref name="from"/> to the hang spot and to 50 above it. True when both hit nothing.
     /// </summary>
     [UcNative("ASPlayerController::CheckLedgeArms", Exe = 0x10AA4420, Editor = 0x111e95d0)]
     [Provenance(ProvenanceKind.Decoded, "The two clearance traces of CheckLedgeArms (spec/native/physics-ge-queries.md 4)")]
@@ -60,8 +58,8 @@ public sealed class GEQueries
     }
 
     /// <summary>
-    /// Horizontal unit normal of a ledge's wall, pointing to the side <paramref name="pawnLocation"/> is on (the
-    /// side a spy hangs from). Zero for a vertical or zero-length GE.
+    /// Horizontal unit normal of a ledge's wall on the side of <paramref name="pawnLocation"/>, where a spy hangs. Zero
+    /// for a vertical or zero-length GE.
     /// </summary>
     public static FVector LedgeOutNormal(GERecord ledge, FVector pawnLocation)
     {
@@ -78,8 +76,8 @@ public sealed class GEQueries
     }
 
     /// <summary>
-    /// Where a spy hangs from a ledge (the Ledge test's hang spot): the ledge's closest point to the hands, out by the
-    /// ledge grab zone's X (39) along the wall normal on the pawn's side, and its Z (117) below.
+    /// Where a spy hangs from a ledge: its closest point to the hands, out by the ledge grab zone's X (39) on the
+    /// pawn's side and down by its Z (117).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "CheckLedgeArms game 0x10aa4420: Hang = (C.XY + 39 Nh, C.Z - 117) (spec/native/physics-ge-queries.md 4)")]
     public static FVector LedgeHangSpot(GERecord ledge, FVector pawnLocation, FVector ledgeGrabArmsZone)

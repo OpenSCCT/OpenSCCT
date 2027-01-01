@@ -6,13 +6,12 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Finds a sky zone whose fog hides everything in it (AquaE, GhosS, OrphD: a small box fogged from 0 to 16 uu). Its
-/// sky view then holds the zone's full fog in every pixel whatever way the camera turns, so the view can draw it once
-/// and keep the picture (docs/RENDERING.md#sky-zone).
+/// Finds a sky zone whose fog hides everything in it, such as AquaE's. It looks the same in every direction, so it is
+/// drawn once and kept (docs/RENDERING.md#sky-zone).
 /// </summary>
 internal static class FoggedSkyZone
 {
-    // Fog covers fully from max(FogStart, FogEnd); every sky triangle must stay this far beyond it (uu).
+    // Fog is full from max(FogStart, FogEnd). Every sky triangle must lie at least this far beyond it (uu).
     private const float FogMarginUnits = 4f;
 
     // Keeps every sky triangle clear of the near plane up to a field of view of about 176 degrees (uu).
@@ -22,12 +21,8 @@ internal static class FoggedSkyZone
     private const float FacingMargin = 0.005f;
 
     /// <summary>
-    /// True when every pixel the sky view draws from <paramref name="eye"/> (Godot space) is the sky zone's full fog,
-    /// for every view direction. The zone has fog. The sky layer holds only visible, opaque world meshes that share
-    /// one transform. Every triangle lies beyond the fog's full distance and well inside the far plane, so the
-    /// surface writes the fog colour alone. Every triangle faces the eye and every edge is shared with an opposite
-    /// one, so the triangles close around the eye and every view ray meets one of them: no pixel keeps the clear
-    /// colour.
+    /// True when every pixel the sky view draws from <paramref name="eye"/> (Godot space) is the full fog colour. That
+    /// needs plain opaque meshes that lie beyond full fog, face the eye and close around it.
     /// </summary>
     public static bool IsSolid(RenderMap map, Vector3 eye)
     {
@@ -84,8 +79,8 @@ internal static class FoggedSkyZone
                         return false;
                     }
 
-                    // Godot fronts are clockwise: in index order (a, b, c) the front normal is (c - a) x (b - a). Every
-                    // face must front the eye, two-sided or not: that keeps the winding number checked below nonzero.
+                    // Godot fronts are clockwise, so the front normal is (c - a) x (b - a). Every face must front the
+                    // eye, or the winding number below could be zero.
                     Vector3 normal = (c - a).Cross(b - a);
                     if (normal.LengthSquared() < 1e-12f)
                     {
@@ -102,8 +97,8 @@ internal static class FoggedSkyZone
             }
         }
 
-        // Closed: each directed edge is matched by as many in the opposite direction. With every face in front of the
-        // eye the surface's winding number around it is not zero, so no ray from the eye leaves without a hit.
+        // Closed: every directed edge has as many opposite ones. The faces then surround the eye and every ray hits
+        // one.
         foreach (((Vector3 from, Vector3 to), int n) in edges)
         {
             if (edges.GetValueOrDefault((to, from)) != n)
@@ -115,7 +110,7 @@ internal static class FoggedSkyZone
         return facesEye;
     }
 
-    /// <summary>The sky-layer meshes under <paramref name="node"/>; false when the sky layer holds anything else.</summary>
+    /// <summary>The sky-layer meshes under <paramref name="node"/>. False when the layer holds anything else.</summary>
     private static bool CollectSkyMeshes(RenderMap map, Node node, List<MeshInstance3D> meshes)
     {
         if (node is VisualInstance3D visual && (visual.Layers & RenderLayers.SkyAll) != 0)
@@ -139,10 +134,7 @@ internal static class FoggedSkyZone
         return true;
     }
 
-    /// <summary>
-    /// A shown mesh of triangles in opaque map materials that stay opaque (no material swap, no authored LODs), drawn
-    /// as built: nothing overrides its materials, fades it or culls it by a custom box or distance.
-    /// </summary>
+    /// <summary>A visible triangle mesh whose opaque materials never change, fade or get culled.</summary>
     private static bool IsPlainOpaque(RenderMap map, MeshInstance3D node)
     {
         if (node.Mesh is not ArrayMesh mesh || mesh.GetBlendShapeCount() != 0 || mesh.CustomAabb.Size != Vector3.Zero ||

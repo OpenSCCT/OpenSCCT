@@ -41,8 +41,7 @@ public static class AuthoredTextureImage
         int columns = animation?.Columns ?? 1, rows = animation?.Rows ?? 1;
         if (columns == 1 && rows == 1) { image.GenerateMipmaps(normal); return; }
         int width = image.GetWidth(), height = image.GetHeight(), fw = width / columns, fh = height / rows;
-        // Non-power-of-two frame grids use base-level filtering; there is no rectangular cell layout in the
-        // final few native atlas mip levels. The shader clamps before those levels can mix animation frames.
+        // Other sizes have no whole cells in the last mip levels. The shader clamps before those could mix frames.
         if (!System.Numerics.BitOperations.IsPow2((uint)fw) || !System.Numerics.BitOperations.IsPow2((uint)fh)) return;
         if (image.GetFormat() != Image.Format.Rgbaf) image.Convert(Image.Format.Rgba8);
         int bytesPerPixel = image.GetFormat() == Image.Format.Rgbaf ? 16 : 4;

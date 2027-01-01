@@ -10,17 +10,17 @@ using EK = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>The chaff thrown at a beam, a motion sensor or a laser mine. <see cref="SpySecurity"/> decides when.</summary>
+/// <summary>Throws chaff at a beam, a motion sensor or a laser mine. <see cref="SpySecurity"/> decides when.</summary>
 public sealed partial class SpyGadgets
 {
     private SBasicGamePlayObject? _device;
     private bool _onTheRun;
     private FVector _landing;
 
-    /// <summary>Chaffs dropped at the feet for a device.</summary>
+    /// <summary>Chaffs dropped at the feet for a device (diagnostics).</summary>
     public int ChaffsDropped { get; private set; }
 
-    /// <summary>Chaffs fired from the gun at a device farther on.</summary>
+    /// <summary>Chaffs fired from the gun at a farther device (diagnostics).</summary>
     public int ChaffsFired { get; private set; }
 
     private bool ChaffReady(float now, out int slot, out SGadChaffeGrenade? chaff)
@@ -32,7 +32,7 @@ public sealed partial class SpyGadgets
             _bot.TeamPlay.OrderRequester is null && (slot = Slot(spy, out chaff)) >= 0 && Ready(chaff!, now);
     }
 
-    /// <summary>A quick chaff can go now. An endless supply counts as below zero.</summary>
+    /// <summary>True when a quick chaff is ready. <paramref name="charges"/> is below zero for endless.</summary>
     internal bool QuickChaffReady(float now, out int charges)
     {
         bool ready = ChaffReady(now, out _, out SGadChaffeGrenade? chaff) && QuickReady(now);
@@ -50,7 +50,7 @@ public sealed partial class SpyGadgets
         _onTheRun = onTheRun;
     }
 
-    /// <summary><paramref name="crossing"/>: where the route goes through the coverage.</summary>
+    /// <summary>Fires a chaff at a device. <paramref name="crossing"/> is where the route enters it.</summary>
     internal void FireChaff(SBasicGamePlayObject device, FVector crossing, float now)
     {
         if (!ChaffReady(now, out int slot, out SGadChaffeGrenade? chaff)) return;
@@ -58,7 +58,7 @@ public sealed partial class SpyGadgets
         _device = device;
     }
 
-    /// <summary>The chaff for a device is out of his hand: the beam is waited for, not shot at.</summary>
+    /// <summary>Notes a thrown chaff. The spy then waits for the beam instead of shooting at it.</summary>
     private void CountChaff()
     {
         if (_bot.Brain is not SpyAi brain || _bot.Pawn is not { } spy) return;
@@ -76,10 +76,7 @@ public sealed partial class SpyGadgets
         _bot.Events.Add(now, $"chaff {(quick ? "dropped" : "fired")} for {_device.GetType().Name}");
     }
 
-    /// <summary>
-    /// The view that puts a chaff to rest within reach of the device: at the emitter, at the floor under it or at the
-    /// place where the route crosses, whichever comes to rest nearest to the emitter.
-    /// </summary>
+    /// <summary>The view that lands a chaff nearest to the emitter, or false when none reaches it.</summary>
     internal bool AimChaff(SBasePawn spy, SBasicGamePlayObject device, FVector crossing, out FRotator view, out FVector landing)
     {
         view = default;
@@ -108,7 +105,7 @@ public sealed partial class SpyGadgets
         return found;
     }
 
-    /// <summary>The view for the low arc from the pistol's muzzle, whose pitch follows only a share of the view's.</summary>
+    /// <summary>The view for a low arc. The muzzle follows only part of the view's pitch.</summary>
     private static bool ThrowView(SBasePawn spy, FVector at, out FRotator view)
     {
         FVector to = at - AiSight.Eye(spy);
@@ -128,7 +125,7 @@ public sealed partial class SpyGadgets
         return Math.Abs(Wrap(view.Pitch)) < 12000;
     }
 
-    /// <summary>Where a chaff thrown at full strength along <paramref name="view"/> is when its fuse has burnt down.</summary>
+    /// <summary>Where a chaff thrown at full strength along <paramref name="view"/> is when its fuse ends.</summary>
     private FVector Fly(SBasePawn spy, FRotator view)
     {
         FCoords muzzle = CombatNatives.SpyPistolCoords(spy, view);

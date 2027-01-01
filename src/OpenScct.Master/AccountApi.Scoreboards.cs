@@ -41,8 +41,8 @@ internal sealed partial class AccountApi
             rows.Select(p => p.ParticipantId).Distinct().Count() == rows.Count && RowsMatch(rows, report.Rows);
     }
 
-    // Report rows drive awards and account membership; the rendered scoreboard must describe the same rows.
-    // Names can repeat, so compare a multiset rather than keying players by their display name.
+    // The rendered scoreboard must describe the same rows as the report, which drives the awards. Names can repeat, so
+    // compare as a multiset.
     private static bool RowsMatch(IReadOnlyList<ScoreboardPlayer> players, IReadOnlyList<ResultsReportRow> reports)
     {
         var remaining = reports.ToList();

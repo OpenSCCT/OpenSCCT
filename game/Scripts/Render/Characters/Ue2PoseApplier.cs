@@ -4,9 +4,8 @@ using Godot;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// Poses a <see cref="Skeleton3D"/> from an <see cref="AnimSampler"/>: each animated bone gets the sampled local
-/// position, rotation and scale; bones the sequence leaves out keep their rest pose. This is the only writer of the
-/// skeleton's pose (no AnimationPlayer, no AnimationTree).
+/// Poses a <see cref="Skeleton3D"/> from an <see cref="AnimSampler"/>. Bones the sequence leaves out keep their rest
+/// pose. Nothing else may write the skeleton's pose.
 /// </summary>
 public static class Ue2PoseApplier
 {

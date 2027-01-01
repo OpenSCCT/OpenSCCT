@@ -5,9 +5,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Modes;
 
 /// <summary>
-/// Numbers of the mode-specific rules: Disk Hunt (spec/objectives/disk-hunt.md), the bomb spots
-/// (spec/objectives/bomb-target.md), the pickup walk (spec/objectives/interaction-system.md rule 22) and the menu
-/// defaults a match starts with (spec/game/game-modes.md).
+/// Numbers of the mode rules (disk-hunt.md, bomb-target.md, interaction-system.md rule 22, game-modes.md).
 /// </summary>
 public static class K
 {

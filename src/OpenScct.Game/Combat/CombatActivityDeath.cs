@@ -4,7 +4,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Combat;
 
-/// <summary>Presentation-only source detail. Damage rules and kill credit continue to use SDamageType.</summary>
+/// <summary>What killed someone, for display only. Damage rules and kill credit use SDamageType.</summary>
 public enum CombatDeathCause : byte
 {
     None, ProximityMine, LaserMine, PoisonMine, FragGrenade, BarrelExplosion, ExplosiveProp,
@@ -15,7 +15,7 @@ public enum CombatDeathCause : byte
 
 public enum CombatDeathTrigger : byte { None, Shot, ChainReaction }
 
-/// <summary>The existing localized-message integer carries optional source detail, retaining its original low byte.</summary>
+/// <summary>Packs the source detail into the localized message's integer. The low byte is the original's.</summary>
 public static class CombatActivityDeath
 {
     private const int Marker = 1 << 24;
@@ -34,12 +34,12 @@ public static class CombatActivityDeath
     }
 }
 
-/// <summary>Stable identity and source data, retained separately from destructible mines, props and poison emitters.</summary>
+/// <summary>The source of a death. Mines, props and emitters may be destroyed before it is read.</summary>
 public readonly record struct CombatDeathSource(CombatDeathCause Cause,
     CombatDeathTrigger Trigger = CombatDeathTrigger.None, PlayerReplicationInfo? Detonator = null,
     PlayerReplicationInfo? Instigator = null);
 
-/// <summary>Nested, synchronous damage provenance. Delayed effects explicitly save and restore their own snapshot.</summary>
+/// <summary>The source of the damage running now. Calls nest. Delayed effects restore their own snapshot.</summary>
 public static class CombatDeathContext
 {
     [ThreadStatic] private static CombatDeathSource _current;
@@ -75,7 +75,7 @@ public static class CombatDeathContext
 
     public static CombatDeathCause PropCause(SGamePlayObject prop)
     {
-        // These are authored asset identities, never the old damage enum (extinguishers use melee damage).
+        // Match the asset names, never the old damage enum: extinguishers use melee damage.
         string identity = prop.InitialStaticMesh.Path + " " + prop.StaticMesh.Path + " " + prop.DestroySound.Path;
         if (Has(identity, "molotov")) return CombatDeathCause.MolotovExplosion;
         if (Has(identity, "bombgaz") || Has(identity, "explo_gaz") || Has(identity, "bonbonne")) return CombatDeathCause.GasExplosion;
@@ -91,7 +91,7 @@ public static class CombatDeathContext
         if (source.Cause is CombatDeathCause.MolotovExplosion or CombatDeathCause.MolotovFire || Has(volume.Tag.ToString(), "moloaie"))
             return CombatDeathCause.MolotovFire;
         if (Has(volume.Tag.ToString(), "fire") || Has(volume.Tag.ToString(), "flame")) return CombatDeathCause.Fire;
-        // An authored fall/crush/poison/explosion volume already carries meaningful legacy damage semantics.
+        // An authored fall, crush, poison or explosion volume already has a meaningful damage type.
         return volume.DamageType is SDamageType.SDTBase or SDamageType.SDTBase_NoAnim or SDamageType.NoDamageType
             ? CombatDeathCause.Hazard : CombatDeathCause.None;
     }

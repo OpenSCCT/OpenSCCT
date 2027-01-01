@@ -2,7 +2,7 @@ using OpenScct.Core.Engine;
 
 namespace OpenScct.Game.Training;
 
-/// <summary>Optional recording of authoritative outcomes. These labels are never policy observations.</summary>
+/// <summary>Optional recording of outcomes on the server. Never show these labels to a policy.</summary>
 public interface ITrainingEventSink
 {
     void RecordEvent(string kind, Controller? actor = null, Controller? target = null,

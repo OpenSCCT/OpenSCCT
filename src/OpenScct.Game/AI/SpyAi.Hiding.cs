@@ -6,7 +6,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Getting out of the mercs' sight: where to, and what to do until that is known.</summary>
+/// <summary>Getting out of the mercs' sight (docs/AI.md, "Hiding" and "Hunted").</summary>
 public sealed partial class SpyAi
 {
     private const int MaxHideEyes = 4;
@@ -17,14 +17,14 @@ public sealed partial class SpyAi
     private float _hideSpotAt = -100f;
     private bool _hasHideSpot;
 
-    /// <summary>The next evasion looks for its own spot. The last one may be on the other side of the map.</summary>
+    /// <summary>Makes the next evasion look for its own spot.</summary>
     private void ForgetHideSpot()
     {
         _hasHideSpot = false;
         _hideSpotAt = -100f;
     }
 
-    /// <summary>Where the spy runs to, when that is known (tests).</summary>
+    /// <summary>Where the spy is running to, or null (tests).</summary>
     internal FVector? HideSpot => _hasHideSpot ? _hideSpot : null;
 
     private bool AtHideSpot => _hasHideSpot && NavFollower.Horizontal(Feet - _hideSpot) < 40f && MathF.Abs(Feet.Z - _hideSpot.Z) < 60f;
@@ -32,7 +32,7 @@ public sealed partial class SpyAi
     private void Evade(float now, ref AiPlan plan)
     {
         GetAway(now, ref plan);
-        // Turning round first costs half a second on the spot. A player just presses the other keys and turns on the run.
+        // Turning first costs half a second on the spot. Press other movement keys and turn on the run, as players do.
         if ((_fromFrag || HuntedAt(now)) && Pawn.Physics == EPhysics.PHYS_Walking && plan.Keys.BT_Up != 0 && plan.MoveYaw is null &&
             plan.Yaw is { } way && NavFollower.YawError(Pc.Rotation.Yaw & 0xFFFF, way) > plan.Tolerance) plan.MoveYaw = way;
     }
@@ -60,12 +60,11 @@ public sealed partial class SpyAi
 
         bool there = AtHideSpot;
         bool hunted = HuntedAt(now);
-        // On the way to cover he does not change his mind while it is still cover. In a merc's line, on arrival or
-        // when the merc has come round, it is no hiding place: another one at once.
-        // With the merc on his heels he does not wait for him to come round the corner.
+        // Keep to the spot chosen while it is still cover. Choose another as soon as a merc has a line to it, or a
+        // hunter closes in on the spy there.
         bool open = _hasHideSpot && (EyesOn(there ? AiSight.BodyCenter(Pawn) : _hideSpot + new FVector(0f, 0f, 60f)) ||
             FragLive && BlastReaches(_hideSpot) || there && hunted && Pressed(threatEye, now));
-        // The route ends a step short of the spot, which may still be in the merc's view: that step as well.
+        // The route ends a step short of the spot, perhaps in the merc's view. Take that step too.
         if (_hasHideSpot && hunted && NavFollower.Horizontal(_hideSpot - Feet) is > 15f and < 90f && MathF.Abs(Feet.Z - _hideSpot.Z) < 60f &&
             Pawn.Physics == EPhysics.PHYS_Walking && !EyesOn(_hideSpot + new FVector(0f, 0f, 60f)) && !(FragLive && BlastReaches(_hideSpot)) &&
             now - _hideSpotAt < 4f && Follower.Clear(Feet, _hideSpot, crouched: false))
@@ -74,12 +73,11 @@ public sealed partial class SpyAi
             return;
         }
 
-        // Out of the line is not away: the merc comes to look there. After a breath he goes on, away from him, unless no
-        // merc can follow him in here.
+        // A hunting merc comes to look here. Go on after a short stop, unless no merc can follow.
         if (there && hunted && !open && now - _hideSpotAt > SpyAiK.HuntedBreath && !_hideSpotSafe &&
             (threatEye - Pawn.Location).SizeSquared() < SpyAiK.HuntedLeaveRange * SpyAiK.HuntedLeaveRange) open = true;
 
-        // Nobody waits in his corner for a merc who comes walking up to it.
+        // Leave before a merc who is walking up to the spot arrives.
         if (there && !_hideSpotSafe && MercComing(now)) open = true;
 
         float keep = open ? SpyAiK.HideLookSeconds : there ? (hunted ? 1f : Resting ? 60f : SpyAiK.HideStaySeconds) : hunted ? 4f : 1.5f;
@@ -94,7 +92,7 @@ public sealed partial class SpyAi
             }
             else if ((!_hasHideSpot || there && open) && (StepAway(threatEye) ?? (hunted ? Farther(threatEye) : null)) is { } step)
             {
-                // The sweep that says where he can walk is under way: a few steps out of the line meanwhile.
+                // Until the sweep shows where to go, take a few steps out of the merc's line.
                 _hideSpot = step;
                 _hasHideSpot = true;
                 there = AtHideSpot;
@@ -103,8 +101,8 @@ public sealed partial class SpyAi
 
         if (there || !_hasHideSpot)
         {
-            // There, or nowhere to go: still, with an eye on where he comes from. Low only once the hunt is over: getting
-            // up again costs half a second.
+            // Stand still and watch where the merc comes from. Crouch only after the hunt, because getting up costs
+            // half a second.
             plan.Crouched = !hunted;
             if (Resting) plan.Keys = default;
             FVector watch = _leftTerminal is { } left && now < _awayUntil ? left.Location : threatEye;
@@ -112,18 +110,19 @@ public sealed partial class SpyAi
             return;
         }
 
-        // A gun out slows him to a walk. Crouched it is put away in a third of a second; standing up first takes longer.
+        // A drawn gun slows the spy to a walk. Put it away crouched, which takes a third of a second. Standing up first
+        // takes longer.
         if (Pawn.WeaponLoaded != 0 && Pawn.bIsCrouched)
         {
             plan.Crouched = true;
             return;
         }
 
-        // Run unless the follower requires a crouch to fit through its escape route.
+        // Run, unless the route requires a crouch.
         plan.Crouched = false;
         if (!MoveTo(_hideSpot, now, ref plan, sneak: false, stealth: Difficulty.Stealth * 0.5f, WayCost(1f)))
         {
-            // No way there: another place next tick.
+            // No way there. Choose another place next tick.
             _hasHideSpot = false;
             _hideSpotAt = SvmMath.Min(_hideSpotAt, now - 4f + SpyAiK.HideLookSeconds);
             _blockedWay = (_hideSpot - Feet).SafeNormal();
@@ -138,13 +137,13 @@ public sealed partial class SpyAi
         }
     }
 
-    /// <summary>The merc after him was seen or heard within the last second, near and coming on.</summary>
+    /// <summary>True when the hunting merc was sensed within the last second, near and coming closer.</summary>
     private bool Pressed(FVector threatEye, float now) =>
         (threatEye - Pawn.Location).SizeSquared() < SpyAiK.HuntedPressRange * SpyAiK.HuntedPressRange &&
         (_threat is not null ? Bot.Memory.Find(_threat) : Bot.Memory.Best()) is { } on && now - on.Time < 1f &&
         (on.Velocity | (Pawn.Location - on.Position).SafeNormal()) > SpyGadgetK.ClosingSpeed;
 
-    /// <summary>No cover and no straight way out of here: with a merc after him he still does not stand and wait, he runs on.</summary>
+    /// <summary>Somewhere to run on to without any cover. A hunted spy does not stand and wait.</summary>
     private FVector? Farther(FVector threatEye)
     {
         List<int> nodes = NodesAround(Pawn.Location, SpyAiK.HideRange);
@@ -178,7 +177,7 @@ public sealed partial class SpyAi
     private FVector? _straightTo;
     private float _straightAt = -100f;
 
-    /// <summary>No route from where he stands (off the graph after a fall or a blow): straight over the open floor.</summary>
+    /// <summary>Runs straight over open floor when off the graph, as after a fall or a hit.</summary>
     private void RunStraight(FVector threatEye, float now, ref AiPlan plan)
     {
         if (now - _straightAt > SpyAiK.HideLookSeconds || now < _straightAt)
@@ -198,7 +197,7 @@ public sealed partial class SpyAi
         plan.Crouched = false;
     }
 
-    /// <summary>Against something on the run to cover: another place, not that way.</summary>
+    /// <summary>Chooses another place when something blocks the run to cover.</summary>
     private void WatchProgress(float now, bool moving)
     {
         if (!moving || !NavFollower.OnHisFeet(Pawn) || now - _progressFromAt > 2f || now < _progressFromAt ||
@@ -225,21 +224,18 @@ public sealed partial class SpyAi
     private float _huntedUntil = -100f;
     private Pawn? _hunter;
 
-    /// <summary>
-    /// A merc who hit him, or looked at him and noticed him, is after him for some seconds more, whether he sees that
-    /// merc or not. It is what he felt and saw himself; where the merc is comes from his memory as ever.
-    /// </summary>
+    /// <summary>True for some seconds after a merc hit or noticed the spy, even one out of sight.</summary>
     internal bool Hunted => HuntedAt(World.Now);
 
     private bool HuntedAt(float now) => now < _huntedUntil && now > _huntedUntil - (2f * SpyAiK.HuntSeconds) &&
         !(_hunter is { } h && (h.Health <= 0 || DisabledFor(h, now) > 1f));
 
-    /// <summary>He was hit after <paramref name="since"/> and has had the time to feel it.</summary>
+    /// <summary>True when the spy was hit after <paramref name="since"/> and has had time to react.</summary>
     internal bool HitSince(float since, float now) => Bot.HurtAt > since && now - Bot.HurtAt >= Bot.ReactionTime;
 
     private void NoteHunt(float now, Pawn? threat, float distance, bool facing, float exposure)
     {
-        // The better the spy, the longer he keeps it in mind. With the clock running out nobody waits.
+        // Better spies stay careful longer. Nobody waits when time runs out.
         float scale = Difficulty.Stealth * (1f - (0.6f * Rush)) * SvmMath.Min(1.9f, Traits.Factor(AiTrait.Patience));
         float until = -100f;
         if (now - Bot.HurtAt < 1.5f) until = Bot.HurtAt + (SpyAiK.HuntSeconds * scale);
@@ -254,9 +250,8 @@ public sealed partial class SpyAi
     private float _eyesFrom;
 
     /// <summary>
-    /// He senses it when a merc has had him in view for a moment, also one behind him: without that he sat on in a corner, or
-    /// in his suit, while the merc took aim. From then on that merc is after him. It is the one thing about a merc he
-    /// knows without seeing or hearing it (docs/AI.md, "When a merc is after him").
+    /// Makes the spy sense a merc who has had them in view for a moment, even from behind. It is the only thing a bot
+    /// knows about a merc without seeing or hearing it (docs/AI.md, "Hunted").
     /// </summary>
     private void FeelEyes(float now)
     {
@@ -284,7 +279,7 @@ public sealed partial class SpyAi
         _huntedUntil = SvmMath.Max(_huntedUntil, now + (SpyAiK.HuntSeenSeconds * Difficulty.Stealth));
     }
 
-    /// <summary>A bot has made him out. A person's screen cannot be read: his view rests on a spy who can be seen.</summary>
+    /// <summary>True when a merc bot has made out the spy, or a person's view rests on them.</summary>
     private bool HasNoticed(SPAWNDEFENSE merc, float distance)
     {
         if (merc.Controller is not { } mind) return false;
@@ -295,11 +290,11 @@ public sealed partial class SpyAi
             World.LineOpen(eye, AiSight.BodyCenter(Pawn)) && (distance < SpyAiK.TouchNotice || World.LightOn(Pawn, eye) > EvasionK.LitLevel);
     }
 
-    /// <summary>Hit since the shock began, by a merc beyond the range at which it is sure.</summary>
+    /// <summary>True when the spy was hit during the shock by a merc beyond its sure range.</summary>
     private bool ShotOutOfShock() => HitSince(_shockStart, World.Now) && _shockTarget is { } target &&
         Bot.Memory.Find(target) is { } at && (at.Position - Pawn.Location).Size() > SpyAiK.ShockUnderFireRange;
 
-    /// <summary>One of the eyes he hides from has a line to <paramref name="body"/>.</summary>
+    /// <summary>True when one of the eyes to hide from has a line to <paramref name="body"/>.</summary>
     private bool EyesOn(FVector body)
     {
         for (int e = 0; e < _hideEyeCount; e++)
@@ -307,7 +302,7 @@ public sealed partial class SpyAi
         return false;
     }
 
-    /// <summary>The eyes to hide from: the threat first, then the other mercs believed near who can act.</summary>
+    /// <summary>Collects the eyes to hide from: the threat first, then other mercs believed near who can act.</summary>
     private void CollectEyes(FVector threatEye)
     {
         _hideEyes[0] = threatEye;
@@ -323,9 +318,8 @@ public sealed partial class SpyAi
     }
 
     /// <summary>
-    /// The best spot within 900 uu the spy can walk to: out of the line of every merc he knows of, dark, away from the
-    /// threat, above it, and with more than one way out. With a merc after him the nearest cover on the far side counts
-    /// more than the dark. Null while the sweep it reads is under way, and with nowhere to walk.
+    /// The best spot within 900 uu (1500 when hunted): out of every known merc's line, dark, and with more than one way
+    /// out. Hunted, near cover counts more than darkness. Null while the sweep runs or without any.
     /// </summary>
     private FVector? FindHideSpot(FVector threatEye, bool hunted, bool found)
     {
@@ -348,11 +342,11 @@ public sealed partial class SpyAi
             float score = light * 2f - away / 1500f + (floor - Pawn.Location).Size() / 1200f;
             if (hunted)
             {
-                // The time in his line is what kills: by the way to walk, never past him, and on from where he stands.
+                // Time in the merc's line is the danger. Measure by walking distance and never run past the merc.
                 FVector step = floor - Feet;
                 score = light * 0.5f - away / 1500f + reach[nodes[i]] / SpyAiK.HuntedWalk +
                     SvmMath.Max(0f, step.SafeNormal() | toThreat) * 2f;
-                // This place is found out: the next node to it is no other place.
+                // This place is known to the merc, and the next node is not another place.
                 if (found && step.SizeSquared() < 150f * 150f) continue;
                 if (onHisHeels && step.SizeSquared() < SpyAiK.HuntedSamePlace * SpyAiK.HuntedSamePlace) score += 0.8f;
                 if (FragLive)
@@ -362,16 +356,16 @@ public sealed partial class SpyAi
                 }
 
                 if (blocked && (step.SafeNormal() | _blockedWay) > 0.5f) score += 1.5f;
-                // A place the merc is at first.
+                // The merc would be there first.
                 if (away * SpyAiK.MercFirst < reach[nodes[i]]) score += 0.8f;
             }
 
-            // Where no merc can walk up to him he can stay.
+            // A place no merc can walk to is safe to stay in.
             bool safe = World.BeyondMercs(nodes[i]);
             if (safe) score -= SpyAiK.SafeSpot * Difficulty.Stealth;
-            // People look along the level: a spot well above them is found last.
+            // People look along their own level and find a spot well above them last.
             if (floor.Z - threatEye.Z > SpyAiK.HideAbove) score -= 0.3f;
-            // Waiting for him by the terminal: near enough to reach his back.
+            // For an ambush at the terminal, stay close enough to reach the merc's back.
             if (near is { } terminal) score += SvmMath.Max(0f, (floor - terminal).Size() - SpyAiK.AmbushRange) / 300f + (away / 1500f);
             if (score >= bestScore) continue;
             var body = floor + new FVector(0f, 0f, 60f);
@@ -393,10 +387,7 @@ public sealed partial class SpyAi
         return best;
     }
 
-    /// <summary>
-    /// What the way to a hiding place costs for leading toward the threat or through its view: the walk is followed back
-    /// from the place to the spy.
-    /// </summary>
+    /// <summary>Extra cost of a hiding place whose way leads toward the threat or through its view.</summary>
     private float WayPastThreat(NavGraph g, float[] reach, int node, FVector threatEye)
     {
         float from = SvmMath.Max(1f, (Feet - threatEye).Size());
@@ -413,9 +404,7 @@ public sealed partial class SpyAi
         return ((1f - (nearest / from)) * SpyAiK.TowardThreat) + (seen * SpyAiK.SeenOnTheWay);
     }
 
-    /// <summary>
-    /// A merc he sees or heard a moment ago is near and walks his way. The spy goes before he is there.
-    /// </summary>
+    /// <summary>True when a merc sensed a moment ago is near and walking this way.</summary>
     private bool MercComing(float now)
     {
         foreach (AiContact c in Bot.Memory.Contacts)
@@ -433,7 +422,7 @@ public sealed partial class SpyAi
     private readonly List<int> _hideNodes = new();
     private bool _hideSpotSafe;
 
-    /// <summary>The floors near enough to run to, on his level and on those above and below it.</summary>
+    /// <summary>Floors near enough to run to, on this level and those above and below.</summary>
     private List<int> HideNodes(float[] reach)
     {
         _hideNodes.Clear();
@@ -447,15 +436,15 @@ public sealed partial class SpyAi
         return _hideNodes;
     }
 
-    // Each look covers 120 uu up and down.
+    // Each lookup covers 120 uu up and down.
     private static readonly float[] HideLevels = [0f, 240f, -240f, 480f, -480f];
 
     // ---- rest ------------------------------------------------------------------------------------------------
 
-    /// <summary>He sits out his wounds: health comes back to a spy who stands still for a while.</summary>
+    /// <summary>True while the spy waits to recover. Health refills for a spy who stands still for a while.</summary>
     private bool Resting { get; set; }
 
-    /// <summary>Badly hurt, nobody after him and the time for it: he rests before he goes on.</summary>
+    /// <summary>True when the spy is badly hurt, nobody is hunting them and there is time to recover.</summary>
     private bool WantsRest(float now)
     {
         if (Pawn is not SPawnAttaque { NbPointsRefillable: > 5 } spy || Pawn.CarriedFlag is not null || HuntedAt(now)) return false;
@@ -465,7 +454,7 @@ public sealed partial class SpyAi
         return World.Match.SecondsLeft > (needs * 2f) + SpyAiK.RestLeavesSeconds;
     }
 
-    /// <summary>A step to either side of <paramref name="body"/> is in the line of <paramref name="eye"/>.</summary>
+    /// <summary>True when a step to either side of the body is in the line of the eye.</summary>
     private bool CoverEnds(FVector eye, FVector body)
     {
         FVector to = body - eye;
@@ -473,7 +462,7 @@ public sealed partial class SpyAi
         return World.LineOpen(eye, body + side) || World.LineOpen(eye, body - side);
     }
 
-    /// <summary>At most one of four ways from here is open: a merc who comes in has the spy cornered.</summary>
+    /// <summary>True when at most one of four ways is open, so a merc would corner the spy.</summary>
     private bool DeadEnd(FVector at)
     {
         int open = 0;
@@ -486,10 +475,7 @@ public sealed partial class SpyAi
         return true;
     }
 
-    /// <summary>
-    /// A near floor with a straight clear walk to it, away from the threat and out of its line when there is one. Needs
-    /// no sweep of the graph.
-    /// </summary>
+    /// <summary>A near floor to walk straight to, away from the threat. Needs no sweep.</summary>
     private FVector? StepAway(FVector threatEye)
     {
         NavGraph g = Follower.Graph;

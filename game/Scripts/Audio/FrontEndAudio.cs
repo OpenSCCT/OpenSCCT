@@ -119,10 +119,7 @@ public partial class FrontEndAudio : Node
         _track = wanted;
     }
 
-    /// <summary>
-    /// The player's own music, or null for the game's. <paramref name="wait"/>: it is still loading and the menus keep what
-    /// they play now for a moment longer.
-    /// </summary>
+    /// <summary>The player's own music, or null. <paramref name="wait"/>: still loading, keep what plays now.</summary>
     private AudioStream? OwnMusic(out bool wait)
     {
         wait = false;
@@ -171,10 +168,7 @@ public partial class FrontEndAudio : Node
         _ => null,
     };
 
-    /// <summary>
-    /// Stops the menu music at once. A map load blocks the frames the fade needs, so without this the menu track
-    /// keeps playing through the load and over the map's own Song.
-    /// </summary>
+    /// <summary>Stops the menu music at once. A map load blocks the frames a fade needs.</summary>
     public static void Silence(SceneTree tree)
     {
         ArgumentNullException.ThrowIfNull(tree);
@@ -227,8 +221,8 @@ public partial class FrontEndAudio : Node
             return;
         }
 
-        // The old track fades out (PlayMusic's 2 s at least); the new one starts at once, as a map's Song does. The
-        // players change places, so the old track plays on without a seek.
+        // The old track fades out (PlayMusic's 2 s at least) while the new one starts at once. The players swap, so the
+        // old track needs no seek.
         if (_music.Playing)
         {
             _fading.Stop();

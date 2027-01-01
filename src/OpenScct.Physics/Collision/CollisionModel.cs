@@ -14,10 +14,8 @@ namespace OpenScct.Physics.Collision;
 
 /// <summary>
 /// The read-only part of a map's collision, built once from <see cref="CollisionData"/> and shared by every
-/// <see cref="CollisionWorld"/> of that map (server, client, render zones, bot navigation scratch world): the static
-/// BVH, the BSP, zones, materials, cylinders and each collider's starting state. Nothing writes it after the build,
-/// so worlds on different threads can query it at once. Each world copies the collider states and the moving
-/// colliders' primitive sets, which it changes.
+/// <see cref="CollisionWorld"/> of that map. Nothing writes it after the build, so worlds on different threads can
+/// query it at once. Each world copies what it changes: collider states and the moving colliders' primitive sets.
 /// </summary>
 internal sealed class CollisionModel
 {
@@ -60,7 +58,7 @@ internal sealed class CollisionModel
 
     /// <summary>
     /// The shared model of <paramref name="data"/>, built on first use. <paramref name="contentKey"/>
-    /// (<see cref="ContentKey"/> of the collision.bin bytes) also finds a model built from another read of the same file.
+    /// (<see cref="ContentKey"/>) also finds a model built from another read of the same file.
     /// </summary>
     public static CollisionModel Of(CollisionData data, string? contentKey = null)
     {
@@ -295,12 +293,10 @@ internal sealed class CollisionModel
     }
 
     /// <summary>
-    /// Pairs each static mesh's per-poly collider with its simple-collision collider. Traces use the simple set when a
-    /// mesh has one and the per-poly set only with TRACE_ShadowCast (UStaticMesh::LineCheck tree selection). The
-    /// converter writes the two sets of one mesh one after the other (per-poly then simple) with the same owner and
-    /// transform. Plain meshes tell them apart by kind (meshPoly, meshHull); movers, glass and gameplay objects use one
-    /// kind for both, so their sets come from the SVMap 1.1 CSRC chunk (set 2 per-poly, 3 simple, same source, asset
-    /// and variants). Maps without CSRC keep both sets of those actors colliding.
+    /// Pairs each static mesh's per-poly collider with its simple-collision one. Traces use the simple set when a mesh
+    /// has one, and the per-poly set only with TRACE_ShadowCast (UStaticMesh::LineCheck). The converter writes the two
+    /// one after the other. Plain meshes tell them apart by kind. Movers, glass and gameplay objects need the SVMap 1.1
+    /// CSRC chunk (set 2 per-poly, 3 simple). Without it both sets collide.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UStaticMesh::LineCheck tree selector editor 0x111b47a0 (spec/native/collision-primitives.md)")]
     [Provenance(ProvenanceKind.Decoded, "Terminal mode_neutralisation: per-poly reaches X 33.2, simple hulls 28.2; the 64 uu use spot only fits a 35 uu spy against the simple set (spec/objectives/terminal-hack.md)")]

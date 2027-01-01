@@ -7,11 +7,8 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// The merc and smoke. Inside a cloud he sees nothing and faints after a few seconds without his mask. After a spy he
-/// goes on through it, the way the spy was heading, and turns back only when he would faint in it. Otherwise he comes out
-/// on the side that suits what he was doing. With a cloud between him and a spy who stood there he fires a short burst
-/// where the spy was and watches the cloud's edges for a moment before he goes after him. He does not walk into a cloud
-/// for anything else than a spy, a bomb or a terminal being hacked.
+/// How a merc handles smoke, which blinds and, without a mask, knocks out after a few seconds. Enters it only for a
+/// spy, a bomb or a terminal being hacked.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -30,14 +27,10 @@ public sealed partial class MercAi
     private float _watchPickedAt = -100f, _rimAt = -100f;
     private int _rim;
 
-    /// <summary>Searches of the floors round him (tests: a search costs up to 500 nodes).</summary>
+    /// <summary>Number of floor searches. Each costs up to 500 nodes (tests).</summary>
     internal int FloorSearches { get; private set; }
 
-    /// <summary>
-    /// The floor nearest on foot for which <paramref name="score"/> gives a number, lowest walk plus score first; null
-    /// when there is none within <paramref name="reach"/>. Walking and crouching only, not through a closed
-    /// door, at most 500 nodes.
-    /// </summary>
+    /// <summary>The floor with the lowest walk plus score, or null. Searches at most 500 nodes.</summary>
     private FVector? NearFloor(float reach, Func<FVector, float?> score)
     {
         FloorSearches++;
@@ -90,30 +83,27 @@ public sealed partial class MercAi
         return best;
     }
 
-    /// <summary>
-    /// The cost that keeps the route to a floor of <see cref="NearFloor"/> on the floors that search found open: the
-    /// planner knows a shorter way through a door, and there is no time to open one.
-    /// </summary>
+    /// <summary>Extra cost that keeps the route on the floors that <see cref="NearFloor"/> found open.</summary>
     private float KeepToNear(int node) => _nearOpen.Contains(node) ? 0f : 1500f;
 
-    /// <summary>Goals that go into a cloud for a moment: the thing he goes for is inside.</summary>
+    /// <summary>True for goals inside a cloud that are worth entering it for.</summary>
     private bool SmokeWorthEntering => Goal is GDefuse or GFinish || Goal == GRespond && !_responseCover;
 
-    /// <summary>He keeps this much of his breath (s) for the last steps, and a merc whose cough has not begun has this long.</summary>
+    /// <summary>Breath kept for the last steps (s), and the time before a merc who does not cough faints (s).</summary>
     private const float BreathKept = 1f, BreathFull = 6f;
 
-    /// <summary>How far past the spy's last place he makes for, and a spy slower than this stood there (uu, uu/s).</summary>
+    /// <summary>How far past the spy's last place to run (uu), and the speed that counts as standing (uu/s).</summary>
     private const float ChasePast = 450f, ChaseRunning = 60f, ChaseSeconds = 10f, ChaseBurstSeconds = 2.5f;
 
-    /// <summary>Seconds he can still be in a cloud before he faints.</summary>
+    /// <summary>Seconds the merc can still stay in a cloud before fainting.</summary>
     private float Breath(float now) => Pawn.bGasMask ? 1000f
         : (Pc.bInSmoke ? MathF.Min(BreathFull, Pc.fSmoke_FallDate - now) : BreathFull) - BreathKept;
 
-    /// <summary>The spy he is after, seen a moment ago, or null when he is about something else.</summary>
+    /// <summary>The recently seen spy being chased, or null.</summary>
     private AiContact? Chased(float now) => Goal is GEngage or GInvestigate or GCutOff && (_target ?? _investigating) is { } c &&
         now - c.LastConfirmedAt < ChaseSeconds && c.Pose is not { Alive: false } ? c : null;
 
-    /// <summary>Where the spy was heading when he was seen last: past his last place, the way he ran, or straight on from here.</summary>
+    /// <summary>Where the spy was heading when last seen.</summary>
     private FVector Ahead(AiContact c)
     {
         var way = new FVector(c.Velocity.X, c.Velocity.Y, 0f);
@@ -122,7 +112,7 @@ public sealed partial class MercAi
         return World.LineOpen(c.Position, ahead) ? ahead : c.Position;
     }
 
-    /// <summary>He is after a spy and gets through the clouds near him on the breath he has.</summary>
+    /// <summary>True when the merc chases a spy and has enough breath to get through the nearby clouds.</summary>
     private bool PushesThrough(float now)
     {
         if (Chased(now) is not { } c) return false;
@@ -136,7 +126,7 @@ public sealed partial class MercAi
     private FVector _pushFor, _pushTo;
     private float _pushAt = -100f;
 
-    /// <summary>After the spy through the cloud, firing where he was as long as that makes sense.</summary>
+    /// <summary>Follows the spy through the cloud, firing at the last place while that makes sense.</summary>
     private void PushOn(AiContact c, float now, ref AiPlan plan)
     {
         if (now - _pushAt > 3f || (_pushFor - c.Position).SizeSquared() > 150f * 150f)
@@ -155,25 +145,25 @@ public sealed partial class MercAi
         Shoot(now, remembered, spread, ref plan);
     }
 
-    /// <summary>In a cloud: out of it. True while that has the keys.</summary>
+    /// <summary>Leaves a cloud. True while it owns the keys.</summary>
     private bool LeaveSmoke(float now, ref AiPlan plan)
     {
         if (!World.InSmoke(AiSight.Eye(Pawn)) && !World.InSmoke(Pawn.Location))
         {
             _inSmokeSince = -1f;
             if (now >= _smokeExitUntil) return false;
-            // A few steps more: the edge is no place to stop.
+            // Go a few steps past the edge.
         }
         else
         {
             if (_inSmokeSince < 0f)
             {
                 _inSmokeSince = now;
-                // What he was about when it closed round him.
+                // What the merc was doing when the cloud closed in.
                 _smokeToward = Goal == GGuard && _post is not null ? _postFloor : Follower.HasGoal ? Follower.Goal : Feet;
             }
 
-            // With the mask on, or as long as his breath lasts, he may go for what is inside.
+            // With a mask or enough breath the merc may go for what is inside.
             if (now - _inSmokeSince < Bot.ReactionTime || SmokeWorthEntering && Breath(now) > 0.5f) return false;
         }
 
@@ -182,7 +172,7 @@ public sealed partial class MercAi
         if (noExit || now >= _smokeSearchNext && World.InSmoke(_smokeExit + new FVector(0f, 0f, 90f), 20f))
         {
             _smokeSearchNext = now + NoFloorSeconds;
-            // No farther than his breath lasts. With no such floor the nearest will have to do.
+            // No farther than the breath lasts. Without such a floor take the nearest.
             float reach = MathF.Max(0f, Breath(now)) * AiK.RunSpeed * 0.8f;
             AiContact? chased = Chased(now);
             FVector toward = chased is not null ? Ahead(chased) : _smokeToward;
@@ -219,16 +209,13 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>The contact's last place is in a cloud (or at its edge) that he cannot see past.</summary>
+    /// <summary>True when the contact's last place is in or near a cloud the merc cannot see past.</summary>
     private bool BehindSmoke(AiContact c) => World.SmokeBetween(AiSight.Eye(Pawn), c.Position) && World.InSmoke(c.Position, 200f);
 
-    /// <summary>
-    /// The spy is behind a cloud: a short burst where he was seen last, then a place from where the cloud's edges show,
-    /// watching the place he was in and the edges in turn. Nothing of an unseen spy is followed.
-    /// </summary>
+    /// <summary>Spy behind a cloud: fires a short burst, then watches the cloud's edges in turn.</summary>
     private void WatchSmoke(AiContact c, float now, ref AiPlan plan)
     {
-        // One who ran is followed at once, one who stood there after the burst.
+        // Follow a running spy at once, a standing one after the burst.
         if ((c.Velocity.Size() > ChaseRunning || now - c.LastConfirmedAt > ChaseBurstSeconds) && PushesThrough(now))
         {
             PushOn(c, now, ref plan);
@@ -267,7 +254,7 @@ public sealed partial class MercAi
         LookAtPlace(_rim >= 0 && _rim < _smokeRim.Count ? _smokeRim[_rim] : c.Position, ref plan);
     }
 
-    /// <summary>A near floor out of the smoke, not too close to it, that sees as much of its edge as may be.</summary>
+    /// <summary>Picks a nearby floor outside the smoke that sees as much of its edge as possible.</summary>
     private void PickWatchSpot(FVector center)
     {
         _smokeRim.Clear();
@@ -296,7 +283,7 @@ public sealed partial class MercAi
             }
 
             if (sees == 0) return null;
-            // Not where he fired from: the spy knows that place.
+            // Not where the merc fired from: the spy knows that place.
             return (260f * (edges.Length - sees)) + ((floor - Feet).Size() < 200f ? 900f : 0f);
         });
         World.ChargeWork(tested * 2);
@@ -308,7 +295,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>The next step of a walk would go into a cloud or a blast: he waits at its edge and watches it instead.</summary>
+    /// <summary>Waits and watches at the edge when the next step would enter a cloud or a blast.</summary>
     protected override bool WaitOnWay(ref AiPlan plan)
     {
         if (_fleeing) return false;

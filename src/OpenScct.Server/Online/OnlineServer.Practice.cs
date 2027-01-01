@@ -8,8 +8,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Server.Online;
 
-// Practice server mode (spec/reloaded/FEATURES.md rl:net.practice): the chat commands !heal, !regen, !tank, !kill and !ammo,
-// and the regeneration they turn on. Everything runs on the server; health is replicated to the players as usual.
+// Practice server mode (spec/reloaded/FEATURES.md rl:net.practice): !heal, !regen, !tank, !kill and !ammo, and the
+// regeneration they turn on. Everything runs on the server.
 public sealed partial class OnlineServer
 {
     /// <summary>Health a pawn gets back each second with <c>!regen</c> on.</summary>

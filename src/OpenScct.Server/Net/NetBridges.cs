@@ -12,9 +12,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The objective port's calls to other machines (<see cref="IObjectiveNet"/>) routed through the network driver:
-/// the multicasts go to every client with an open channel (the SCCT broadcast flag), owner-client calls go to the
-/// owning connection, or run here for a player without one.
+/// The objective port's calls to other machines (<see cref="IObjectiveNet"/>) through the network driver: multicasts go
+/// to every client with an open channel, owner-client calls to the owning connection. Calls for a player without one
+/// run here.
 /// </summary>
 public sealed class NetObjectiveBridge : IObjectiveNet
 {
@@ -46,9 +46,9 @@ public sealed class NetObjectiveBridge : IObjectiveNet
 
     public void AddObjetOnClient(SInteractionManager Manager, SInteractObject? Obj, int i)
     {
-        // A touched interaction can be outside the camera's relevance (or still
-        // awaiting its first channel). Open it before sending the menu reference;
-        // the replicated Interactions array retries the reference after its ACK.
+        // A touched interaction can be outside the camera's relevance or still wait for its first channel. Open it
+        // before sending the menu reference. The replicated Interactions array retries the reference after its
+        // acknowledgement.
         if (Obj is not null && _driver.IsServer && _driver.OwningConnection(Manager) is { } owner)
             _driver.ChannelForCall(Obj, owner);
 
@@ -81,13 +81,11 @@ public sealed class NetObjectiveBridge : IObjectiveNet
 }
 
 /// <summary>
-/// The game rules' calls to a player's machine (<see cref="IGameHost.ClientCall"/> on a server) and to the server
-/// (<see cref="IGameHost.ServerCall"/> on a client) sent as the replicated function the <see cref="GameCall"/> names.
-/// The call's fields fill the function's parameters by type, in order: floats from Float1 then Float2, names from
-/// Name1 then Name2, bools from Bool, ints, bytes and enums from Int, strings from Text, classes from Class then
-/// Class2, assets from Asset, rotators from Rotation, vectors from Vector, PlayerReplicationInfo parameters from Pri1
-/// then Pri2, other objects from Actor then Object. Calls that are not replicated functions, or that run here, go to the fallback
-/// host (the view layer, or nothing on a dedicated server).
+/// Sends the game rules' calls to a player's machine (<see cref="IGameHost.ClientCall"/>) and to the server
+/// (<see cref="IGameHost.ServerCall"/>) as the replicated function the <see cref="GameCall"/> names. The call's fields
+/// fill the parameters by type, in order: Float1 then Float2, Name1 then Name2, Class then Class2, Pri1 then Pri2,
+/// Actor then Object for other objects. Ints, bytes and enums come from Int. Calls that are not replicated, or that run
+/// here, go to the fallback host.
 /// </summary>
 public sealed class NetGameHost : IGameHost
 {
@@ -101,8 +99,8 @@ public sealed class NetGameHost : IGameHost
         _fallback = fallback ?? NullGameHost.Instance;
         if (driver.IsServer)
         {
-            // The original parameterless repair RPC can arrive after respawn. A client reporting its old
-            // death must not put a healthy replacement (or the possession gap) back into s_Dead.
+            // The original repair RPC has no parameters and can arrive after respawn. A client reporting its old death
+            // must not put a healthy replacement, or the possession gap, back into s_Dead.
             driver.Functions.Register("SBase.SPlayerController", "AntiBugTellServerIAmDead", (self, _, _, _) =>
             {
                 if (self is SPlayerController { Pawn: SBasePawn { Health: <= 0, bDeleteMe: false } } pc)
@@ -112,8 +110,8 @@ public sealed class NetGameHost : IGameHost
             {
                 if (self is not SPlayerController pc) return;
                 Name state = args.Values[1].AsName;
-                // A corpse's late AnimEnd may use a freshly replicated acknowledgement stamp. Death
-                // remains an authority decision even when the state request's stamp still matches.
+                // A corpse's late AnimEnd may carry a fresh acknowledgement stamp. Death stays the server's decision
+                // even when the state request's stamp matches.
                 if ((state == new Name("s_Dead") || state == new Name("s_LandingInerte") || state == new Name("PlayerFallingInerte")) &&
                     pc.Pawn is not SBasePawn { Health: <= 0, bDeleteMe: false })
                 {
@@ -137,8 +135,8 @@ public sealed class NetGameHost : IGameHost
     public void ClientCall(PlayerController target, in GameCall call)
     {
         if (_driver.World?.IsReplaying == true) return;
-        // resetConnectionPing is the engine's own (net-driver.md rule 9): it resets the server's adaptive net speed
-        // for the player's connection and is never sent.
+        // resetConnectionPing is the engine's own (net-driver.md rule 9): it resets the server's adaptive net speed for
+        // the player's connection and is never sent.
         if (_driver.IsServer && call.Function == NAME_resetConnectionPing)
         {
             if (_driver.OwningConnection(target) is { } connection)
@@ -156,8 +154,8 @@ public sealed class NetGameHost : IGameHost
     }
 
     /// <summary>
-    /// Client: calls the server sends to this player's controller that no port runs (sounds, messages, menus, HUD)
-    /// go to the view layer as the <see cref="GameCall"/> they came from.
+    /// Client: calls the server sends to this player's controller that no port runs (sounds, messages, menus, HUD) go
+    /// to the view layer as the <see cref="GameCall"/> they came from.
     /// </summary>
     public void DeliverUnportedCalls()
     {
@@ -331,8 +329,8 @@ public sealed class NetGameHost : IGameHost
                     }
                     else
                     {
-                        // BroadcastLocalized retains its sender in Actor, but the RPC's OptionalObject is
-                        // the explicit message payload (alarm/objective/kill-trigger identity).
+                        // BroadcastLocalized keeps its sender in Actor, but the RPC's OptionalObject is the message
+                        // payload (alarm, objective or kill-trigger identity).
                         if (function.Name == "ReceiveLocalizedMessage")
                             v.O = call.Object ?? call.Actor;
                         else

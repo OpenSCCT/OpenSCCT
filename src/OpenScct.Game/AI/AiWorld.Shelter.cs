@@ -2,19 +2,16 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Where a merc can take his eyes off his surroundings (docs/AI.md, "The camera network").</summary>
+/// <summary>Finds places where a merc can safely look at a camera screen (docs/AI.md, "camera network").</summary>
 public sealed partial class AiWorld
 {
-    /// <summary>A sheltered place has at most this many of the 16 directions open past the first length (uu), and past the second.</summary>
+    /// <summary>Most of its 16 directions that a sheltered place has open beyond each length (uu).</summary>
     private const float ShelterNear = 600f, ShelterFar = 1400f;
     private const int ShelterNearMost = 5, ShelterFarMost = 3;
 
     private byte[]? _shelter;
 
-    /// <summary>
-    /// Walls round this node of the mercs' graph: a corner, a niche, a small room, a corridor. Not the middle of a hall
-    /// or a crossing. Map knowledge, measured once a match for each node somebody asks about.
-    /// </summary>
+    /// <summary>True for a node with walls around it, such as a corner or a corridor. Measured once.</summary>
     internal bool Sheltered(int mercNode)
     {
         if (mercNode < 0) return false;

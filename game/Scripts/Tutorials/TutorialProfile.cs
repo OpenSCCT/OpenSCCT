@@ -8,9 +8,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Tutorials;
 
 /// <summary>
-/// The player profile's tutorial part (spec/game/tutorials.md): the tutorial maps done, the exam and the maps the
-/// former first-time prompt was confirmed for, kept in <c>user://tutorials.json</c> next to the settings file; and the in-game
-/// help flag, which the original keeps for the visit only (Visit a Map turns it on, the main menu off).
+/// The tutorial progress of the player profile (spec/game/tutorials.md), kept in <c>user://tutorials.json</c>. The
+/// in-game help flag is never saved.
 /// </summary>
 public static class TutorialProfile
 {
@@ -24,8 +23,8 @@ public static class TutorialProfile
     public static TutorialProgress Current => _current ??= Load();
 
     /// <summary>
-    /// SPlayerProfile.bDisplayHelpInGame: set by a Visit a Map launch, cleared by any other launch and when the
-    /// Tutorials page opens. Read by the level's profile options (help paths, help-only hints).
+    /// SPlayerProfile.bDisplayHelpInGame: shows help paths and help-only hints. Set by Visit a Map, cleared by any
+    /// other launch and by the Tutorials page.
     /// </summary>
     public static bool DisplayHelpInGame { get; set; }
 

@@ -17,10 +17,8 @@ using OpenScct.Server;
 namespace OpenScct.Bots;
 
 /// <summary>
-/// The navigation graphs of the server bots (<see cref="NavGraph"/>), built once per map content hash and side and
-/// shared by every bot of a process, with a copy on disk so the next run loads it in a moment. The cache folder is
-/// outside the checkout (<c>%LOCALAPPDATA%/SVM/ai-nav</c>, or <c>SVM_AI_NAV_CACHE</c>); nothing derived from a map
-/// is written to tracked paths.
+/// The server bots' <see cref="NavGraph"/>s, one per map content hash and side. Copies go to
+/// <c>%LOCALAPPDATA%/SVM/ai-nav</c> or <c>SVM_AI_NAV_CACHE</c>. Never write map-derived data to tracked paths.
 /// </summary>
 public sealed class AiNavCache
 {
@@ -31,22 +29,22 @@ public sealed class AiNavCache
     private int _built;
     private int _loaded;
 
-    /// <summary>A cache over <paramref name="directory"/>; null for the default folder, empty for memory only.</summary>
+    /// <summary>A cache over a folder: null for the default one, empty for memory only.</summary>
     public AiNavCache(string? directory = null)
     {
         Directory = directory ?? DefaultDirectory();
     }
 
-    /// <summary>The folder of the cache files, or empty when the cache lives in memory only.</summary>
+    /// <summary>The folder of the cache files, or empty for a memory-only cache.</summary>
     public string Directory { get; }
 
-    /// <summary>Widening of the sampled box around the map's starts, objectives and GEs (uu): X, Y, below and above.</summary>
+    /// <summary>How far the sampled box extends past its actors (uu): X and Y, below, above.</summary>
     public FVector Margin { get; init; } = DefaultMargin;
 
-    /// <summary>Graphs built (not loaded) by this cache (diagnostics).</summary>
+    /// <summary>Graphs built by this cache, not loaded (diagnostics).</summary>
     public int Built => Volatile.Read(ref _built);
 
-    /// <summary>Graphs loaded from disk by this cache.</summary>
+    /// <summary>Graphs this cache loaded from disk.</summary>
     public int Loaded => Volatile.Read(ref _loaded);
 
     public static string DefaultDirectory()
@@ -61,10 +59,7 @@ public sealed class AiNavCache
         return string.IsNullOrEmpty(local) ? string.Empty : Path.Combine(local, "SVM", "ai-nav");
     }
 
-    /// <summary>
-    /// The graph of <paramref name="map"/> for a spy (traversal links) or a merc, with the short climbs a stored graph
-    /// lacks (<see cref="NavHops"/>).
-    /// </summary>
+    /// <summary>The graph of a map for one side, with the climbs that stored graphs lack.</summary>
     public NavGraph Get(MapInfo map, bool spy, byte activationMask)
     {
         NavGraph graph = GetGraph(map, spy, activationMask).Graph;
@@ -115,7 +110,7 @@ public sealed class AiNavCache
             }
 
             (FVector min, FVector max) = Bounds(map, ges);
-            // Collision queries reuse scratch buffers. Public Get callers may share a map between sides.
+            // Collision queries share scratch buffers, and callers may use one map for both sides at once.
             lock (physics.Collision)
             {
                 graph = NavBuilder.Build(physics.Collision, min, max, profile, ges, activationMask);
@@ -132,9 +127,8 @@ public sealed class AiNavCache
     }
 
     /// <summary>
-    /// The graph already in memory, in the cache folder, in a downloaded pack or in the map's own pack, or null.
-    /// A graph read from disk is kept in memory. The caller holds the lock of <paramref name="graphs"/>.
-    /// <paramref name="file"/> is the cache file a built graph is written to (null for a memory-only cache).
+    /// The graph from memory, the cache folder, a downloaded pack or the map's own pack, or null. The caller holds the
+    /// lock on <paramref name="graphs"/>. <paramref name="file"/> is null for a memory-only cache.
     /// </summary>
     private NavGraph? FindStoredLocked(Dictionary<string, NavGraph> graphs, string mapKey, bool spy, string simHash,
         string? folder, out string? file)
@@ -176,7 +170,7 @@ public sealed class AiNavCache
         return graph;
     }
 
-    /// <summary>Looks up a stored graph without a loaded map (see <see cref="FindStoredLocked"/>).</summary>
+    /// <summary>Finds a stored graph without a loaded map (see <see cref="FindStoredLocked"/>).</summary>
     private NavGraph? FindStored(string mapKey, bool spy, string simHash, string? folder)
     {
         Dictionary<string, NavGraph> graphs = spy ? _spyGraphs : _mercGraphs;
@@ -285,7 +279,7 @@ public sealed class AiNavCache
         }
         catch (IOException)
         {
-            // A cache that cannot be written is rebuilt next time.
+            // Without a written cache the graph is built again next time.
         }
         catch (UnauthorizedAccessException)
         {
@@ -307,14 +301,11 @@ public sealed class AiNavCache
     }
 
     /// <summary>
-    /// Builds (or loads) both sides' graphs of <paramref name="mapName"/> now, so a real-time host does not stall on its
-    /// first tick (SteeE takes tens of seconds to build in a Debug build). Stored graphs are looked up from the map's
-    /// manifest first; only when one is missing is the map loaded into a scratch server world to build it.
+    /// Loads or builds both sides' graphs now, so that a real-time host does not stall on its first tick (SteeE: tens
+    /// of seconds in a Debug build).
     /// </summary>
-    /// <param name="content">
-    /// The map's sim files when the caller has them already (the map the catalog loads for <paramref name="mapName"/>),
-    /// so the lookup does not read them again.
-    /// </param>
+    /// <param name="content">The map's sim files, when the caller already has them, to avoid reading them
+    /// again.</param>
     public void Prepare(MapCatalog maps, string mapName, Action<string>? progress = null, byte? activationMask = null,
         SvMap? content = null)
     {
@@ -330,14 +321,12 @@ public sealed class AiNavCache
     }
 
     /// <summary>
-    /// Loads both stored graphs without a world: the key is the manifest's map id and sim hash, and the mask the caller
-    /// gave or the LevelInfo's GEActivationMask from gameplay.json (what the load puts in the level). A wrong guess
-    /// cannot load a wrong graph: graphs are only stored under the key of the map they were built from, so it misses
-    /// and the scratch-world path runs as before.
+    /// Loads both stored graphs without a world. The key uses the given mask, or the LevelInfo's GEActivationMask from
+    /// gameplay.json. A wrong mask only misses, and the graph is then built.
     /// </summary>
     private bool TryPrepareStored(MapCatalog maps, string mapName, byte? activationMask, SvMap? content, Action<string>? progress)
     {
-        // The lobby is always the built-in empty level, never a map folder of that name.
+        // The lobby is always the built-in empty level, never a map folder with that name.
         if (string.Equals(mapName, MapCatalog.Lobby, StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -400,7 +389,7 @@ public sealed class AiNavCache
 
         if (spy is null || merc is null)
         {
-            // A graph found here stays in memory, so the scratch path below reports it as cached.
+            // A graph found here stays in memory, and the scratch path reports it as cached.
             return false;
         }
 
@@ -416,7 +405,7 @@ public sealed class AiNavCache
         progress?.Invoke(string.Create(CultureInfo.InvariantCulture,
             $"nav {side} {(built ? "built" : "cached")} nodes={graph.NodeCount} edges={graph.EdgeCount}"));
 
-    /// <summary>Writes the default Spy and Merc graphs as optional map-pack data outside the simulation hash.</summary>
+    /// <summary>Writes the default graphs into a map folder, outside the simulation hash.</summary>
     public static string BakeMapPack(string folder, Action<string>? progress = null, string? cacheDirectory = null)
     {
         string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -470,7 +459,7 @@ public sealed class AiNavCache
         (NavGraph Graph, bool Built) merc = default;
         if (Environment.ProcessorCount > 1)
         {
-            // The second collision world is only needed for a cold build. Cache hits reuse the first map's key.
+            // Only a build needs the second collision world. Cache hits reuse the first map's key.
             try
             {
                 Parallel.Invoke(
@@ -479,7 +468,7 @@ public sealed class AiNavCache
             }
             catch (AggregateException error)
             {
-                // Keep the load error type that the callers handle, and wait for both builders before returning.
+                // Wait for both builders, then rethrow the load error type that callers handle.
                 ExceptionDispatchInfo.Throw(error.InnerExceptions[0]);
             }
         }
@@ -507,7 +496,7 @@ public sealed class AiNavCache
         return map;
     }
 
-    /// <summary>The box the graph samples: the map's starts, objective actors and GE points, widened by <see cref="Margin"/>.</summary>
+    /// <summary>The box to sample: starts, objectives and GE points, plus <see cref="Margin"/>.</summary>
     public (FVector Min, FVector Max) Bounds(MapInfo map, IReadOnlyList<GERecord> ges)
     {
         ArgumentNullException.ThrowIfNull(map);

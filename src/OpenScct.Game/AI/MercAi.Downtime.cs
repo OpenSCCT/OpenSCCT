@@ -5,16 +5,16 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>While every spy is dead a merc uses the time (docs/AI.md, "Every spy is down").</summary>
+/// <summary>What a merc does while every spy is dead (docs/AI.md, "Every spy is down").</summary>
 public sealed partial class MercAi
 {
     private bool _quiet;
 
-    /// <summary>The share of his chances to throw that he takes: gadgets run out, and fewer spies than mercs need fewer.</summary>
+    /// <summary>Share of the chances to throw a gadget that the merc takes. Gadgets run out.</summary>
     internal float GadgetShare => World.FreeForAll || World.SpiesUp >= World.MercsUp ? 1f
         : MathF.Max(DowntimeK.LeastGadgets, World.SpiesUp / (float)World.MercsUp);
 
-    /// <summary>The start of a quiet time: he looks for something to do at once, a mine to move among it.</summary>
+    /// <summary>A quiet time starts: look for an errand at once, including moving a mine.</summary>
     private void NoteQuiet(float now)
     {
         bool quiet = World.QuietSeconds > 0f;
@@ -25,7 +25,7 @@ public sealed partial class MercAi
         if (_staleLiftsLeft == 0 && ErrandRandom.FRand() < DowntimeK.LiftChance * Bot.Utility) _staleLiftsLeft = 1;
     }
 
-    /// <summary>A disk a dead spy dropped, off its place (everyone was told). A merc's touch sends it back.</summary>
+    /// <summary>A disk dropped by a dead spy, which everyone was told about. A merc's touch returns it.</summary>
     private SObjectiveTrigger? LooseDisk()
     {
         if (World.FreeForAll) return null;
@@ -46,14 +46,14 @@ public sealed partial class MercAi
         return nearest;
     }
 
-    /// <summary>With every spy dead, the nearest merc walks over a disk that lies about.</summary>
+    /// <summary>With every spy dead, the nearest merc picks up a dropped disk.</summary>
     private bool ReturnDisk(float now, ref AiPlan plan)
     {
         if (World.QuietSeconds <= 0f || LooseDisk() is not { } disk || MateNearerTo(disk.Location)) return false;
         int node = Follower.Graph.NearestNode(disk.Location, 0f, 200f);
         if (node < 0) return false;
         FVector floor = Follower.Graph.Node(node).Floor;
-        // The last steps go to the disk itself, off the nodes.
+        // Walk the last steps to the disk itself, off the nodes.
         if (NavFollower.Horizontal(disk.Location - Feet) < 90f && MathF.Abs(disk.Location.Z - Feet.Z) < 80f)
         {
             LookAt(disk.Location, ref plan);
@@ -65,7 +65,7 @@ public sealed partial class MercAi
         return MoveTo(floor, now, ref plan, sneak: false);
     }
 
-    /// <summary>He is at his post when they come back.</summary>
+    /// <summary>Keeps the merc at the post when the spies return.</summary>
     private void HoldForReturn(float now)
     {
         float quiet = World.QuietSeconds;

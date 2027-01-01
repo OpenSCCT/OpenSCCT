@@ -5,10 +5,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// One replicated function call of the combat and equipment ports, named after the original function
-/// (<c>ClientDamage</c>, <c>PlayAnimDmg</c>, <c>ClientStickyShock</c>, <c>DamagePawn_C2S</c>,
-/// <c>ServerFireWeapon</c>...). Only the arguments the call uses are set; the receiving side runs it with
-/// <see cref="SBase.SPlayerController.ReceiveCombatCall"/> (controller calls) or on the named actor.
+/// One replicated call of combat or equipment, named after the original function. Only the arguments it uses are set.
 /// </summary>
 public readonly record struct CombatCall(Name Function)
 {
@@ -42,12 +39,7 @@ public readonly record struct CombatCall(Name Function)
     public override string ToString() => Function.ToString();
 }
 
-/// <summary>
-/// Where combat calls leave this machine: <see cref="ClientCall"/> for a server-to-owner call on a remote player,
-/// <see cref="ServerCall"/> for an owner-to-server call made on a client. The simulation runs the call itself when
-/// the other end is on this machine (a listen host's own player, a standalone game), so the network layer only
-/// carries the remote ones. Install with <c>Level.SetService&lt;ICombatNet&gt;(net)</c>.
-/// </summary>
+/// <summary>Carries combat calls to other machines. Calls that stay on this machine do not use it.</summary>
 public interface ICombatNet
 {
     /// <summary>A reliable call from the server to <paramref name="Owner"/>'s machine.</summary>
@@ -57,8 +49,7 @@ public interface ICombatNet
     void ServerCall(PlayerController Sender, in CombatCall Call);
 
     /// <summary>
-    /// True when <paramref name="Owner"/>'s machine has <paramref name="A"/> (its channel is open there): the targets
-    /// of a broadcast call (spec/native/net-replication.md rule 20).
+    /// True when <paramref name="A"/> exists on <paramref name="Owner"/>'s machine (net-replication.md rule 20).
     /// </summary>
     bool HasActor(PlayerController Owner, Actor A) => true;
 }

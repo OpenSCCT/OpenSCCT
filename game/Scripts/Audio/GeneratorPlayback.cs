@@ -13,10 +13,9 @@ public static class GeneratorPlayback
             throw new ArgumentException("The player must have a generator stream.", nameof(player));
 
         var playback = (AudioStreamGeneratorPlayback)player.GetStreamPlayback();
-        // Godot 4.7.2's playback keeps a raw generator pointer. Stop() queues a final fade mix, so clearing the
-        // player's stream can otherwise destroy the generator while the audio thread still reads its sample rate.
-        // A native Variant reference follows playback through mixer retirement, even after C# wrappers and the
-        // scene tree are disposed. The generator has no reference back to playback, so this does not form a cycle.
+        // Godot 4.7.2's playback keeps a raw generator pointer, and Stop() queues a last fade mix. Without this
+        // reference the generator can be freed while the audio thread still reads it. There is no cycle: the generator
+        // does not refer back.
         using Variant owner = Variant.From(generator);
         playback.SetMeta("_openscct_generator", owner);
         return playback;

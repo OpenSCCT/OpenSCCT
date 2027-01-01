@@ -35,7 +35,7 @@ internal sealed class AnimatedCullBounds
                 Animation animation = clip.Animation;
                 if (animation.TrackGetInterpolationType(track) is Animation.InterpolationType.Cubic or Animation.InterpolationType.CubicAngle)
                 {
-                    // Cubic tangents may overshoot the keys; preserve the previous generous margin for these assets.
+                    // Cubic tangents may overshoot the keys, so keep the old generous margin.
                     _valid = false;
                     return;
                 }
@@ -50,8 +50,8 @@ internal sealed class AnimatedCullBounds
             }
         }
 
-        // A child origin cannot be farther away than the sum of the local offsets along its ancestry, scaled by
-        // each parent. Rotation and convex channel blends cannot increase these bounds.
+        // A child origin is never farther than the sum of the scaled local offsets above it. Rotation and blending
+        // cannot increase that.
         var visited = new bool[count];
         for (int bone = 0; bone < count; bone++) Accumulate(bone, visited);
     }

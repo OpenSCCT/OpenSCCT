@@ -6,9 +6,8 @@ using System.Runtime.CompilerServices;
 namespace OpenScct.Master;
 
 /// <summary>
-/// The settings the admin portal can change while the master runs (message of the day, latest and minimum
-/// version): stored in the account database, they override the config file's values. <see cref="Apply"/> writes the
-/// stored values (or the config's, for settings not stored) into the live options.
+/// The settings the admin portal can change while the master runs. Stored values override the config file's.
+/// <see cref="Apply"/> writes the result into the live options.
 /// </summary>
 internal static class MasterSettings
 {

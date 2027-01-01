@@ -9,9 +9,9 @@ using System.Text.RegularExpressions;
 namespace OpenScct.Maps;
 
 /// <summary>
-/// One file of a downloadable map: where it comes from in the SCCT-Maps repository (a path at the catalogue's commit,
-/// or <c>releases/download/&lt;tag&gt;/&lt;name&gt;</c>), where it goes in the downloaded maps folder
-/// (<c>Packages/Maps/ShipD.sdc</c>), its Git blob SHA-1 and its size.
+/// One file of a downloadable map: its path at the catalogue's commit of SCCT-Maps (or
+/// <c>releases/download/&lt;tag&gt;/&lt;name&gt;</c>), its place in the downloaded maps folder
+/// (<c>Packages/Maps/ShipD.sdc</c>), Git blob SHA-1 and size.
 /// </summary>
 public sealed record MapFile(
     [property: JsonPropertyName("source")] string Source,
@@ -20,9 +20,8 @@ public sealed record MapFile(
     [property: JsonPropertyName("size")] long Size);
 
 /// <summary>
-/// A map players can download: <see cref="Id"/> is the repository's (<c>original/ShipD</c>, <c>community/Eden</c>,
-/// <c>ports/splinter-cell-double-agent/blackwing</c>), <see cref="Codes"/> the map codes it adds (its
-/// <c>Packages/Maps/*.sdc</c>). Only the files the game plays with are listed: editor maps (MapsEd) are left out.
+/// A map players can download. <see cref="Id"/> is the repository's (<c>original/ShipD</c>, <c>community/Eden</c>).
+/// <see cref="Codes"/> are the map codes it adds. Editor maps (MapsEd) are left out.
 /// </summary>
 public sealed record MapPackage(
     string Id,
@@ -47,8 +46,8 @@ public sealed record MapPackage(
 }
 
 /// <summary>
-/// The stock asset packs' files (<see cref="MapIndexParser.ParseStockAssets"/>) and the name of the map each stock map
-/// code belongs to (<c>AquaE</c> -> <c>Aquarius</c>).
+/// The stock asset packs' files (<see cref="MapIndexParser.ParseStockAssets"/>) and the map name of each stock code
+/// (<c>AquaE</c> -> <c>Aquarius</c>).
 /// </summary>
 public sealed record StockAssets(IReadOnlyList<MapFile> Files, IReadOnlyDictionary<string, string> Names);
 
@@ -56,26 +55,25 @@ public sealed record StockAssets(IReadOnlyList<MapFile> Files, IReadOnlyDictiona
 public sealed record MapIndex(string Commit, IReadOnlyList<MapPackage> Maps)
 {
     /// <summary>
-    /// Every texture, mesh, sound and animation package in the repository's folders, by package name (ignoring
-    /// case): the files a downloaded map can take a package it needs from when the player's install lacks it (a map
-    /// made for Enhanced SCCT Versus uses packages that other maps in the repository carry). One file per
-    /// destination: the copy most folders agree on.
+    /// Every texture, mesh, sound and animation package in the repository by name, ignoring case. A downloaded map
+    /// takes the packages the player's install lacks from here. Per destination, the copy most folders agree on.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<MapFile>> Packages { get; init; } =
         new Dictionary<string, IReadOnlyList<MapFile>>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>
-/// Reads the SCCT-Maps repository the way the SCCT Map Manager does (its docs/publishing.md):
+/// Reads the SCCT-Maps repository by the SCCT Map Manager's rules (its docs/publishing.md):
 /// <list type="bullet">
-/// <item><c>release/&lt;Package&gt;/&lt;version&gt;/Packages/Maps/*.sdc</c>: original maps, newest version only, named by <c>release/names.json</c>;</item>
-/// <item><c>community|enhanced|recovered|ports/&lt;name&gt;/Packages/Maps/*.sdc</c> and <c>ports/&lt;game&gt;/&lt;map&gt;/Packages/...</c>;
-/// community maps also take <c>community/_shared</c>;</item>
-/// <item><c>asset-catalog.json</c>: ports whose packages are release assets (they replace a tree entry of the same id);</item>
-/// <item><c>stock/Packages/Maps/*.sdc</c>: the SCCT Versus 4.0 maps, with the stock asset packs (<c>assets/svm-*</c>) as the
-/// source of their own files and of any package a downloaded map imports that the player's install lacks.</item>
+/// <item><c>release/&lt;Package&gt;/&lt;version&gt;/Packages/Maps/*.sdc</c>: original maps, newest version only, named
+/// by <c>release/names.json</c>.</item>
+/// <item><c>community|enhanced|recovered|ports/&lt;name&gt;/Packages/Maps/*.sdc</c> and
+/// <c>ports/&lt;game&gt;/&lt;map&gt;/Packages/...</c>. Community maps also take <c>community/_shared</c>.</item>
+/// <item><c>asset-catalog.json</c>: ports as release assets. They replace a tree entry of the same id.</item>
+/// <item><c>stock/Packages/Maps/*.sdc</c>: the SCCT Versus 4.0 maps. Their files and any package an install lacks come
+/// from the stock asset packs (<c>assets/svm-*</c>).</item>
 /// </list>
-/// Editor asset packs and entries without a playable map (editor-only scenery) are not offered.
+/// Editor asset packs and entries without a playable map are not offered.
 /// </summary>
 public static class MapIndexParser
 {
@@ -227,9 +225,8 @@ public static class MapIndexParser
     }
 
     /// <summary>
-    /// The texture, mesh, sound and animation packages under the map folders of a tree listing (path, blob id,
-    /// size), by package name. Editor folders (MapsEd), map files and <c>assets/</c> are left out. Where folders hold
-    /// different copies of one file, the copy most of them hold is used (then the first path in order).
+    /// The packages under the map folders of a tree listing, by name. Editor folders (MapsEd), map files and
+    /// <c>assets/</c> are left out. Of different copies the most common wins, then the first path in order.
     /// </summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<MapFile>> PackagePool(IEnumerable<(string Path, string Hash, long Size)> blobs)
     {
@@ -284,8 +281,8 @@ public static class MapIndexParser
     }
 
     /// <summary>
-    /// The ports of <c>asset-catalog.json</c> (packages attached to versioned releases), newest version of each.
-    /// Editor asset packs (<c>assets/</c>) and entries without a playable map are skipped.
+    /// The ports of <c>asset-catalog.json</c>, newest version of each. Skips <c>assets/</c> and entries without a
+    /// playable map.
     /// </summary>
     public static IReadOnlyList<MapPackage> ParseReleased(string json, string commit)
     {
@@ -351,10 +348,9 @@ public static class MapIndexParser
     }
 
     /// <summary>
-    /// The files of the stock asset packs of <c>asset-catalog.json</c> (<c>assets/svm-*</c>: every texture, mesh,
-    /// sound and animation package of SCCT Versus 4.0, on versioned releases), newest version of each pack. They are
-    /// never offered as maps: they fill the package pool (a map takes the packages it imports from them) and give
-    /// the stock maps their own files. Their hashes are plain SHA-1 (<see cref="MapPaths.MatchesHash"/>).
+    /// The files of the stock asset packs in <c>asset-catalog.json</c> (<c>assets/svm-*</c>), newest version of each.
+    /// They fill the package pool and give the stock maps their own files, but are never offered as maps. Their hashes
+    /// are plain SHA-1, not blob ids (<see cref="MapPaths.MatchesHash"/>).
     /// </summary>
     public static StockAssets ParseStockAssets(string json)
     {
@@ -430,11 +426,9 @@ public static class MapIndexParser
     }
 
     /// <summary>
-    /// The catalogue with the stock asset packs added: their packages join the pool where the repository's folders
-    /// have no copy, and each stock map (<c>stock/Packages/Maps/&lt;Code&gt;.sdc</c>, listed as <c>stock/&lt;Code&gt;</c>)
-    /// takes its own files from them (<c>&lt;Code&gt;-i.utc</c>, its menu pictures and text, and <c>&lt;Code&gt;.uas</c>, its
-    /// sounds), which the map file does not import. The packages a map imports are fetched by the install as for
-    /// any downloaded map.
+    /// Adds the stock asset packs to the catalogue. The pool takes a package only when the repository's folders have
+    /// none. Each stock map takes the files its map file does not import: <c>&lt;Code&gt;-i.utc</c> (menu pictures and
+    /// text) and <c>&lt;Code&gt;.uas</c> (sounds).
     /// </summary>
     public static MapIndex WithStockAssets(MapIndex catalog, StockAssets stock)
     {
@@ -479,8 +473,8 @@ public static class MapIndexParser
     }
 
     /// <summary>
-    /// Display names of the original maps from <c>release/names.json</c> (package folder -> name, up to 60
-    /// characters of plain text); unusable entries are skipped.
+    /// Display names of the original maps from <c>release/names.json</c>. Skips entries over 60 characters or not plain
+    /// text.
     /// </summary>
     public static IReadOnlyDictionary<string, string> ParseNames(string json)
     {

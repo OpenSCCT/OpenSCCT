@@ -6,9 +6,7 @@ using Godot;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// A shadow camera's depth copy: after the camera's opaque pass, its depth buffer becomes linear distance along the
-/// camera's axis in the camera's tile of a shared R32F atlas (svm_spot_depth.glsl). Used by the spot shadow lights
-/// (<see cref="SpotShadowLight"/>) and the flares' cube shadows (<see cref="FlareLights"/>).
+/// Copies a shadow camera's depth to its tile of a shared atlas, as linear distance (svm_spot_depth.glsl).
 /// </summary>
 internal sealed partial class ShadowDepthCapture : CompositorEffect
 {
@@ -26,13 +24,13 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
     private Rid _pipeline;
     private Rid _sampler;
 
-    /// <param name="size">The camera's viewport size (a frame of another size is skipped).</param>
+    /// <param name="size">The camera's viewport size. Frames of another size are skipped.</param>
     /// <param name="near">The camera's near plane (m).</param>
     /// <param name="far">The camera's far plane (m).</param>
     /// <param name="origin">The tile's first texel in the atlas.</param>
     /// <param name="parallel">True for an orthographic camera.</param>
-    /// <param name="atlas">The atlas texture, read each frame (invalid while it is not made yet).</param>
-    /// <param name="staticAtlas">Cached static depth to take the nearest of, read each frame (invalid: none this frame).</param>
+    /// <param name="atlas">The atlas texture, read each frame. Invalid until it is made.</param>
+    /// <param name="staticAtlas">Cached static depth to take the nearest of, read each frame. Invalid for none.</param>
     public ShadowDepthCapture(Vector2I size, float near, float far, Vector2I origin, bool parallel, Func<Rid> atlas, Func<Rid>? staticAtlas = null)
     {
         _size = size;
@@ -56,8 +54,7 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
     private long _stamp;
 
     /// <summary>
-    /// Changes each time the tile is written; bit 0 is set when that write took the cached static depth. The atlas is
-    /// never cleared, so a frame without a write keeps the tile's last depth (SpotShadowLight skips unchanged passes).
+    /// Changes with each write. Bit 0: that write used the cached static depth. A tile keeps its last depth.
     /// </summary>
     public long Stamp => Interlocked.Read(ref _stamp);
 
@@ -74,8 +71,7 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
             return;
         }
 
-        // One shader and pipeline for every capture: a map with more spot lights than the shadow budget makes two captures
-        // each time a light comes into view.
+        // Captures share one shader and pipeline, because they are made in pairs while lights come into view.
         if (!ComputeShaderSource.AcquireShared(_rd, ShaderPath, "svm_spot_depth", out _shader, out _pipeline, out string? error))
         {
             GD.PushError("svm_spot_depth: " + error);
@@ -89,7 +85,7 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
         });
     }
 
-    /// <summary>Frees the render device objects on the render thread (once); the effect draws nothing after.</summary>
+    /// <summary>Frees the render device objects on the render thread. The effect draws nothing after.</summary>
     public void Release()
     {
         _released = true;
@@ -126,11 +122,8 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        // Release the scene buffers' managed wrapper here, on the render thread. Left to the garbage collector it can
-        // hold the last reference to a freed viewport's buffers, whose destructor then frees GPU resources on the
-        // finalizer thread (free_rid errors) and crashes the process at exit after a play session was left.
-        // The frame's render data gets a new managed wrapper every call: released here it is not left to the finalizer
-        // (a finalizable object and a tracked handle per frame for the garbage collector).
+        // Release these wrappers here. On the finalizer thread the last reference to a freed viewport's buffers would
+        // free GPU resources there and crash the process at exit.
         using RenderData? frameData = renderData;
         using RenderSceneBuffers? sceneBuffers = renderData?.GetRenderSceneBuffers();
         Rid atlas = _atlas();

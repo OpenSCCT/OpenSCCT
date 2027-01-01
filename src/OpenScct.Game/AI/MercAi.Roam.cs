@@ -4,14 +4,14 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.AI;
 
-// Merc Deathmatch: there is nothing to guard. With no rival to go after, the merc walks the map from one end to another,
-// looks round at each stop, and is drawn off by what he sees and hears as ever.
+// Merc Deathmatch has nothing to guard. Without a rival to chase the merc walks across the map, looks around at each
+// stop, and reacts to what it sees and hears.
 public sealed partial class MercAi
 {
-    /// <summary>A stop is at least this far to walk (uu).</summary>
+    /// <summary>Shortest walk to a stop (uu).</summary>
     private const float RoamMinWalk = 1200f;
 
-    /// <summary>How many of the last stops he remembers, and places looked at for each pick.</summary>
+    /// <summary>Recent stops remembered, and places compared for each pick.</summary>
     private const int RoamMemory = 6, RoamDraws = 24;
 
     private readonly List<FVector> _roamed = new(RoamMemory + 1);
@@ -40,10 +40,10 @@ public sealed partial class MercAi
         if (_roamTo is { } to && !MoveTo(to, now, ref plan, sneak: false)) _roamGiveUpAt = MathF.Min(_roamGiveUpAt, now + 1f);
     }
 
-    /// <summary>The next stop: of some places drawn at random, the one farthest from where he has been lately.</summary>
+    /// <summary>Picks the next stop: of some random places, the one farthest from the recent stops.</summary>
     private void PickRoam(float now)
     {
-        // The sweep is under way: the pick is made when it ends.
+        // Wait for the sweep to end.
         if (WholeGraphCosts() is not { } costs) return;
         NavGraph graph = Follower.Graph;
         FVector? best = null;

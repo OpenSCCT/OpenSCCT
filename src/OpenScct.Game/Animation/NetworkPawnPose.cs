@@ -5,7 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Animation;
 
-/// <summary>Presentation supplied by the network, without running proxy gameplay or animation notifies.</summary>
+/// <summary>A proxy pawn's pose from the network. Runs no gameplay and no animation notifies.</summary>
 public interface INetworkPawnPose
 {
     bool Tick(SBasePawn pawn, float deltaTime);
@@ -19,20 +19,20 @@ public interface INetworkPawnCommands
     void BeforeOwnerAnimation(SBasePawn pawn) { }
 }
 
-/// <summary>Native actions authored externally on an owned pawn, such as the victim half of a grab.</summary>
+/// <summary>Actions another pawn started on an owned pawn, such as the victim's half of a grab.</summary>
 public interface INetworkPawnActions
 {
     SBasePawn? InputOwner { get; set; }
     void Authored(SBasePawn pawn, int action);
 }
 
-/// <summary>Receives completed authored channel changes, including several changes within one world tick.</summary>
+/// <summary>Receives every completed channel change, including several within one tick.</summary>
 public interface IPawnAnimationTransitions
 {
     void Authored(SBasePawn pawn, int channel, in NetworkAnimChannel state);
 }
 
-/// <summary>A channel's authored state. Clip data stays in the shared content, never on the wire.</summary>
+/// <summary>A channel's state as sent. Clip data comes from the shared content and is never sent.</summary>
 public struct NetworkAnimChannel
 {
     public Name Sequence, StartBone, QueuedSequence;

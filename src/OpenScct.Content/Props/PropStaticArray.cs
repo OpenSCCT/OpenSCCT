@@ -5,8 +5,7 @@ using System.Collections.Generic;
 namespace OpenScct.Content;
 
 /// <summary>
-/// The stored elements of a static array property (<c>ArrayDim &gt; 1</c>), sorted by element index. Elements that
-/// are not stored keep their class default.
+/// The stored elements of a static array property, sorted by index. Elements not stored keep their class default.
 /// </summary>
 public sealed class PropStaticArray : IReadOnlyCollection<KeyValuePair<int, PropValue>>
 {

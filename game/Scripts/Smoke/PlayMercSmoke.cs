@@ -15,19 +15,11 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-merc</c>: the merc kit through the player's real keys (Godot input events for the keys the merc
-/// layout binds, read by <see cref="PlayInput"/>, applied to the client's controller and sent over loopback to the
-/// listen server), checking what the player sees on the client: the laser beam (Q), the torch light (E), the rate of
-/// fire key (F) with the burst and auto cadence and the recoil, the reload time (R) with the ammo on the HUD, the scope
-/// (B, Page Up and Page Down, a single shot inside), a frag throw (1, held right mouse: launch speed, bounces, the
-/// 2 s fuse and the explosion), the gas mask (4, right mouse: worn, air running down, the HUD view) and the camera
-/// network (3, right mouse: the camera view, Shift to the next camera, Page Up zoom, F1 motion tracking inside it,
-/// right mouse out).
-/// A second leg runs the server inline so it can hold a spy bot in front and read the server: the laser marks the spy
-/// (server mark, radar blip on the client HUD), the server's shot spread standing and walking against the decoded
-/// rule and its recovery, and a frag dropped at the merc's own feet.
-/// SVM_MERC_LEGS picks legs by name (keys, server). With a window and SVM_PLAY_SHOTS naming a folder under local/, each
-/// step is saved there.
+/// <c>--svm-smoke=play-merc</c>: the merc kit through the player's real keys: laser, torch, rate of fire, recoil,
+/// reload, scope, frag, gas mask and camera network, checked on the client.
+/// A second leg runs the server inline to hold a spy bot: the laser's mark, the shot spread against the decoded rule,
+/// and a frag at the merc's own feet.
+/// SVM_MERC_LEGS picks legs (keys, server). SVM_PLAY_SHOTS saves each step.
 /// </summary>
 public sealed class PlayMercSmoke : SmokeTest
 {
@@ -325,10 +317,9 @@ public sealed class PlayMercSmoke : SmokeTest
                 s.Remember = s.Pawn?.SelectedGadget?.Charge ?? 0;
             }
 
-            // Thrown into open space: a frag stopped by a wall 250 uu away comes back at a fifth of its speed (wall
-            // rebound 0.2) and goes off inside its 500 uu range, which hurts its thrower as in the original
-            // (frag-grenade.md rule 3: the native skips no one); within 350 uu that is the flat 200 of an explosion
-            // and the merc died in about 1 run in 5.
+            // Throw into open space. A frag that hits a wall 250 uu away comes back (wall rebound 0.2) and hurts its
+            // thrower as in the original (frag-grenade.md rule 3). Within 350 uu that is a flat 200, which can kill the
+            // merc.
             if (!s.FaceOpen() && s.Frame < 240 || s.Frame < 30)
             {
                 return;
@@ -603,7 +594,7 @@ public sealed class PlayMercSmoke : SmokeTest
     /// <summary>The server hook that holds the spy bot in front of the merc (setup only; the bot keeps its controller).</summary>
     private static Action<PlaySession> PinBot(KeyState state, float distance) => session =>
     {
-        // A bot let go stands still: he would shock the merc while the steps after this one fire at the wall.
+        // A released bot stands still. Otherwise it would shock the merc during the later wall shots.
         if (session.Bots is { } brains && state.PinSpot is not null) brains.Stopped = !state.Pinning;
         if (!state.Pinning || session.Bots is not { } bots || session.ServerController?.Pawn is not SBasePawn merc)
         {
@@ -651,8 +642,8 @@ public sealed class PlayMercSmoke : SmokeTest
         spot.Z = floor + bot.CollisionHeight + 1f;
         float dx = bot.Location.X - spot.X;
         float dy = bot.Location.Y - spot.Y;
-        // Held within a few units: a creeping bot pulled back from 30 uu away left the client's laser for a tick or two
-        // each second, and every miss restarts the decoded mark timer.
+        // Hold the bot within a few units. A larger pull back breaks the client's laser contact for a tick, which
+        // restarts the mark timer.
         if ((dx * dx) + (dy * dy) > 4f * 4f || System.Math.Abs(bot.Location.Z - spot.Z) > 20f)
         {
             bot.SetLocation(spot);
@@ -830,9 +821,8 @@ public sealed class PlayMercSmoke : SmokeTest
                     : SmokeResult.Fail($"{_failures.Count} failed: {string.Join(" || ", _failures)} | done: {string.Join("; ", _results)}");
             }
 
-            // One step action a simulation tick: the steps count their key holds in frames and steer the view with mouse
-            // moves from the last tick's rotation; at a few hundred frames a second a three-frame tap could press and
-            // release between two ticks, and several moves a tick overshot the aim.
+            // Run one step action per simulation tick. At a high frame rate, a three-frame tap could fall between two
+            // ticks, and several mouse moves per tick overshoot the aim.
             if (session.TicksRun == _lastActTick)
             {
                 return null;
@@ -1328,8 +1318,8 @@ public sealed class PlayMercSmoke : SmokeTest
         public float OpenClear { get; private set; }
 
         /// <summary>
-        /// Turns (mouse motion) to the level yaw with the most open space ahead: chosen once, of 32 directions, by the
-        /// shorter of two world lines from the eye, level and rising 200 uu over 1500 uu. True once facing it.
+        /// Turns to the level yaw with the most open space, chosen once from 32 directions by two lines from the eye
+        /// (level, and rising 200 uu over 1500 uu). True once facing it.
         /// </summary>
         public bool FaceOpen()
         {

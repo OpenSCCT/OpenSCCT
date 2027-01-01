@@ -128,8 +128,8 @@ internal sealed partial class AccountStore
     }
 
     /// <summary>
-    /// Marks demos expired: those past their time (the bucket's lifecycle rule deletes the files) and uploads never
-    /// confirmed within <see cref="DemoPendingSeconds"/>. Returns how many changed.
+    /// Marks demos expired when they are past their time, and uploads not confirmed within
+    /// <see cref="DemoPendingSeconds"/>. The bucket's lifecycle rule deletes the files. Returns how many changed.
     /// </summary>
     public int ExpireDemos()
     {

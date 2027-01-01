@@ -4,18 +4,15 @@ using OpenScct.Core;
 namespace OpenScctGame;
 
 /// <summary>
-/// The one place that converts between the simulation's UE space and Godot space
-/// (spec/svmap/1.0/conventions.md, render space).
+/// The one place that converts between the simulation's UE space and Godot space (spec/svmap/1.0/conventions.md, render
+/// space).
 /// <list type="bullet">
 /// <item>UE: unreal units (uu), left-handed, X forward, Y right, Z up.</item>
 /// <item>Godot: metres, right-handed, Y up. One uu is one centimetre.</item>
 /// </list>
-/// Positions: UE (x, y, z) becomes Godot (x, z, y) / 100. Directions and normals: (x, z, y), not scaled.
-/// The swap of Y and Z is a reflection, which is what turns the left-handed space into a right-handed one,
-/// so UE forward, right and up stay forward, right and up on screen.
-/// <para>Triangles: Godot front faces are clockwise, the reverse of glTF. Mapped UE triangles therefore keep
-/// their UE order (a, b, c) in a Godot mesh, while glTF files store (a, c, b) and Godot's glTF importer flips
-/// them back.</para>
+/// Positions: UE (x, y, z) becomes Godot (x, z, y) / 100. Directions and normals are not scaled.
+/// <para>Triangles keep their UE order (a, b, c), because Godot front faces are clockwise. glTF files store (a, c, b),
+/// and Godot's importer flips them back.</para>
 /// </summary>
 public static class UeSpace
 {
@@ -38,10 +35,7 @@ public static class UeSpace
 
     public static FVector DirectionToUe(Vector3 direction) => new(direction.X, direction.Z, direction.Y);
 
-    /// <summary>
-    /// The Godot basis of a UE rotation. Applied to a mapped local vector it gives the mapped world vector, so its
-    /// columns are the rotated UE X, Z and Y axes (Godot local X, Y and Z), each mapped. It is a proper rotation.
-    /// </summary>
+    /// <summary>The Godot basis of a UE rotation: its columns are the rotated UE X, Z and Y axes.</summary>
     public static Basis RotationToGodot(FRotator rotation)
     {
         rotation.GetAxes(out FVector x, out FVector y, out FVector z);

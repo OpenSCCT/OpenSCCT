@@ -11,17 +11,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The device events that must reach clients (spec/devices/events.md, Network): what a map device does on the server
-/// shows on clients through replicated properties (handled by replication) and through calls the server sends.
-/// The device ports run those calls where the server runs them and raise presentation events (<see cref="SimEvent"/>:
-/// music, sounds, emitters, notifies), so this relay sends the server's presentation events of devices whose client
-/// copies run no script (map actors that are dumb proxies on clients, server-only actors, music triggers) to every
-/// client, which adds them to its own world's events. Music and emitter triggers go reliably, the rest unreliably.
-/// <para>
-/// Wire form (hand-written LevelInfo functions <see cref="FunctionName"/> and <see cref="ReliableFunctionName"/>):
-/// kind byte, name text, source actor, location (exact floats), rotation (ints), slot, then volume, radius and
-/// pitch as floats.
-/// </para>
+/// Sends the server's presentation events (<see cref="SimEvent"/>: music, sounds, emitters, notifies) to every client,
+/// for devices whose client copies run no script: map actors that are dumb proxies, server-only actors and music
+/// triggers (spec/devices/events.md, Network). Music and emitter triggers go reliably, the rest unreliably.
+/// <para>Wire form (LevelInfo functions <see cref="FunctionName"/> and <see cref="ReliableFunctionName"/>): kind byte,
+/// name text, source actor, location (exact floats), rotation (ints), slot, then volume, radius and pitch as
+/// floats.</para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "The original sends these as broadcast functions on the devices (MusicTrigger.ClientPlayStopMusic, Emitter.ReplicateTrigger) and sound replication; the rewrite relays the presentation events they produce")]
 public sealed class NetDeviceEvents : IMusicTriggerRelay
@@ -76,13 +71,13 @@ public sealed class NetDeviceEvents : IMusicTriggerRelay
     {
         if (e.Kind == SimEventKind.StopSound)
         {
-            // Pawn stops use their ordered presentation stream. Controller-wide cleanup still needs the
-            // authority's call; simulated devices already stop their own sounds on each client tick.
+            // Pawn stops use their ordered presentation stream. Controller-wide cleanup still needs the server's call.
+            // Simulated devices stop their own sounds on each client.
             if (source is SBasePawn) return false;
             if (source is PlayerController) return true;
         }
-        // The original call now reaches every client, where it evaluates instigator and
-        // toggle state. Relaying the listen host's resulting track would play it twice.
+        // The original call reaches every client, which evaluates instigator and toggle state itself. Relaying the
+        // listen host's track too would play it twice.
         if (source is MusicTrigger && e.Kind is SimEventKind.PlayMusic or SimEventKind.StopMusic) return false;
         if (source is SBasicGamePlayObject && IsDeviceShockerBurst(e))
         {
@@ -114,8 +109,8 @@ public sealed class NetDeviceEvents : IMusicTriggerRelay
     }
 
     /// <summary>
-    /// Server: sends this tick's relayed events to every joined client with a LevelInfo channel. Events raised after
-    /// the last step (by the calls received before this one) were sent by <see cref="RelayLate"/>.
+    /// Server: sends this tick's relayed events to every joined client with a LevelInfo channel.
+    /// <see cref="RelayLate"/> has sent those raised after the last step.
     /// </summary>
     public void RelayTick(World world)
     {
@@ -124,9 +119,8 @@ public sealed class NetDeviceEvents : IMusicTriggerRelay
     }
 
     /// <summary>
-    /// Server: sends the relayed events the world raised since its last step (a player's shot or use received before
-    /// the step breaks a vase whose stage triggers its shatter emitter): call it before each step, which drops them.
-    /// Events already sent are not sent again.
+    /// Server: sends the relayed events raised since the last step, by calls received from players (a shot that breaks
+    /// a vase). Call it before each step, which drops them. Events already sent are not sent again.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Same relay as RelayTick for the events raised between ticks (the original's broadcast calls are sent whenever they are made)")]
     public void RelayLate(World world)
@@ -167,8 +161,8 @@ public sealed class NetDeviceEvents : IMusicTriggerRelay
                 continue;
             }
 
-            // Engine.Emitter declares ReplicateTrigger reliable. These events toggle sub-emitters, so a lost
-            // or reordered burst can hide a destruction effect or leave a looping hazard in the wrong state.
+            // Engine.Emitter declares ReplicateTrigger reliable. These events toggle sub-emitters, so a lost or
+            // reordered burst hides a destruction effect or leaves a looping hazard in the wrong state.
             bool reliable = e.Kind is SimEventKind.PlayMusic or SimEventKind.StopMusic or SimEventKind.StopSound ||
                 (source is Emitter && e.Kind == SimEventKind.Notify && e.What == Emitter.NAME_ReplicateTrigger);
             foreach (NetConnection connection in _driver.ClientConnections)

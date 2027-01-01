@@ -19,26 +19,15 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The networked menus end to end with two game processes on this machine (docs/NETWORK-TEST.md, docs/MENUS.md):
-/// <c>--svm-smoke=net-lobby</c> is player 1, the host; it starts a second game process, player 2
-/// (<c>--svm-smoke=net-lobby-guest</c>), and both are driven only through their own menus and keys
-/// (<see cref="MenuPilot"/>, <see cref="KeyPilot"/>: Godot input events), over UDP on localhost.
-/// <para>Player 1: Create a Session; on the Create Session page Voice Chat Open, Game Length 1 minute, Revenge, the
-/// map, a password, UPnP off; Create; in the Lobby Room he sees player 2 join, his "Restrict Mic to Team", his chat
-/// line and hears his voice (a synthetic microphone: a 440 Hz tone), turns him down to 50% in his actions and
-/// hears him at 50%; says hello; sees him ready, changes Respawn Length and applies, which un-readies him; launches;
-/// plays both games of the revenge pair (player 2's voice still at 50% in the round, Reloaded's overlay showing it),
-/// presses Next on both results, is back in the Lobby Room, sees player 2 leave, come back by Join with IP and leave
-/// again; waits for player 2's process to pass; leaves.</para>
-/// <para>Player 2: Find a Session; finds the host on the LAN search, picks it, types the password, joins; checks the
-/// Session Parameters the host set; toggles Restrict Mic to Team; talks; chats; is ready; is un-readied by the host's
-/// change, sees the settings change in the activity history and gets ready again; in the first game walks with the movement key as a
-/// mercenary; plays the second as a spy (revenge swaps the sides); Next, Next; back in the lobby he leaves, joins again
-/// with Join with IP (address, port, password) and leaves.</para>
-/// <para>Ports 28988 (game) and 28989 (LAN) unless <c>SVM_HOST_PORT</c> and <c>SVM_LAN_PORT</c> say otherwise, so the
-/// test never meets a game someone hosts on this machine. <c>SVM_NETLOBBY_MAP</c> picks the map (SteeE when installed,
-/// else TestBox). With a window and <c>SVM_PLAY_SHOTS</c>, both players save their window at every step (host-*.png,
-/// guest-*.png). Player 2's log goes to <c>local/net-lobby/guest.log</c>.</para>
+/// The networked menus with two game processes on localhost (docs/NETWORK-TEST.md, docs/MENUS.md).
+/// <c>--svm-smoke=net-lobby</c> hosts and starts the guest (<c>--svm-smoke=net-lobby-guest</c>). Both are driven only
+/// through menus and keys (<see cref="MenuPilot"/>, <see cref="KeyPilot"/>).
+/// <para>Covers creating a session with a password, the LAN search, Join with IP, chat, voice and its volume (a 440 Hz
+/// tone), ready and un-ready on a settings change, both games of a Revenge pair, the results, and leaving and joining
+/// again.</para>
+/// <para>Ports 28988 (game) and 28989 (LAN), or <c>SVM_HOST_PORT</c> and <c>SVM_LAN_PORT</c>. <c>SVM_NETLOBBY_MAP</c>
+/// picks the map (SteeE when installed, else TestBox). <c>SVM_PLAY_SHOTS</c> saves each window at every step. The
+/// guest's log is <c>local/net-lobby/guest.log</c>.</para>
 /// </summary>
 public sealed class NetLobbySmoke : SmokeTest
 {
@@ -137,7 +126,7 @@ public sealed class NetLobbySmoke : SmokeTest
             return _guestPid > 0;
         });
 
-        // Player 2 arrives through the LAN list; everything he does reaches this lobby.
+        // Player 2 arrives through the LAN list. Everything they do reaches this lobby.
         bool sawTeamVoice = false;
         yield return new("player 2 in the lobby", 120, _ =>
         {
@@ -179,7 +168,7 @@ public sealed class NetLobbySmoke : SmokeTest
                 return true;
             }
 
-            // The player's row opens his actions. The volume is one of them.
+            // The player's row opens their actions. The volume is one of them.
             if (s.Pilot.Find<LightStepper>("Volume") is { } volume && volume.IsVisibleInTree()) s.StepTo("Volume", (int)Math.Round(now * 100f), 50);
             else s.Pilot.Click(Room()!.PlayerLine(GuestName), "the row of player 2");
             return false;
@@ -455,7 +444,7 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
         });
         yield return new("ready again", 10, _ => ReadyUp());
 
-        // Game 1: a mercenary; the movement key walks him on the server's map.
+        // Game 1: a mercenary. The movement key walks them on the server's map.
         yield return NetLobbyScript.NoHudBeforeReady(() => s, 1);
         yield return new("game 1 on the map", 180, _ =>
             s.Tree.CurrentScene is PlayRoot { IsLoaded: true, Session: { IsRemote: true, LocalPawn: not null } } root && root.Controls?.Bindings is not null);
@@ -552,10 +541,7 @@ public sealed record NetLobbyStep(string Label, double TimeoutSeconds, Func<NetL
 /// <summary>Runs the steps of one player of <see cref="NetLobbySmoke"/>, one a frame, with the pilot, notes and shots.</summary>
 public sealed class NetLobbyScript
 {
-    /// <summary>
-    /// The round's first frames on this player's screen: no HUD page until the player is ready (SpawnMagmaHud opens it
-    /// once the PRI has a team); then the page of his side.
-    /// </summary>
+    /// <summary>No HUD page may show until the player is ready. Then their side's page opens.</summary>
     public static NetLobbyStep NoHudBeforeReady(Func<NetLobbyScript> script, int game)
     {
         int early = 0, unpossessed = 0;
@@ -595,8 +581,7 @@ public sealed class NetLobbyScript
     }
 
     /// <summary>
-    /// The round's end on this player's screen: the HUD opens P_EndGame over the world as the controller enters
-    /// GameEnded (spec/game/end-of-round.md rule 17), You Win or You Lose for the side this player played in the round.
+    /// P_EndGame opens at GameEnded (end-of-round.md rule 17) with You Win or You Lose for this side.
     /// </summary>
     public static NetLobbyStep EndBanner(Func<NetLobbyScript> script, int game, bool won)
     {
@@ -778,8 +763,7 @@ public sealed class NetLobbyScript
     }
 
     /// <summary>
-    /// Types <paramref name="text"/> into the edit box <paramref name="name"/> as key presses, until the box holds it
-    /// (true then; the step's time limit fails a box that never takes it).
+    /// Types into the edit box <paramref name="name"/> with key presses. True once it holds the text.
     /// </summary>
     public bool Typed(string name, string text)
     {

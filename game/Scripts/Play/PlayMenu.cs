@@ -15,13 +15,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The In-Game Menu in the play scene (spec/hud/in-game-menu.md): the key the player's layout binds to
-/// <c>ShowMenu</c> (Escape in both stock layouts) opens it; the player's controls stop and the pointer is freed
-/// while it is open, and the match goes on behind it (the original never pauses); its keys and buttons close it,
-/// open the options, send everyone back to the lobby (a network game's host) or leave the session or the game.
-/// <code>
-/// PlayMenu.Attach(this, Session, Controls, PlayHud.Attach(this, Session, Controls, Hud));
-/// </code>
+/// The In-Game Menu (spec/hud/in-game-menu.md), opened by the key bound to <c>ShowMenu</c>. The player's controls stop
+/// and the pointer is freed, but the match goes on.
 /// </summary>
 public partial class PlayMenu : Node
 {
@@ -238,10 +233,7 @@ public partial class PlayMenu : Node
         StopControls();
     }
 
-    /// <summary>
-    /// The DisplayStrategicMap key (F7): the strategic map opens on its own when the player's state allows it
-    /// (<c>SPlayerController.DisplayStrategicMap</c>); the controls stop as for ShowMenu.
-    /// </summary>
+    /// <summary>The DisplayStrategicMap key (F7): opens the strategic map when the player's state allows it.</summary>
     [Uc("GUI.StrategicMap_InGame.InitComponent", Sha1 = "4c51d526391b0813a35dceae4eac14622c31e995")]
     [PortOf("uc:GUI.StrategicMap_InGame:InitComponent", Spec = "spec/hud/strategic-map.md#rules")]
     [PortOf("def:GUI.StrategicMap_InGame", Spec = "spec/hud/strategic-map.md#rules")]
@@ -263,9 +255,8 @@ public partial class PlayMenu : Node
     }
 
     /// <summary>
-    /// <c>UpdateTeamMatesPositions</c>: asks the server for fresh positions (<c>UpdateMinimapParams</c>), then reads the
-    /// local pawn and the team mates' PRIs (same team, not the player, MinimapYaw not -1; the answer to this request
-    /// arrives for the next one).
+    /// <c>UpdateTeamMatesPositions</c>: reads the local pawn and team mates' positions and asks the server for new
+    /// ones. The answer arrives in time for the next request. MinimapYaw -1 means no position.
     /// </summary>
     private StrategicMapLive LivePositions()
     {

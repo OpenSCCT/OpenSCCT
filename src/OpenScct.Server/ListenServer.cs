@@ -7,9 +7,9 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// A listen server: the dedicated <see cref="ServerHost"/> code on its own thread, with local players connected
-/// over a <see cref="LoopbackTransport"/> (and remote players over an optional second transport, such as UDP).
-/// The host thread owns <see cref="Host"/>; read it from elsewhere only after <see cref="Stop"/>.
+/// A listen server: <see cref="ServerHost"/> on its own thread, with local players over a
+/// <see cref="LoopbackTransport"/> and remote ones over an optional second transport. The host thread owns
+/// <see cref="Host"/>: read it from elsewhere only after <see cref="Stop"/>.
 /// </summary>
 public sealed class ListenServer : IDisposable
 {

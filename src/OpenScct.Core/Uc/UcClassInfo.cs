@@ -4,10 +4,9 @@ using System.Collections.Generic;
 namespace OpenScct.Core.Uc;
 
 /// <summary>
-/// Generated metadata of one UnrealScript class: where it sits in the hierarchy, its script properties, the
-/// functions and states it declares (the unit manifest: ids, bytecode SHA-1, flags, signatures) and its
-/// replication statement as data. Every generated class publishes one as <c>UcMeta.Class</c> and returns it from
-/// <see cref="UObject.GetUcClass"/>. Immutable.
+/// Generated metadata of one UnrealScript class: hierarchy, properties, functions, states and replication. Every
+/// generated class publishes one as <c>UcMeta.Class</c> and returns it from <see cref="UObject.GetUcClass"/>.
+/// Immutable.
 /// </summary>
 public sealed class UcClassInfo
 {

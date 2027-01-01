@@ -7,10 +7,9 @@ using OpenScct.Content;
 namespace OpenScctGame.Maps;
 
 /// <summary>
-/// Finds SVMap folders by map id. A root is a folder of map folders (each with a manifest.json); a map matches
-/// when its folder name or its manifest's map id equals the requested id, ignoring ASCII case as UE2 names do.
-/// <para>Default roots, in order: every <c>--svm-maps=dir</c>, <c>maps</c> next to the executable, and when not
-/// running an export, the repository's <c>fixtures</c> and <c>.content/maps</c> next to the project.</para>
+/// Finds SVMap folders by map id: the folder name or the manifest's map id, ignoring ASCII case as UE2 names do.
+/// <para>Roots, in order: every <c>--svm-maps=dir</c>, <c>maps</c> next to the executable, then the repository's
+/// <c>fixtures</c> and <c>.content/maps</c> when not running an export.</para>
 /// </summary>
 public sealed class MapLocator
 {

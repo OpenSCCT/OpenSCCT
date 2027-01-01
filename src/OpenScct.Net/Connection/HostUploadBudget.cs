@@ -4,11 +4,10 @@ using System.Collections.Generic;
 namespace OpenScct.Net;
 
 /// <summary>
-/// A host's whole upload shared out between its clients (<see cref="NetDriverSettings.MaxUploadRate"/>, an OpenSCCT
-/// addition; spec/net/modern-synchronization.md, "Send rate and shares"). Each client gets what it uses while there is
-/// enough. When there is not, the clients that want least are served whole and the others split the rest evenly, so
-/// one joining player cannot take the upload of everybody else. When half of the clients or more report congestion
-/// together, the link they share is the host's own, so the total follows what was delivered and climbs back from there.
+/// Shares a host's upload (<see cref="NetDriverSettings.MaxUploadRate"/>) between its clients. OpenSCCT:
+/// spec/net/modern-synchronization.md, "Send rate and shares". When it is short, the clients that want least are served
+/// whole and the others split the rest evenly. When half the clients or more report congestion together, the host's own
+/// link is the cause, so the total drops to what was delivered and climbs from there.
 /// </summary>
 internal sealed class HostUploadBudget
 {

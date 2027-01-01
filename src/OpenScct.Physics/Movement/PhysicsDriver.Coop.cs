@@ -7,13 +7,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Physics.Movement;
 
-// The co-op natives: the safe-area test, the mate checks, the short-ladder spot and the hoist climb type
-// (spec/native/ANSWERS-moveset.md M1 to M6, completing spec/movement/coop.md).
+// The co-op natives (spec/native/ANSWERS-moveset.md M1 to M6, completing spec/movement/coop.md).
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// SPlayerController.AreaIsSafeToInteract: the climber's box reaches the spot 70 before the mate (on the mate's
-    /// floor) and finds a floor within 15 under it.
+    /// SPlayerController.AreaIsSafeToInteract: the climber's box reaches the spot 70 before the mate, on the mate's
+    /// floor, with a floor within 15 under it.
     /// </summary>
     [UcNative("ASPlayerController::execAreaIsSafeToInteract", Exe = 0x10aad9f0, Editor = 0x111e6d20)]
     [PortOf("nat:SBase.SPlayerController.AreaIsSafeToInteract", Spec = "spec/native/ANSWERS-moveset.md#m1-areaissafetointeracttarget---bool-editor-exec-0x111e6d20")]
@@ -35,8 +34,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The boost-helper test of CheckIfCanInteractWithMate (M2 rule 1, without the spot): the mate at the same height
-    /// within <paramref name="MaxDist"/>, the two facing each other, and a clear line from the mate to the pawn.
+    /// The boost-helper test of CheckIfCanInteractWithMate (M2 rule 1, without the spot): same height, within
+    /// <paramref name="MaxDist"/>, facing each other, with a clear line.
     /// </summary>
     [UcNative("ASPlayerController::CheckIfCanInteractWithMate", Exe = 0x10aae290, Editor = 0x111effc0)]
     [PortOf("nat:SBase.SPlayerController.CheckIfCanInteractWithMate", Spec = "spec/native/ANSWERS-moveset.md#m2-checkifcaninteractwithmateout-mate---byte-editor-0x111effc0-exec-passes-a-second-argument-0")]
@@ -70,7 +69,7 @@ public sealed partial class PhysicsDriver
 
     /// <summary>
     /// The hanging-helper test of CheckIfCanInteractWithMate (M2 rule 2): the mate 237.36 to 356.04 above within 300,
-    /// facing the same way and in front, a hoist climb type under him, and room for the pawn's box to the climb spot.
+    /// in front and facing the same way, with a hoist climb type below and room at the climb spot.
     /// </summary>
     [UcNative("ASPlayerController::CheckIfCanInteractWithMate", Exe = 0x10aae290, Editor = 0x111effc0)]
     [PortOf("nat:SBase.SPlayerController.CheckIfCanInteractWithMate", Spec = "spec/native/ANSWERS-moveset.md#m2-checkifcaninteractwithmateout-mate---byte-editor-0x111effc0-exec-passes-a-second-argument-0")]
@@ -107,9 +106,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SBasePawn.CheckIfCanStartSHL: an LG 502 to 512 above the feet (searched 512 above the feet within 150) with a
-    /// boost spot under it; the nearer spot of Best and Second. Loc is the spot, Dir the direction away from the
-    /// wall, P1 and P2 the ends of the LG.
+    /// SBasePawn.CheckIfCanStartSHL: an LG 502 to 512 above the feet (searched within 150) with a boost spot under it,
+    /// the nearer of Best and Second. Dir points away from the wall. P1 and P2 are the ends of the LG.
     /// </summary>
     [UcNative("ASBasePawn::execCheckIfCanStartSHL", Exe = 0x10ae6ff0, Editor = 0x112125a0)]
     [PortOf("nat:SBase.SBasePawn.CheckIfCanStartSHL", Spec = "spec/native/ANSWERS-moveset.md#m3-checkifcanstartshlout-loc-out-dir---bool-editor-exec-0x112125a0-body-0x112122e0")]
@@ -242,8 +240,7 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SBasePawn.FindHoistClimbType (the script form): the climb under this hanging pawn, from the spot 296.7 under
-    /// it, away from the wall.
+    /// SBasePawn.FindHoistClimbType (the script form): the climb under this hanging pawn, from the spot 296.7 under it.
     /// </summary>
     [UcNative("ASBasePawn::execFindHoistClimbType", Exe = 0x10ae5150, Editor = 0x11215680)]
     [PortOf("nat:SBase.SBasePawn.FindHoistClimbType", Spec = "spec/native/ANSWERS-moveset.md#m5-findhoistclimbtype-editor-body-0x11211130-exec-0x11215680")]
@@ -256,9 +253,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::FindHoistClimbType: SHL_Standard (1), SHL_Barrier (2), SHL_StandardNoWall (3) or SHL_BarrierNoWall
-    /// (4) for a climber standing at <paramref name="P"/> with <paramref name="D"/> pointing away from the wall; 0 when
-    /// there is no floor, no room or no top.
+    /// ASBasePawn::FindHoistClimbType for a climber at <paramref name="P"/>, with <paramref name="D"/> away from the
+    /// wall: SHL_Standard (1), SHL_Barrier (2), SHL_StandardNoWall (3), SHL_BarrierNoWall (4), or 0 without floor, room
+    /// or top.
     /// </summary>
     [UcNative("ASBasePawn::FindHoistClimbType", Exe = 0x10ae5150, Editor = 0x11211130)]
     [PortOf("nat:SBase.SBasePawn.FindHoistClimbType", Spec = "spec/native/ANSWERS-moveset.md#m5-findhoistclimbtype-editor-body-0x11211130-exec-0x11215680")]
@@ -348,8 +345,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::CheckIfBarrier: TestTopLedge for a virtual hang at <paramref name="Loc"/> with
-    /// <paramref name="Rot"/> on <paramref name="Ge"/>: 2 crouch, 3 vault, 4 barrier above, 0 none (no standing test).
+    /// ASBasePawn::CheckIfBarrier: TestTopLedge for a virtual hang on <paramref name="Ge"/>. 2 crouch, 3 vault, 4
+    /// barrier above, 0 none. There is no standing test.
     /// </summary>
     [UcNative("ASBasePawn::CheckIfBarrier", Editor = 0x112108f0)]
     [PortOf("eng:ASBasePawn::CheckIfBarrier", Spec = "spec/native/ANSWERS-moveset.md#m6-checkifbarrierg-l-rot-bignorepawn---byte-editor-0x112108f0")]

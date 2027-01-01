@@ -7,7 +7,7 @@ namespace OpenScct.Game.AI;
 // Who is with whom (docs/AI.md, "Merc Deathmatch").
 public sealed partial class AiWorld
 {
-    /// <summary>Merc Deathmatch: everyone plays a merc of the one team, for himself. Nobody has a mate and nothing is shared.</summary>
+    /// <summary>Merc Deathmatch: all mercs share a team index, but nobody has teammates.</summary>
     public bool FreeForAll { get; private set; }
 
     private void ReadSides()

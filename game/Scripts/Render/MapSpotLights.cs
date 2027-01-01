@@ -9,12 +9,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The map's own LE_ESpotShadow lights (window and sun projectors, searchlight patches: render/lighting.json effect 22),
-/// drawn as spot shadow lights. The original keeps them out of the baked light and projects them at run time (the
-/// lightmap under FactD's window patches is uniform while the game draws the patch with its bar shadows; bridge
-/// docs/handoff/fix_plan.md I8), so every one that is on is drawn, whatever its bApplyToStaticLighting. The template
-/// has <see cref="RenderK.SpotShadowSlots"/> slots. Visible light volumes have priority, with stable selection and
-/// fading when the map budget is exceeded. Each follows its switch (STriggerLight) and light type.
+/// Draws the map's own LE_ESpotShadow lights (window and sun projectors, searchlight patches). bApplyToStaticLighting
+/// does not matter: the original leaves them all out of the baked light. When slots run out, visible light volumes come
+/// first.
 /// </summary>
 [PortOf("eng:Render.SpotShadow", Spec = "docs/RENDERING.md#spot-shadow-lights")]
 public sealed class MapSpotLights : IDisposable
@@ -45,7 +42,7 @@ public sealed class MapSpotLights : IDisposable
             }
         }
 
-        // Every cookie the map's lights project, and the torch's: none is new to the shaders when its light comes into view.
+        // Load every cookie now, so none is new to the shaders when its light comes into view.
         SpotShadowLight.Hold(map.Pack, _lights.Select(l => Cookie(l) ?? PackCookie(SpotShadowShape.Of(l, l.Echelon!).Cookie))
             .Append(PackCookie(RenderPack.TorchCookie)));
     }
@@ -54,10 +51,8 @@ public sealed class MapSpotLights : IDisposable
 
     private Image? PackCookie(string? name) => string.IsNullOrEmpty(name) ? null : _map.Pack?.Image(name);
 
-    /// <summary>The map's LE_ESpotShadow lights.</summary>
     public int Count => _lights.Count;
 
-    /// <summary>Lights drawn now.</summary>
     public int DrawnCount => _drawn.Count;
 
     /// <summary>Picks the lights to draw for a camera at <paramref name="camera"/> (uu) and places them for this frame.</summary>
@@ -123,10 +118,7 @@ public sealed class MapSpotLights : IDisposable
         }
     }
 
-    /// <summary>
-    /// How far the camera is from the light's frustum: from the nearest point of its axis (light to EchelonRange),
-    /// less the frustum's half size there.
-    /// </summary>
+    /// <summary>The camera's distance from the light's frustum (uu).</summary>
     private static float Distance(LightEntry l, FVector camera)
     {
         EchelonSpot e = l.Echelon!;

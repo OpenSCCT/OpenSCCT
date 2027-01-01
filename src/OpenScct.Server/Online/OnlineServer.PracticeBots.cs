@@ -100,7 +100,7 @@ public sealed partial class OnlineServer
             byte lobbyTeam = SidesSwapped(server.Host) ? (byte)(1 - team) : team;
             SessionPlayer row = server.NewBot(server._nextPlayerId++, lobbyTeam);
             OnlineBot bot = server.BotFor(row, server.Host);
-            // The last GamesInARow would swap him again: 2 logs him in on the side as given.
+            // The last GamesInARow would swap the bot again: 2 logs it in on the side as given.
             var pc = bots.Add(bot with { Team = team, LoginOptions = "?GamesInARow=2" + bot.LoginOptions });
             if (pc is null) return null;
             server._players.Add(row);
@@ -135,7 +135,7 @@ public sealed partial class OnlineServer
         {
             var row = server._players.Find(p => p.IsBot && ReferenceEquals(server._bots?.ControllerOf(p.Id), controller));
             if (row is null) return false;
-            // He becomes the bot with the free number over there: its skill, style, kit and look, under his own name.
+            // The bot takes the free number over there with its skill, style, kit and look, and keeps its own name.
             (byte oldTeam, int oldNumber) = (row.Team, row.BotNumber);
             row.BotNumber = 0;
             row.Team = SidesSwapped(server.Host) ? (byte)(1 - team) : team;

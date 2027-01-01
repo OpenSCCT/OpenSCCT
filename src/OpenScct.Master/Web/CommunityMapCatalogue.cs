@@ -10,8 +10,9 @@ namespace OpenScct.Master.Web;
 
 internal sealed record CommunityMap(string Code, string Title, string[] Modes, string Credits, string Source, long DownloadBytes);
 
-/// <summary>The website reads the same curated source recipes as the desktop launchers.
-/// The embedded release snapshot keeps first visits and offline installations usable.</summary>
+/// <summary>
+/// The same curated map sources the launchers read. An embedded snapshot covers first visits and offline use.
+/// </summary>
 internal sealed class CommunityMapCatalogue
 {
     internal const string Feed = "https://raw.githubusercontent.com/OpenSCCT/OpenSCCT-Content/main/community.json";

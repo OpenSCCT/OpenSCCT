@@ -37,20 +37,16 @@ internal sealed class SurfaceBuilder
     }
 
     /// <summary>
-    /// Whether the UV2 stream carries each vertex's light sphere (x: <see cref="Sphere"/>) instead of lightmap
-    /// coordinates: surfaces lit by baked vertex colours, which have no lightmap.
+    /// Whether UV2 carries each vertex's light sphere (<see cref="Sphere"/>) instead of lightmap coordinates.
     /// </summary>
     public bool HasSphere { get; }
 
-    /// <summary>
-    /// The light sphere the next <see cref="Add"/> or <see cref="Queue"/> writes: its value in
-    /// <see cref="MeshLightSpheres"/> (0: none). Set with <see cref="SetSphere"/>.
-    /// </summary>
+    /// <summary>The light sphere the next <see cref="Add"/> or <see cref="Queue"/> writes (0: none).</summary>
     public int Sphere { get; private set; }
 
     /// <summary>
-    /// The box around the light spheres of everything added so far, in the surface's space: a dynamic light can light
-    /// the surface from as far as its radius from this box, not only from the vertices' own box. Null without spheres.
+    /// The box around every light sphere added so far, in the surface's space. Dynamic lights are tested against it.
+    /// Null without spheres.
     /// </summary>
     public Aabb? SphereBounds { get; private set; }
 
@@ -65,25 +61,19 @@ internal sealed class SurfaceBuilder
         }
     }
 
-    /// <summary>
-    /// The default vision values of a surface with no actor values of its own (Actor class defaults: HeatIntensity 0,
-    /// HeatOpacity 1, no EMF glow, EMFOpacity 1).
-    /// </summary>
+    /// <summary>The Actor class defaults: HeatIntensity 0, HeatOpacity 1, no EMF glow, EMFOpacity 1.</summary>
     public static readonly Vector4 DefaultVision = new(0f, 1f, 0f, 1f);
 
     /// <summary>
-    /// Whether the surface carries a per-vertex vision stream (CUSTOM0: HeatIntensity, HeatOpacity, EMF glow, EMFOpacity
-    /// + 2): merged geometry, whose instances cannot carry their own instance values.
+    /// Whether each vertex carries vision values (CUSTOM0), as merged instances have none of their own. EMFOpacity is
+    /// stored + 2.
     /// </summary>
     public bool HasVision { get; }
 
     /// <summary>The vision values the next <see cref="Add"/> writes (merged surfaces only).</summary>
     public Vector4 Vision { get; set; } = DefaultVision;
 
-    /// <summary>
-    /// The Echelon code the next <see cref="Add"/> writes (RenderMap.EchelonCode: the spot shadow lights the surface
-    /// skips), carried in CUSTOM1 when any vertex has one.
-    /// </summary>
+    /// <summary>The Echelon code the next <see cref="Add"/> writes (RenderMap.EchelonCode), in CUSTOM1.</summary>
     public int Echelon { get; set; }
 
     public bool HasUv2 { get; }
@@ -109,14 +99,13 @@ internal sealed class SurfaceBuilder
     }
 
     /// <summary>
-    /// Appends a primitive in render space (glTF), transformed by <paramref name="transform"/>. Only the vertices its
-    /// triangles use are written. glTF triangles are counter-clockwise; Godot's front faces are clockwise, so each
-    /// triangle's second and third index swap, unless the transform mirrors (negative determinant), which flips the
-    /// winding back. The colour stream carries the primitive's baked colour (white without one) and, in alpha, the
-    /// zone index / 255 of the triangle (<paramref name="triangleZones"/>, one per triangle, else
-    /// <paramref name="zone"/>) for zone-limited dynamic lights; a vertex shared by triangles of different zones is
-    /// written once per zone, so no triangle blends two zones.
+    /// Appends the vertices a primitive's triangles use. glTF winds counter-clockwise and Godot clockwise, so each
+    /// triangle's second and third index swap unless the transform mirrors.
     /// </summary>
+    /// <remarks>
+    /// Colour alpha is the zone index / 255, for zone-limited lights. A vertex shared by triangles of different zones
+    /// is written once per zone, so no triangle blends two.
+    /// </remarks>
     public void Add(in Transform3D transform, MeshPrimitive prim, byte zone, byte[]? triangleZones = null)
     {
         Merge();
@@ -125,9 +114,8 @@ internal sealed class SurfaceBuilder
     }
 
     /// <summary>
-    /// <see cref="Add"/> later: queues the primitive with the current <see cref="Vision"/> and <see cref="Echelon"/>
-    /// until <see cref="Prepare"/> (or anything that reads the surface) writes the queue in order. The arrays it is
-    /// given must not change meanwhile.
+    /// Queues a primitive with the current <see cref="Vision"/> and <see cref="Echelon"/>, for <see cref="Prepare"/> or
+    /// the next read to write in order. Its arrays must not change meanwhile.
     /// </summary>
     public void Queue(in Transform3D transform, MeshPrimitive prim, byte zone, byte[]? triangleZones = null)
     {
@@ -136,8 +124,7 @@ internal sealed class SurfaceBuilder
     }
 
     /// <summary>
-    /// Writes the queued primitives in order and packs the streams for <see cref="AddTo"/>. Plain data work: a worker
-    /// thread may run it, one thread per builder, with the same result as on the main thread.
+    /// Writes the queue and packs the streams for <see cref="AddTo"/>. Safe on a worker thread, one per builder.
     /// </summary>
     public void Prepare()
     {
@@ -188,8 +175,7 @@ internal sealed class SurfaceBuilder
         bool mirrored = transform.Basis.Determinant() < 0f;
         int[] idx = prim.Indices;
 
-        // Where each source vertex was first written, and with which zone. The same vertex in a triangle of another
-        // zone (BSP surfaces) is looked up by vertex and zone: one copy per vertex and zone, in first-use order.
+        // Where each source vertex was first written, and with which zone. Further zones of a vertex get one copy each.
         var first = new int[prim.VertexCount];
         Array.Fill(first, -1);
         var firstZone = new byte[first.Length];
@@ -278,11 +264,9 @@ internal sealed class SurfaceBuilder
     }
 
     /// <summary>
-    /// A translucent surface: its triangles are drawn in the order that is right for every eye that can see them from
-    /// the front. A merged surface is one draw, so the renderer cannot sort its triangles; left in mesh order, the
-    /// back plate of one sign covers the lettering of the sign hung against it (BankD's "SAFE DEPOSIT ROOM" plates,
-    /// two meshes back to back 0.2 uu apart). Triangles that face the same way are ordered along that way, the
-    /// rearmost first: an eye in front of two parallel faces always has the further one behind the nearer.
+    /// For a translucent surface: orders triangles that face the same way from back to front, which is right for every
+    /// eye in front of them. The renderer cannot sort inside one draw, so in mesh order BankD's sign plates would cover
+    /// each other's lettering.
     /// </summary>
     public bool OrderByFacing { get; set; }
 
@@ -299,14 +283,14 @@ internal sealed class SurfaceBuilder
         for (int t = 0; t < triangles; t++)
         {
             int a = indices[t * 3], b = indices[(t * 3) + 1], c = indices[(t * 3) + 2];
-            // The triangle's own plane, turned to the side its shading normals are on: the side it is seen from,
-            // whichever way the instance is wound (smoothed normals alone lean up to 30 degrees off a flat plate).
+            // The triangle's own plane, turned to the side of its shading normals. Smoothed normals alone lean up to 30
+            // degrees off a flat plate.
             Vector3 n = (_positions[b] - _positions[a]).Cross(_positions[c] - _positions[a]);
             Vector3 shaded = _normals[a] + _normals[b] + _normals[c];
             n = n.LengthSquared() > 1e-18f ? n.Normalized() : shaded.LengthSquared() > 1e-12f ? shaded.Normalized() : Vector3.Up;
             if (n.Dot(shaded) < 0f) n = -n;
             Vector3 centre = (_positions[a] + _positions[b] + _positions[c]) / 3f;
-            // Facings within about 15 degrees share a group; the groups keep the mesh's order between them.
+            // Facings within about 15 degrees share a group. The groups keep the mesh's order.
             int facing = (Mathf.RoundToInt(n.X * 4f) + 4) | ((Mathf.RoundToInt(n.Y * 4f) + 4) << 4) | ((Mathf.RoundToInt(n.Z * 4f) + 4) << 8);
             keys[t] = (facing, n.Dot(centre), t);
         }
@@ -363,14 +347,13 @@ internal sealed class SurfaceBuilder
         return (s.Positions, s.Normals, s.Uvs, s.Uv2s, s.Colours, s.Echelon, s.Indices);
     }
 
-    /// <summary>The vision stream (four floats a vertex: HeatIntensity, HeatOpacity, EMF glow, EMFOpacity + 2), or null when the surface has none.</summary>
+    /// <summary>The vision stream, four floats a vertex as in <see cref="HasVision"/>, or null.</summary>
     internal float[]? RdVision()
     {
         Prepare();
         return _streams!.Vision;
     }
 
-    /// <summary>Appends this surface to <paramref name="mesh"/>.</summary>
     public void AddTo(ArrayMesh mesh, Material? material)
     {
         Prepare();

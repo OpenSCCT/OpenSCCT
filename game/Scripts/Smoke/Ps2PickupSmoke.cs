@@ -177,9 +177,8 @@ public sealed class Ps2PickupSmoke : SmokeTest
                 pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) &&
                 authority.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal))
             {
-                // The owning client can finish its clip before authority. The
-                // source hand -> thigh transition runs in authority EndState,
-                // then its attachment still has to cross the network.
+                // The client can finish its clip before the server. The server's EndState moves the vial from hand to
+                // thigh, and that attachment still has to cross the network.
                 if (_carrySettledSince < 0) _carrySettledSince = context.ElapsedSeconds;
                 if (_flag!.AttachmentBone != SFlag.Ps2CarryBone || vial.AttachmentBone != SFlag.Ps2CarryBone ||
                     vial.StaticMesh != vial.Ps2SourceStaticMesh || vial.InitialStaticMesh != vial.Ps2SourceStaticMesh ||

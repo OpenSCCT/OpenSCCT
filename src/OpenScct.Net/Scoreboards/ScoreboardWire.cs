@@ -56,8 +56,8 @@ public static class ScoreboardWire
 
     public static IReadOnlyList<string> Encode(RoundScoreboard board, int localParticipantId, bool historical = false)
     {
-        // Version 1 defines missing counters as zero. Keep the full server snapshot, but
-        // avoid repeatedly transmitting dozens of zero counters for every participant.
+        // Version 1 defines missing counters as zero. Leave zero counters out of the wire form, but keep the full
+        // server snapshot.
         var wireBoard = board with
         {
             Rows = board.Rows.Select(row => row.StatsVersion == 1 && row.Stats is not null

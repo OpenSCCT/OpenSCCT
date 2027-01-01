@@ -7,7 +7,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A terminal just lost and a disk just picked up: everybody is told, and the spy is still near (docs/AI.md, "Alarms").</summary>
+/// <summary>A terminal just lost or a disk just picked up, which everybody is told (docs/AI.md, "Alarms").</summary>
 public sealed partial class AiWorld
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a spy with this many disks is the one to get")]
@@ -19,7 +19,7 @@ public sealed partial class AiWorld
     /// <summary>Disk Hunt is being played.</summary>
     internal bool DiskHunt => Level.Info.Game?.GameReplicationInfo is { GameMode: EGameMode.GM_DiskHunt };
 
-    /// <summary>The disks a spy carries, as the score list shows them to everybody. 0 outside Disk Hunt.</summary>
+    /// <summary>Disks a spy carries, as the scoreboard shows them. 0 outside Disk Hunt.</summary>
     internal int DisksOf(Pawn? spy) => DiskHunt && spy is SPawnAttaque { Health: > 0 } carrier ? carrier.Disks.Count : 0;
 
     private void WatchTaken()
@@ -40,7 +40,7 @@ public sealed partial class AiWorld
                 continue;
             }
 
-            // One call for each carrier, so that it moves on with him from disk to disk.
+            // One call per carrier, which moves with them from disk to disk.
             if (_disksOut.Remove(disk, out FVector from) && disk.ControllerWhoTakesIt is { bDeleteMe: false, Pawn: SPawnAttaque { Health: > 0 } carrier } spy)
             {
                 RaiseAlarm(spy, from);
@@ -54,7 +54,7 @@ public sealed partial class AiWorld
         }
     }
 
-    /// <summary>The calls in the order they are answered: the spy with the most disks first, the others as they came.</summary>
+    /// <summary>Calls in the order they are answered: most disks first, then oldest.</summary>
     private List<AlarmCall> ByWeight()
     {
         _weighed.Clear();

@@ -17,8 +17,8 @@ internal sealed record ServerView(
     IReadOnlyList<HeartbeatPlayer> Players, int RoundSecondsLeft, int Pending,
     IReadOnlyList<(MasterCommand Command, string Output, double At)> Log);
 
-// The portal's servers: the live list, one server with its players, the admin command queue that trusted servers
-// pick up with their heartbeats, and server blocks.
+// The portal's servers: the live list, one server's page, the commands trusted servers pick up with a heartbeat, and
+// blocks.
 internal sealed partial class AdminPortal
 {
     /// <summary>Heartbeat interval while commands wait or an admin watches a server (the host's minimum).</summary>
@@ -340,8 +340,8 @@ internal sealed partial class AdminPortal
     }
 
     /// <summary>
-    /// The registry's part of a heartbeat answer (called under the registry lock): the record's waiting commands, the
-    /// heartbeat interval (fast while commands wait or an admin watches), and the results the server sent.
+    /// The commands and heartbeat interval for a heartbeat's answer. Also takes in the command results the server sent.
+    /// Called under the registry lock.
     /// </summary>
     public (IReadOnlyList<MasterCommand> Commands, int? HeartbeatSeconds) OnHeartbeat(ServerRecord record, HeartbeatRequest request)
     {

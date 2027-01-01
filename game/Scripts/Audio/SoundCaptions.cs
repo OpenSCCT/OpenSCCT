@@ -8,10 +8,7 @@ namespace OpenScctGame.Audio;
 /// <summary>A sound's caption. <paramref name="Movement"/> marks another player's movement, never one's own.</summary>
 public sealed record SoundCaption(string Text, bool Important, bool Movement = false);
 
-/// <summary>
-/// The words for the game's sounds (spec/additions/accessibility.md). A caption says what was heard and never who made
-/// it. <see cref="SoundDirection"/> says where it came from.
-/// </summary>
+/// <summary>The words for the game's sounds (spec/additions/accessibility.md). Never says who made the sound.</summary>
 public static class SoundCaptions
 {
     // The first match by the sound's name counts, so longer names stand before their beginnings.
@@ -142,10 +139,7 @@ public static class SoundCaptions
     }
 }
 
-/// <summary>
-/// The captions on screen: the newest last, a repeated one kept rather than added again. A repeated one points to its
-/// newest sound with a place. One without a place, such as the player's own shot, leaves the earlier place its time.
-/// </summary>
+/// <summary>The captions on screen, newest last. A repeat points to its newest sound that has a place.</summary>
 public sealed class CaptionFeed
 {
     public const int Lines = 4;

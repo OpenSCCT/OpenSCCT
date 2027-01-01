@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// How much of a repeated action a remote owner has saved up, in seconds of the server's clock: time adds to it up to a
-/// ceiling, and each action takes its own interval out. A batch of calls that the network delayed passes whole up to
-/// the ceiling; the long run never beats the interval.
+/// Limits how often a remote owner may repeat an action. A batch the network delayed passes whole, but the long run
+/// never beats the interval.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 public struct CallAllowance
@@ -33,6 +32,6 @@ public struct CallAllowance
         return true;
     }
 
-    // Float steps of a long match's clock, and an owner whose interval ends on the tick before the server's.
+    // Covers float steps of a long match's clock, and an owner whose interval ends one tick before the server's.
     private const float Tolerance = 1.5f * Sim.DeltaTime;
 }

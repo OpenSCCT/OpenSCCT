@@ -6,11 +6,9 @@ using OpenScct.Content.Json;
 namespace OpenScct.Content;
 
 /// <summary>
-/// <c>sim/gameplay.json</c>: the LevelInfo and every placed actor in level order with typed properties, plus the
-/// derived tag index, event edges and mission tree (spec/svmap/1.0/README.md), and in SVMap 1.1 the animation sets
-/// of the skeletal meshes actors use (spec/svmap/1.1/README.md). Actor references inside properties resolve on first
-/// use. The derived indexes are read as stored; <see cref="CheckDerived"/> rebuilds and compares them with the rules
-/// of the minor version the document declares, the way the pipeline validator does.
+/// <c>sim/gameplay.json</c> (spec/svmap/1.0/README.md, 1.1/README.md): the LevelInfo and every placed actor in level
+/// order, with derived tag, event and mission indexes. The indexes are read as stored. <see cref="CheckDerived"/>
+/// compares them with rebuilt ones.
 /// </summary>
 public sealed class GameplayDoc
 {
@@ -186,8 +184,8 @@ public sealed class GameplayDoc
         {
             string at = $"/mapSettings/{mode.Key}";
             PropBag props = PropJson.BagFromJson(j, j.Object(mode.Value, at), at, index);
-            // Legacy PrisD packs store "7" instead of MercDeathmatch. Keep the key for
-            // canonical round trips, sim hashes and the matching ui/mapinfo.json text; only the lookup aliases it.
+            // Legacy PrisD packs store "7" instead of MercDeathmatch. Only the lookup aliases it: round trips, sim
+            // hashes and ui/mapinfo.json need the stored key.
             bool legacyMercDeathmatch = mode.Key == LegacyMercDeathmatchKey &&
                 props.TryGetValue("GameModeId", out PropValue id) && id.TryGetInt(out int gameMode) && gameMode == 7;
             if (!legacyMercDeathmatch && (mode.Key.Length == 0 || !char.IsAsciiLetter(mode.Key[0]) || !PropJson.IsIdentifier(mode.Key)))
@@ -408,8 +406,8 @@ public sealed class GameplayDoc
     public SvJsonObject ToJson() => ToJson(rebuildDerived: false);
 
     /// <summary>
-    /// The document as JSON, with the derived indexes as stored or, with <paramref name="rebuildDerived"/>, rebuilt
-    /// from the actors by the rules of its minor version (what the pipeline's <c>with_derived</c> writes).
+    /// The document as JSON. <paramref name="rebuildDerived"/> rebuilds the derived indexes as the pipeline's
+    /// <c>with_derived</c> does, instead of writing them as stored.
     /// </summary>
     public SvJsonObject ToJson(bool rebuildDerived)
     {
@@ -596,8 +594,8 @@ public sealed class GameplayDoc
     // ---- derived indexes (the pipeline's rules, svmbuild/svmap.py) -----------------------------------------
 
     /// <summary>
-    /// The tag index rebuilt from the actors' <c>Tag</c> properties: actors grouped ignoring ASCII case, keyed by
-    /// the first carrier's spelling, in level order. Tags that are empty or None are not indexed.
+    /// The tag index rebuilt from the actors' <c>Tag</c> properties, ignoring ASCII case. The first carrier's spelling
+    /// is the key. Empty and None tags are left out.
     /// </summary>
     public List<TagEntry> ComputeTagIndex()
     {
@@ -630,9 +628,8 @@ public sealed class GameplayDoc
     }
 
     /// <summary>
-    /// Event edges rebuilt from the actors and the rebuilt tag index, with the rules of the document's minor
-    /// version: 1.0 has a fire edge per <c>Event</c> property; 1.1 walks every property at any depth for fire and
-    /// accept edges and adds the notify edges of the sequences an actor plays (spec/svmap/1.1/README.md).
+    /// Event edges rebuilt by the rules of the document's minor version. 1.0 has one fire edge per <c>Event</c>
+    /// property. 1.1 finds fire and accept edges at any depth and adds notify edges (spec/svmap/1.1/README.md).
     /// </summary>
     public List<EventEdge> ComputeEventEdges() => FormatMinor >= 1 ? ComputeEventEdges11() : ComputeEventEdges10();
 
@@ -805,8 +802,8 @@ public sealed class GameplayDoc
     }
 
     /// <summary>
-    /// The mission tree rebuilt from each SMission's <c>Objectives</c> and each SObjective's <c>Triggers</c>; in 1.1
-    /// also the mission's own <c>Triggers</c> when it has any.
+    /// The mission tree rebuilt from each SMission's <c>Objectives</c> and each SObjective's <c>Triggers</c>. 1.1 adds
+    /// the mission's own <c>Triggers</c>.
     /// </summary>
     public List<MissionNode> ComputeMissionTree()
     {
@@ -844,8 +841,7 @@ public sealed class GameplayDoc
     }
 
     /// <summary>
-    /// Problems with the stored derived indexes, found by rebuilding them from the actors with the rules of the
-    /// document's minor version (empty when they match). Mirrors the pipeline validator; each problem names the
+    /// Compares the stored derived indexes with rebuilt ones, as the pipeline validator does. Each problem names the
     /// first difference.
     /// </summary>
     public List<string> CheckDerived()

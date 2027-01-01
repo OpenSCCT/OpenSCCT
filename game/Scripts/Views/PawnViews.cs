@@ -10,10 +10,7 @@ using OpenScctGame.Render;
 
 namespace OpenScctGame.Views;
 
-/// <summary>
-/// One <see cref="SimPawnView"/> per pawn of the client world: views are made when a pawn appears (replicated or
-/// spawned) and freed when it goes. The local player's own pawn is hidden while its view is first person.
-/// </summary>
+/// <summary>One <see cref="SimPawnView"/> per client pawn. The local one is hidden in first person.</summary>
 public partial class PawnViews : Node3D
 {
     private readonly Dictionary<SBasePawn, SimPawnView> _views = new(ReferenceEqualityComparer.Instance);
@@ -108,8 +105,8 @@ public partial class PawnViews : Node3D
     public Func<FVector, float, float>? FeetLift { get; set; }
 
     /// <summary>
-    /// Draws every pawn; <paramref name="firstPerson"/> (the local pawn seen from its eyes) is hidden from the main view
-    /// but still casts the flares' shadows (<see cref="SimPawnView.SetShadowOnly"/>).
+    /// Draws every pawn. <paramref name="firstPerson"/> is hidden from the main view but still casts the flares'
+    /// shadows (<see cref="SimPawnView.SetShadowOnly"/>).
     /// </summary>
     public void Draw(float alpha, float dt, SBasePawn? firstPerson, SBasePawn? localAimer = null, FRotator localView = default)
     {
@@ -126,8 +123,7 @@ public partial class PawnViews : Node3D
 }
 
 /// <summary>
-/// <see cref="ICameraBones"/> from the drawn pawn poses: a bone's world placement converted back to UE space (the
-/// rotation from the bone's axes, as FCoords::OrthoRotation does). The centred camera start keeps the pawn's centre.
+/// <see cref="ICameraBones"/> from the drawn poses, in UE space, as FCoords::OrthoRotation gives them.
 /// </summary>
 public sealed class PoseCameraBones : ICameraBones
 {

@@ -6,8 +6,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Main-thread dashboard snapshots, retained across front-end pages. Requests run in the background and only
-/// start while a dashboard/detail page holds a watch. Changing master discards every old response.
+/// Dashboard data kept across menu pages. Requests start only while a page holds a watch. Changing the master discards
+/// every old response. Main thread only.
 /// </summary>
 public partial class MenuDashboardService : Node
 {

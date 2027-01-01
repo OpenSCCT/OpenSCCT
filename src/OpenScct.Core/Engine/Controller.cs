@@ -34,8 +34,8 @@ public abstract partial class Controller : Actor
     }
 
     /// <summary>
-    /// On the authority: leaves the ControllerList, leaves the team (a player, not a spectator) and destroys the
-    /// PlayerReplicationInfo, so a player who leaves drops off every client's player list.
+    /// On the authority: leaves the ControllerList and the team and destroys the PlayerReplicationInfo, so the player
+    /// drops off every client's list. A spectator is on no team.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Engine.Controller.Destroyed: Role check, RemoveController, Team.RemoveFromTeam unless bOnlySpectator, PlayerReplicationInfo.Destroy")]
     protected internal override void Destroyed()

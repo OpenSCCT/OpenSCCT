@@ -70,7 +70,7 @@ public static class GlassFracture
         return a;
     }
 
-    /// <summary>Cancel shared triangle edges before extruding, so a shard has no internal walls or striped layers.</summary>
+    /// <summary>Cancels shared triangle edges before extruding, so a shard has no internal walls.</summary>
     public static List<(Vertex A, Vertex B)> Boundary(Fragment fragment)
     {
         var edges = new Dictionary<((long,long) A,(long,long) B),(Vertex A,Vertex B,int Count)>();

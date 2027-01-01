@@ -10,11 +10,9 @@ using OpenScct.Physics;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The gameplay services a networked level runs with, on the server and on every client: the device natives over the
-/// map's physics, the movement layer with the pawn animation sets, the movement and equipment parts of the game-flow
-/// ports, and the combat and equipment hooks. The network bridges are installed separately by the host
-/// (<see cref="ServerHost"/>, <see cref="ClientSession"/>). Both sides must use the same animation source, or the
-/// pawns' timed actions (and so their moves) differ between machines.
+/// The gameplay services a networked level runs with, on the server and on every client. The host installs the network
+/// bridges separately (<see cref="ServerHost"/>, <see cref="ClientSession"/>). Both sides must use the same animation
+/// source, or the pawns' timed actions and moves differ between machines.
 /// </summary>
 public static class GameplayServices
 {

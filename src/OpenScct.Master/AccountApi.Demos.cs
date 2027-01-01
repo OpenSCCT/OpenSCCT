@@ -7,8 +7,8 @@ using OpenScct.Net.Discovery;
 
 namespace OpenScct.Master;
 
-// Round demos (docs/ONLINE.md, "Demos"): trusted servers get signed S3 upload links for the rounds they reported,
-// signed-in players list the ready demos and get signed download links. No file passes through the master.
+// Round demos (docs/ONLINE.md, "Demos"). Trusted servers and players get signed S3 links. No file passes through the
+// master.
 internal sealed partial class AccountApi
 {
     /// <summary>Download links one account may ask for per hour.</summary>
@@ -41,10 +41,7 @@ internal sealed partial class AccountApi
         app.MapPost(MasterApi.RoundDemosPath + "/{roundId}/download", (string roundId) => Off());
     }
 
-    /// <summary>
-    /// The trusted server of the request when it reported <paramref name="matchId"/> (the round is stored and its server
-    /// id is registered now under the same key), else the refusal.
-    /// </summary>
+    /// <summary>The round when the request comes from the trusted server that reported it, else the refusal.</summary>
     private (MatchRow? Match, IResult? Refusal) TrustedMatch(HttpContext context, long matchId)
     {
         if (_options.TrustedServer(context.Request.Headers[MasterApi.ServerKeyHeader].ToString()) is not { } server)

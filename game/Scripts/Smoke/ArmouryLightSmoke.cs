@@ -10,10 +10,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// The "In the light" Armoury from 800×600 to 4K: both sides, every slot, locked finishes, its settings and the page over
-/// another one. Then the keys, wearing, the unlock on this PC and what the other progress keeps.
-/// </summary>
+/// <summary>The light Armoury, 800×600 to 4K: both sides, every slot, locked finishes, keys, unlocking.</summary>
 public sealed class ArmouryLightSmoke : SmokeTest
 {
     public const string TestName = "armoury-light";

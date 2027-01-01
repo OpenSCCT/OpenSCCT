@@ -5,11 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The animation channels of a weapon's view model (and of the spy's pistol): which clip each channel plays, its
-/// blend alpha, and when a one-shot ends. The weapon advances them in its tick and gets AnimEnd(channel) when a
-/// one-shot reaches its end, which is what drives the weapon states (reload, shot, draw, holster, electric).
-/// </summary>
+/// <summary>The animation channels of a weapon's view model. AnimEnd of a one-shot drives the weapon states.</summary>
 public sealed class ViewModelAnim
 {
     /// <summary>Channels 0 to 7 (the rifle uses 0 to 6).</summary>
@@ -29,19 +25,17 @@ public sealed class ViewModelAnim
     public Func<Name, ClipData, ClipData>? ResolveClip { get; init; }
     public ClipData Data(int channel) => _clips[channel].Fps > 0 ? _clips[channel] : ViewModelClips.DataOf(_sequence[channel]);
 
-    /// <summary>The clip a channel plays or last played (a finished one-shot keeps its name, as in the engine).</summary>
+    /// <summary>The clip a channel plays or last played. A finished one-shot keeps its name.</summary>
     public Name Sequence(int Channel) => _sequence[Channel];
 
-    /// <summary>True while a channel plays a clip.</summary>
     public bool IsAnimating(int Channel) => _playing[Channel];
 
-    /// <summary>True when the channel plays its clip backward.</summary>
     public bool IsBackward(int Channel) => _backward[Channel];
 
     /// <summary>The channel's blend alpha (AnimBlendParams).</summary>
     public float Alpha(int Channel) => _alpha[Channel];
 
-    /// <summary>The play rate of the channel's loop (LoopAnim's Rate: 1 plays the clip at its own frame rate).</summary>
+    /// <summary>The play rate of the channel's loop. 1 is the clip's own frame rate.</summary>
     public float Rate(int Channel) => _rate[Channel];
 
     /// <summary>Seconds before the channel's one-shot ends, including any entry tween.</summary>
@@ -50,7 +44,6 @@ public sealed class ViewModelAnim
     /// <summary>The entry tween's duration; the clip holds its first key until this time has elapsed.</summary>
     public float TweenTime(int Channel) => _tweenTime[Channel];
 
-    /// <summary>Sets a channel's blend alpha.</summary>
     public void SetAlpha(int Channel, float Alpha) => _alpha[Channel] = Alpha;
 
     /// <summary>PlayAnim: a one-shot of <paramref name="Clip"/> at <paramref name="Rate"/>.</summary>
@@ -71,10 +64,7 @@ public sealed class ViewModelAnim
         _backward[Channel] = Backward;
     }
 
-    /// <summary>
-    /// LoopAnim: the clip loops at <paramref name="Rate"/> until another one replaces it. Looping the clip already playing
-    /// only changes its rate (the loop keeps its phase), as the engine's PlayAnim does for the same sequence.
-    /// </summary>
+    /// <summary>LoopAnim. Looping the clip already playing keeps its phase and only changes the rate.</summary>
     public void Loop(int Channel, Name Sequence, float Rate = 1f)
     {
         if (_sequence[Channel] != Sequence || !_loop[Channel]) { _elapsed[Channel] = 0; _notifyStart[Channel] = true; }
@@ -88,10 +78,7 @@ public sealed class ViewModelAnim
         _backward[Channel] = false;
     }
 
-    /// <summary>
-    /// SetAnimFrame in frames: the channel's one-shot jumps to <paramref name="Frame"/> of <paramref name="Clip"/> (the
-    /// shotgun's reload skips the shells it does not need). A loop or a stopped channel is left alone.
-    /// </summary>
+    /// <summary>SetAnimFrame: a one-shot jumps to <paramref name="Frame"/>, as the shotgun reload does.</summary>
     public void SetFrame(int Channel, float Frame, ClipData Clip)
     {
         Clip = Data(Channel);
@@ -106,7 +93,7 @@ public sealed class ViewModelAnim
         _notifyStart[Channel] = false;
     }
 
-    /// <summary>Seconds a channel's one-shot of <paramref name="Clip"/> has played (0 for a loop or a stopped channel).</summary>
+    /// <summary>Seconds a channel's one-shot has played, 0 for a loop or a stopped channel.</summary>
     public float Elapsed(int Channel, ClipData Clip) =>
         _playing[Channel] && !_loop[Channel] ? MathF.Max(0f, Data(Channel).Seconds(_rate[Channel]) - _remaining[Channel]) : 0f;
 
@@ -120,8 +107,7 @@ public sealed class ViewModelAnim
     }
 
     /// <summary>
-    /// Advances every channel by <paramref name="DeltaTime"/>; each one-shot that ends stops and calls
-    /// <paramref name="AnimEnd"/> with its channel (in channel order).
+    /// Advances every channel. A one-shot that ends calls <paramref name="AnimEnd"/> in channel order.
     /// </summary>
     public void Advance(float DeltaTime, Actor Owner, Action<Actor, int> AnimEnd)
     {
@@ -157,7 +143,7 @@ public static class ViewModelClips
 {
     public static readonly Name FirstHolsterStFd2 = new("FirstHolsterStFd2");
 
-    /// <summary>The original clip stows forward and draws in reverse. A rig with separate clips plays each forward.</summary>
+    /// <summary>The original clip stows forward and draws in reverse. With separate clips each plays forward.</summary>
     public static void ResolveDrawDirection(ref Name sequence, ref bool backward, bool hasSeparateHolster)
     {
         if (sequence != FirstDrawStEd2 || !hasSeparateHolster) return;

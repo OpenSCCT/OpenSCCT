@@ -19,16 +19,10 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-team</c>: the interactions between team mates, played the way the launchers run a match
-/// (SteeE, Play Level rules, the listen server on its own thread, wall clock, HUD) with the player and one bot on his
-/// team (and one bot on the other side, held still). Every player action is a Godot input event for the key the
-/// side's layout binds (<see cref="KeyPilot"/>): Use (Shift) opens the Use menu, S moves its selection, releasing Use
-/// acts; Use at a downed mate revives him; the co-op key (T) starts a boost or a hoist. The scenario setup (a mate
-/// placed in front, hurt, marked or knocked down) runs on the server thread between ticks, through the game's own
-/// functions. Then the bot is let go and must help the player: heal him, take his mark off, revive him, climb on his
-/// boost and boost him. The checks read what the player sees and gets: the HUD's menu rows and coop icon, the client's
-/// copies of both pawns (health, mark, state, the clips their channels play), and the server's result. Legs:
-/// SVM_TEAM_LEGS (spy, merc; default both). With a window and SVM_PLAY_SHOTS naming a folder, every step is saved.
+/// <c>--svm-smoke=play-team</c>: the interactions between team mates on SteeE through the player's keys
+/// (<see cref="KeyPilot"/>): heal, unmark, revive, boost and hoist. Then the bot is let go and must do the same for the
+/// player. Setup runs on the server thread through the game's own functions.
+/// SVM_TEAM_LEGS picks legs (spy, merc; default both). SVM_PLAY_SHOTS saves every step.
 /// </summary>
 public sealed class PlayTeamSmoke : SmokeTest
 {
@@ -120,8 +114,8 @@ internal readonly record struct TeamServerView(
     int BoostSpots);
 
 /// <summary>
-/// Work for the listen server's thread: one-shot operations, a per-tick hold, and the published view. Everything runs
-/// in <see cref="ServerHost.BeforeWorldTick"/>, after the bots have written their input and before the world steps.
+/// Work for the server's thread: one-shot operations, a per-tick hold and the published view. Runs in
+/// <see cref="ServerHost.BeforeWorldTick"/>, after the bots wrote their input.
 /// </summary>
 internal sealed class TeamServerOps
 {
@@ -242,11 +236,7 @@ internal sealed class TeamServer
     /// <summary>Boost spots seen by the search (diagnostics).</summary>
     public int BoostSpotsFound { get; private set; }
 
-    /// <summary>
-    /// Looks for boost spots under the level's ledges: for points along every LG, a floor 500 to 515 under it on
-    /// either side, the held mate's pawn set there and asked CheckIfCanStartSHL (then put back). The spot nearest the
-    /// player wins.
-    /// </summary>
+    /// <summary>The nearest boost spot: floor 500 to 515 under a ledge (LG) that passes CheckIfCanStartSHL.</summary>
     public void FindBoostSpot()
     {
         if (Host.Map.Physics is not { } physics || MatePawn is not { } probe || PlayerPawn is not { } me)
@@ -337,10 +327,7 @@ internal sealed class TeamServer
         bot.Controller.Rotation = m.Rotation;
     }
 
-    /// <summary>
-    /// Puts the mate on open floor about <paramref name="distance"/> from the player (the first of 16 directions with
-    /// a clear line and a floor at the player's height), so a bot step starts with the bot in reach of a walk.
-    /// </summary>
+    /// <summary>Puts the mate near the player: first of 16 directions with a clear line and a level floor.</summary>
     public bool PlaceMateNear(float distance)
     {
         if (PlayerPawn is not { } me || MatePawn is not { } m)
@@ -387,10 +374,7 @@ internal sealed class TeamServer
         return false;
     }
 
-    /// <summary>
-    /// Prints the route the bot's graph has from the mate to the player (SVM_TEAM route) as a bot step starts, so a
-    /// step the bot fails says where it was sent.
-    /// </summary>
+    /// <summary>Prints the bot's route to the player (SVM_TEAM route), to explain a failed step.</summary>
     public void TraceRoute(bool placed)
     {
         if (Session.Bots?.World is not { } world || MatePawn is not { } m || PlayerPawn is not { } p)
@@ -433,8 +417,7 @@ internal sealed class TeamServer
     }
 
     /// <summary>
-    /// Keeps the mate standing <paramref name="distance"/> in front of the player, facing him (setup only: the bot is
-    /// held, and it is moved back only when it has drifted, so in between it walks on the floor as usual).
+    /// Keeps the mate <paramref name="distance"/> in front, facing the player. Moves it only after drift.
     /// </summary>
     public void Pin(ref FVector? spot, float distance)
     {
@@ -463,7 +446,7 @@ internal sealed class TeamServer
         var face = new FRotator(0, new FVector(to.X, to.Y, 0f).Rotation().Yaw, 0);
         mate.Rotation = face;
         bot.Controller.Rotation = face;
-        // A merc's body follows his aim.
+        // A merc's body follows the aim.
         bot.Controller.MyDesiredRotation = face;
         bot.Controller.LocalMyDesiredRotation = face;
     }
@@ -499,8 +482,8 @@ internal sealed class TeamLeg : IDisposable
                 Mode = "Story",
                 Rules = PlayRules.PlayLevel,
                 HostMode = PlayHostMode.Thread,
-                // The bots fill the smaller side first: a spy player gets a merc then a spy mate; a merc player two
-                // spies then a merc mate.
+                // The bots fill the smaller side first: a spy player gets a merc, then a spy mate. A merc player gets
+                // two spies, then a merc mate.
                 Bots = side == PlaySide.Merc ? 3 : 2,
                 Difficulty = "normal",
             },
@@ -895,8 +878,8 @@ internal sealed class TeamLeg : IDisposable
     }
 
     /// <summary>
-    /// The hoist chain after the boost (coop.md rules 14 to 21): the boosted player hangs and offers his legs (T), the
-    /// bot that boosted him, still below, climbs them and is pulled over the top, and the player is back on the hang.
+    /// The hoist chain after the boost (coop.md rules 14 to 21): the hanging player offers their legs (T), the bot
+    /// climbs them and is pulled over the top, and the player hangs again.
     /// </summary>
     private void HoistChainSteps()
     {
@@ -941,9 +924,8 @@ internal sealed class TeamLeg : IDisposable
                         m.Held = false;
                     }
 
-                    // After the boost the spy hangs from its ledge; let go there, he stands facing the wall a body's
-                    // width away, where nobody fits in front of him (the menu wants both facing within 0.75), so no
-                    // mate could heal him, beside SteeE's pit. Back where he stood before the co-op steps (setup).
+                    // After the boost the spy hangs from the ledge. Letting go there leaves them facing the wall, where
+                    // no mate fits in front to heal them. Put them back where they stood before the co-op steps.
                     if (back is { } home)
                     {
                         s.PlacePlayer(home.Location + new FVector(0f, 0f, 2f), home.Yaw);
@@ -1292,7 +1274,7 @@ internal sealed class TeamCtx
         }
     }
 
-    /// <summary>The view the mouse turns: a spy's camera, a merc's aim (his desired rotation).</summary>
+    /// <summary>The view the mouse turns: a spy's camera, a merc's aim (the desired rotation).</summary>
     private static FRotator ViewOf(SPlayerController pc, SBasePawn me) => me is SPAWNDEFENSE ? pc.MyDesiredRotation : pc.Rotation;
 
     private void Look(float dx, float dy)
@@ -1310,7 +1292,7 @@ internal sealed class TeamCtx
     /// <summary>Where a co-op step put the player.</summary>
     public FVector CoopStand { get; set; }
 
-    /// <summary>Where the player stood (location, yaw) before the co-op steps took him to the ledge.</summary>
+    /// <summary>Where the player stood (location, yaw) before the co-op steps.</summary>
     public (FVector Location, int Yaw)? BeforeCoop { get; set; }
 
     /// <summary>The coop icon the spy page shows.</summary>
@@ -1377,12 +1359,9 @@ internal sealed class TeamCtx
         }
     }
 
-    /// <summary>
-    /// Walks to <paramref name="point"/> with the keys (the view turned to it, forward held), true once within
-    /// <paramref name="tolerance"/>.
-    /// </summary>
     private long _walkLookTick = -1;
 
+    /// <summary>Walks to <paramref name="point"/> with the keys. True within <paramref name="tolerance"/>.</summary>
     public bool WalkTo(FVector point, float tolerance)
     {
         if (PC is not { } pc || Pawn is not { } me)
@@ -1399,8 +1378,8 @@ internal sealed class TeamCtx
 
         int want = new FVector(to.X, to.Y, 0f).Rotation().Yaw;
         int err = (short)(want - ViewOf(pc, me).Yaw);
-        // One turn a simulation tick: the error is read from the last tick's rotation, and a window drawing several
-        // frames a tick turned the view several times over and swung it around without walking.
+        // Turn once per simulation tick. The error comes from the last tick's rotation, so more turns per tick
+        // overshoot.
         if (Math.Abs(err) > 200 && Session.TicksRun != _walkLookTick)
         {
             _walkLookTick = Session.TicksRun;
@@ -1419,7 +1398,7 @@ internal sealed class TeamCtx
         return false;
     }
 
-    /// <summary>Turns the view to the mate (mouse only); true once the body faces him too.</summary>
+    /// <summary>Turns the view to the mate (mouse only). True once the body faces them too.</summary>
     public bool FaceMateStill()
     {
         FaceMate(walk: false);
@@ -1432,7 +1411,7 @@ internal sealed class TeamCtx
         int want = new FVector(to.X, to.Y, 0f).Rotation().Yaw;
         if (Math.Abs((short)(want - me.Rotation.Yaw)) > 3000)
         {
-            // A short step at him turns the body.
+            // A short step turns the body.
             Keys.Tap("BT_Up");
             return false;
         }

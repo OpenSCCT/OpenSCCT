@@ -5,9 +5,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Clips the segment <c>S + t D</c>, t in [0, limit], against a set of half-spaces <c>n . x &lt;= b</c>, each given
-/// as its start distance <c>n . S - b</c> and its rate <c>n . D</c>. Keeps the latest entry (the hit time and
-/// normal), the earliest exit, and the boundary nearest the start for the start-inside rule.
+/// Clips the segment <c>S + t D</c>, t in [0, limit], against half-spaces <c>n . x &lt;= b</c>, each given as its start
+/// distance <c>n . S - b</c> and rate <c>n . D</c>. Keeps the latest entry, the earliest exit, and the boundary nearest
+/// the start for the start-inside rule.
 /// </summary>
 internal struct ClipState
 {
@@ -63,9 +63,8 @@ internal struct ClipState
     }
 
     /// <summary>
-    /// Decides the hit once every half-space is in. Starting outside, the hit is the latest entry. Starting inside
-    /// (or exactly on the boundary), the volume blocks only a move that goes deeper through its nearest face: the
-    /// hit is then at time 0 with that face's normal; a move out of or along it is free.
+    /// Decides the hit once every half-space is in. From outside it is the latest entry. From inside or exactly on the
+    /// boundary, only a move deeper through the nearest face is blocked, at time 0 with that face's normal.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 lets an actor that starts inside geometry move out of it; the exact native rule is not decoded")]
     public readonly bool Finish(FVector D, out float time, out FVector normal, out bool startPenetrating)
@@ -124,7 +123,7 @@ internal static class CollisionMath
 
     /// <summary>
     /// Sweeps a box (half sizes <paramref name="e"/>, centre from <paramref name="s"/> along <paramref name="d"/>)
-    /// against a triangle. A zero extent traces a line, which only hits the triangle's front face.
+    /// against a triangle. A zero extent traces a line, which only hits the front face.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Exact separating-axis sweep; UE2 static mesh and BSP box checks may differ at edges (bevels)")]
     public static bool SweepTriangle(in TriPrim t, FVector s, FVector d, FVector e, bool zeroExtent, float limit,
@@ -169,9 +168,10 @@ internal static class CollisionMath
         return true;
     }
 
-    /// <summary>A front-face line hit with inclusive triangle edges and segment endpoints. A zero-size box has no
-    /// thickness: independently rounded SAT slabs can give disjoint entry/exit times for the same plane. Use one
-    /// barycentric intersection instead, with double local differences to keep translated, short rays stable.</summary>
+    /// <summary>
+    /// A front-face line hit with inclusive edges and endpoints. SAT slabs are no use for a zero-size box: rounding can
+    /// give disjoint entry and exit times for one plane. Double differences keep translated, short rays stable.
+    /// </summary>
     private static bool LineTriangle(in TriPrim t, FVector s, FVector d, float limit, out float time, out FVector normal)
     {
         time = 1f;
@@ -197,8 +197,8 @@ internal static class CollisionMath
     }
 
     /// <summary>
-    /// Sweeps a box against a convex hull: each face plane pushed out by the box's support on its normal, plus the
-    /// hull's bounds widened by the box as bevel planes.
+    /// Sweeps a box against a convex hull. Each face plane is pushed out by the box's support, and the hull's bounds
+    /// widened by the box act as bevel planes.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 convex and BSP box checks: planes expanded by the extent plus axis-aligned bevels")]
     public static bool SweepHull(ReadOnlySpan<HullPlane> planes, FVector min, FVector max, FVector s, FVector d, FVector e,
@@ -228,10 +228,9 @@ internal static class CollisionMath
     }
 
     /// <summary>
-    /// A line or box sweep against an actor cylinder (UPrimitive::LineCheck): the box widens the cylinder to radius
-    /// R + Ex and half height H + Ez. Entering through a cap gives the cap normal, through the side the horizontal
-    /// normal at the entry point. A sweep that starts inside the radius and between the caps is blocked only when it
-    /// moves inward (rate below -0.1), at time 0. Returns the raw entry time; the caller applies the pull-back.
+    /// A line or box sweep against an actor cylinder (UPrimitive::LineCheck), widened to radius R + Ex and half height
+    /// H + Ez. A sweep that starts inside is only blocked when it moves inward (rate below -0.1), at time 0. Returns
+    /// the raw entry time. The caller applies the pull-back.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UPrimitive::LineCheck editor 0x110c2400 (spec/native/collision-primitives.md)")]
     public static bool CylinderCheck(FVector center, float radius, float halfHeight, FVector s, FVector d, FVector e, float limit,

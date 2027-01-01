@@ -6,10 +6,9 @@ using OpenScct.Core;
 namespace OpenScct.Content;
 
 /// <summary>
-/// Typed property values keyed by UnrealScript name: an actor's <c>props</c>, a struct's members or a game mode's
-/// settings. Lookups ignore ASCII case, as UnrealScript names do; enumeration keeps document order. An actor's bag
-/// holds only the values that differ from the class defaults, so the <c>Get</c> helpers take the default to use
-/// when a property is absent, and throw when it is present with another type.
+/// Typed property values by UnrealScript name, ignoring ASCII case. Enumeration keeps document order. An actor's bag
+/// holds only what differs from the class defaults, so the <c>Get</c> helpers take a default. They throw when the value
+/// has another type.
 /// </summary>
 public sealed class PropBag : IReadOnlyCollection<KeyValuePair<string, PropValue>>
 {

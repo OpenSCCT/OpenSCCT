@@ -3,8 +3,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core;
 
 /// <summary>
-/// UE2 FCoords: an origin and three axes. <see cref="FromRotator"/> gives the world-space forward, right and up
-/// axes of a rotation; <see cref="FVector.TransformVectorBy"/> projects a world vector onto those axes.
+/// UE2 FCoords: an origin and three axes. <see cref="FromRotator"/> gives a rotation's forward, right and up axes, and
+/// <see cref="FVector.TransformVectorBy"/> projects a world vector onto them.
 /// </summary>
 public struct FCoords
 {

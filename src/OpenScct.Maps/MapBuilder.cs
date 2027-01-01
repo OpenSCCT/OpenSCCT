@@ -11,8 +11,8 @@ using System.Threading.Tasks;
 namespace OpenScct.Maps;
 
 /// <summary>
-/// The content builder (content/svmbuild) and how to start it: a game build ships it in <c>contenttools\</c> with its
-/// own Python (tools/release/Build-ContentTools.ps1); a checkout runs it from <c>content\</c> with the Python on PATH.
+/// How to start the content builder (content/svmbuild). A game build ships it in <c>contenttools\</c> with its own
+/// Python (tools/release/Build-ContentTools.ps1). A checkout runs <c>content\</c> with the Python on PATH.
 /// </summary>
 public sealed record BuilderTool(string Python, string? WorkingDirectory)
 {
@@ -38,8 +38,8 @@ public sealed record BuilderTool(string Python, string? WorkingDirectory)
         || File.Exists(Path.Combine(buildDir, ToolsFolder, "repo", "content", "svmbuild", "gamefiles.py"));
 
     /// <summary>
-    /// Runs the builder with <paramref name="arguments"/> (after <c>-u -m svmbuild</c>), no window; every output line
-    /// goes to <paramref name="onLine"/>. Cancelling stops it and its workers. Returns the exit code.
+    /// Runs the builder with <paramref name="arguments"/> after <c>-u -m svmbuild</c>. Every output line goes to
+    /// <paramref name="onLine"/>. Cancelling stops it and its workers. Returns the exit code.
     /// </summary>
     public async Task<int> RunAsync(IEnumerable<string> arguments, string fallbackDirectory, Action<string>? onLine, CancellationToken cancel,
         bool steamBase = false, bool cleanEnvironment = false)
@@ -118,8 +118,8 @@ public sealed record BuilderTool(string Python, string? WorkingDirectory)
 }
 
 /// <summary>
-/// Converts downloaded maps into the game's content while it runs (a player fetching the map a lobby picked): only
-/// those maps, plus the shared steps that list or index them; the builder's cache keeps everything else.
+/// Converts downloaded maps while the game runs: only those maps and the shared steps that list them. The builder's
+/// cache keeps everything else.
 /// </summary>
 public static class MapBuilder
 {
@@ -143,8 +143,8 @@ public static class MapBuilder
 }
 
 /// <summary>
-/// The launcher's record of the last content build (<c>content-build.json</c> in the content folder), read and
-/// patched without the launcher's types: its language, and the downloaded maps it covers.
+/// The launcher's record of the last content build (<c>content-build.json</c>), read and patched without the launcher's
+/// types.
 /// </summary>
 public static class ContentBuildFile
 {
@@ -155,8 +155,10 @@ public static class ContentBuildFile
     public static string Language(string contentRoot) =>
         Read(contentRoot)?["language"]?.GetValue<string>() is { Length: > 0 } language ? language : English;
 
-    /// <summary>The BCP 47 primary tag of a builder language code (<c>fra</c> is <c>fr</c>), the tag maps name their
-    /// translations by (<c>ui/text/&lt;tag&gt;.json</c>); English for an unknown code.</summary>
+    /// <summary>
+    /// The BCP 47 tag of a builder language code (<c>fra</c> is <c>fr</c>), as used by <c>ui/text/&lt;tag&gt;.json</c>.
+    /// English for an unknown code.
+    /// </summary>
     public static string LanguageTag(string code) => code switch
     {
         "fra" => "fr",
@@ -167,9 +169,8 @@ public static class ContentBuildFile
     };
 
     /// <summary>
-    /// After an in-game build of newly downloaded maps: when the content covered the downloaded maps as they were
-    /// before (<paramref name="before"/>), it now covers them as they are (<paramref name="after"/>), so the launcher
-    /// does not prepare the game files again for them.
+    /// Records an in-game build of new maps, so the launcher does not prepare the game files again. Only when the
+    /// content covered the downloaded maps as they were <paramref name="before"/>.
     /// </summary>
     public static void AdvanceDownloadedMaps(string contentRoot, string before, string after)
     {

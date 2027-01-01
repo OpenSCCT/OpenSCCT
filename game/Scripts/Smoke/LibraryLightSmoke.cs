@@ -19,8 +19,8 @@ using RecentEntry = OpenScct.Net.Discovery.DemoEntry;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" Demos library, Maps and content and the setup page at sixteen window sizes and in every state. Then the
-/// filters, the keys, the mouse, a download that touches nothing, and deleting files made for this check.
+/// The light Demos library, Maps and content and setup pages at sixteen sizes and in every state. Downloads touch
+/// nothing, and only files made for this check are deleted.
 /// </summary>
 public sealed class LibraryLightSmoke : SmokeTest
 {

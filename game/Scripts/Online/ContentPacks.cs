@@ -9,9 +9,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.Online;
 
-/// <summary>
-/// Downloads optional map packs and tracks active jobs so the lobby and content screen share progress.
-/// </summary>
+/// <summary>Downloads optional map packs. The lobby and the content screen share the running jobs.</summary>
 public static class ContentPacks
 {
     /// <summary>Seconds an index is kept before it is fetched again.</summary>
@@ -187,10 +185,7 @@ public static class ContentPacks
 
     public static ContentMap? Find(string code) => CanDownloadMap(code) ? Index?.FindMap(code) : null;
 
-    /// <summary>
-    /// Removes a downloaded map (its folder under packs\svmap and its entry) and forgets its finished download, so
-    /// the lobby offers it again. A running download is left alone.
-    /// </summary>
+    /// <summary>Removes a downloaded map, so the lobby offers it again. A running download is left alone.</summary>
     public static void Remove(string code)
     {
         if (!CanDownloadMap(code)) return;
@@ -214,10 +209,7 @@ public static class ContentPacks
     /// <summary>How much room the downloaded maps take that <see cref="ClearMaps"/> would remove.</summary>
     public static long MapBytes() => Store.InstalledMapBytes(Needed);
 
-    /// <summary>
-    /// Removes every downloaded map. The game's own maps stay when this folder holds the only copy. Throws
-    /// <see cref="InvalidOperationException"/> while a map is downloading.
-    /// </summary>
+    /// <summary>Removes all downloaded maps but the game's own. Throws during a download.</summary>
     public static (int Removed, int InUse) ClearMaps()
     {
         lock (Gate)

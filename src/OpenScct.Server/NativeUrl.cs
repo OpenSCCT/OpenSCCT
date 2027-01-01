@@ -6,10 +6,10 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The engine's URL options as the game rules receive them. The native URL parser keeps one entry per key: a key
-/// given again replaces the value at the place of its first appearance (spec/game/match-options.md, "Duplicate
-/// keys"; spec/game/round-travel.md rule 10). The round URLs of a series carry GamesInARow twice, and the second
-/// game of a revenge pair only swaps its sides because InitGame and Login then see the last value.
+/// The engine's URL options as the game rules receive them. The native parser keeps one entry per key: a key given
+/// again replaces the value at its first place (spec/game/match-options.md "Duplicate keys", spec/game/round-travel.md
+/// rule 10). Round URLs carry GamesInARow twice, and the second game of a revenge pair only swaps its sides because the
+/// last value counts.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "UE2 FURL::AddOption replaces a repeated key; not yet confirmed in this build (match-options.md open question)")]
 public static class NativeUrl

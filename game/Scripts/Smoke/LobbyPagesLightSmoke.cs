@@ -14,10 +14,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=lobby-pages-light</c>: Match rules and Loadout in the "In the light" look (docs/MENUS.md), which open over
-/// the Lobby Room, from 800 x 600 to 4K. It checks what fits, that the arrow keys reach everything, the draft of the rules
-/// with its questions, what a guest sees, and choosing, swapping, saving and leaving a loadout. With SVM_PLAY_SHOTS and a
-/// window it saves every page.
+/// <c>--svm-smoke=lobby-pages-light</c>: the light Match rules and Loadout pages (docs/MENUS.md) from 800 x 600 to 4K:
+/// fit, keys, the rules draft, the guest's view, and editing a loadout. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class LobbyPagesLightSmoke : SmokeTest
 {

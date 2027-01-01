@@ -10,10 +10,7 @@ namespace OpenScctGame.Render.Characters;
 /// <summary>A placed skeletal mesh actor of the map (SAnimatedMesh: SteeE's crane and blast wall).</summary>
 public sealed record AnimatedProp(string ActorId, SkeletalModel Model, FVector Location, float DrawScale);
 
-/// <summary>
-/// Places the map's skeletal mesh actors (DrawType DT_Mesh with a Mesh from the shared packs), posed at the first
-/// frame of their first sequence until gameplay plays them. Reads sim/gameplay.json for the actors.
-/// </summary>
+/// <summary>Places the map's skeletal mesh actors, posed at the first frame of their first sequence.</summary>
 public static class AnimatedProps
 {
     private const int DT_Mesh = 2;
@@ -73,8 +70,7 @@ public static class AnimatedProps
             model.Pose();
             parent.AddChild(model.Root);
             int glow = p.TryGetProperty("AmbientGlow", out JsonElement g) ? g.GetInt32() : 0;
-            // Lights are ranked against the actor's bounding sphere (ActorLighting.Score): the mesh's own bounds, which
-            // for SteeE's crane (DrawScale 10) reach far from its location.
+            // Rank lights against the mesh's own bounds: SteeE's crane (DrawScale 10) reaches far from its location.
             (FVector center, float radius) = Bounds(model);
             model.Light(map.LightActor(center, radius, glow));
             props.Add(new AnimatedProp(id, model, location, drawScale));

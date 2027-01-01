@@ -58,8 +58,8 @@ public sealed partial class OnlineClient
     }
 
     /// <summary>
-    /// The last two fields say that this client acknowledges once a tick (<see cref="AcknowledgeDemoPieces"/>) and that it
-    /// can fetch the demo from the master; older servers ignore them.
+    /// The last two fields say that this client acknowledges once a tick (<see cref="AcknowledgeDemoPieces"/>) and that
+    /// it can fetch the demo from the master. Older servers ignore them.
     /// </summary>
     private void SendDemoRequest() => SendLine(SessionProtocol.Line("demorecord", _recordDemos, _trainingCapability ? 2 : 1, 1, Settings.FetchesDemosOnline));
 
@@ -198,8 +198,8 @@ public sealed partial class OnlineClient
     }
 
     /// <summary>
-    /// Copies the hosted server's finished recording. False leaves the download empty, to be sent as to any other player.
-    /// The copy is checked like a download.
+    /// Copies the hosted server's finished recording and checks it like a download. False leaves the download empty, to
+    /// be sent as to any other player.
     /// </summary>
     private static bool CopyLocalDemo(string path, DemoDownload download)
     {

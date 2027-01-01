@@ -8,9 +8,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The maps an online client plays, loaded the way a playing machine needs them: every installed map is registered
-/// with a <see cref="PlayMapLoader"/> (made on first use), so a round's session loads its map with the movement, camera,
-/// device animations and combat layers the play scene draws. The online lobby stays the built-in empty level.
+/// The maps an online client can play, each with a <see cref="PlayMapLoader"/> made on first use, so they load with
+/// everything the play scene draws. The online lobby stays the built-in empty level.
 /// </summary>
 public sealed class PlayCatalog
 {
@@ -24,8 +23,8 @@ public sealed class PlayCatalog
         roots.AddRange(MapCatalog.CreateDefault().Roots);
         Maps = new MapCatalog(roots.ToArray());
 
-        // A map downloaded while the game runs (the in-game map downloader) plays through the same loader; without it
-        // the plain load has no movement service, so the pawns stand in their bind pose.
+        // A map downloaded while the game runs needs this loader too. The plain load has no movement service and leaves
+        // pawns in their bind pose.
         Maps.FolderBuilder = (id, folder) => Directory.Exists(Path.Combine(folder, "render"))
             ? (world, isClient) => Loader(id).Load(world, isClient)
             : null;

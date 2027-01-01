@@ -13,10 +13,8 @@ public readonly record struct InputCommand(string Name, int Arg = 0)
 }
 
 /// <summary>
-/// One tick of the local player's input as the original's input system leaves it on the controller: the input bytes
-/// the bindings hold down (UE2 <c>Button</c> and SCCT <c>InvButton</c> aliases), the raw mouse counts of the tick,
-/// the <c>aUp</c> axis, and the exec commands pressed during the tick, in order. The input layer fills one instance
-/// per tick; <see cref="PlaySession"/> applies it to the local controller just before the client tick.
+/// One tick of the local player's input: held buttons, raw mouse counts, the <c>aUp</c> axis, and the commands pressed,
+/// in order. <see cref="PlaySession"/> applies it just before the client tick.
 /// </summary>
 public sealed class LocalInput
 {
@@ -57,8 +55,8 @@ public sealed class LocalInput
     public bool Slow { get; set; }
 
     /// <summary>
-    /// The controller's left stick (rl:input.pad), forward and right positive, -1 to 1; used instead of the direction
-    /// keys while <see cref="PadStick"/> is set (full circle movement and analog slow walk).
+    /// The controller's left stick (rl:input.pad), forward and right positive, -1 to 1. Replaces the direction keys
+    /// while <see cref="PadStick"/> is set.
     /// </summary>
     public float PadForward { get; set; }
 
@@ -177,10 +175,7 @@ public sealed class LocalInput
     }
 }
 
-/// <summary>
-/// Runs the exec commands of the original key layouts on the local controller (the functions the input aliases call:
-/// Fire, Jump, GadgetQuickChoice, SelectGadget, SwitchHeadset...). Commands the port does not have are reported.
-/// </summary>
+/// <summary>Runs the original key layouts' exec commands on the local controller (Fire, Jump, ...).</summary>
 public static class PlayerCommands
 {
     /// <summary>The commands <see cref="Execute"/> knows.</summary>
@@ -193,9 +188,8 @@ public static class PlayerCommands
     ];
 
     /// <summary>
-    /// Runs <paramref name="command"/> on <paramref name="pc"/>; false when the port has no such command. While the
-    /// cinematic free camera flies, pawn commands are swallowed. FreeCam, HideHud and releasing the suspended spy
-    /// perspective still run, so a held perspective cannot latch when released during free-camera use.
+    /// Runs <paramref name="command"/>. False when the port has no such command. The free camera swallows pawn commands
+    /// but not the release of the spy perspective, so a held perspective cannot stick.
     /// </summary>
     public static bool Execute(SPlayerController pc, InputCommand command)
     {

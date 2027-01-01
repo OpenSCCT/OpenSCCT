@@ -11,10 +11,8 @@ public enum DiscordJoinKind
 
 /// <summary>
 /// The join secret on the player's Discord status (docs/DISCORD.md): "oscct1|m|&lt;master server id&gt;" or
-/// "oscct1|a|&lt;host:port&gt;". Older builds also sent "h" (a hub), which is ignored now: never reuse it. Discord hands it only to friends the player let in.
-/// A listed server goes by its master id so friends reach it the way the browser does (NAT punch, relay, tickets).
-/// A server with a password carries "mp" or "ap" instead (<see cref="NeedsPassword"/>): the password itself never goes
-/// to Discord; the friend's game asks for it. Older builds do not know those kinds and ignore the Join.
+/// "oscct1|a|&lt;host:port&gt;". "mp" and "ap" mean the server needs a password, which never goes to Discord.
+/// Older builds also sent "h" (a hub): never reuse it.
 /// </summary>
 public sealed record DiscordJoinSecret(DiscordJoinKind Kind, string Value, bool NeedsPassword = false)
 {

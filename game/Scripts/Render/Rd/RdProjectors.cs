@@ -6,11 +6,10 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// Map projectors in the own frame (the options' Fast renderer), as the original draws them (docs/PERFORMANCE-LOWEND-2026-11.md,
-/// "The states it draws with"): the world surfaces a projector's box reaches are drawn a second time, at the depth
-/// they already have, with the projector's texture blended into the frame. The projection itself is that of
-/// svm_projector.gdshaderinc, with the surface's own position in place of one rebuilt from the depth buffer.
-/// The spy laser also projects onto separate rigid meshes, including movers, at their current transforms.
+/// Map projectors in the own frame (the Fast renderer): surfaces a projector's box reaches are drawn again at their own
+/// depth, with its texture blended in, as the original does (docs/PERFORMANCE-LOWEND-2026-11.md, "The states it draws
+/// with"). The projection is svm_projector.gdshaderinc's. The spy laser also reaches separate rigid meshes, movers
+/// included.
 /// </summary>
 internal sealed class RdProjectors
 {
@@ -19,7 +18,7 @@ internal sealed class RdProjectors
 
     public struct Draw
     {
-        /// <summary>The projector's index among the frame's blocks, and the world draw (index into the frame's draws).</summary>
+        /// <summary>Indices of the projector's block and of the world draw in this frame.</summary>
         public int Projector, WorldDraw;
         /// <summary>Index into the frame's objects when WorldDraw is -1.</summary>
         public int ObjectDraw;
@@ -34,7 +33,7 @@ internal sealed class RdProjectors
         /// <summary>0 add, 1 multiply by twice the texture, 2 alpha blend.</summary>
         public required int Kind;
         public required bool SkipStaticMeshes;
-        /// <summary>The frustum box's six faces, outward (xyz normal, w = -dot(normal, point)); empty when unknown.</summary>
+        /// <summary>The frustum box's six outward faces (xyz normal, w = -dot(normal, point)), or empty.</summary>
         public required Vector4[] Planes;
     }
 
@@ -46,10 +45,7 @@ internal sealed class RdProjectors
     public static readonly List<Aabb> Boxes = [];
     private Node? _root;
 
-    /// <summary>
-    /// The projectors under <paramref name="root"/> whose box is in view, each with the frame's world draws its box
-    /// reaches (main thread).
-    /// </summary>
+    /// <summary>Collects the projectors in view, each with the world draws its box reaches (main thread).</summary>
     public void Gather(Node? root, SceneTree? tree, Plane[] planes, Func<Plane[], Aabb, bool> inside, List<RdWorldGeometry.Batch> batches, int[] worldDraws, int worldDrawCount,
         List<Draw> draws, List<float> blocks, List<Rid> textures, List<int> kinds, List<RdObjects.Draw> objects)
     {
@@ -58,7 +54,7 @@ internal sealed class RdProjectors
         textures.Clear();
         kinds.Clear();
         Boxes.Clear();
-        // The spy pistols' red dots: each is a small projector that moves every frame, so it is read again each time.
+        // The spy pistols' red dots: small projectors that move every frame.
         if (tree is not null)
         {
             foreach (Node dot in tree.GetNodesInGroup(s_laserDots))
@@ -238,8 +234,8 @@ internal sealed class RdProjectors
 
         """;
 
-    // Rigid objects use the same model matrix and clip-space multiplication as their solid pass. The depth-equal
-    // test then keeps both foreground occlusion and masked holes without sampling the receiver's material again.
+    // Uses the same clip-space multiplication as the solid pass, so the depth-equal test keeps occlusion and masked
+    // holes.
     public static readonly string ObjectVertex = Common + """
         layout(set = 2, binding = 0, std430) readonly buffer Objects { vec4 rows[]; };
         layout(location = 0) in vec3 a_pos;

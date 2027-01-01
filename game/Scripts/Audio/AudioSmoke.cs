@@ -13,14 +13,10 @@ using OpenScctGame.Smoke;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// <c>--svm-smoke=audio</c>: loads SteeE's converted audio (the shared library and the map's bank) and the map's
-/// simulation through <see cref="PawnRig"/>, binds a <see cref="SoundSystem"/> to the rig's world as its event sink,
-/// and plays a footstep (the merc's PlayFootStepRight port, a switch sound that finds the floor's surface), a rifle
-/// shot (the merc rifle's FireSingleShotSound, a sequence) and a hack beep through the simulation's SimEvents. It
-/// then runs the level for a while with the listener in the merc's spawn. Passes when every file loads, all
-/// three calls start a sound, no event names an unknown sound and the zone ambience and reverb are set up. Needs
-/// <c>python -m svmbuild audio audio-map --maps SteeE</c> (it fails with that hint otherwise); headless it runs on
-/// Godot's dummy audio driver.
+/// <c>--svm-smoke=audio</c>: plays a footstep, a rifle shot and a hack beep through SteeE's simulation, then runs the
+/// level with the listener at the merc's spawn. Passes when every sound is found and starts, and the zone ambience and
+/// reverb are set up.
+/// Needs <c>python -m svmbuild audio audio-map --maps SteeE</c>.
 /// </summary>
 public sealed class AudioSmoke : SmokeTest
 {
@@ -102,8 +98,7 @@ public sealed class AudioSmoke : SmokeTest
         if (AudioPlaybackChecks.Verify(context.Tree.Root, _library) is { } playbackProblem)
             return SmokeResult.Fail(playbackProblem);
 
-        // The merc stands (the crouched and walking footstep sounds do not exist in the original's packages; the run
-        // does) and carries the rifle.
+        // The merc stands, because crouched and walking steps are silent, and carries the rifle.
         _rig = PawnRig.ForMap(PawnTeam.Merc, folder);
         _rig.Teleport(MercSpawn - new FVector(0f, 0f, _rig.Pawn.CollisionHeight), yaw: MercSpawnYaw);
         _rig.WaitStill(maxFrames: 180);

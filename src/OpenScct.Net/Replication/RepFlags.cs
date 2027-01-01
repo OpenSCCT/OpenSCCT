@@ -4,9 +4,9 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// The inputs a replication condition reads from the net driver rather than from properties (the
-/// <see cref="OpenScct.Core.Uc.RepNetVar"/> values), for one evaluation: the roles as the replicating side sees them
-/// (on a server, <see cref="RemoteRole"/> after the autonomous downgrade), the per-channel flags and the level's
-/// net mode. spec/net/model.md rules 3 to 5, spec/native/net-replication.md rules 10, 11 and 13.
+/// <see cref="OpenScct.Core.Uc.RepNetVar"/> values). Roles are as the replicating side sees them: on a server,
+/// <see cref="RemoteRole"/> after the autonomous downgrade. spec/net/model.md rules 3 to 5,
+/// spec/native/net-replication.md rules 10, 11 and 13.
 /// </summary>
 public struct RepFlags
 {

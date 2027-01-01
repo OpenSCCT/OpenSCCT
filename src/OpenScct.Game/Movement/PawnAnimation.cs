@@ -16,29 +16,23 @@ namespace OpenScct.Game.Movement;
 /// <param name="Notify">The notify object (sound, stop sound, script).</param>
 public readonly record struct PawnClipNotify(float Time, UAnimNotify Notify);
 
-/// <summary>A pawn animation sequence: <see cref="Frames"/> frames played at <see cref="Fps"/> at play rate 1.</summary>
+/// <summary>A pawn animation sequence, played at <see cref="Fps"/> at play rate 1.</summary>
 /// <param name="Name">Sequence name.</param>
 /// <param name="Frames">Frame count N.</param>
 /// <param name="Fps">Frames per second at play rate 1.</param>
 /// <param name="Root">
-/// The root bone's position per frame in pawn space (X forward, Y right, Z up, uu, absolute: the key as the package
-/// stores it), or null when the source has no root data.
+/// The root bone's absolute position per frame in pawn space (X forward, Y right, Z up, uu), or null without root data.
 /// </param>
 public sealed record PawnClip(Name Name, int Frames, float Fps, FVector[]? Root = null)
 {
     /// <summary>The clip's notifies in package order (firing follows time; ties keep this order).</summary>
     public IReadOnlyList<PawnClipNotify> Notifies { get; init; } = [];
 
-    /// <summary>
-    /// The clip's keyed root track (the motion chunk's RootTrack: key frames and positions in pawn space, absolute),
-    /// or null when the clip has none. A clip with one moves the pawn by it instead of by the root bone.
-    /// </summary>
+    /// <summary>The clip's keyed root track, or null. It moves the pawn instead of the root bone.</summary>
     public PawnRootTrack? RootTrack { get; init; }
 
     /// <summary>
-    /// The root position at a normalised frame: the keyed root track when the clip has one, else the root bone (both
-    /// linear between keys and absolute, so a clip change while locked measures from the last clip's last position;
-    /// zero without root data).
+    /// The absolute root position at a normalised frame, linear between keys. Zero without root data.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "goldens moveset.spy-ladder-up, spy-ladder-down, merc-ladder-down: LaddStAlEu0 moves the pawn by its RootTrack, linear between keys, not by the root bone (ANSWERS-moveset.md finding 1)")]
     [Provenance(ProvenanceKind.Measured, "golden moveset.spy-wall-jump frame 36: WljpStAlBgR (track end 50 forward) to WljpStAlUpR (bone start 40.69 forward, 23.31 up) moves the pawn 9.3 back and 23.3 up (ANSWERS-moveset.md finding 2)")]
@@ -60,16 +54,10 @@ public sealed record PawnClip(Name Name, int Frames, float Fps, FVector[]? Root 
         return root[i] + (root[j] - root[i]) * (f - i);
     }
 
-    /// <summary>
-    /// The root bone's yaw per frame in rotator units, relative to the first frame (the turn a root-motion move gives
-    /// the pawn with lock bit 2), or null when the source has no root rotation.
-    /// </summary>
+    /// <summary>The root bone's yaw per frame in rotator units, relative to the first. Null without rotation.</summary>
     public float[]? RootYaw { get; init; }
 
-    /// <summary>
-    /// The root yaw at a normalised frame (linear between key frames; zero without root data). A clip with a root
-    /// track turns by the track's rotation keys, not by the root bone.
-    /// </summary>
+    /// <summary>The root yaw at a normalised frame, linear between keys. A root track takes precedence.</summary>
     [Provenance(ProvenanceKind.Decoded, "root update game 0x109b9c40: the root sample (position and rotation) comes from the root track sampler when the sequence has track keys (+0x48 above 0), else from the root bone; GetRootRotationDelta game 0x109b7f30 takes the yaw the other way round for a track")]
     public float RootYawAt(float frame)
     {
@@ -94,20 +82,18 @@ public sealed record PawnClip(Name Name, int Frames, float Fps, FVector[]? Root 
 }
 
 /// <summary>
-/// A clip's keyed root track: positions in pawn space (X forward, Y right, Z up, uu, absolute) at key frames (frame
-/// numbers of the clip, rising).
+/// A clip's keyed root track: absolute positions in pawn space (X forward, Y right, Z up, uu) at rising key frames.
 /// </summary>
 /// <param name="KeyFrames">The frame of each key.</param>
 /// <param name="Positions">The root position at each key.</param>
 public sealed record PawnRootTrack(float[] KeyFrames, FVector[] Positions)
 {
     /// <summary>
-    /// The root yaw at each key in rotator units, relative to the first key, signed as the pawn turns (the track's
-    /// keys turn the other way from the root bone's), or null when the track has one rotation (no turn).
+    /// The root yaw at each key, relative to the first. Signed as the pawn turns, opposite to the bone's keys.
     /// </summary>
     public float[]? Yaw { get; init; }
 
-    /// <summary>The yaw at a frame number: linear between the keys around it, held outside them; 0 without yaw keys.</summary>
+    /// <summary>The yaw at a frame number, linear between keys and held outside them. 0 without yaw keys.</summary>
     public float YawAt(float frame)
     {
         if (Yaw is not { Length: > 1 } yaw || yaw.Length != KeyFrames.Length)
@@ -133,7 +119,7 @@ public sealed record PawnRootTrack(float[] KeyFrames, FVector[] Positions)
         return yaw[^1];
     }
 
-    /// <summary>The position at a frame number: linear between the keys around it, held before the first and after the last.</summary>
+    /// <summary>The position at a frame number, linear between keys and held outside them.</summary>
     public FVector At(float frame)
     {
         if (frame <= KeyFrames[0])
@@ -158,15 +144,13 @@ public sealed record PawnRootTrack(float[] KeyFrames, FVector[] Positions)
 /// <summary>Where a pawn's animation sequences come from (the converted packages, or the built-in table).</summary>
 public interface IPawnAnimationSource
 {
-    /// <summary>The sequence <paramref name="Sequence"/> of the animation set <paramref name="Pawn"/> uses, or false.</summary>
+    /// <summary>Finds a sequence of the animation set <paramref name="Pawn"/> uses.</summary>
     bool TryGetClip(SBasePawn Pawn, Name Sequence, out PawnClip Clip);
 }
 
 /// <summary>
-/// The animation sets of the two pawn meshes: the spy's SPerso.PRO (SPawnAttaque) and the merc's SPerso.Def
-/// (SPAWNDEFENSE), with the frame counts and rates of the movement clips. <see cref="Default"/> is the built-in
-/// table (decoded from the packages: the clips the movement actions play); <see cref="FromContent"/> reads every
-/// sequence of the converted <c>svm.anim/1</c> files, with their root tracks and notifies.
+/// The animation sets of the spy and the merc, built in (<see cref="Default"/>) or read from the converted files
+/// (<see cref="FromContent"/>).
 /// </summary>
 public sealed class PawnAnimationSource : IPawnAnimationSource
 {
@@ -184,8 +168,7 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
     public static PawnAnimationSource Default => s_default;
 
     /// <summary>
-    /// Reads <c>SPerso/PRO.anim.json</c> (spy) and <c>SPerso/Def.anim.json</c> (merc) under the converted
-    /// characters folder (<c>.content/shared/chars</c>). Sequences the files lack fall back to the built-in table.
+    /// Reads PRO.anim.json (spy) and Def.anim.json (merc). Missing sequences come from the built-in table.
     /// </summary>
     public static PawnAnimationSource FromContent(string charsDir)
     {
@@ -242,7 +225,7 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
             if (s.TryGetProperty("rootBone", out JsonElement rb) && rb.TryGetProperty("pos", out JsonElement pos) &&
                 pos.ValueKind == JsonValueKind.Array && pos.GetArrayLength() == frames)
             {
-                // Mesh space has Y forward and X to the left of the pawn: pawn space is (y, -x, z).
+                // Mesh space has Y forward and X to the left. Pawn space is (y, -x, z).
                 root = new FVector[frames];
                 int i = 0;
                 foreach (JsonElement v in pos.EnumerateArray())
@@ -270,11 +253,7 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
 
     private static FVector MeshToPawn(JsonElement v) => new(v[1].GetSingle(), -v[0].GetSingle(), v[2].GetSingle());
 
-    /// <summary>
-    /// The keyed root track of a converted sequence, or null when empty. Its positions and rotations share the time
-    /// keys; a track with one position (a turn-only track such as LedgStAlTiL) holds that position at every key, and
-    /// one with one rotation does not turn.
-    /// </summary>
+    /// <summary>The root track of a converted sequence, or null. A single key holds for the whole clip.</summary>
     [Provenance(ProvenanceKind.Decoded, "root update game 0x109b9c40: any sequence with track keys samples the track (a single position key is held), never the root bone")]
     private static PawnRootTrack? ReadRootTrack(JsonElement rt)
     {
@@ -321,10 +300,9 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
     }
 
     /// <summary>
-    /// The root keys' turn about the mesh's up axis, in rotator units relative to the first key (unwrapped), from the
-    /// converted quaternions (x, y, z, w). With <paramref name="relativeWhenUpright"/>, keys whose first key has its X
-    /// axis upright (a track keyed in a turned basis, such as the merc's AtakStAlTu) are read relative to that first
-    /// key (inverse of the first times the key), whose turn is then about the vertical.
+    /// The root keys' unwrapped turn in rotator units, relative to the first key.
+    /// <paramref name="relativeWhenUpright"/> also handles a track whose first key has its X axis upright (the merc's
+    /// AtakStAlTu).
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "golden traversal.spy-ledge-pull-up: the pawn's yaw during LedgStAlUp0 follows the root keys' turn about Z (+1375 at the last key)")]
     [Provenance(ProvenanceKind.Estimated, "Def AtakStAlTu root track: every key is (-0.5, 0.5, -0.5, -0.5) times a turn about local Z; read raw the X axis is upright and the yaw came out 0 or a half turn (the berserk left the merc a half turn round, the camera snapped at the end); read relative to the first key it turns one full turn, as the root bone does and melee rule 27 states")]
@@ -358,8 +336,8 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
                     (iw * z) + (ix * y) - (iy * x) + (iz * w), (iw * w) - (ix * x) - (iy * y) - (iz * z));
             }
 
-            // The yaw of the key's X axis; where that axis stands nearly upright (a pawn lying down) the yaw is not
-            // defined and the previous key's is kept.
+            // The yaw of the key's X axis. It is undefined when that axis is nearly upright (a pawn lying down), so
+            // keep the previous one.
             float ax = 1f - (2f * ((y * y) + (z * z)));
             float ay = 2f * ((w * z) + (x * y));
             if (i > 0 && (ax * ax) + (ay * ay) < UprightAxisSquared)
@@ -416,9 +394,8 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
             merc[new Name(n)] = new PawnClip(new Name(n), f, fps);
         }
 
-        // SPerso.PRO split-jump clips suspend physics until ImpulsionSplit. Keep their gameplay
-        // notify in the fallback source too, so missing converted animation content cannot leave
-        // a spy in s_PreSplitJump with PHYS_None forever.
+        // The split-jump clips suspend physics until ImpulsionSplit. The fallback needs that notify too, or a server
+        // without converted clips leaves the spy in s_PreSplitJump with PHYS_None.
         foreach (string direction in new[] { "Lt", "Rt" })
         {
             Name split = new("SpltStAl" + direction + "0");
@@ -429,14 +406,13 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
             };
         }
 
-        // The merc's set lacks the spy-only traversal clips; the merc never plays them.
+        // The merc's set lacks the spy-only traversal clips. The merc never plays them.
         foreach (KeyValuePair<Name, PawnClip> kv in spy)
         {
             merc.TryAdd(kv.Key, kv.Value);
         }
 
-        // SPerso.Def mine clips: retain the gameplay interaction notify even on
-        // dedicated hosts without converted animation content.
+        // The mine clips need their interaction notify even on dedicated hosts without converted content.
         foreach (string stance in new[] { "St", "Cr" })
         {
             Name grab = new("Mine" + stance + "AlBg0");
@@ -492,10 +468,7 @@ public sealed class PawnAnimationSource : IPawnAnimationSource
     private static readonly PawnAnimationSource s_default = BuildDefault();
 }
 
-/// <summary>
-/// One animation channel of a pawn: the UE2 mesh instance channel record (spec/native/anim.md, channel record), as
-/// the channel natives and the walk blender read and write it.
-/// </summary>
+/// <summary>One animation channel of a pawn (spec/native/anim.md, channel record).</summary>
 public sealed class PawnAnimChannel
 {
     /// <summary>The sequence (None when the channel is empty).</summary>
@@ -510,7 +483,7 @@ public sealed class PawnAnimChannel
     /// <summary>The frame, normalised over N (0 to <see cref="AnimLast"/>; negative while tweening in).</summary>
     public float Frame { get; internal set; }
 
-    /// <summary>AnimRate: normalised frames per second (clip rate x play rate / N); negative = scaled by speed.</summary>
+    /// <summary>AnimRate: normalised frames per second (clip rate x play rate / N). Negative scales by speed.</summary>
     public float Rate { get; internal set; }
 
     /// <summary>AnimLast: the last frame's start, 1 - 1/N (0 for a pose).</summary>
@@ -525,16 +498,14 @@ public sealed class PawnAnimChannel
     /// <summary>Clip rate / N: AnimRate = rate scale x this.</summary>
     public float BaseRate { get; internal set; }
 
-    /// <summary>True for a looping play.</summary>
     public bool bLoop { get; internal set; }
 
-    /// <summary>The clip plays from its end back to its start (only its sampled key and notify times are mirrored).</summary>
+    /// <summary>The clip plays backward. Only its sampled key and notify times are mirrored.</summary>
     public bool bBackward { get; internal set; }
 
     /// <summary>The pose is mirrored left to right (ExecuteAction's x; root motion sideways reversed).</summary>
     public bool bMirror { get; internal set; }
 
-    /// <summary>The clip has notifies.</summary>
     public bool bAnimNotify { get; internal set; }
 
     /// <summary>EnableChannelNotify(false): no notifies and no AnimEnd.</summary>
@@ -554,27 +525,24 @@ public sealed class PawnAnimChannel
     /// <summary>AnimBlendParams' bGlobalPose.</summary>
     public bool bGlobalPose { get; internal set; }
 
-    /// <summary>An AnimBlendToAlpha in progress: alpha moves to <see cref="BlendTarget"/> in <see cref="BlendTimer"/> s.</summary>
+    /// <summary>An AnimBlendToAlpha in progress. The alpha has <see cref="BlendTimer"/> seconds left.</summary>
     public bool bTimedBlend { get; internal set; }
 
     public float BlendTarget { get; internal set; }
 
     public float BlendTimer { get; internal set; }
 
-    /// <summary>
-    /// The tween weight the pose build keeps (1 + frame x N while the frame is negative, its last value afterwards).
-    /// </summary>
+    /// <summary>The tween weight of the pose: 1 + frame x N while the frame is negative, then its last value.</summary>
     public float TweenWeight { get; internal set; }
 
-    /// <summary>True while a channel plays: it has a sequence and its tween rate (frame below 0) or rate is not 0.</summary>
+    /// <summary>True while a channel plays: it has a sequence and a tween rate (frame below 0) or a rate.</summary>
     public bool bPlaying => !Sequence.IsNone && (Frame < 0f ? TweenRate : Rate) != 0f;
 
     /// <summary>The last frame of a one-shot play (AnimLast).</summary>
     public float EndFrame => AnimLast;
 
     /// <summary>
-    /// The position in the clip the pose samples, normalised (anim.md ANSWERS A5): the frame clamped to [0, 1],
-    /// mirrored in time for a backward play (1 - frame for a loop, AnimLast - frame for a one-shot).
+    /// The clip position the pose samples (ANSWERS-anim.md A5), 0 to 1, mirrored for a backward play.
     /// </summary>
     public float ClipFrame
     {
@@ -627,13 +595,8 @@ public sealed class PawnAnimChannel
 }
 
 /// <summary>
-/// The animation channels of one pawn: UE2 skeletal mesh instance channels 0 to 24 with the engine's channel
-/// natives (PlayAnim with its tween rules, blend params and timed blends, rate scales, sequence swaps and copies)
-/// and its per-tick update (frame advance in up to 4 passes, the 1e-4 start nudge, notifies, AnimEnd for one-shots
-/// and loops, the root-motion hold), written from spec/native/anim.md and spec/native/ANSWERS-anim.md. The pawn's
-/// own tick advances them first with the tick's time (ANSWERS-fidelity.md F3): a clip the controller starts gets
-/// one update in the same tick, a clip started by physics or by an AnimEnd gets its first update on the next tick.
-/// The walk blender (<see cref="PawnMovementAnimation"/>) drives channels 1 to 13 after physics.
+/// The animation channels 0 to 24 of one pawn (spec/native/anim.md, ANSWERS-anim.md). They advance first in the pawn's
+/// tick. A clip started later in the tick, by physics or an AnimEnd, waits for the next one.
 /// </summary>
 public sealed partial class PawnAnimation
 {
@@ -674,10 +637,9 @@ public sealed partial class PawnAnimation
         }
     }
 
-    /// <summary>The channel <paramref name="channel"/>.</summary>
     public PawnAnimChannel this[int channel] => _channels[channel];
 
-    /// <summary>The mesh instance's aim and look-at bone control (AimAt requests and the angles the pose turns bones by).</summary>
+    /// <summary>The mesh instance's aim and look-at bone control.</summary>
     public OpenScct.Game.Animation.MeshAimIK Aim { get; } = new();
 
     /// <summary>The mesh instance's bone direction controllers (SetBoneDirection: TurnHead's arm aim).</summary>
@@ -686,10 +648,7 @@ public sealed partial class PawnAnimation
     /// <summary>Tick of the last <see cref="Advance"/>, so a pawn is advanced once per tick.</summary>
     public long LastAdvanceTick { get; internal set; } = -1;
 
-    /// <summary>
-    /// The animated actor: notifies run with it as owner and a speed-scaled rate reads its velocity. Without one
-    /// (bare channel tests) notifies are skipped and the speed is 0.
-    /// </summary>
+    /// <summary>The animated actor. Null in tests, which skips notifies and speed-scaled rates.</summary>
     public Actor? Owner { get; set; }
 
     /// <summary>The channel of the last notify or AnimEnd (the engine's notify channel).</summary>
@@ -701,18 +660,13 @@ public sealed partial class PawnAnimation
     // ---- PlayAnim and kin ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Starts <paramref name="clip"/> on a channel (Play with the UE2 argument set without continue or mirror). With a
-    /// tween the frame starts at -1/N and rises to 0 in <paramref name="tweenTime"/> seconds before the clip plays.
-    /// Without a tween a loop starts at 1e-4 and a one-shot exactly at its start, which its first update only nudges
-    /// to 1e-4.
+    /// Starts a clip on a channel. With a tween the frame rises from -1/N to 0 before the clip plays.
     /// </summary>
     public void Play(int channel, PawnClip clip, float rate, float tweenTime, bool loop, bool mirror = false, bool backward = false) =>
         PlayAnim(channel, clip, rate, tweenTime, loop, backward, continueAtFrame: false, mirror);
 
     /// <summary>
-    /// USkeletalMeshInstance::PlayAnim (anim.md rule 1, ANSWERS-anim.md A1): the native argument set (Channel,
-    /// Sequence, Rate, TweenTime, bLoop, bBackward, bContinueAtFrame, bMirror). False when refused (a negative rate
-    /// without loop, a clip without frames).
+    /// PlayAnim (ANSWERS-anim.md A1). False when refused: a negative rate without loop, or no frames.
     /// </summary>
     [UcNative("AActor::execPlayAnim", Exe = 0x10a23610, Editor = 0x11185cd0)]
     [UcNative("USkeletalMeshInstance::PlayAnim", Exe = 0x10a23590, Editor = 0x110ff8f0)]
@@ -888,7 +842,7 @@ public sealed partial class PawnAnimation
     [PortOf("nat:Engine.Actor.TweenAnim", Spec = "spec/native/anim.md#1-playanim-aactorplayanim-0x11189250-uskeletalmeshinstanceplayanim-0x110ff8f0")]
     public bool TweenAnim(int channel, PawnClip clip, float time) => PlayAnim(channel, clip, 0f, time, loop: false);
 
-    /// <summary>PlayAnimAfter: queues a clip that starts when the channel's one-shot ends (ANSWERS-anim.md A2.8).</summary>
+    /// <summary>PlayAnimAfter: queues a clip for when the channel's one-shot ends (ANSWERS-anim.md A2.8).</summary>
     [UcNative("USkeletalMeshInstance::PlayAnimAfter", Editor = 0x11100210)]
     [PortOf("nat:Engine.Actor.PlayAnimAfter", Spec = "spec/native/anim.md#4-other-channel-natives")]
     public void PlayAnimAfter(int channel, PawnClip? clip, float rate, float tweenTime, bool loop = false, bool backward = false)
@@ -908,7 +862,6 @@ public sealed partial class PawnAnimation
         c.bQueued = true;
     }
 
-    /// <summary>Stops and clears a channel.</summary>
     public void Stop(int channel)
     {
         using var change = TrackAuthoredChange(channel);
@@ -917,9 +870,8 @@ public sealed partial class PawnAnimation
     }
 
     /// <summary>
-    /// Puts <paramref name="clip"/> on a channel as a loop without restarting the channel's frame (a channel that held
-    /// nothing starts at 0), at play rate 0 until <see cref="SetPlayRate"/> moves it. The movement's own helper; the
-    /// engine native is <see cref="SetAnimSequence"/>.
+    /// Loops a clip without restarting its frame, at rate 0 until <see cref="SetPlayRate"/>. Not the engine's
+    /// <see cref="SetAnimSequence"/>.
     /// </summary>
     public void SetSequence(int channel, PawnClip clip)
     {
@@ -946,8 +898,7 @@ public sealed partial class PawnAnimation
     }
 
     /// <summary>
-    /// SetAnimSequence: the channel's sequence, base rate and notify flag change; its frame, rate, loop and backward
-    /// flags are kept (ANSWERS-anim.md A3).
+    /// SetAnimSequence (ANSWERS-anim.md A3): changes the sequence and keeps frame, rate and direction.
     /// </summary>
     [UcNative("USkeletalMeshInstance::SetAnimSequence", Editor = 0x11102a10)]
     [PortOf("eng:ASBasePawn::UpdateMovementAnimation", Spec = "spec/native/ANSWERS-anim.md#a3-channel-helpers-used-by-the-walk-blender-and-executeaction")]
@@ -1031,7 +982,6 @@ public sealed partial class PawnAnimation
     [UcNative("USkeletalMeshInstance::IsAnimating", Editor = 0x110fed00)]
     public bool IsAnimating(int channel) => IsValidChannel(channel) && _channels[channel].bPlaying;
 
-    /// <summary>True when the channel plays its clip backward.</summary>
     public bool IsAnimBackward(int channel) => IsValidChannel(channel) && _channels[channel].bBackward;
 
     /// <summary>The channel's frame (0 for a missing channel).</summary>
@@ -1056,7 +1006,7 @@ public sealed partial class PawnAnimation
         return AnimationK.MissingClipRate;
     }
 
-    /// <summary>AnimBlendParams: the channel's alpha, blend times, start bone and global pose (not on channel 0).</summary>
+    /// <summary>AnimBlendParams: alpha, blend times, start bone and global pose. Not on channel 0.</summary>
     [UcNative("USkeletalMeshInstance::SetBlendParams", Editor = 0x111005a0)]
     [UcNative("AActor::execAnimBlendParams", Editor = 0x111866c0)]
     [PortOf("nat:Engine.Actor.AnimBlendParams", Spec = "spec/native/ANSWERS-anim.md#a3-channel-helpers-used-by-the-walk-blender-and-executeaction")]
@@ -1079,7 +1029,7 @@ public sealed partial class PawnAnimation
         return true;
     }
 
-    /// <summary>AnimBlendToAlpha: the channel's alpha moves to <paramref name="target"/> over <paramref name="time"/> s.</summary>
+    /// <summary>AnimBlendToAlpha: moves the alpha to the target over <paramref name="time"/> s.</summary>
     [UcNative("USkeletalMeshInstance::BlendToAlpha", Editor = 0x11102b50)]
     [UcNative("AActor::execAnimBlendToAlpha", Editor = 0x111867c0)]
     [PortOf("nat:Engine.Actor.AnimBlendToAlpha", Spec = "spec/native/anim.md#3-blending-animblendparams-animblendtoalpha-pose-build")]
@@ -1097,7 +1047,7 @@ public sealed partial class PawnAnimation
         c.bTimedBlend = true;
     }
 
-    /// <summary>StepBlendAlpha: alpha moves toward <paramref name="target"/> by at most <paramref name="step"/>.</summary>
+    /// <summary>StepBlendAlpha: moves the alpha toward target by at most step.</summary>
     [UcNative("USkeletalMeshInstance::StepBlendAlpha", Editor = 0x111029a0)]
     [PortOf("eng:ASBasePawn::UpdateMovementAnimation", Spec = "spec/native/ANSWERS-anim.md#a3-channel-helpers-used-by-the-walk-blender-and-executeaction")]
     public void StepBlendAlpha(int channel, float target, float step)
@@ -1133,7 +1083,7 @@ public sealed partial class PawnAnimation
         }
     }
 
-    /// <summary>CopyAnimation: the clip, timing, alpha and timed blend of one channel onto another (ANSWERS-anim.md A3).</summary>
+    /// <summary>CopyAnimation: clip, timing, alpha and timed blend of one channel (ANSWERS-anim.md A3).</summary>
     [UcNative("USkeletalMeshInstance::CopyAnimation", Editor = 0x11102620)]
     [PortOf("eng:ASBasePawn::UpdateMovementAnimation", Spec = "spec/native/ANSWERS-anim.md#a3-channel-helpers-used-by-the-walk-blender-and-executeaction")]
     public void CopyAnimation(int from, int to)
@@ -1186,10 +1136,7 @@ public sealed partial class PawnAnimation
         }
     }
 
-    /// <summary>
-    /// APawn::ZeroMovementAlpha: channels <paramref name="from"/> to <paramref name="to"/> - 1 step toward alpha 0;
-    /// when none had an alpha above 0 each gets rate scale 0 and frame 0.
-    /// </summary>
+    /// <summary>APawn::ZeroMovementAlpha: steps channels from to to - 1 toward alpha 0, then resets them.</summary>
     [UcNative("APawn::ZeroMovementAlpha", Editor = 0x110dd700)]
     [PortOf("eng:ASBasePawn::UpdateMovementAnimation", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
     public void ZeroMovementAlpha(int from, int to, float step)
@@ -1217,12 +1164,8 @@ public sealed partial class PawnAnimation
     // ---- the per-tick update -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// UpdateAnimation (ANSWERS-anim.md A2): every channel in index order, by this tick's time. Timed blends move,
-    /// tweens run into their clip, clips advance in up to 4 passes (a frame of exactly 0 is only nudged to 1e-4, a
-    /// negative rate scales with the owner's speed), notifies fire in time order and split the advance, a one-shot
-    /// holds at AnimLast and raises AnimEnd (a queued clip starts first), a loop raises AnimEnd when it crosses
-    /// AnimLast and wraps to 0 at 1. While <paramref name="inRootMotion"/> answers true a clip that reaches its last
-    /// frame stops there for this tick, so the move takes its last root delta, and ends on the next tick.
+    /// UpdateAnimation (ANSWERS-anim.md A2): advances every channel in index order. In root motion a clip that reaches
+    /// its last frame ends on the next tick, so the move gets its last root delta.
     /// </summary>
     [UcNative("USkeletalMeshInstance::UpdateAnimation", Editor = 0x111056c0)]
     [PortOf("eng:USkeletalMeshInstance::UpdateAnimation", Spec = "spec/native/ANSWERS-anim.md#a2-updateanimation-0x111056c0-complete")]
@@ -1237,7 +1180,7 @@ public sealed partial class PawnAnimation
             return;
         }
 
-        // The IK step runs first, with the update's time (UpdateAnimation 0x111056c0 calls 0x110fbb90 before the channels).
+        // The IK step runs before the channels (UpdateAnimation 0x111056c0 calls 0x110fbb90 first).
         Aim.Update(tickDeltaTime);
         for (int ch = 0; ch < _channels.Length; ch++)
         {
@@ -1250,7 +1193,7 @@ public sealed partial class PawnAnimation
         }
     }
 
-    /// <summary>Advances an independently clocked overlay, including its blends and callbacks, without stepping aim or other channels.</summary>
+    /// <summary>Advances one channel with its own clock, without stepping aim or other channels.</summary>
     public void AdvanceChannel(int channel, float deltaTime, Action<int> animEnd, Func<bool>? inRootMotion = null)
     {
         ArgumentNullException.ThrowIfNull(animEnd);
@@ -1258,17 +1201,10 @@ public sealed partial class PawnAnimation
         UpdateChannel(channel, deltaTime, animEnd, inRootMotion);
     }
 
-    /// <summary>
-    /// When the pose is built for a pawn that is not drawn (the local merc in first person): right after the advance,
-    /// as the bone lookups of its attached weapon do in the original, instead of after the tick (A4).
-    /// </summary>
+    /// <summary>Updates the tween cache right after the advance (A4). For pawns that are not drawn.</summary>
     public bool TweenCacheAfterAdvance { get; set; }
 
-    /// <summary>
-    /// The pose build's tween cache (ANSWERS-anim.md A4), once per frame: after the tick for a drawn pawn, right after
-    /// the advance for one that is not (<see cref="TweenCacheAfterAdvance"/>). For each drawn channel that tweens in (mirrored ones in the
-    /// mirror pass) the tween weight follows 1 + frame x N, restarting at 0 on a new tween.
-    /// </summary>
+    /// <summary>The pose build's tween cache (ANSWERS-anim.md A4), once per frame.</summary>
     [UcNative("USkeletalMeshInstance::BuildPose", Editor = 0x11109a50)]
     [PortOf("eng:USkeletalMeshInstance::UpdateAnimation", Spec = "spec/native/ANSWERS-anim.md#a4-tween-cache-pose-build-0x11109a50")]
     [Provenance(ProvenanceKind.Decoded, "pose build 0x11109a50: t = 1 - frame / cached frame, weight += (1 - weight) t, reset to -1/N on a new sequence or t outside [0, 1]")]
@@ -1475,10 +1411,8 @@ public sealed partial class PawnAnimation
     }
 
     /// <summary>
-    /// The earliest notify in this pass's window fires: the frame stops at its time, the rest of the time carries.
-    /// Notifies that share one time all fire, in package order: after the first the frame stands on that time, and
-    /// the window (old, frame] alone would leave the others out for good. The merc's in-place fall XxxxStAlDn0 has a
-    /// StopSound and NotifyDrawUndrawWeapon at the same time, and the rifle's view model was never lowered.
+    /// Fires the earliest notify in this pass's window and carries the rest of the time over. Notifies at the same time
+    /// all fire, in package order.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Notifies with equal times: the window is taken as closed at old once a notify stopped the frame there (the fired flags keep each to one firing)")]
     private bool FireNotify(int ch, PawnAnimChannel c, float old, ref float dt)
@@ -1555,7 +1489,7 @@ public sealed partial class PawnAnimation
         }
     }
 
-    /// <summary>A one-shot interrupted by another clip fires its remaining script notifies now (anim.md rule 1.4).</summary>
+    /// <summary>An interrupted one-shot fires its remaining script notifies now (anim.md rule 1.4).</summary>
     private void FireInterruptedNotifies(int ch, PawnAnimChannel c, PawnClip next)
     {
         if (c.bLoop || c.Sequence == next.Name || !c.bAnimNotify || c.bNotifyIgnore || !c.bPlaying ||
@@ -1618,7 +1552,7 @@ public sealed partial class PawnAnimation
         c.OldAnimRate = c.Rate;
     }
 
-    /// <summary>Tween -1: the old rate, or for a speed-scaled clip a rate from the owner's speed, else over 0.025 N.</summary>
+    /// <summary>Tween -1: the old rate, a speed-scaled clip's rate from the owner's speed, else over 0.025 N.</summary>
     private void TweenFromOldRate(PawnAnimChannel c, float n)
     {
         if (c.OldAnimRate > 0f)

@@ -16,9 +16,8 @@ public readonly record struct ParticleCamera(FVector Location, FVector Right, FV
 }
 
 /// <summary>
-/// One sprite quad: corners in UE space in the order L - A - B, L - A + B, L + A - B, L + A + B; the cell's texture
-/// rectangle (u0, v0) to (u1, v1), the next cell's when blending, and the vertex colour (its alpha is the blend weight
-/// with BlendBetweenSubdivisions).
+/// One sprite quad in UE space, corners in the order L - A - B, L - A + B, L + A - B, L + A + B. (u0, v0) to (u1, v1)
+/// is the cell. With BlendBetweenSubdivisions the colour's alpha is the blend weight.
 /// </summary>
 public struct SpriteQuad
 {
@@ -44,8 +43,7 @@ public readonly record struct SparkSegment(FVector From, FVector To, float V0, f
 public readonly record struct MeshInstance(FVector Location, FRotator Rotation, FVector Scale, FxColor Color);
 
 /// <summary>
-/// What each particle looks like (spec/native/emitters.md rules 17 to 25): the sprite quads of USpriteEmitter's vertex
-/// fill, the spark trails, the mesh placements and the beam strips, in UE space. Godot-free.
+/// What each particle looks like, in UE space (spec/native/emitters.md rules 17 to 25). Free of Godot.
 /// </summary>
 [PortOf("eng:USpriteEmitter::FillVertexBuffer", Spec = "spec/native/emitters.md#rules")]
 public static class ParticleGeometry
@@ -67,8 +65,8 @@ public static class ParticleGeometry
         FVector rawNormal = p.ProjectionNormal.SafeNormal();
         FVector normal = p.UseRotationFrom == 1 ? ParticleEmitterSim.Rotate(rawNormal, owner.Rotation) : rawNormal;
 
-        // Under PTCS_Relative the engine builds each quad in the owner's frame (the camera moved into it) and draws it
-        // through the owner's transform, so the projection normal and the best-axis pick turn with the owner too.
+        // With PTCS_Relative the engine builds quads in the owner's frame, so the normal and the axis pick turn with
+        // the owner.
         FVector sideNormal = WorldDirection(p, rawNormal, owner);
         ReadOnlySpan<Particle> particles = e.Particles;
         int used = Math.Min(e.ActiveParticles, particles.Length);
@@ -283,7 +281,7 @@ public static class ParticleGeometry
                 : default;
             if (p.CoordinateSystem == 1)
             {
-                // The owner's frame follows; the spin is composed with it as the matrices are.
+                // Compose the spin with the owner's frame, as the matrices are.
                 spin = new FRotator(spin.Pitch + owner.Rotation.Pitch, spin.Yaw + owner.Rotation.Yaw, spin.Roll + owner.Rotation.Roll);
             }
 
@@ -292,10 +290,8 @@ public static class ParticleGeometry
     }
 
     /// <summary>
-    /// Rule 25: each beam as a camera-facing strip through its points (<see cref="ParticleEmitterSim.BeamPoints"/>),
-    /// one quad between each two. At each point the strip's half width is the particle's Size.X across the line from
-    /// the point before it (before the first: the first point mirrored through the second) and the camera; U runs
-    /// along the beam (BeamTextureUScale x the point's share of its length), V across it (0 to BeamTextureVScale).
+    /// Rule 25: each beam as a camera-facing strip, one quad between two <see cref="ParticleEmitterSim.BeamPoints"/>.
+    /// Half its width is Size.X. U runs along the beam to BeamTextureUScale, V across it to BeamTextureVScale.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UBeamEmitter::RenderParticles editor 0x110f62c0: side = normalise((P - prev) x (prev - camera)) x Size.X, vertices P + side (V 0) and P - side (V BeamTextureVScale), U = BeamTextureUScale x the point's w")]
     [Provenance(ProvenanceKind.Estimated, "One sheet (SheetsUsed above 1 turns more strips about the beam) and no DynamicHFNoise; no SCCT beam sets either")]

@@ -9,9 +9,8 @@ public partial class Mover
     private const int OpenTimedMover_Close = 87;
 
     /// <summary>
-    /// Shared code of TriggerOpenTimed, BumpOpenTimed and StandOpenTimed. Open: delay, open, wait, FinishedOpening,
-    /// hold StayOpenTime (once-only movers leave the state here). Close: delay, close, wait, FinishedClosing,
-    /// EnableTrigger. The code then ends and the mover idles in the same state.
+    /// Shared code of TriggerOpenTimed, BumpOpenTimed and StandOpenTimed. Opens, holds for StayOpenTime, closes, then
+    /// idles in the same state. Once-only movers leave the state when open.
     /// </summary>
     [Uc("Engine.Mover.OpenTimedMover")]
     public class OpenTimedMover : MoverState

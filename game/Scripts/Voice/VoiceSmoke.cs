@@ -11,14 +11,11 @@ using OpenScctGame.Smoke;
 namespace OpenScctGame.Voice;
 
 /// <summary>
-/// <c>--svm-smoke=voice</c>: voice chat end to end in one process, with a synthetic tone for a microphone. A 440 Hz tone
-/// plays on the muted capture bus; player 1's <see cref="VoiceChat"/> captures it through the bus's
-/// <see cref="AudioEffectCapture"/>, encodes it and sends it over a loopback transport to a <see cref="VoiceRelay"/>,
-/// which routes it to player 2 (same team) and not to player 3 (the other team). Player 2's chat decodes it through
-/// the jitter buffer into its talker's generator on the (muted) voice bus. When the audio driver does not mix (some
-/// headless drivers), the tone is fed to player 1's client directly and the detail says so.
-/// <para>Passes when player 2 hears a 440 Hz tone, player 3 hears nothing, the speaking indicator goes on and off with
-/// push to talk, and the uplink stays within 69 bytes per 20 ms frame.</para>
+/// <c>--svm-smoke=voice</c>: voice chat end to end in one process, with a 440 Hz tone as the microphone. Player 1 talks
+/// over a loopback <see cref="VoiceRelay"/> to player 2 (same team) and player 3 (the other team).
+/// <para>Passes when player 2 hears the tone, player 3 hears nothing, the speaking indicator follows push to talk, and
+/// the uplink stays within 69 bytes per 20 ms frame. When the audio driver does not mix, the tone is fed to player 1's
+/// client directly.</para>
 /// </summary>
 public sealed class VoiceSmoke : SmokeTest
 {

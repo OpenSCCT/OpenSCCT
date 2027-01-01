@@ -6,11 +6,10 @@ using OpenScct.Maps;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Where an installed game finds its content, set once at start. The launcher builds the player's content from
-/// their own install into one folder laid out as svmbuild writes it (<c>shared/</c>, <c>svmap/</c>) and starts the
-/// game with <c>--svm-content=&lt;folder&gt;</c> (or SVM_CONTENT); the maps a release ships itself (the
-/// test maps) are in <c>maps/</c> next to the exe. A checkout keeps finding <c>.content</c> and <c>fixtures</c> as
-/// before: every lookup tries these folders first and then its own.
+/// Where an installed game finds its content, set once at start. The launcher builds the player's content into one
+/// folder laid out as svmbuild writes it (<c>shared/</c>, <c>svmap/</c>) and passes <c>--svm-content=&lt;folder&gt;</c>
+/// (or SVM_CONTENT). Maps a release ships itself are in <c>maps/</c> next to the exe. Every lookup tries these folders
+/// first, then the checkout's <c>.content</c> and <c>fixtures</c>.
 /// </summary>
 public static class ContentPaths
 {
@@ -26,8 +25,8 @@ public static class ContentPaths
     public static bool SteamBaseReady { get; private set; }
 
     /// <summary>
-    /// The language of the game's texts, as a BCP 47 primary tag: the one the player's content was built in (the
-    /// launcher's text language), <c>en</c> without content. Maps show their translation into it when they have one.
+    /// The language the player's content was built in, as a BCP 47 primary tag. <c>en</c> without content. Maps show
+    /// their translation into it when they have one.
     /// </summary>
     public static string Language { get; private set; } = "en";
 
@@ -35,8 +34,8 @@ public static class ContentPaths
     public static IReadOnlyList<string> BuiltInMapRoots { get; private set; } = [];
 
     /// <summary>
-    /// The folder of content packs downloaded from OpenSCCT-Content (docs/CONTENT-PACKS.md), laid out like the
-    /// content folder (svmap/, shared/), or null when there is none yet.
+    /// The folder of content packs downloaded from OpenSCCT-Content (docs/CONTENT-PACKS.md), laid out like the content
+    /// folder, or null when there is none.
     /// </summary>
     public static string? Packs => Existing(PacksFolder);
 
@@ -79,8 +78,8 @@ public static class ContentPaths
     }
 
     /// <summary>
-    /// Sets the content folder (<paramref name="root"/>, else SVM_CONTENT) and the folder holding the exe, whose
-    /// <c>maps</c> holds the built-in maps.
+    /// Sets the content folder (<paramref name="root"/>, else SVM_CONTENT) and the folder of the exe, whose <c>maps</c>
+    /// holds the built-in maps.
     /// </summary>
     public static void Configure(string? root, string? exeDir, string? packs = null)
     {
@@ -134,8 +133,8 @@ public static class ContentPaths
         BuiltInMapRoots = Existing(string.IsNullOrWhiteSpace(exeDir) ? null : Path.Combine(exeDir, "maps")) is { } maps ? [maps] : [];
         Language = Root is null ? "en" : OpenScct.Maps.ContentBuildFile.LanguageTag(OpenScct.Maps.ContentBuildFile.Language(Root));
 
-        // The game's localized text comes from the player's own content (never from the repository).
-        // Map-only content roots still use the downloaded shared text, like Shared above.
+        // The game's localized text comes from the player's own content, never from the repository. Map-only content
+        // roots use the downloaded shared text.
         if (Root is not null && File.Exists(Path.Combine(Root, OpenScct.Core.Uc.UcText.RelativePath)))
         {
             OpenScct.Core.Uc.UcText.Use(Path.Combine(Root, OpenScct.Core.Uc.UcText.RelativePath));

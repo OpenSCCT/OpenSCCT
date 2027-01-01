@@ -3,8 +3,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.Controller parts the game flow uses: the player's replication info, possession, restart and the end of
-// the match. Written from spec/game/respawn-and-spawning.md and spec/game/end-of-round.md.
+// Engine.Controller's part of the game flow. Written from spec/game/respawn-and-spawning.md and
+// spec/game/end-of-round.md.
 public abstract partial class Controller
 {
     private static readonly Name NAME_GameEnded = new("GameEnded");

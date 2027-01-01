@@ -21,8 +21,7 @@ public enum EventEdgeKind : byte
 
 /// <summary>
 /// One event edge: <see cref="From"/> fires <see cref="Event"/> through property <see cref="Via"/> at the actors in
-/// <see cref="To"/>. SVMap 1.1 adds <see cref="Kind"/> (absent for fire edges) and, for notify edges, the sequence,
-/// the time into it and the notify object.
+/// <see cref="To"/>. <see cref="Kind"/> is absent for fire edges.
 /// </summary>
 public sealed record EventEdge(string From, string Via, string Event, IReadOnlyList<string> To)
 {
@@ -83,8 +82,7 @@ public sealed record ObjectiveNode(string Objective, IReadOnlyList<string> Trigg
 }
 
 /// <summary>
-/// An SMission with its game mode, the objectives needed to win and its objectives. SVMap 1.1 adds the mission's
-/// own <see cref="Triggers"/> (Disk Hunt missions list their disks there), stored only when there are some.
+/// An SMission. SVMap 1.1 adds the mission's own <see cref="Triggers"/>, where Disk Hunt missions list their disks.
 /// </summary>
 public sealed record MissionNode(string Mission, int? GameMode, int? MinimumObjectives, IReadOnlyList<ObjectiveNode> Objectives)
 {

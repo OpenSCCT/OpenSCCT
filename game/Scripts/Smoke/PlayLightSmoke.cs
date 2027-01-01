@@ -13,11 +13,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-light</c>: the Play page in the "In the light" look (docs/MENUS.md) with a full list, an empty one,
-/// while it loads, without the session server and with very long names, from 800 x 600 to 4K. It checks what fits, what the
-/// large button offers for each kind of session, the filters, the keys, Q and E between Home and Play and what the mouse
-/// does. Then it finds a real session with a password on this PC and joins it as a mercenary. With SVM_PLAY_SHOTS and a
-/// window it saves every page.
+/// <c>--svm-smoke=play-light</c>: the light Play page (docs/MENUS.md) in every list state from 800 x 600 to 4K: fit,
+/// the large button, filters, keys and mouse. Then finds a real session with a password on this PC and joins it.
+/// SVM_PLAY_SHOTS saves every page.
 /// </summary>
 public sealed class PlayLightSmoke : SmokeTest
 {

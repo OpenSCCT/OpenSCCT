@@ -5,18 +5,10 @@ using Godot;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Compiles one of the project's compute shaders (<c>res://Shaders/*.glsl</c>, a <c>#[compute]</c> section) on the
-/// rendering device at run time. The files are imported with the "keep" importer (exported as they are) and not as
-/// RDShaderFile: the editor's glsl importer compiled them with glslang during <c>--import</c>, and Godot 4.7.2 headless
-/// crashed there now and then (a segmentation fault in about 1 import of 15 to 30, seen in fresh worktrees and
-/// exports; a project holding only these three files did it too, an empty one never). docs/TESTING-PLAY.md,
-/// "Godot --import crash".
+/// Compiles the project's compute shaders (<c>res://Shaders/*.glsl</c>) at run time, once per process. They are not
+/// imported as RDShaderFile because Godot 4.7.2's headless import sometimes crashes in glslang (docs/TESTING-PLAY.md,
+/// "Godot --import crash").
 /// </summary>
-/// <remarks>
-/// glslang runs once per source for the whole process: the SPIR-V is kept, as a source cannot change while the game
-/// runs. <see cref="AcquireShared"/> also shares one shader and compute pipeline per source between all effects on a
-/// device, freed when the last of them calls <see cref="ReleaseShared"/>.
-/// </remarks>
 public static class ComputeShaderSource
 {
     private const string ComputeTag = "#[compute]";
@@ -38,8 +30,8 @@ public static class ComputeShaderSource
     }
 
     /// <summary>
-    /// The shader of <paramref name="path"/>'s compute stage made on <paramref name="rd"/> (named
-    /// <paramref name="name"/>), or an invalid RID with <paramref name="error"/> set. The caller owns and frees it.
+    /// Makes the compute shader of <paramref name="path"/>, which the caller frees. Returns an invalid RID with
+    /// <paramref name="error"/> set on failure.
     /// </summary>
     public static Rid CreateShader(RenderingDevice rd, string path, string name, out string? error)
     {
@@ -54,9 +46,8 @@ public static class ComputeShaderSource
     }
 
     /// <summary>
-    /// The shared shader and compute pipeline of <paramref name="path"/>'s compute stage on <paramref name="rd"/>,
-    /// or false with <paramref name="error"/> set. Pair each success with one <see cref="ReleaseShared"/> and never
-    /// free the RIDs directly. Render thread.
+    /// Shares one compute shader and pipeline per source and device. Pair each success with one
+    /// <see cref="ReleaseShared"/> and never free the RIDs directly. Render thread.
     /// </summary>
     public static bool AcquireShared(RenderingDevice rd, string path, string name, out Rid shader, out Rid pipeline, out string? error) =>
         Acquire(rd, path, name, () => ReadFile(path), out shader, out pipeline, out error);
@@ -65,10 +56,7 @@ public static class ComputeShaderSource
     public static bool AcquireSharedSource(RenderingDevice rd, string source, string name, out Rid shader, out Rid pipeline, out string? error) =>
         Acquire(rd, source, name, () => (source, null), out shader, out pipeline, out error);
 
-    /// <summary>
-    /// Drops one user of a shader from <see cref="AcquireShared"/> (an invalid or unknown RID is ignored). The last
-    /// user frees the pipeline and the shader. Render thread.
-    /// </summary>
+    /// <summary>Drops one user of a shared shader. The last one frees it. Render thread.</summary>
     public static void ReleaseShared(RenderingDevice rd, Rid shader)
     {
         ArgumentNullException.ThrowIfNull(rd);
@@ -211,8 +199,7 @@ public static class ComputeShaderSource
                 continue;
             }
 
-            // Shader includes may be remapped to resources in an exported build; load their code through the
-            // resource loader instead of requiring the original text file to remain beside the exported pack.
+            // Exported builds may remap includes, so load them through the resource loader.
             string? shared = ResourceLoader.Load<ShaderInclude>(include)?.Code;
             if (string.IsNullOrEmpty(shared))
             {

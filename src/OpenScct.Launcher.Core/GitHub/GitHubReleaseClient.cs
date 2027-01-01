@@ -26,9 +26,8 @@ public sealed record ReleaseSource(string Owner, string Repo, string? Token)
 }
 
 /// <summary>
-/// Reads the release list of a repository with conditional requests. The last answer and its ETag are cached on
-/// disk, so a check that finds nothing new costs no rate limit (GitHub does not count 304 answers), and the launcher
-/// still shows the last known releases when it is offline or rate limited (60 requests an hour without a token).
+/// Reads a repository's releases with conditional requests. The last answer and its ETag are cached on disk: a 304 does
+/// not count against the limit of 60 requests an hour, and the last known releases still show when offline.
 /// </summary>
 public sealed class GitHubReleaseClient
 {
@@ -147,8 +146,8 @@ public sealed class GitHubReleaseClient
     }
 
     /// <summary>
-    /// One release by its tag (GET /releases/tags/{tag}), for a release older than the first page of the list.
-    /// Null when there is none, it is a draft, or GitHub cannot be asked.
+    /// One release by its tag, for one older than the first page of the list. Null for a missing release, a draft, or
+    /// when GitHub cannot be asked.
     /// </summary>
     public async Task<ReleaseInfo?> GetReleaseByTagAsync(string tag, CancellationToken cancel)
     {
@@ -175,9 +174,8 @@ public sealed class GitHubReleaseClient
     }
 
     /// <summary>
-    /// A request for an asset's bytes. With a token: through the API, which also works for a private repository.
-    /// Without one: the public download link, because every API request counts against the 60 an hour GitHub allows
-    /// anonymous callers, and a fresh install downloads far more files than that.
+    /// A request for an asset's bytes. With a token it uses the API, which also works for a private repository. Without
+    /// one it uses the public link, because API requests count against the 60 an hour and a fresh install needs more.
     /// </summary>
     public HttpRequestMessage CreateAssetRequest(ReleaseAsset asset)
     {

@@ -4,10 +4,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// A bot tells the people on its side what it sees and hears, in the team chat, as a player would (docs/AI.md, "Playing
-// with people"). Only its own eyes and ears count: nothing it was told, and nothing another bot found. What it asks for is
-// in AiController.Requests.cs. A side of bots alone keeps quiet, except for a bot whose comms an enemy person has tapped: it
-// says what it would tell a person on its side. Nothing the bots decide hangs on that.
+// Team chat about what a bot sees and hears itself (docs/AI.md, "Playing with people"). No bot decision depends on it.
 public sealed partial class AiController
 {
     private float _talkLookAt = -100f;
@@ -37,7 +34,7 @@ public sealed partial class AiController
         if (tell is null) return;
         bool eyes = tell.BodyVisible;
         if (World.PlaceName(tell.Position, eyes ? tell.Pawn : null) is not { } place) return;
-        // What he heard he cannot name. A clone passes for a spy.
+        // A noise cannot be named. A clone passes for a spy.
         string line = (eyes ? tell.Pawn is SPAWNDEFENSE ? "Merc " : "Spy " : "Noise ") + place + ".";
         _talkNext = now + AiK.TalkGapSeconds + AiK.TalkShyness * SvmMath.Max(0f, 1f - Teamwork);
         if (!board.Tell(tell.Pawn, place, now)) return;
@@ -45,6 +42,6 @@ public sealed partial class AiController
         World.Say(this, line);
     }
 
-    /// <summary>An enemy person reads his words, and a mate is there to say them to.</summary>
+    /// <summary>True when an enemy person is listening in and a teammate is alive to talk to.</summary>
     private bool Tapped(SBasePawn pawn) => World.IsTapped(this) && MateLives(pawn);
 }

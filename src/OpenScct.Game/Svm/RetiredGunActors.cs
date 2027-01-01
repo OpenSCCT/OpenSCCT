@@ -5,11 +5,9 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Svm;
 
-// The network shape of the added merc guns of releases up to 0.8.172. No server or offline game spawns these classes.
-// They stay registered so the protocol hash is unchanged, older servers that still hand them out can be joined, and
-// older replays play. They have no model, sound or recoil of their own: each looks and sounds like an original gun.
-// The only numbers kept are the ones the owner's machine needs to stay in step with such a server: the time between
-// shots, the magazine and reserve, and the reload time (spec/additions/retired-weapons.md).
+// Stand-ins for the merc guns added in releases up to 0.8.172 (spec/additions/retired-weapons.md). Nothing spawns these
+// classes now. They stay registered to keep the protocol hash, older servers and older replays working. The numbers
+// keep the owner's machine in step with such a server.
 
 /// <summary>An added rifle or submachine gun received from an older server or replay.</summary>
 public abstract class RetiredRifle : SWeaponDefense
@@ -25,7 +23,7 @@ public abstract class RetiredRifle : SWeaponDefense
         bCanSnipe = false;
     }
 
-    /// <summary>The server's numbers for this gun.</summary>
+    /// <summary>Sets the server's numbers for this gun.</summary>
     protected void Follow(float interval, int magazine, int reserve, float reloadSeconds)
     {
         RateOfFire = interval;

@@ -5,10 +5,9 @@ using System.Threading;
 namespace OpenScct.Core;
 
 /// <summary>
-/// UE2 FName: a case-insensitive interned string compared by table index.
-/// The first spelling interned is the one <see cref="ToString"/> returns.
-/// Index 0 is <c>None</c>, so <c>default(Name)</c> is <see cref="None"/>; null and "" also map to None.
-/// Indexes are process-local (they depend on intern order), so serialize names as text, never as indexes.
+/// UE2 FName: a case-insensitive interned string compared by table index. <see cref="ToString"/> returns the first
+/// spelling interned. <c>default(Name)</c>, null and "" are all <see cref="None"/>. Indexes depend on intern order, so
+/// serialize names as text.
 /// </summary>
 public readonly struct Name : IEquatable<Name>
 {

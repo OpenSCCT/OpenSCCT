@@ -8,22 +8,16 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Movement;
 
-/// <summary>
-/// Low openings nobody marked, on a map that lets spies crawl anywhere (<see cref="CrawlField.Anywhere"/>). They are
-/// found from the walls themselves while he pushes against one, so every size works that the crawling body fits.
-/// </summary>
+/// <summary>Unmarked low openings on maps that let spies crawl anywhere (<see cref="CrawlField.Anywhere"/>).</summary>
 public static partial class Crawling
 {
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how far to the side of him an opening is found, in uu")]
     private const float SideReach = 56f;
 
-    /// <summary>
-    /// A slab as wide as the body, less a little, at the height every crawling body fills whatever sill it lies on (up
-    /// to a step high). Where it does not pass, no crawling body does, and one look tells.
-    /// </summary>
+    /// <summary>A slab every crawling body fills on any sill. One trace with it rules out most places.</summary>
     private const float SlabRadius = 31f, SlabHalf = 18f, SlabCentre = 56f;
 
-    /// <summary>The slab moves this far from look to look: less than the room it has in the narrowest opening.</summary>
+    /// <summary>The slab's step between traces. Smaller than its spare room in the narrowest opening.</summary>
     private const float SideStep = 8f;
 
     private const float LiftStep = 2f;
@@ -58,7 +52,7 @@ public static partial class Crawling
         }
     }
 
-    /// <summary>He is down, could get up to a crouch here, and still pushes into something low.</summary>
+    /// <summary>The crawling spy could rise to a crouch here but still pushes into something low.</summary>
     private static bool GoesOnUnder(SBasePawn pawn, CrawlField field, FVector accel)
     {
         var push = new FVector(accel.X, accel.Y, 0f);
@@ -67,7 +61,7 @@ public static partial class Crawling
             Opening(pawn, axis, 0f, out float off) && off == 0f;
     }
 
-    /// <summary>The crouched body at <paramref name="at"/> is stopped by a wall he pushes against. The axis leads straight into it.</summary>
+    /// <summary>A wall stops the crouched body at <paramref name="at"/>. The axis leads straight into it.</summary>
     private static bool Wall(SBasePawn pawn, FVector push, FVector at, out FVector axis)
     {
         axis = push;
@@ -87,11 +81,7 @@ public static partial class Crawling
         return (axis | push) > Aligned;
     }
 
-    /// <summary>
-    /// What stops the crouched body at <paramref name="at"/> is a stair, a kerb or a slope: it goes on after the walk's
-    /// step up and stands on it. Under something low the step up meets the wall above the opening, and a leaning wall is
-    /// too steep to stand on.
-    /// </summary>
+    /// <summary>True when a step up gets the crouched body over what stops it at <paramref name="at"/>.</summary>
     private static bool StepsOnto(PhysicsDriver driver, SBasePawn pawn, FVector push, FVector at, FVector body)
     {
         float met = driver.BodyWay(pawn, at, at + push * Reach, body) * Reach;
@@ -111,7 +101,7 @@ public static partial class Crawling
             !driver.BodyBlocked(pawn, from, from + axis * Reach, new FVector(SlabRadius, SlabRadius, SlabHalf), out _);
     }
 
-    /// <summary>The crawling body fits <see cref="Reach"/> ahead, near <paramref name="side"/> and on a sill of at most a step.</summary>
+    /// <summary>The crawling body fits <see cref="Reach"/> ahead, on a sill of at most a step.</summary>
     private static bool Opening(SBasePawn pawn, FVector axis, float side, out float off)
     {
         off = 0f;
@@ -132,10 +122,7 @@ public static partial class Crawling
         return false;
     }
 
-    /// <summary>
-    /// A sill or a step in front of a crawling spy with something low above it. The walk's step up rises a whole step
-    /// first and would meet the ceiling, so he is put onto it here, only as high as it is.
-    /// </summary>
+    /// <summary>Puts a crawling spy onto a low sill. The walk's whole step up would hit the ceiling there.</summary>
     private static void OntoSill(SBasePawn pawn, FVector accel)
     {
         var push = new FVector(accel.X, accel.Y, 0f);
@@ -169,12 +156,11 @@ public static partial class Crawling
         }
     }
 
-    /// <summary>How near a sill is before he goes onto it, and how far onto it that takes him.</summary>
+    /// <summary>How near a sill must be before the spy goes onto it, and how far onto it they are moved.</summary>
     private const float SillReach = 6f;
 
     /// <summary>
-    /// He hangs from a ledge with too little room for a crouch above it, and the crawling body goes in there.
-    /// <paramref name="up"/> is how far his feet rise.
+    /// True when a ledge has room to crawl but not to crouch. <paramref name="up"/> is how far the feet rise.
     /// </summary>
     public static bool FitsAboveLedge(SBasePawn pawn, out float up)
     {
@@ -206,9 +192,7 @@ public static partial class Crawling
     }
 
     /// <summary>
-    /// How much higher or lower than usual a crouched pull-up ends here: over the frame of a window, or for a vent that
-    /// <see cref="FitsAboveLedge"/> finds.
-    /// The action asks for it, so the server ends the move where the player's own game does.
+    /// The height correction of a crouched pull-up. Sent with the action so server and client end alike.
     /// </summary>
     public static float PullUpLift(SBasePawn pawn) =>
         MovementNatives.Driver(pawn) is not { } driver ? 0f :

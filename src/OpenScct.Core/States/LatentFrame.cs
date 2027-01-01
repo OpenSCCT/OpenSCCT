@@ -1,14 +1,9 @@
 namespace OpenScct.Core;
 
 /// <summary>
-/// The serializable part of an actor's state machine (UE2 FStateFrame): which state it is in, where its latent
-/// state code is and what that code waits for. Plain data, so snapshots and replays can copy it as is.
-/// <para>
-/// <see cref="StateId"/> and <see cref="LabelId"/> are stable hashes of the state and label names (see
-/// <see cref="ActorState.Id"/> and <see cref="StateLabel.Id"/>), so they mean the same thing in every process.
-/// <see cref="Pc"/> is the resume point inside the latent code of the state that owns the label; 0 means no code
-/// is running.
-/// </para>
+/// An actor's place in its state machine (UE2 FStateFrame), as plain data that snapshots and replays can copy.
+/// <see cref="StateId"/> and <see cref="LabelId"/> are stable hashes of the names, so they mean the same in every
+/// process. <see cref="Pc"/> is the resume point in the latent code of the state that owns the label, 0 for none.
 /// </summary>
 public record struct LatentFrame
 {

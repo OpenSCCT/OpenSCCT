@@ -7,11 +7,7 @@ using OpenScctGame.Render.Gltf;
 
 namespace OpenScctGame.Render.Characters;
 
-/// <summary>
-/// A skinned glb in its bind pose, for moving textures from one mesh onto another of the same rig
-/// (<see cref="SurfaceTransfer"/>): the triangles of every material with their corners' positions, normals, UVs and
-/// bone weights, and the skin's joints with their bind matrices. Values stay in the file's own space.
-/// </summary>
+/// <summary>A skinned glb in its bind pose, in the file's own space (<see cref="SurfaceTransfer"/>).</summary>
 internal sealed class BindMesh
 {
     private BindMesh(string[] materials, string?[] images, Vector3[] positions, Vector3[] normals, Vector2[] uvs, int[] joints,
@@ -29,13 +25,12 @@ internal sealed class BindMesh
         Skeleton = skeleton;
     }
 
-    /// <summary>A joint of the skin: its name, parent joint (-1 for a root) and bind matrices (row-vector convention).</summary>
+    /// <summary>A joint of the skin. Parent is -1 for a root. Matrices use the row-vector convention.</summary>
     internal readonly record struct Joint(string Name, int Parent, Matrix4x4 InverseBind, Matrix4x4 Bind);
 
-    /// <summary>Material names by glTF material index.</summary>
     public string[] Materials { get; }
 
-    /// <summary>The base colour image of each material (a URI relative to the file), or null.</summary>
+    /// <summary>The base colour image of each material (relative URI), or null.</summary>
     public string?[] Images { get; }
 
     public Vector3[] Positions { get; }
@@ -50,10 +45,8 @@ internal sealed class BindMesh
     /// <summary>Four weights per vertex, beside <see cref="Joints"/>.</summary>
     public float[] Weights { get; }
 
-    /// <summary>Three vertex indices per triangle.</summary>
     public int[] Corners { get; }
 
-    /// <summary>The material index of each triangle.</summary>
     public int[] TriangleMaterials { get; }
 
     public Joint[] Skeleton { get; }
@@ -62,7 +55,7 @@ internal sealed class BindMesh
 
     public int MaterialIndex(string name) => Array.FindIndex(Materials, m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Reads the skinned meshes of <paramref name="path"/>; throws <see cref="InvalidDataException"/> when it has none.</summary>
+    /// <summary>Reads a file's skinned meshes. Throws <see cref="InvalidDataException"/> for none.</summary>
     public static BindMesh Load(string path)
     {
         using GlbDocument glb = GlbDocument.Load(path);
@@ -147,11 +140,8 @@ internal sealed class BindMesh
     }
 
     /// <summary>
-    /// The vertices of this mesh moved into <paramref name="other"/>'s bind pose: each one rides its bones from this
-    /// rig's bind onto the bone of the same name in the other (UE2 "B L ForeArm" and the view models' "Bip01 L
-    /// Forearm" are one bone). A bone the other rig lacks moves with its nearest ancestor that it has. A vertex none of
-    /// whose bones has a match in the other rig cannot be placed (Placed false): a rig of another family, such as
-    /// the pistols' arms, matches nothing.
+    /// Moves the vertices into <paramref name="other"/>'s bind pose by bone name ("B L ForeArm" is "Bip01 L Forearm").
+    /// A missing bone uses its nearest ancestor. Placed is false where no bone matches.
     /// </summary>
     public (Vector3[] Positions, Vector3[] Normals, bool[] Placed) PosedLike(BindMesh other)
     {
@@ -253,8 +243,7 @@ internal sealed class BindMesh
         var joints = new Joint[jointNodes.Count];
         for (int j = 0; j < joints.Length; j++)
         {
-            // glTF stores column-major matrices for column vectors; read in order they are the row-vector matrices
-            // System.Numerics uses.
+            // glTF's column-major matrices, read in order, are the row-vector matrices System.Numerics uses.
             int o = j * 16;
             var inverse = new Matrix4x4(m[o], m[o + 1], m[o + 2], m[o + 3], m[o + 4], m[o + 5], m[o + 6], m[o + 7],
                 m[o + 8], m[o + 9], m[o + 10], m[o + 11], m[o + 12], m[o + 13], m[o + 14], m[o + 15]);

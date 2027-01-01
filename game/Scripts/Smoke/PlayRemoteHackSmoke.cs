@@ -10,9 +10,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-remote-hack</c>: with "Remote hacking" on, the spy walks toward a terminal, hacks it from a
-/// distance, crouches, walks sideways, looks through their own eyes, stops and starts again, and takes the terminal
-/// (docs/REMOTE-HACKING.md). With SVM_PLAY_SHOTS it saves the window and the spy from the front and the side.
+/// <c>--svm-smoke=play-remote-hack</c>: with "Remote hacking" on, the spy hacks a terminal from a distance while
+/// moving, stops, starts again and takes it (docs/REMOTE-HACKING.md). SVM_PLAY_SHOTS saves the window and the spy from
+/// the front and side.
 /// </summary>
 public sealed class PlayRemoteHackSmoke : PlaySmoke
 {

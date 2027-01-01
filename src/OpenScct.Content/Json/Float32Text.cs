@@ -5,9 +5,8 @@ using System.Text;
 namespace OpenScct.Content.Json;
 
 /// <summary>
-/// The SVMap float32 text form (conventions.md): the shortest digits that read back as the same binary32, laid out
-/// positionally with at least one digit on each side of the point (<c>0.1</c>, <c>100.0</c>, <c>-0.0</c>,
-/// <c>0.0000001</c>). Parsing rounds the decimal directly to binary32 (round to nearest, ties to even).
+/// The SVMap float32 text form (conventions.md): the shortest digits that read back as the same binary32, never with an
+/// exponent and with a digit on each side of the point (<c>100.0</c>, <c>-0.0</c>, <c>0.0000001</c>).
 /// </summary>
 public static class Float32Text
 {
@@ -109,8 +108,8 @@ public static class Float32Text
     }
 
     /// <summary>
-    /// Parses a JSON number token to the nearest binary32 (ties to even). Throws <see cref="FormatException"/> for
-    /// text that is not a JSON number and <see cref="OverflowException"/> when it rounds beyond the binary32 range.
+    /// Parses a JSON number straight to the nearest binary32, ties to even. Throws <see cref="FormatException"/> for
+    /// other text and <see cref="OverflowException"/> beyond the binary32 range.
     /// </summary>
     public static float Parse(ReadOnlySpan<char> token)
     {

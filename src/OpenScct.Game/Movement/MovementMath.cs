@@ -9,11 +9,7 @@ public static class MovementMath
     /// <summary>UnrealScript <c>int(f)</c>: truncation toward zero (x87 indefinite for out-of-range values).</summary>
     public static int Int(float f) => SvmMath.Trunc(f);
 
-    /// <summary>
-    /// UnrealScript <c>rotator(v)</c> as the game computes it. The game truncates the scaled angle where stock UE2
-    /// rounds: a direction 16383.75 units round gives yaw 16383, one of 12287.81 gives 12287, which is why a spy
-    /// standing still at yaw 16384 turns to 81919 (16384 + 65535) on the first frame of a run.
-    /// </summary>
+    /// <summary>UnrealScript <c>rotator(v)</c> as the game computes it: truncates where stock UE2 rounds.</summary>
     [UcNative("FVector::Rotation")]
     [Provenance(ProvenanceKind.Measured, "goldens movement.spy-run-forward and spy-fall-ledge: pawn yaw 16384 -> 81919, 12288 -> 77823 on the first Mario frame")]
     public static FRotator Rotator(FVector v)
@@ -24,16 +20,12 @@ public static class MovementMath
         return new FRotator(SvmMath.Trunc((float)(pitch * scale)), SvmMath.Trunc((float)(yaw * scale)), 0);
     }
 
-    /// <summary>The yaw of <c>rotator(v)</c>.</summary>
     public static int Yaw(FVector v) => Rotator(v).Yaw;
 
     /// <summary>The horizontal part of a vector.</summary>
     public static FVector Flat(FVector v) => new(v.X, v.Y, 0f);
 
-    /// <summary>
-    /// The X and Y axes of a rotation flattened to the ground (Z = 0, not renormalised), as the pawn-rotation
-    /// helpers use them.
-    /// </summary>
+    /// <summary>The X and Y axes of a rotation flattened to the ground (Z = 0, not renormalised).</summary>
     public static void FlatAxes(FRotator r, out FVector X, out FVector Y)
     {
         r.GetAxes(out X, out Y, out _);
@@ -48,7 +40,7 @@ public static class MovementMath
         return location + X * local.X + Y * local.Y + Z * local.Z;
     }
 
-    /// <summary>The projection of <paramref name="p"/> on the infinite line through <paramref name="a"/> and <paramref name="b"/>.</summary>
+    /// <summary>The projection of <paramref name="p"/> on the infinite line through a and b.</summary>
     public static FVector ProjectOnLine(FVector p, FVector a, FVector b)
     {
         FVector d = b - a;

@@ -8,13 +8,8 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Light coronas (bCorona): one camera-facing screen-blended quad per corona light, sized and faded each frame from the
-/// view as the original does. With s = clamp(0.001 x distance, 0.01, 10): half size clamp(s x DrawScale x Fade x
-/// 512 x DrawScale3D, MinCoronaSize, MaxCoronaSize) uu, roll s x CoronaRotation x 16384 + CoronaRotationOffset,
-/// colour corona colour x light type x 0.5 x Fade. Fade moves at 6 x ScaleGlow per second towards the light being on and in
-/// range and seen: a line from the camera to 16 uu short of the light that the world BSP does not block (or settles at
-/// once with <see cref="Update"/>(settle: true)).
-/// docs/RENDERING.md#coronas.
+/// Light coronas (bCorona): one camera-facing, screen-blended quad per light, sized and faded as the original does.
+/// <see cref="Update"/> with settle set skips the fade. docs/RENDERING.md#coronas.
 /// </summary>
 [PortOf("eng:Render.Coronas", Spec = "docs/RENDERING.md#coronas")]
 public sealed class Coronas
@@ -31,10 +26,10 @@ public sealed class Coronas
     private readonly List<(CoronaEntry Entry, MeshInstance3D Node)> _coronas = [];
     private readonly float[] _fade;
 
-    // The light of each corona (for its light type), or null when the light list does not hold it.
+    // Each corona's light, for its light type. Null when the light list does not hold it.
     private readonly LightEntry?[] _lights;
 
-    // Each corona's material on the screen-texture shader, and on the copies shader when the view has the effect.
+    // Each corona's material for the screen-texture shader, and for the copies shader when the view has the effect.
     private readonly List<(ShaderMaterial Screen, ShaderMaterial? Copies)> _materials = [];
     private readonly CoronaSampleEffect? _samples;
     private readonly List<CoronaSampleEffect.Sample> _drawn = [];
@@ -154,8 +149,8 @@ public sealed class Coronas
             node.Visible = true;
             float halfMetres = UeSpace.LengthToGodot(half);
             OpenScctGame.Render.InstanceParams.Set(node, SizeParam, new Vector4(halfMetres, roll, 0f, 0f));
-            // Estimated (the corona colour's source is not decoded): the corona follows the light's FDynamicLight colour,
-            // which carries its light type, so a pulsing or flickering light's corona pulses and flickers with it.
+            // Estimated: the corona takes the light's FDynamicLight colour with its light type, so it pulses and
+            // flickers with the light.
             float m = _lights[i] is { } light ? WorldLights.Modulation(light, _map.Time) : 1f;
             Color k = c.Colour * (0.5f * fade * m * RenderK.CoronaStageGain);
             OpenScctGame.Render.InstanceParams.Set(node, ColourParam, new Vector4(k.R, k.G, k.B, 1f));
@@ -187,10 +182,7 @@ public sealed class Coronas
         }
     }
 
-    /// <summary>
-    /// The corona where its light is now: a light riding a mover or hung on a bone (<see cref="RenderMap.MoveLight"/>)
-    /// takes its corona along.
-    /// </summary>
+    /// <summary>Moves the corona with its light (<see cref="RenderMap.MoveLight"/>).</summary>
     private CoronaEntry Placed(CoronaEntry c, MeshInstance3D node)
     {
         if (!_map.TryGetLightPlace(c.Light, out FVector location, out FRotator rotation))
@@ -241,8 +233,8 @@ public sealed class Coronas
             return true;
         }
 
-        // A trace against the world BSP only, stopping 16 uu short of the light: static meshes and volumes do not hide
-        // a corona (lamp heads, cables and blocking volumes would).
+        // Trace the world BSP only, stopping 16 uu short of the light. Lamp heads, cables and blocking volumes must not
+        // hide a corona.
         return _map.BspLineOfSight(camera, c.Location + ((to / dist) * 16f));
     }
 }

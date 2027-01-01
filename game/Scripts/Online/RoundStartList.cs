@@ -10,13 +10,13 @@ using LobbyPlayer = OpenScct.Server.Online.LobbyPlayer;
 
 namespace OpenScctGame.Online;
 
-/// <summary>One line of the round's waiting list: a player and how far he is.</summary>
+/// <summary>How far a player is in loading the round.</summary>
 public enum RoundStartState
 {
     /// <summary>In the session but not on the round's map yet (no PRI on this client).</summary>
     Joining,
 
-    /// <summary>On the map, still loading (his PRI has not reported waiting to play).</summary>
+    /// <summary>On the map, still loading (their PRI has not reported waiting to play).</summary>
     Loading,
 
     /// <summary>Loaded and waiting for the round to start (PRI.bWaitingPlayer).</summary>
@@ -27,12 +27,9 @@ public enum RoundStartState
 }
 
 /// <summary>
-/// The original's Loading_Menu list (spec/game/match-lifecycle.md "Waiting for players"): while a network round waits
-/// for everyone to load, "Waiting for players (n / m)" and a line per player, "is ready" once his PRI reports waiting
-/// to play (bWaitingPlayer, which replicates to every client) and "is connecting" before. The rewrite adds what the
-/// session knows beyond the PRIs: a player of the session who has no PRI on the map yet ("Loading..."), and one the
-/// server dropped for not loading in time ("Player timed out..."); the round then starts without him. Drawn over the
-/// round's view until the match begins; the captions are Loading_Menu's own from GUI.int.
+/// The original's Loading_Menu list (spec/game/match-lifecycle.md "Waiting for players"), drawn over the round until
+/// the match begins. Each player "is ready" once their PRI has bWaitingPlayer. Ours adds players without a PRI yet
+/// ("Loading...") and dropped ones ("Player timed out...").
 /// </summary>
 public partial class RoundStartList : CanvasLayer
 {
@@ -114,8 +111,7 @@ public partial class RoundStartList : CanvasLayer
     }
 
     /// <summary>
-    /// The list's lines: every player of the session in session order, with his state from the PRI of the same name
-    /// (spectators too, as Loading_Menu lists every PRI), then the dropped players.
+    /// One line per player in session order, then the dropped ones. State comes from the PRI by name.
     /// </summary>
     [PortOf("uc:GUI.Loading_Menu:s_Client@code", Spec = "spec/game/match-lifecycle.md#waiting-for-players")]
     public static List<(string Name, RoundStartState State)> Lines(IReadOnlyList<LobbyPlayer> players, IReadOnlyList<PlayerReplicationInfo?>? pris,

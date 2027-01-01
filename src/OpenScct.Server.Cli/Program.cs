@@ -157,9 +157,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// The host's settings object for a <c>--game</c> server: the map's untouched match creation page for the URL's
-    /// mode (MatchSetup.Defaults), so a Disk Hunt server puts the menu's active disks in play and needs the menu's
-    /// disks to take, as a lobby launch does (docs/MODES.md).
+    /// The host's settings for a <c>--game</c> server: the map's match creation page with its defaults, as a lobby
+    /// launch uses (docs/MODES.md). Disk Hunt needs them for its active disks and disks to take.
     /// </summary>
     private static OpenScct.Game.SBase.USPersistentData HostSettingsFor(MapCatalog maps, string map, string gameOptions)
     {

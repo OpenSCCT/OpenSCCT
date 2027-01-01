@@ -16,9 +16,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Real skinned spy and shocker surfaces through the display pass: cloak must cover the entire silhouette at
-/// every angle, including cosmetic parts split after activation, and return the original material on release.
-/// A uniform opaque backdrop makes refraction's expected full-cloak result independent of surface normals.
+/// The cloak must cover the whole spy and shocker at every angle, cosmetic parts split after activation included, and
+/// give the original material back on release. The plain backdrop makes the result independent of surface normals.
 /// </summary>
 public sealed class CloakRenderSmoke : SmokeTest
 {

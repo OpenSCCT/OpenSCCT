@@ -7,11 +7,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The SBasePawn functions of the gadgets (spec/equipment/camera-network-gadget.md rule 5, gas-mask.md rule 2,
-/// mine-launcher.md rule 5): the camera vision calls, the gas mask flag, and the clip's interaction notify. They are
-/// SBasePawn units kept with the equipment port.
-/// </summary>
+/// <summary>The gadget functions of SBasePawn (camera-network-gadget.md, gas-mask.md, mine-launcher.md).</summary>
 public static class PawnGadgets
 {
     private static readonly Name CNAME_CamNetworkSwitchVisionModeOnServer = new("CamNetworkSwitchVisionModeOnServer");
@@ -35,10 +31,7 @@ public static class PawnGadgets
         CamNetworkSwitchVisionModeOnAllClients(Pawn, Cam, CurrentMode);
     }
 
-    /// <summary>
-    /// The camera's vision switch on every machine (the "to all clients" flag): here, and on the pawn's owner. Other
-    /// clients follow the camera's replicated vision mode.
-    /// </summary>
+    /// <summary>The camera's vision switch, here and on the owner. Other clients follow the replicated mode.</summary>
     [Uc("SBase.SBasePawn.CamNetworkSwitchVisionModeOnAllClients", Sha1 = "3eebaeb0d3f9fcf8c7b191ad2df17594c56b6ccb")]
     [PortOf("uc:SBase.SBasePawn:CamNetworkSwitchVisionModeOnAllClients", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The all-clients call reaches the owner here; the other clients use iReplicatedVisionMode")]
@@ -63,7 +56,7 @@ public static class PawnGadgets
         Pawn.bGasMask = val;
     }
 
-    /// <summary>The interaction frame of a clip (AnimNotify_Interact): the controller's AnimNotification_InteractNow.</summary>
+    /// <summary>The interaction frame of a clip (AnimNotify_Interact).</summary>
     [Uc("SBase.SBasePawn.AnimNotify_Interact", Sha1 = "f4751a5564a1999ad6b141d669b202d06b383965")]
     [PortOf("uc:SBase.SBasePawn:AnimNotify_Interact", Spec = "spec/equipment/mine-launcher.md#placing")]
     public static void AnimNotifyInteract(Actor Owner)
@@ -74,7 +67,7 @@ public static class PawnGadgets
         }
     }
 
-    /// <summary>Registers the gadget clip notifies on a level's notify handlers (the interaction frame, the quick throw).</summary>
+    /// <summary>Registers the gadget clip notifies: the interaction frame and the quick throw.</summary>
     public static void RegisterNotifies(Level Level) =>
         AnimNotifyHandlers.Of(Level)
             .Register(AnimNotify_Interact, AnimNotifyInteract)

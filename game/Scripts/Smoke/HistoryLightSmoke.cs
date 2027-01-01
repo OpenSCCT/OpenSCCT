@@ -13,10 +13,7 @@ using LibraryEntry = OpenScctGame.Play.Demo.DemoEntry;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// The "In the light" Match history from 800×600 to 4K: many matches, full teams, a saved demo, an account's match without
-/// a side, and none. Then the kinds, the search, the order, more matches, the keys, the mouse and the scoreboard.
-/// </summary>
+/// <summary>The light Match history, 800×600 to 4K: filters, search, order, keys, mouse and the scoreboard.</summary>
 public sealed class HistoryLightSmoke : SmokeTest
 {
     public const string TestName = "history-light";

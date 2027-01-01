@@ -10,8 +10,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>light-pad</c>: the light pages with a controller alone. From where a page opens, the D-pad and the shoulder buttons
-/// have to reach everything on it that takes the focus, B has to go back and something always has to be lit.
+/// <c>light-pad</c>: the light pages with a controller alone. D-pad and shoulder buttons must reach everything
+/// focusable, B must go back, and something must always be lit.
 /// </summary>
 internal sealed class LightPadSmoke : SmokeTest
 {

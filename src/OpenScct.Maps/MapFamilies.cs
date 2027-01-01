@@ -33,7 +33,7 @@ public static class MapFamilies
     }
 
     /// <summary>
-    /// An enhanced map: its code ends in a capital E after a small letter (<c>AquaE</c>, <c>OffsE</c>), or its name
+    /// Whether this is an enhanced map: the code ends in a capital E after a small letter (<c>AquaE</c>), or the name
     /// starts with Enhanced or Enh (<c>CineS</c> is Enhanced Cinema Sabotage). A code all in capitals says nothing.
     /// </summary>
     public static bool IsEnhanced(string code, string? name)

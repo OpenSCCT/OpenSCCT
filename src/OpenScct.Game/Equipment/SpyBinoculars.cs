@@ -6,16 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The spy binoculars' objective mark (spec/equipment/spy-binoculars.md rule 8): the HUD keeps one marked objective;
-/// the Use key toggles the objective under the reticle.
-/// </summary>
+/// <summary>The spy binoculars' objective mark (spec/equipment/spy-binoculars.md rule 8).</summary>
 public static class SpyBinoculars
 {
-    /// <summary>
-    /// The objective under the reticle: the first objective trigger in front of the view whose direction lies within
-    /// the reticle cone, or null.
-    /// </summary>
+    /// <summary>The first objective trigger whose direction lies within the reticle cone, or null.</summary>
     [PortOf("nat:SBase.SHud.DrawObjectivesBinocularsAtt", Spec = "spec/equipment/spy-binoculars.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The HUD tests the projected marker against a 40 px box at the screen centre; the port tests the view direction (cone cosine 0.999)")]
     public static SObjectiveTrigger? ObjectiveUnderReticle(SPlayerController PC)
@@ -46,8 +40,7 @@ public static class SpyBinoculars
     }
 
     /// <summary>
-    /// LockObjectiveBinocularsAtt (native, decoded 0x10a90f40): the mark is cleared when it already is the objective under
-    /// the reticle, else it becomes that objective (none when nothing is under the reticle).
+    /// LockObjectiveBinocularsAtt (native, decoded 0x10a90f40): toggles the mark on the objective under the reticle.
     /// </summary>
     [UcNative("ASHud::execLockObjectiveBinocularsAtt", Exe = 0x10a90f40)]
     [PortOf("nat:SBase.SHud.LockObjectiveBinocularsAtt", Spec = "spec/equipment/spy-binoculars.md#rules")]

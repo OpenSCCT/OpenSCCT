@@ -5,9 +5,9 @@ using System.Threading;
 namespace OpenScct.Net;
 
 /// <summary>
-/// An in-process "network" of loopback transports bound to names. A listen server binds one name and its local
-/// player connects to it. Each connection gets two single-producer single-consumer rings, so the two sides may
-/// run on different threads without locks on the send and receive paths.
+/// An in-process "network" of loopback transports bound to names. A listen server binds one and its local player
+/// connects to it. Each connection has two single-producer single-consumer rings, so the two sides may run on different
+/// threads.
 /// </summary>
 public sealed class LoopbackNetwork
 {

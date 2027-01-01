@@ -22,8 +22,8 @@ public sealed record PlaylistEntry(string Map, EGameMode Mode)
 }
 
 /// <summary>
-/// The maps a host plays one after another (docs/MAPS.md, "Playlists"), each with its mode. After a match or a series the
-/// session goes to the next one. Immutable. An empty list is never on.
+/// The maps a host plays one after another (docs/MAPS.md, "Playlists"), each with its mode. After a match or a series
+/// the session goes to the next one. Immutable. An empty list is never on.
 /// </summary>
 public sealed class HostPlaylist : IEquatable<HostPlaylist>
 {
@@ -69,7 +69,7 @@ public sealed class HostPlaylist : IEquatable<HostPlaylist>
     }
 
     /// <summary>
-    /// The place <paramref name="by"/> steps from <paramref name="at"/> (-1: before the first), passing over the entries
+    /// The place <paramref name="by"/> steps from <paramref name="at"/> (-1: before the first), passing over entries
     /// that cannot be played and adding them to <paramref name="skipped"/>. -1 when the list ends there.
     /// </summary>
     public int Step(int at, int by, Func<PlaylistEntry, bool>? playable = null, ICollection<PlaylistEntry>? skipped = null)
@@ -113,9 +113,9 @@ public sealed class HostPlaylist : IEquatable<HostPlaylist>
 }
 
 /// <summary>
-/// How the session goes from map to map: with the host's own rules or each map's, and along which playlist. It is kept
-/// apart from <see cref="LobbySetup"/> because the setup's line has no room for it. It travels as <c>plan</c> lines, which
-/// versions before it ignore (docs/ONLINE.md, "Rotation").
+/// How the session goes from map to map: with the host's own rules or each map's, and along which playlist. Apart from
+/// <see cref="LobbySetup"/>, because the setup's line has no room for it. Travels as <c>plan</c> lines, which older
+/// versions ignore (docs/ONLINE.md, "Rotation").
 /// </summary>
 public sealed record SessionPlan(bool KeepRules, HostPlaylist Playlist)
 {

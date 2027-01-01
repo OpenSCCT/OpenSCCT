@@ -6,12 +6,11 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Moves;
 
 /// <summary>
-/// The owning client's half of the SCCT move protocol for one player controller: frame batching and message choice
-/// (MyReplicateMove, RealReplicateMove), the saved moves, the big move and its resends, and the corrections from the
-/// server (MyShortClientAdjustPosition, MyClientAdjustPosition, MyLongClientAdjustPosition, ClientUpdatePosition),
-/// which shift the present position instead of replaying moves. Written from spec/native/net-moves.md rules 1 to 10
-/// and 16, spec/net/move-protocol.md rules 2 to 9 and 19 to 22, and spec/net/state-sync.md rule 13.
-/// <para>The controller port calls <see cref="MyReplicateMove"/> from PlayerMove when <c>Role &lt; ROLE_Authority</c>,
+/// The owning client's half of the SCCT move protocol: frame batching, message choice, the saved moves, the big move
+/// and its resends, and the server's corrections, which shift the present position instead of replaying moves. See
+/// spec/native/net-moves.md rules 1 to 10 and 16, spec/net/move-protocol.md rules 2 to 9 and 19 to 22, and
+/// spec/net/state-sync.md rule 13.
+/// <para>The controller calls <see cref="MyReplicateMove"/> from PlayerMove when <c>Role &lt; ROLE_Authority</c>,
 /// <see cref="MyReplicateMoveWithoutMoving"/> from MyFalling and MyNotifyLanded, and <see cref="ClientUpdatePosition"/>
 /// from PlayerTick when <see cref="bUpdatePosition"/> is set.</para>
 /// </summary>
@@ -97,10 +96,10 @@ public sealed class ClientMoves
         // The actor the base pose belongs to: the base, or the mover a falling pawn left (MoverFrame).
         frame ??= @base;
         if (Pawn is not IMovePrediction prediction || (_correctionEpoch == epoch && sequence <= _acknowledgedSequence)) return;
-        // The server moved the pawn under a change near it that this client has not received (its update was lost
-        // or is late): replaying now would predict the old way again and earn another correction. Take the
-        // acknowledgement and wait for the change; the server keeps correcting while the client is off. A correction
-        // taken earlier in the same receive still applies: it was made under a state this client has.
+        // The server moved the pawn under a change near it that this client has not received. Replaying now would
+        // predict the old way and earn another correction. Take the acknowledgement and wait for the change: the server
+        // keeps correcting while the client is off. A correction taken earlier in the same receive still applies,
+        // because it was made under a state this client has.
         if ((int)(inputRevision - prediction.PredictionInputRevisionAt(location)) > 0 && _deferredInARow < MoveK.MaxDeferredCorrections)
         {
             _deferredInARow++;
@@ -124,11 +123,10 @@ public sealed class ClientMoves
                 FVector received = velocity;
                 if (basePosition is { } baseAt)
                     prediction.RebaseAuthoritativeState(move.Slot, frame, baseAt, baseRotation, ref location, ref velocity);
-                // On a turning base (a carousel) the velocity has no frame both machines share: the server's deck
-                // stands at another angle when it applies the move, a walking player's velocity follows an input
-                // that does not turn with the deck, and the carry turns it a little every tick. The rebased velocity
-                // was 1.4 to 7 uu/s off the saved one on MoonD's carousel with positions within 0.4 uu, which
-                // replayed every acknowledgement. There the position, exact in the deck's frame, decides alone.
+                // On a turning base (a carousel) no frame gives both machines the same velocity: the server's deck
+                // stands at another angle, and a walking player's input does not turn with it. MoonD's carousel showed
+                // 1.4 to 7 uu/s of difference with positions within 0.4 uu, which replayed every acknowledgement. Only
+                // the position, exact in the deck's frame, decides there.
                 bool turningBase = velocity != received || frame is { Physics: EPhysics.PHYS_Rotating };
                 if ((move.SavedLocation - location).SizeSquared() < MoveK.CorrectionErrorSquared &&
                     (turningBase || (move.SavedVelocity - velocity).SizeSquared() < 1f) && move.SavedPhysics == physics &&
@@ -197,8 +195,8 @@ public sealed class ClientMoves
     // ---- per frame -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// MyReplicateMove (native 1391, rule 1): moves the pawn locally for <paramref name="DeltaTime"/>, then batches
-    /// the frame and sends when due (rule 2).
+    /// MyReplicateMove (native 1391, rule 1): moves the pawn locally for <paramref name="DeltaTime"/>, then batches the
+    /// frame and sends when due (rule 2).
     /// </summary>
     [UcNative("ASPlayerController::execMyReplicateMove", Exe = 0x10aad5c0, Editor = 0x111f3000)]
     [PortOf("nat:SBase.SPlayerController.MyReplicateMove", Spec = "spec/native/net-moves.md#rules")]
@@ -223,9 +221,9 @@ public sealed class ClientMoves
     }
 
     /// <summary>
-    /// MyReplicateMoveWithoutMoving (native 1361, rule 6), from MyFalling and MyNotifyLanded while the frame is
-    /// simulated: the part already simulated (<c>frameDelta − LeftTime</c>) is batched, then the pending move is
-    /// sent at once at <c>Level.TimeSeconds − LeftTime</c>.
+    /// MyReplicateMoveWithoutMoving (native 1361, rule 6), called while the frame is simulated: batches the part
+    /// already simulated (<c>frameDelta − LeftTime</c>), then sends the pending move at once, stamped
+    /// <c>Level.TimeSeconds − LeftTime</c>.
     /// </summary>
     [UcNative("ASPlayerController::execMyReplicateMoveWithoutMoving", Editor = 0x111f3450)]
     [PortOf("nat:SBase.SPlayerController.MyReplicateMoveWithoutMoving", Spec = "spec/native/net-moves.md#rules")]
@@ -252,8 +250,8 @@ public sealed class ClientMoves
         MovePacking.DiversInfos(Pawn.Physics, Controller.bPressedJump, Pawn.IsMerc, Pawn.bIsCharging, Pawn.AdrenalineActive, Pawn.ZoneConfig);
 
     /// <summary>
-    /// Rule 2: frames merge while reliable data is unacknowledged (window <c>0.09 × min(1, OutstandingReliable / 40)</c>),
-    /// as long as no actions wait and physics and DiversInfos are unchanged.
+    /// Rule 2: frames merge while reliable data is unacknowledged (window <c>0.09 × min(1, OutstandingReliable /
+    /// 40)</c>), as long as no actions wait and physics and DiversInfos are unchanged.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 2, game 0x10aad5c0")]
     private void Batch(float deltaTime, FVector accel, float now, byte divers)
@@ -306,8 +304,8 @@ public sealed class ClientMoves
 
     /// <summary>
     /// RealReplicateMove (rule 3): the big-move resends, a saved move, then one of BigServerMove (actions wait),
-    /// nothing (root motion, following a parent), MyServerMoveWithPCRot, MyServerMove (non-zero acceleration) or,
-    /// every other call, MyShortServerMove.
+    /// nothing (root motion, following a parent), MyServerMoveWithPCRot, MyServerMove (non-zero acceleration) or, every
+    /// other call, MyShortServerMove.
     /// </summary>
     [UcNative("ASPlayerController::RealReplicateMove", Exe = 0x10aad000, Editor = 0x111f2a80)]
     [PortOf("eng:ASPlayerController::RealReplicateMove", Spec = "spec/native/net-moves.md#rules")]
@@ -325,8 +323,8 @@ public sealed class ClientMoves
 
         EPhysics physics = Pawn.Physics;
         SavedMove saved = SavedMoves.Add(TimeStamp, Pawn.Location, physics, (byte)(DiversInfos & 3));
-        // A second split after one with no time left, or the step without input after a split, would charge the
-        // frame again: together this tick's moves are one step.
+        // All of this tick's moves together are one step. A second split with no time left, or the step without input
+        // after a split, must not charge the frame again.
         saved.DeltaTime = Transport is SequencedMoveTransport { RemainingStep: var left } ? Math.Clamp(fPendingDeltaTime, 0f, left)
             : fPendingDeltaTime > 0f ? fPendingDeltaTime : Sim.DeltaTime;
         saved.SavedVelocity = Pawn.Velocity; saved.SavedBase = Pawn.Base;
@@ -414,8 +412,8 @@ public sealed class ClientMoves
     }
 
     /// <summary>
-    /// ScriptBigServerMove (move-protocol.md rule 6): packs the actions, sends the reliable big move, keeps it in
-    /// BSMS with the traversal payload of the pawn's physics, and arms three unreliable resends.
+    /// ScriptBigServerMove (move-protocol.md rule 6): packs the actions, sends the reliable big move, keeps it in BSMS
+    /// with the traversal payload, and arms three unreliable resends.
     /// </summary>
     [Uc("SBase.SPlayerController.ScriptBigServerMove", Sha1 = "687fff59448eea2c9da63460bc0f87df13ec8441")]
     [PortOf("uc:SBase.SPlayerController:ScriptBigServerMove", Spec = "spec/net/move-protocol.md#rules")]
@@ -478,8 +476,8 @@ public sealed class ClientMoves
         MyLongClientAdjustPosition(TimeStamp, NewLocX, NewLocY, NewLocZ, NewVelX, NewVelY, NewVelZ, NewBase, Pawn.ZoneConfig);
 
     /// <summary>
-    /// Rule 20: finds the saved move with the correction's exact stamp; if the error there is at least
-    /// <see cref="MoveK.fErrorMax"/> it arms the correction for <see cref="ClientUpdatePosition"/>.
+    /// Rule 20: finds the saved move with the correction's exact stamp. An error of at least
+    /// <see cref="MoveK.fErrorMax"/> there arms the correction for <see cref="ClientUpdatePosition"/>.
     /// </summary>
     [Uc("SBase.SPlayerController.MyLongClientAdjustPosition", Sha1 = "2c868f2f7e012686730e19ae8eccbaa7c5a5675c")]
     [PortOf("uc:SBase.SPlayerController:MyLongClientAdjustPosition", Spec = "spec/net/move-protocol.md#rules")]
@@ -560,8 +558,8 @@ public sealed class ClientMoves
     }
 
     /// <summary>
-    /// Rule 21: applies an armed correction as an offset of the present position (no replay), unless physics changed
-    /// since the matched move; later saved moves shift by the offset actually applied.
+    /// Rule 21: applies an armed correction as an offset of the present position, unless physics changed since the
+    /// matched move. Later saved moves shift by the offset actually applied.
     /// </summary>
     [Uc("SBase.SPlayerController.ClientUpdatePosition", Sha1 = "e0079c8401082a4b4eff61fad6e788b13a9c7410")]
     [PortOf("uc:SBase.SPlayerController:ClientUpdatePosition", Spec = "spec/net/move-protocol.md#rules")]

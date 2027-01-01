@@ -44,9 +44,8 @@ internal enum NameClaim
 }
 
 /// <summary>
-/// The master's accounts in SQLite (docs/ONLINE.md, "Accounts"): Discord-linked accounts and their claimed names,
-/// sign-in sessions (only a SHA-256 of each token is kept), bans, stats, achievements, synced settings and an audit
-/// log. One connection behind a lock; WAL lets the admin command read and write while the master runs.
+/// The master's accounts in SQLite (docs/ONLINE.md, "Accounts"). Only a SHA-256 of each session token is kept. One
+/// connection behind a lock. WAL lets the admin command work while the master runs.
 /// </summary>
 internal sealed partial class AccountStore : IDisposable
 {
@@ -129,11 +128,9 @@ internal sealed partial class AccountStore : IDisposable
             CreateVersion1();
         }
 
-        // Version 2: feat totals and base-map wins for the achievements. Version 3: cosmetics an admin unlocked.
-        // Version 4: the admin portal (MigrateVersion4). Version 5: levels and prestige (MigrateVersion5).
-        // Version 6: round demos. Version 7: the player hub, revisioned appearance and admin operations.
-        // Version 8: bounded match timelines. Version 9: role-specific round totals. Version 10: granted loadouts.
-        // Version 11: permanent scoreboards, stable round identities and departed participants.
+        // 2: feat totals and base-map wins. 3: cosmetics an admin unlocked. 4: admin portal. 5: levels and prestige.
+        // 6: round demos. 7: player hub, revisioned appearance and admin operations. 8: match timelines.
+        // 9: role-specific round totals. 10: granted loadouts. 11: permanent scoreboards and round identities.
         InTransaction(() =>
         {
             Exec("""
@@ -178,8 +175,8 @@ internal sealed partial class AccountStore : IDisposable
         });
     }
 
-    // This runs once when opening an older database, in the migration transaction. Only exact gun
-    // counters can satisfy a milestone. Existing achievement dates and administrative grants survive.
+    // Runs once, in the migration of an older database. Only exact gun counters can satisfy a milestone. Existing
+    // achievement dates and granted unlocks stay.
     private void BackfillPrimaryMastery()
     {
         long now = Now;
@@ -371,10 +368,9 @@ internal sealed partial class AccountStore : IDisposable
     // ---- Names -----------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Gives <paramref name="name"/> (already checked with <see cref="PlayerNames.ClaimProblem"/>) to the account.
-    /// The first claim is free; renames wait <see cref="RenameCooldown"/> unless <paramref name="ignoreCooldown"/>,
-    /// and the old name is held for its owner for <see cref="NameHold"/>. <paramref name="retryAt"/> is when a
-    /// <see cref="NameClaim.TooSoon"/> rename becomes allowed.
+    /// Gives <paramref name="name"/>, already checked with <see cref="PlayerNames.ClaimProblem"/>, to the account. The
+    /// first claim is free. Renames wait <see cref="RenameCooldown"/>, and the old name is held for its owner for
+    /// <see cref="NameHold"/>. <paramref name="retryAt"/> is set for <see cref="NameClaim.TooSoon"/>.
     /// </summary>
     public NameClaim ClaimName(long accountId, string name, bool ignoreCooldown, out long retryAt)
     {
@@ -742,8 +738,8 @@ internal sealed partial class AccountStore : IDisposable
     public const int MaxFeatPerRound = CareerStatCounters.MaxFeatPerRound;
 
     /// <summary>
-    /// Counts a finished round (already checked as countable) for every signed-in player in it and grants the
-    /// achievements it earned. Returns how many accounts were counted.
+    /// Counts a finished round for every signed-in player in it and grants the achievements it earned. The caller
+    /// checks that the round counts. Returns how many accounts were counted.
     /// </summary>
     public int ApplyResults(ResultsReport report, string serverName)
     {

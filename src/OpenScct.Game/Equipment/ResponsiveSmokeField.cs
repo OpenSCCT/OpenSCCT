@@ -7,14 +7,14 @@ namespace OpenScct.Game.Equipment;
 
 public enum ResponsiveSmokeCarveKind : byte { Bullet, Blast }
 
-/// <summary>A server-authored displacement. Blast masks are indexed in the cloud's voxel grid.</summary>
+/// <summary>A hole that the server cuts into a cloud. Blast masks are indexed in the cloud's voxel grid.</summary>
 public sealed record ResponsiveSmokeCarve(uint Sequence, ResponsiveSmokeCarveKind Kind, FVector Start, FVector End,
     float Radius, float Feather, float CreatedAt, float Hold, float Refill, byte[]? AffectedCells)
 {
     public ResponsiveSmokeCarve Copy() => this with { AffectedCells = AffectedCells is null ? null : (byte[])AffectedCells.Clone() };
 }
 
-/// <summary>Complete, independently applicable cloud state; arrays belong to the snapshot.</summary>
+/// <summary>The complete state of a cloud, applicable on its own. The arrays belong to the snapshot.</summary>
 public sealed record ResponsiveSmokeSnapshot(uint Revision, float CreatedAt, float CapturedAt, FVector Origin, FVector Center,
     byte[] Cells, ushort[] ActivationTicks, ResponsiveSmokeCarve[] Carves, ResponsiveSmokeBoundaryCell[]? Boundaries = null);
 
@@ -22,8 +22,8 @@ public readonly record struct ResponsiveSmokePlane(FVector Normal, float Distanc
 public sealed record ResponsiveSmokeBoundaryCell(ushort Cell, ResponsiveSmokePlane[] Planes);
 
 /// <summary>
-/// A bounded smoke field. Geometry and arrival times are authoritative; density and displacement recovery are
-/// analytic in server time, allowing the renderer and gas queries to agree without density traffic every frame.
+/// A smoke cloud on a fixed voxel grid. The server sends geometry and arrival times. Density follows from server time,
+/// so nothing is sent every frame.
 /// </summary>
 public sealed partial class ResponsiveSmokeField
 {
@@ -36,8 +36,8 @@ public sealed partial class ResponsiveSmokeField
     public const float TickRate = 20f;
     public const float GrowthFade = .10f;
     public const float FadeStart = 8f;
-    // Short paths through the body must conceal surfaces too, not only a full cloud diameter.
-    // Shared with SMOKE_EXTINCTION in svm_responsive_smoke.gdshaderinc (including self-shadowing).
+    // High enough that a short path through the cloud also hides surfaces. Shared with SMOKE_EXTINCTION in
+    // svm_responsive_smoke.gdshaderinc (including self-shadowing).
     public const float Extinction = .060f;
     public const ushort Unreached = ushort.MaxValue;
     public const int MaxCarves = 512;
@@ -68,12 +68,12 @@ public sealed partial class ResponsiveSmokeField
     }
 
     public uint Revision { get; internal set; } = 1;
-    /// <summary>The applied geometry baseline can advance independently of newer fast-carve revisions.</summary>
+    /// <summary>The revision of the applied geometry baseline. Carve revisions can be newer.</summary>
     public uint SnapshotRevision => _snapshotRevision;
     public float CreatedAt { get; private set; }
     public FVector Origin { get; private set; }
     public FVector Center { get; private set; }
-    /// <summary>The real emitter remains the growth seed even when a grounded cloud blooms upward.</summary>
+    /// <summary>The emitter's position. Growth starts here even when a grounded cloud blooms upward.</summary>
     public FVector SourcePosition { get; }
     public byte[] Cells { get; } = new byte[CellCount];
     public ushort[] ActivationTicks { get; } = new ushort[CellCount];
@@ -111,13 +111,15 @@ public sealed partial class ResponsiveSmokeField
     }
     private static bool Inside(int x, int y, int z) => (uint)x < Dimension && (uint)y < Dimension && (uint)z < Dimension;
 
-    /// <summary>Rebuilds only after topology changes, retaining smoke already released into disconnected rooms.</summary>
+    /// <summary>
+    /// Restarts the front after the topology changed. Smoke already released into cut-off rooms stays.
+    /// </summary>
     internal void RebuildFront(float now, Func<FVector, FVector, bool> seedReachable)
     {
         if (_growthStarted && !_topologyInvalidated)
         {
-            // Initial geometry discovery only adds air. Continue its original sub-tick path distance instead
-            // of restarting from quantized activation ticks, which would cap growth at one cell per 50 ms.
+            // Initial geometry discovery only adds air. Continue with the original sub-tick path distance. Restarting
+            // from whole activation ticks would cap growth at one cell per 50 ms.
             foreach (int cell in _openedCells)
             {
                 Coordinates(cell, out int x, out int y, out int z);
@@ -128,8 +130,8 @@ public sealed partial class ResponsiveSmokeField
                     if (Cells[neighbor] != 0 && _distance[neighbor] != int.MaxValue) _openedNeighbors.Add(neighbor);
                 }
             }
-            // An opened supercover cell can also enable a shorter diagonal between two already known cells.
-            // Recheck each adjacent source once; only genuinely improved destinations enter the work queue.
+            // An opened cell can also allow a shorter diagonal between two known cells. Recheck each adjacent source
+            // once. Only improved destinations enter the queue.
             foreach (int neighbor in _openedNeighbors) RelaxNeighbors(neighbor, _distance[neighbor]);
             _openedNeighbors.Clear();
             _openedCells.Clear(); GeometryDirty = false; Revision++;
@@ -151,7 +153,7 @@ public sealed partial class ResponsiveSmokeField
         }
         if (seeded)
         {
-            // Interior cells never need to enter the heap. Only the edge of smoke already released can extend it.
+            // Only the edge of the released smoke can extend it, so interior cells stay out of the heap.
             for (int i = 0; i < CellCount; i++)
             {
                 if (_distance[i] != 0) continue;
@@ -180,7 +182,7 @@ public sealed partial class ResponsiveSmokeField
         Revision++;
     }
 
-    /// <summary>Fixed work budget prevents a grenade or a door change monopolizing a simulation frame.</summary>
+    /// <summary>Advances the front within a work budget, so one grenade cannot hold up a frame.</summary>
     internal void AdvanceFront(float now, ref int budget)
     {
         bool changed = false;
@@ -189,8 +191,8 @@ public sealed partial class ResponsiveSmokeField
         {
             budget--;
             if (_distance[current] != priority.Distance) continue;
-            // Budgeted classification can reveal a cell after the physical front would have arrived. Preserve
-            // the path's sub-tick distance, but give newly published air its local fade instead of popping dense.
+            // The budget can reveal a cell after the front should have arrived. Keep the path's distance, but let the
+            // new air fade in from now instead of appearing at full density.
             ushort activation = (ushort)Math.Min(65534, Math.Max(publishedTick,
                 _frontTick + (int)MathF.Ceiling(BloomArrival(priority.Distance * CellSize / FaceCost) * TickRate)));
             if (ActivationTicks[current] > publishedTick && ActivationTicks[current] > activation)
@@ -221,7 +223,7 @@ public sealed partial class ResponsiveSmokeField
 
     private bool DiagonalOpen(int x, int y, int z, int dx, int dy, int dz)
     {
-        // The entire supercover must be free: diagonals cannot cut a wall's edge or corner.
+        // Every cell the step touches must be free: diagonals cannot cut a wall's edge or corner.
         for (int ix = 0; ix <= Math.Abs(dx); ix++) for (int iy = 0; iy <= Math.Abs(dy); iy++) for (int iz = 0; iz <= Math.Abs(dz); iz++)
             if (Cells[Index(x + ix * dx, y + iy * dy, z + iz * dz)] == 0) return false;
         return true;
@@ -232,7 +234,7 @@ public sealed partial class ResponsiveSmokeField
     private ushort[]? _openAirTicks;
     private uint _openAirRevision, _openAirSnapshotRevision;
 
-    /// <summary>For bulk sampling, caches the last activation tick of each completely open 2×2×2 neighbourhood.</summary>
+    /// <summary>For bulk sampling: the last activation tick of each completely open 2×2×2 neighbourhood.</summary>
     public ReadOnlyMemory<ushort> PrepareDensityGrid()
     {
         if (_openAirTicks is not null && _openAirRevision == Revision && _openAirSnapshotRevision == SnapshotRevision)
@@ -260,11 +262,11 @@ public sealed partial class ResponsiveSmokeField
         return _openAirTicks;
     }
 
-    /// <summary>Samples the same field for renderers that evaluate some shot holes per pixel.</summary>
+    /// <summary>Samples the density with the given holes, for renderers that evaluate holes per pixel.</summary>
     public float SampleDensity(FVector point, float now, ReadOnlySpan<ResponsiveSmokeCarve> carves) =>
         SampleDensity(point, now, carves, default);
 
-    /// <summary>Samples a visual grid using the uniform air neighbourhoods prepared from this field revision.</summary>
+    /// <summary>As above, with the neighbourhoods from <see cref="PrepareDensityGrid"/>.</summary>
     public float SampleDensity(FVector point, float now, ReadOnlySpan<ResponsiveSmokeCarve> carves, ReadOnlySpan<ushort> openAirTicks)
     {
         int nearest = CellIndex(point);
@@ -278,8 +280,8 @@ public sealed partial class ResponsiveSmokeField
         Coordinates(nearest, out int nx, out int ny, out int nz);
         float fx = p.X - x, fy = p.Y - y, fz = p.Z - z, density = 0f, weight = 0f;
         int maskCell = nearest;
-        // Once all eight corners are open and fully grown, the weighted sum divided by its
-        // weights is exactly one. Mixed, unreached and partially obstructed cells use the normal path.
+        // With all eight corners open and fully grown the weighted average is exactly one. Other cells take the normal
+        // path.
         ushort openAt = !openAirTicks.IsEmpty && Inside(x, y, z) ? openAirTicks[Index(x, y, z)] : Unreached;
         if (openAt != Unreached && (age - openAt / TickRate) / GrowthFade >= 1f) density = 1f;
         else if (Cells[nearest] == 0) density = BoundaryDensity(nearest, point, age, out maskCell);
@@ -312,7 +314,7 @@ public sealed partial class ResponsiveSmokeField
 
     internal void AddCarve(ResponsiveSmokeCarve carve)
     {
-        // This is above the maximum simultaneously live holes from six players' normal weapon rates.
+        // More than six players can have live at once at normal fire rates.
         if (_carves.Count >= MaxCarves) _carves.RemoveAt(0);
         _carves.Add(carve); Revision++; CarveRevision = Revision;
     }
@@ -352,7 +354,7 @@ public sealed partial class ResponsiveSmokeField
         Revision = Math.Max(Revision, revision);
     }
 
-    /// <summary>Conservative grid visibility for blast pressure, with no additional physics query per voxel.</summary>
+    /// <summary>Whether blast pressure passes along the line. Uses the grid only, no physics queries.</summary>
     public bool GridLineOpen(FVector start, FVector end)
     {
         float distance = FVector.Dist(start, end);
@@ -379,10 +381,7 @@ public sealed partial class ResponsiveSmokeField
         return t * t * (3f - 2f * t);
     }
 
-    /// <summary>
-    /// Maps cloud-relative air into one coherently rolling material pattern. Ordered shears are invertible and
-    /// preserve volume; geometry and clearings remain evaluated at the original world position.
-    /// </summary>
+    /// <summary>Maps a cloud-relative point into the rolling smoke pattern. The shears keep the volume.</summary>
     public static FVector MaterialCoordinate(FVector relative, float age)
     {
         relative.X += 24f * SvmMath.Sin(relative.Z / 85f - 1.2f * age);
@@ -392,7 +391,7 @@ public sealed partial class ResponsiveSmokeField
         return relative;
     }
 
-    /// <summary>A broad rounded body and rolling rim; lighting quality never changes gas or visibility.</summary>
+    /// <summary>The cloud's rounded body and rolling rim, 0 to 1. Must not depend on lighting quality.</summary>
     public static float Envelope(FVector relative, float age) => Envelope(relative, age, DefaultShapeExtents);
 
     public static float Envelope(FVector relative, float age, FVector extents)
@@ -403,7 +402,7 @@ public sealed partial class ResponsiveSmokeField
         float taper = 1 - .16f * Smooth(-.1f, 1, relative.Z / extents.Z);
         FVector p = new(MathF.Abs(relative.X / (extents.X * taper)), MathF.Abs(relative.Y / (extents.Y * taper)), MathF.Abs(relative.Z / extents.Z));
         float bodyCubed = p.X * p.X * p.X + p.Y * p.Y * p.Y + p.Z * p.Z * p.Z;
-        // Noise changes only the shell. Its maximum outer edge is 1 and its unmodulated interior ends at .55.
+        // Noise changes only the shell. Its outer edge is at most 1 and the interior below .55 is unmodulated.
         float core = radiusSquared < 180f * 180f ? 1f - Smooth(150f, 180f, MathF.Sqrt(radiusSquared)) : 0f;
         if (bodyCubed >= 1f) return core;
         float body = MathF.Cbrt(bodyCubed);

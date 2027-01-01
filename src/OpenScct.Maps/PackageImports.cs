@@ -8,10 +8,9 @@ using System.Text;
 namespace OpenScct.Maps;
 
 /// <summary>
-/// The packages an Unreal package (a map, texture, mesh or sound package of SCCT) imports from: the top-level
-/// imports of its import table (<c>Map17_TXT</c>, <c>Amb_Mount</c>, <c>Engine</c>). Reads only the header, the name
-/// table and the import table, the way <c>tools/scctpkg/scctpkg/package.py</c> does: an optional zlib container,
-/// names XOR-obfuscated by file position unless plain, and SCCT name references (local then global compact index).
+/// The packages an Unreal package imports from: the top-level entries of its import table. Same format as
+/// <c>tools/scctpkg/scctpkg/package.py</c>: an optional zlib container, names XORed by file position unless plain, and
+/// SCCT name references (local then global compact index).
 /// </summary>
 public static class PackageImports
 {

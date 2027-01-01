@@ -9,12 +9,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render.LightBeams;
 
 /// <summary>
-/// The light beams of the map's lights (UsesLightBeam with a LightBeamMesh, docs/RENDERING.md#light-beams): the
-/// beam slice mesh stretched along the light, each slice adding the light that its light's shadow map and projected
-/// texture let through (additive). A beam shows while its light is on and keeps its
-/// beam: lights the simulation holds (STriggerLight, light movers) are read live each tick, so a switched-off or
-/// alarm-switched light drops its beam (STriggerLight.LightOff clears UsesLightBeam) and a moving light carries it;
-/// the other lights follow <see cref="RenderMap.IsLightOn"/>.
+/// The beams of the map's lights: a slice mesh stretched along the light, adding what its shadow map and projected
+/// texture let through. docs/RENDERING.md#light-beams. Lights the simulation holds (STriggerLight, light movers) are
+/// read each tick. The others follow <see cref="RenderMap.IsLightOn"/>.
 /// </summary>
 [PortOf("eng:Render.LightBeams", Spec = "docs/RENDERING.md#light-beams")]
 public sealed class MapLightBeams
@@ -26,16 +23,13 @@ public sealed class MapLightBeams
     public const float BeamGain = 0.046f;
 
     /// <summary>
-    /// What a beam keeps of that when its light projects a texture (an EchelonLightMaterial, 66 of the 202 beams).
-    /// The game's rule for a plane's colour is the one above for every beam (beam setup 0x1097bb4d..0x1097bbb3:
-    /// FGetHSV(LightHue, LightSaturation, LightBeamInitialAlpha) x the light's brightness, x 1 - x along the beam in
-    /// the vertex program at 0x10c4dd1c), yet the beams of such lights draw this much fainter there. Which stage of
-    /// the game's beam draw takes the rest is not decoded.
+    /// Extra dimming of a beam whose light projects a texture (66 of the 202 beams). Measured: the game's colour rule
+    /// (0x1097bb4d, vertex program 0x10c4dd1c) is the same for every beam, and the stage that dims these is unknown.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "BankD STriggerLight1680 (the vault lamp, TXT_BNK.sfx.BNK_EspotShader) against the game after the vault opens (Ryan's capture 2026-11-10) and original captures from five sides with the light switched on: the game's beam adds 60 to 77 of 255 seen from inside where ours added 250 or more; STriggerLight5933 (bnk_projo_gen) reads 0.5 to 0.7 of ours. Beams of lights without a texture (MissP STriggerLight1096, RiveE, FactD) match at 1")]
     public const float ProjectedBeamGain = 0.3f;
 
-    /// <summary>NearPlaneRatio outside (0, 1] (MissE's Light315 stores 500) is taken as this.</summary>
+    /// <summary>Used when NearPlaneRatio is outside (0, 1] (MissE's Light315 stores 500).</summary>
     [Provenance(ProvenanceKind.Estimated, "bridge SCCTLightBeams.cpp fallback; the native's handling of such values is not decoded")]
     public const float DefaultNearRatio = 0.1f;
 
@@ -50,7 +44,7 @@ public sealed class MapLightBeams
 
     public int Count => _beams.Count;
 
-    /// <summary>The beams of render/lightbeams.json under <paramref name="parent"/>, or null when the map has none.</summary>
+    /// <summary>The beams of render/lightbeams.json, or null when the map has none.</summary>
     public static MapLightBeams? Build(RenderMap map, Node3D parent)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -88,8 +82,8 @@ public sealed class MapLightBeams
                 continue;
             }
 
-            // A map light that is not an LE_ESpotShadow light draws no beam in the game, whatever UsesLightBeam says
-            // (BankD's and BankP's red alarm lights, STriggerLight10185 and 11326, switched on when the vault opens).
+            // In the game only LE_ESpotShadow map lights draw a beam, whatever UsesLightBeam says (BankD's and BankP's
+            // red alarm lights, STriggerLight10185 and 11326).
             if (unshadowed.Contains(e.Name))
             {
                 continue;
@@ -126,9 +120,8 @@ public sealed class MapLightBeams
     }
 
     /// <summary>
-    /// Points each LE_ESpotShadow light's beam at the spot shadow slot its light holds this frame (its frustum and shadow
-    /// map cut the beam); a beam whose light holds no slot is not drawn. Call after the spot lights are placed
-    /// (MapSpotLights.Update).
+    /// Cuts each beam with the frustum and shadow map of the slot its light holds this frame. Without a slot it is not
+    /// drawn. Call after MapSpotLights.Update.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "a light without a shadow map draws no beam; beam brightness follows the map slot's visibility transition")]
     public void UpdateSlots()
@@ -141,8 +134,8 @@ public sealed class MapLightBeams
     }
 
     /// <summary>
-    /// Follows the lights after a simulation tick: a light the client's map load holds (<paramref name="loaded"/>) by its
-    /// live LightType, UsesLightBeam, beam values, location and rotation; any other by the map's light switches.
+    /// Follows the lights after a tick: those in <paramref name="loaded"/> by their live values, others by the map's
+    /// switches.
     /// </summary>
     public void OnTick(MapLoadResult? loaded)
     {
@@ -208,10 +201,9 @@ public sealed class MapLightBeams
         public Actor? Actor { get; set; }
 
         /// <summary>
-        /// Shapes and shows the beam: length EchelonRange x LightBeamFalloffScale, the section at the light
-        /// NearPlaneRatio x the spot, growing to the spot at EchelonRange; each slice adds
-        /// <see cref="BeamGain"/> x LightBrightness / 255 x sqrt(LightBeamInitialAlpha) x the light colour (x the cookie and
-        /// shadow term of a spot shadow light, in the shader).
+        /// Length is EchelonRange x LightBeamFalloffScale. The section grows from NearPlaneRatio x the spot to the spot
+        /// at EchelonRange. Each slice adds <see cref="BeamGain"/> x LightBrightness / 255 x
+        /// sqrt(LightBeamInitialAlpha) x the light colour.
         /// </summary>
         [Provenance(ProvenanceKind.Decoded, "beam setup 0x1097ba8a..0x1097bbb3 (bridge SCCTReaderBeams.cpp): unit mesh stretched to EchelonRange x FalloffScale, near section NearPlaneRatio x spot")]
         [Provenance(ProvenanceKind.Estimated, "the slice fade 1 - x along the beam (bridge LightBeamFade 1)")]

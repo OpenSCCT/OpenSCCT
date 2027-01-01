@@ -11,10 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The front end's offline play: a converted map (an SVMap folder with its render) starts the play scene through
-/// the listen server path (<see cref="PlayRoot"/>) as the requested side; anything else (TestBox, maps without a
-/// render) keeps the local match of <see cref="DefaultPlayEntry"/>. Hosting for others and joining are not part of
-/// this entry yet.
+/// The front end's offline play. A converted map with a render starts the play scene (<see cref="PlayRoot"/>). Anything
+/// else uses <see cref="DefaultPlayEntry"/>. Hosting and joining go through OpenScctGame.Online.
 /// </summary>
 public sealed class OfflinePlayEntry : IPlayEntry
 {

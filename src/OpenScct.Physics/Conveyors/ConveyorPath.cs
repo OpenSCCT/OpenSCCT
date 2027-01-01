@@ -11,10 +11,9 @@ public readonly record struct ConveyorPathPoint(FVector Location, float Radius);
 public readonly record struct ConveyorProjection(float Along, float Lateral, float Distance, FVector Surface, FVector Tangent);
 
 /// <summary>
-/// The centre line of a conveyor in world space (spec/additions/conveyors.md#path): straight runs between the points,
-/// with an arc of the point's radius at every rounded corner, fitted in the horizontal plane and climbing linearly.
-/// Lengths and positions along the path are measured on the riding surface. Pure float32 maths with
-/// <see cref="SvmMath"/>, so the server, every client and the editor agree on every value.
+/// The centre line of a conveyor in world space (spec/additions/conveyors.md#path): straight runs joined by arcs,
+/// measured on the riding surface. Pure float32 with <see cref="SvmMath"/>, so server, clients and editor agree on
+/// every value.
 /// </summary>
 public sealed class ConveyorPath
 {
@@ -43,8 +42,8 @@ public sealed class ConveyorPath
     public int PieceCount => _pieces.Length;
 
     /// <summary>
-    /// Builds the path through <paramref name="points"/>. End points of an open path are never rounded. A radius is
-    /// reduced so its arc takes at most half of each run it joins. Fewer than two distinct points give an empty path.
+    /// Builds the path through <paramref name="points"/>. End points of an open path are never rounded. An arc takes at
+    /// most half of each run it joins. Fewer than two distinct points give an empty path.
     /// </summary>
     public static ConveyorPath Build(IReadOnlyList<ConveyorPathPoint> points, bool loop)
     {
@@ -115,23 +114,21 @@ public sealed class ConveyorPath
     }
 
     /// <summary>
-    /// The nearest place on the path to <paramref name="point"/> in the horizontal plane. <paramref name="halfWidth"/>
-    /// limits how far to the side it may be; an open path also ends square at its two end points. False when the
-    /// point is off the path.
+    /// The nearest place on the path to <paramref name="point"/> in the horizontal plane, at most
+    /// <paramref name="halfWidth"/> to the side. An open path ends square at its end points. False when the point is
+    /// off the path.
     /// </summary>
     public bool Project(FVector point, float halfWidth, out ConveyorProjection projection) =>
         Project(point, halfWidth, float.MaxValue, float.MaxValue, 0f, out projection);
 
     /// <summary>
-    /// As <see cref="Project(FVector, float, out ConveyorProjection)"/>, counting only places where the point is at most
-    /// <paramref name="under"/> below the surface and at most <paramref name="over"/> plus <paramref name="liftPerSlope"/>
-    /// times the slope (climb per flat uu) above it. A path that passes over itself, or a conveyor on the floor above,
-    /// then finds the level the point is on.
+    /// As <see cref="Project(FVector, float, out ConveyorProjection)"/>, but only places the point is at most
+    /// <paramref name="under"/> below, and at most <paramref name="over"/> plus <paramref name="liftPerSlope"/> times
+    /// the slope (climb per flat uu) above. This finds the right level where a path passes over itself.
     /// </summary>
     /// <remarks>
-    /// Past a sharp corner, on its outside, the run that ends there and the run that starts there both clamp to the
-    /// corner point at the same distance. The run that starts there wins, so a body in that pocket turns the corner
-    /// instead of being pushed on into the outer wall.
+    /// On the outside of a sharp corner, both runs clamp to the corner point at the same distance. The run that starts
+    /// there wins, or a body in that pocket is pushed into the outer wall instead of turning.
     /// </remarks>
     public bool Project(FVector point, float halfWidth, float under, float over, float liftPerSlope, out ConveyorProjection projection)
     {
@@ -176,8 +173,8 @@ public sealed class ConveyorPath
     }
 
     /// <summary>
-    /// The centre-line point and the unit direction of travel at <paramref name="along"/> (wrapped on a loop, clamped
-    /// to the ends otherwise).
+    /// The centre-line point and direction of travel at <paramref name="along"/>, wrapped on a loop and clamped
+    /// otherwise.
     /// </summary>
     public void Evaluate(float along, out FVector position, out FVector tangent)
     {
@@ -270,7 +267,7 @@ public sealed class ConveyorPath
         public readonly float Radius;
 
         /// <summary>
-        /// Signed turn of an arc in radians: positive turns from +X towards +Y (to the right in UE's left-handed frame).
+        /// Signed turn of an arc in radians. Positive turns from +X towards +Y, to the right in UE's left-handed frame.
         /// </summary>
         public readonly float Sweep;
 

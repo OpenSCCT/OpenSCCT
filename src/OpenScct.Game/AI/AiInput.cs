@@ -5,7 +5,7 @@ using OpenScct.Game.Training;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>An exec command a key press runs (the functions the original's input aliases call).</summary>
+/// <summary>An exec command that a key press runs. Named after the original's input aliases.</summary>
 public enum AiCommand : byte
 {
     None = 0,
@@ -19,10 +19,10 @@ public enum AiCommand : byte
     /// <summary>SelectGadget(Arg): gadget slot 0 to 3.</summary>
     SelectGadget,
 
-    /// <summary>The next gadget after the selected one, as the wheel does it: the only way to a fifth one.</summary>
+    /// <summary>Selects the next gadget, as the wheel does. The only way to reach a fifth gadget.</summary>
     NextGadget,
 
-    /// <summary>SwitchHeadset(Arg): 1 and 2 the team's vision modes, 3 cycles.</summary>
+    /// <summary>SwitchHeadset(Arg): 1 and 2 are the team's vision modes, 3 cycles.</summary>
     SwitchHeadset,
 
     GadTorcheSwitch,
@@ -36,11 +36,8 @@ public enum AiCommand : byte
 }
 
 /// <summary>
-/// One tick of a bot's input, in the shape a player's input leaves on the controller: the input bytes the keys hold
-/// (BT_Up, bCrouch, bUsing, bFire...), the view rotation the mouse produced, and up to two exec commands pressed this
-/// tick. <see cref="ApplyTo"/> writes it on the controller before the world ticks, as the client's input layer does,
-/// so the bot moves and acts only through the rules a human player's input goes through (NativeComputeControlVariables
-/// and the state code).
+/// One tick of a bot's input: the key bytes, the view and up to two exec commands. <see cref="ApplyTo"/> writes it as
+/// the client's input layer does, so a bot acts only through a player's rules.
 /// </summary>
 public struct AiInput
 {
@@ -49,7 +46,7 @@ public struct AiInput
     public byte BT_Left;
     public byte BT_Right;
 
-    /// <summary>The crouch key (a toggle: press one tick, release the next).</summary>
+    /// <summary>The crouch key. It toggles: press one tick, release the next.</summary>
     public byte bCrouch;
 
     public byte bRoll;
@@ -60,19 +57,16 @@ public struct AiInput
     public byte bReload;
     public byte bUseBackToWall;
 
-    /// <summary>The camouflage suit's key (a toggle on the press).</summary>
+    /// <summary>The camouflage suit's key. It toggles on the press.</summary>
     public byte bCloak;
 
     /// <summary>The run toggle (the spy's walk and run speed mode).</summary>
     public bool FastSpeed;
 
-    /// <summary>The view (controller rotation) after this tick's mouse movement, when set.</summary>
+    /// <summary>Controller rotation after this tick's mouse movement, when set.</summary>
     public FRotator? View;
 
-    /// <summary>
-    /// The aim (MyDesiredRotation and LocalMyDesiredRotation, what the rifle fires along), when set. A player's mouse
-    /// moves it with the view; a bot sets it with the same turn limits.
-    /// </summary>
+    /// <summary>Direction the rifle fires along (MyDesiredRotation and LocalMyDesiredRotation), when set.</summary>
     public FRotator? Aim;
 
     public AiCommand Command1;
@@ -82,7 +76,7 @@ public struct AiInput
 
     public static AiInput Idle => default;
 
-    /// <summary>Queues an exec command (two per tick at most; a third is dropped).</summary>
+    /// <summary>Queues an exec command. At most two per tick: a third is dropped.</summary>
     public void Press(AiCommand command, int arg = 0)
     {
         if (Command1 == AiCommand.None)
@@ -100,7 +94,7 @@ public struct AiInput
     /// <summary>True when any movement key is held.</summary>
     public readonly bool Moving => (BT_Up | BT_Down | BT_Left | BT_Right) != 0;
 
-    /// <summary>Writes the input on <paramref name="pc"/> and runs the commands, as the input layer would.</summary>
+    /// <summary>Writes the input to <paramref name="pc"/> and runs the commands.</summary>
     public readonly void ApplyTo(SPlayerController pc)
     {
         pc.BT_Up = BT_Up;
@@ -120,12 +114,13 @@ public struct AiInput
         pc.aTurn = 0f;
         pc.aLookUp = 0f;
 
-        // A sticky shock freezes the mouse (NativeComputeControlVariables with iDontUpdatePadInput): the bot's view
-        // and aim, which stand for its mouse, stay where they are.
+        // A sticky shock freezes the mouse (NativeComputeControlVariables with iDontUpdatePadInput), so the view and
+        // aim stay.
         bool frozen = pc.iDontUpdatePadInput != 0;
         if (View is { } turned && !frozen && AiController.SteeredCam(pc) is { } cam)
         {
-            // The mouse turns the cam (s_UseObject.UpdateRotation): the movement that brings it to this view in one tick.
+            // The mouse turns the cam (s_UseObject.UpdateRotation). Work out the movement that reaches this view in one
+            // tick.
             float scale = Equipment.K.CamTurnScale * pc.fSensibiliteSouris * Sim.DeltaTime * pc.DesiredFOV /
                 Equipment.K.CamTurnFovReference * Movement.MovementK.LookScale;
             pc.UseObjectMouseInput = true;
@@ -154,7 +149,7 @@ public struct AiInput
         Run(pc, Command2, Arg2);
     }
 
-    /// <summary>A turn as the shortest signed one, half a unit over so that the truncation lands on it.</summary>
+    /// <summary>The shortest signed turn, plus half a unit so that truncation lands on it.</summary>
     private static float Counts(int units)
     {
         int d = ((units + 32768) & 0xFFFF) - 32768;
@@ -213,15 +208,14 @@ public struct AiInput
 }
 
 /// <summary>
-/// The player object of a server-side bot: a local viewport (UE2 UViewport) without a screen, so the bot's controller
-/// is a player controlled on the server's machine. Its PlayerTick runs the input and movement code there, as for a
-/// listen server's own player. It is never the level's LocalPlayerController.
+/// A bot's player object: a local viewport (UE2 UViewport) without a screen, so PlayerTick runs the input and movement
+/// code on the server. Never the level's LocalPlayerController.
 /// </summary>
 public sealed class AiViewport : UViewport, OpenScct.Core.Engine.IHeadlessPlayer
 {
-    /// <summary>The kit the host chose for this bot, or null for the usual one.</summary>
+    /// <summary>The kit the host chose for this bot, or null for the standard one.</summary>
     public BotGear? Gear { get; set; }
 
-    /// <summary>The bot's place in its side's deal of gadgets (<c>BotKits</c>), or -1 for the standard kit.</summary>
+    /// <summary>The bot's place when its side's gadgets are dealt, or -1 for the standard kit.</summary>
     public int KitNumber { get; set; } = -1;
 }

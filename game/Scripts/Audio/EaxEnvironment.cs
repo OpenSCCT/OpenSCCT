@@ -65,9 +65,9 @@ public sealed class EaxEnvironment
     }
 
     /// <summary>
-    /// Default EAX3 source levels, preserving ALchemy's millibel quantization. Adapted from reAL eax.c
-    /// (Copyright 2026 Neth, MIT; see the native dependency notice). The supplied original's short occlusion
-    /// setter is rejected, and default source air absorption is zero, so neither adds a distance/wall filter.
+    /// Default EAX3 source levels with ALchemy's millibel quantization. Adapted from reAL eax.c
+    /// (Copyright 2026 Neth, MIT; see the native dependency notice).
+    /// The original's short occlusion setter is rejected and its air absorption is zero, so neither adds a filter here.
     /// </summary>
     public EaxSourceGains SourceGains(float distance, float minimumDistance)
     {
@@ -114,9 +114,8 @@ public sealed class EaxEnvironment
         // UNIAudio applies this floor before the provider validates the packet, including negative authored values.
         float roomRolloff = Math.Max(0.1f, Get("RoomRolloffFactor", 0));
         if (roomRolloff > 10) invalid ??= "RoomRolloffFactor";
-        // EAX EnvironmentSize is in metres; EFX density is the normalized room-volume equivalent.
-        // Set-all-parameters supplies the authored decay/delay values directly. The EAX size-change flags
-        // do not rescale them a second time (only bDecayHFLimit is a runtime EFX property).
+        // EAX EnvironmentSize is in metres, EFX density is the normalized room volume. The authored decay and delay
+        // values are used as they are: the EAX size-change flags do not rescale them.
         float[] efx = [
             Math.Min(size * size * size / 16, 1), Clamp("EnvironmentDiffusion", 1, 0, 1),
             Gain("Room", -1000), Gain("RoomHF", -100), Gain("RoomLF", 0),

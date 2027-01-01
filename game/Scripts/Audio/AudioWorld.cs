@@ -9,9 +9,8 @@ using OpenScct.Physics.Collision;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// An actor's ambient loop as the sound system sees it this frame (spec/native/audio.md rule 19). A source that does
-/// not <paramref name="Follow"/> its actor sits where <paramref name="Location"/> says each frame (a conveyor's sound
-/// comes from the point of its path nearest the listener).
+/// An actor's ambient loop this frame (spec/native/audio.md rule 19). One that does not <paramref name="Follow"/> its
+/// actor sits at <paramref name="Location"/>, as a conveyor's sound does.
 /// </summary>
 public readonly record struct AmbientSource(
     int ActorId,
@@ -30,8 +29,7 @@ public readonly record struct AmbientSource(
     float RepeatInterval = 0);
 
 /// <summary>
-/// What lies between the listener and a source (rule 18): the first surface seen from each end, its location, its
-/// material's OcclusionType and the zone number at that point.
+/// Between listener and source (rule 18): the first surface from each end, its OcclusionType and zone.
 /// </summary>
 public readonly record struct OcclusionHits(FVector NearListener, FVector NearSource, int TypeNearListener, int TypeNearSource,
     int ZoneNearListener, int ZoneNearSource, FVector NormalNearListener = default, FVector NormalNearSource = default);
@@ -46,10 +44,7 @@ public interface IAudioWorld
     /// <summary>The current location of an actor the simulation knows, for sources that follow their actor.</summary>
     bool TryGetActorLocation(int actorId, out FVector location);
 
-    /// <summary>
-    /// The current location of one bone of an actor's drawn mesh, for sources started on a bone (rule 17). False when
-    /// the actor or the bone is not drawn; the source then follows the actor.
-    /// </summary>
+    /// <summary>A bone's location on the drawn mesh (rule 17). When false, the source follows the actor.</summary>
     bool TryGetBoneLocation(int actorId, Name bone, out FVector location)
     {
         location = default;
@@ -74,16 +69,13 @@ public interface IAudioWorld
     /// <summary>The actor's SoundOcclusion (ESoundOcclusion; 0, OCCLUSION_Default, for an unknown actor).</summary>
     byte SoundOcclusionOf(int actorId);
 
-    /// <summary>
-    /// GetOcclusion's two line checks (game 0x10b07100, trace flags 0x1286): from the listener to the source and back.
-    /// False when the line from the listener is clear.
-    /// </summary>
+    /// <summary>GetOcclusion's line checks both ways (game 0x10b07100, flags 0x1286). False for a clear line.</summary>
     bool OcclusionBetween(FVector listener, FVector source, out OcclusionHits hits);
 }
 
 /// <summary>
-/// <see cref="IAudioWorld"/> over a <see cref="Level"/> (the client's world) and its collision. Actor ids for zones
-/// come from <paramref name="mapIdOf"/> (MapLoadResult.RecordOf(actor).Id); actors the map did not place have none.
+/// <see cref="IAudioWorld"/> over the client's <see cref="Level"/>. <paramref name="mapIdOf"/> gives map actor ids for
+/// zones.
 /// </summary>
 public sealed class LevelAudioWorld(Level level, ICollisionWorld? collision, Func<Actor, string?>? mapIdOf = null,
     IReadOnlyList<MapSoundActor>? placed = null) : IAudioWorld
@@ -109,10 +101,8 @@ public sealed class LevelAudioWorld(Level level, ICollisionWorld? collision, Fun
     private Dictionary<(int, int, int), MapSoundActor>? _placedTriggers;
 
     /// <summary>
-    /// The map's own row of a sound trigger the server sent. Its channel carries AmbientSound and nothing else
-    /// (ASAmbientSoundTrigger::GetOptimizedRepList has no parent list), so the client's copy has the class's
-    /// SoundVolume, SoundRadius and SoundPitch, not the ones the map gives it: a 2D loop placed with a radius of 500
-    /// (a community map's music) faded out at the default 64. The map's table has the placed values.
+    /// The map's own row of a sound trigger the server sent. Only AmbientSound is replicated, so the client's copy has
+    /// the class's volume, radius and pitch, not the placed ones (ASAmbientSoundTrigger::GetOptimizedRepList).
     /// </summary>
     private MapSoundActor? PlacedTrigger(Actor a)
     {
@@ -266,8 +256,8 @@ public sealed class LevelAudioWorld(Level level, ICollisionWorld? collision, Fun
             ? back
             : FCheckResult.NoHit(source);
         var world = collision as CollisionWorld;
-        // The zones are looked up just off each surface, on the side the line came from (the engine's hit points sit
-        // there; a point on the surface itself can fall in solid space, zone 0).
+        // Look up the zones just off each surface, on the line's side. A point on the surface can fall in solid space
+        // (zone 0).
         hits = new OcclusionHits(near.Location, far.Location, world?.OcclusionTypeOf(near.Material) ?? 0,
             far.bHit ? world?.OcclusionTypeOf(far.Material) ?? 0 : 0, collision.GetZoneIndex(near.Location + near.Normal),
             collision.GetZoneIndex(far.bHit ? far.Location + far.Normal : far.Location),near.Normal,far.Normal);

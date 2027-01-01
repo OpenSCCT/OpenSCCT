@@ -22,14 +22,14 @@ public enum EControlMessage : byte
     Text = 4,
 
     /// <summary>
-    /// Either way: a chat line (<see cref="ChatLine"/>). Client to server: what the player typed, Say or TeamSay.
-    /// Server to client: a line to show, with the sender's player id, name and team.
+    /// A chat line (<see cref="ChatLine"/>). From a client, what the player typed. From the server, a line to show with
+    /// the sender's player id, name and team.
     /// </summary>
     Chat = 5,
 
     /// <summary>
-    /// Server to client, in answer to a Hello on a server that checks player keys: a random challenge (Text) for the
-    /// client to sign. The Welcome or Reject comes after the client's <see cref="Proof"/>.
+    /// Server to client, in answer to a Hello when the server checks player keys: a random challenge (Text) to sign.
+    /// The Welcome or Reject follows the client's <see cref="Proof"/>.
     /// </summary>
     Challenge = 6,
 
@@ -49,8 +49,8 @@ public readonly record struct ControlMessage
     public const int MaxNameBytes = 64;
 
     /// <summary>
-    /// Longest Hello text in UTF-8 bytes: the login URL, the player's name and its options (an online session's
-    /// token, install id, side, password, and a signed-in player's master ticket of about 165 characters).
+    /// Longest Hello text in UTF-8 bytes: the login URL with the player's name and options. A signed-in player's master
+    /// ticket alone is about 165 characters.
     /// </summary>
     public const int MaxLoginBytes = 1024;
 
@@ -105,9 +105,8 @@ public readonly record struct ControlMessage
         new() { Type = EControlMessage.Hello, ProtocolHash = protocolHash, ContentHash = contentHash, Text = playerName, NetSpeed = netSpeed, CharacterHash = characterHash };
 
     /// <summary>
-    /// The server accepts: the player's id, the map, the server tick and replication rate, and the map's content hash
-    /// with its sim file digests (<paramref name="files"/>, <c>path=sha256;...</c>) so the client can name the file
-    /// that differs from its own copy.
+    /// The server accepts. <paramref name="files"/> holds the map's sim file digests (<c>path=sha256;...</c>), so the
+    /// client can name the file that differs from its own copy.
     /// </summary>
     public static ControlMessage Welcome(int playerId, string map, uint serverTick, int netRate, ulong contentHash = 0,
         string? files = null, PawnProxyMode pawnProxies = PawnProxyMode.DeadReckoning) =>

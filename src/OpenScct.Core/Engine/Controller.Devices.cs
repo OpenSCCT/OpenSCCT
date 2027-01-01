@@ -6,8 +6,8 @@ namespace OpenScct.Core.Engine;
 public abstract partial class Controller
 {
     /// <summary>
-    /// Damage to this controller's pawn (crushing movers, explosions, bumps from flying props). Empty on Controller;
-    /// SPlayerController applies it.
+    /// Damage to this controller's pawn from crushing movers, explosions and flying props. SPlayerController applies
+    /// it.
     /// </summary>
     [Uc("Engine.Controller.PawnTakeDamage", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:Engine.Controller:PawnTakeDamage", Spec = "spec/devices/mover.md#encroachment")]

@@ -7,14 +7,10 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// The replication condition interpreter (spec/net/model.md rules 5 and 9, spec/native/net-replication.md rules
-/// 13, 19.5 and 21): evaluates a <see cref="RepExpr"/> for one object with the net inputs of one connection.
-/// UnrealScript semantics: <c>&amp;&amp;</c> and <c>||</c> short-circuit, a member of None reads as None (zero),
-/// enums and bytes compare as numbers, references by identity.
-/// <para>
-/// <see cref="Evaluate"/> walks the tree and looks every property up by name; <see cref="RepCondition"/> is the same
-/// interpreter with the property lookups resolved once, which the replication pass uses.
-/// </para>
+/// Evaluates a <see cref="RepExpr"/> for one object with the net inputs of one connection (spec/net/model.md rules 5
+/// and 9, spec/native/net-replication.md rules 13, 19.5 and 21). UnrealScript semantics: <c>&amp;&amp;</c> and
+/// <c>||</c> short-circuit, a member of None reads as None, enums and bytes compare as numbers, references by identity.
+/// <see cref="RepCondition"/> is the fast form with the property lookups resolved once.
 /// </summary>
 public static class RepExprEvaluator
 {
@@ -105,10 +101,8 @@ public static class RepExprEvaluator
 }
 
 /// <summary>
-/// A replication condition bound to a class: the same interpreter as <see cref="RepExprEvaluator"/> with property
-/// lookups resolved once (members of other objects are resolved per class of the object met, and cached).
-/// Evaluation does not allocate. Names that resolve to no property read as None and are listed in
-/// <see cref="Unresolved"/>.
+/// A replication condition bound to a class: <see cref="RepExprEvaluator"/> with property lookups resolved once. Does
+/// not allocate. Names that resolve to no property read as None and are listed in <see cref="Unresolved"/>.
 /// </summary>
 public sealed class RepCondition
 {

@@ -9,11 +9,9 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// PHYS_Falling for an SBasePawn (ASBasePawn::physFalling): the out-of-world test, air control (Acceleration.XY
-    /// clamped to AirControl x AccelRate), the wall pre-probe, the authority's drop-attack homing and trigger, then
-    /// sub-steps with the half-step integrator under a fixed gravity of -1500, the homing pull, the 417 uu/s horizontal
-    /// cap, wall slides, landing through bCanLand, the narrow-top side probes, the velocity rewrite with the
-    /// extrapolated Z and the 2500 uu/s cap. The apex is raised in fZMaxFalling; Acceleration is restored.
+    /// PHYS_Falling for an SBasePawn (ASBasePawn::physFalling). Order: out-of-world test, air control, wall pre-probe,
+    /// drop attack (authority), then sub-steps with moves, slides and landing. Raises the apex in fZMaxFalling and
+    /// restores Acceleration.
     /// </summary>
     [UcNative("ASBasePawn::physFalling", Exe = 0x10ad3dc0, Editor = 0x11213090)]
     [PortOf("eng:ASBasePawn::physFalling", Spec = "spec/native/physics-falling.md#rules")]
@@ -208,9 +206,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The falling wall pre-probe (section 3): like walking's, unlifted, with the box (R - 0.2, R - 0.2, H - 10) and no
-    /// parallel-wall skip. The first wall removes its normal part from Acceleration and Velocity; a second one stops
-    /// the horizontal motion.
+    /// The falling wall pre-probe (section 3). Like walking's, but unlifted, with the box (R - 0.2, R - 0.2, H - 10)
+    /// and no parallel-wall skip. A second wall stops the horizontal motion.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-falling.md section 3")]
     private void FallingPreProbe(Pawn p, float dt, out bool bHitWall, out FVector wallNormal, out bool bSecondWall)
@@ -340,8 +337,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The narrow-top side probes (section 6), when bCanLand found no ground under the feet: probes a little to each
-    /// side for a steep surface to slide off. True when the call is over.
+    /// The narrow-top side probes (section 6), when bCanLand found no ground under the feet: looks on each side for a
+    /// steep surface to slide off. True when the call is over.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-falling.md section 6: start 0.2 H + 8 down, box 0.9 (R, R, H), reach 0.2 R, slope 0.3, push 0.1 R, flags 0x97")]
     private bool NarrowTopProbes(Pawn p, in FCheckResult floor, float remaining, int iterations, bool bHitWall, FVector wallNormal)
@@ -397,11 +394,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::bCanLand: a box 0.9 (R, R, H) probe 0.2 H + 8 below the pawn must hit. On the controlling side the
-    /// controller gets MyNotifyLanded (its script plays the landing, which sets PHYS_Walking); a walking pawn's
-    /// Acceleration becomes unit length, and the rest of the frame runs in the new mode unless it is RootMotion.
-    /// Returns true whenever the probe hits (the server copy of a remote player stays in Falling on the floor).
-    /// A controller without <see cref="IPhysicsEvents"/> lands the stock way (Landed, PHYS_Walking).
+    /// ASBasePawn::bCanLand: a box 0.9 (R, R, H) probe 0.2 H + 8 below the pawn must hit. On the controlling side
+    /// MyNotifyLanded plays the landing, which sets PHYS_Walking. Also returns true for the server's copy of a remote
+    /// player, which stays in Falling on the floor. A controller without <see cref="IPhysicsEvents"/> lands the stock
+    /// way.
     /// </summary>
     [UcNative("ASBasePawn::bCanLand", Exe = 0x10ae4390, Editor = 0x11210450)]
     [PortOf("eng:ASBasePawn::bCanLand", Spec = "spec/native/physics-falling.md#7-bcanlandhitnormal-hitactor-remaining-iterations-and-processlanded")]
@@ -431,9 +427,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::processLanded (the wall-slide landings): when the landing probe misses, FindSpot with 1.1 times the
-    /// cylinder may move the pawn instead (no landing then). Otherwise Floor, the controller's MyNotifyLanded (no
-    /// role test), unit Acceleration when walking and the rest of the frame unless RootMotion.
+    /// ASBasePawn::processLanded, for wall-slide landings. When the landing probe misses, FindSpot with 1.1 times the
+    /// cylinder may move the pawn instead. Otherwise it lands, with no role test on MyNotifyLanded.
     /// </summary>
     [UcNative("ASBasePawn::processLanded", Exe = 0x10ae4500, Editor = 0x11210660)]
     [PortOf("eng:ASBasePawn::processLanded", Spec = "spec/native/physics-falling.md#7-bcanlandhitnormal-hitactor-remaining-iterations-and-processlanded")]
@@ -517,12 +512,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The drop-attack scan (section 4, and the root-motion variant): every SBasePawn of the other team that its
-    /// controller lets be drop-attacked, last to first. Homing picks the target best lined up with the fall
-    /// (cosine at least 0.92, in sight); the trigger, when the fall would not kill, raises StickyBlast (sticky-skinned
-    /// target, the scan goes on) or DropAttack. True when a trigger ends the scan. In the plain fall Reloaded's fix
-    /// (rl:fix.jump_lockon) applies: homing ignores targets 750 or more below, and both sight lines ignore volumes and
-    /// other non-world actors.
+    /// The drop-attack scan (section 4, and the root-motion variant) over the other team's pawns, last to first. Homing
+    /// picks the target best lined up with the fall. The trigger raises StickyBlast, after which the scan goes on, or
+    /// DropAttack. True when a trigger ends the scan. The plain fall has Reloaded's fix (rl:fix.jump_lockon): homing
+    /// ignores targets 750 or more below, and sight lines ignore volumes.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-falling.md section 4; physics-rootmotion-repositioning.md physFallingInRootMotion 2")]
     [PortOf("rl:fix.jump_lockon", Spec = "spec/native/physics-falling.md#4-drop-attack-homing-and-trigger-authority-only")]
@@ -621,10 +614,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// PHYS_Falling for actors that are not pawns (AActor::physFalling): each step (at most 0.05 s, or half the time
-    /// left) adds half of (Acceleration + gravity 1500 down) times the step to the velocity and moves by the new
-    /// velocity times the step, so a grenade's velocity falls by 750 uu/s per second; a walkable floor lands them at
-    /// rest (Landed, PHYS_None), anything else raises HitWall and slides.
+    /// PHYS_Falling for actors that are not pawns (AActor::physFalling), in steps of at most 0.05 s. Each step adds
+    /// only half of (Acceleration + gravity 1500 down) times the step, so a grenade falls by 750 uu/s per second. A
+    /// walkable floor lands the actor at rest (Landed, PHYS_None). Anything else raises HitWall and slides.
     /// </summary>
     [UcNative("AActor::physFalling", Exe = 0x10a2df70)]
     [Provenance(ProvenanceKind.Decoded, "AActor::physFalling game 0x10a2e0f9..0x10a2e1c9: Velocity += 0.5 (Acceleration + (0, 0, -1500)) dt, delta = Velocity dt; no speed cap")]

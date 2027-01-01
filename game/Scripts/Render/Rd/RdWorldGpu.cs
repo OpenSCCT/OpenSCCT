@@ -24,14 +24,14 @@ internal sealed class RdWorldFrame
     /// <summary>Own-frame mode (RdWorldGpu.RenderOwn): the target's size and the world's and the sky zone's clip transforms.</summary>
     public Vector2I Size;
     public readonly float[] Clip = new float[32];
-    /// <summary>Own-frame mode: the gameplay meshes to draw after the world, and their object blocks (RdObjects).</summary>
+    /// <summary>Own frame: the gameplay meshes to draw after the world, and their object blocks (RdObjects).</summary>
     public readonly List<RdObjects.Draw> Objects = [];
     public readonly List<byte> ObjectData = [];
     /// <summary>The bone matrices of the frame's skinned meshes, sixteen floats each.</summary>
     public readonly List<float> Palette = [];
-    /// <summary>Own-frame mode: the final pass gates the scene; the glow's threshold (negative: no glow).</summary>
+    /// <summary>Own frame: whether the final pass gates the scene, and the glow threshold (negative: none).</summary>
     public bool Gate;
-    /// <summary>Own-frame mode: eye (4 floats), fog colour and on flag (4), fog scale, start, rate (4), as the Frame block holds them.</summary>
+    /// <summary>Own frame: eye (4 floats), fog colour and on flag (4), fog scale, start, rate (4).</summary>
     public readonly float[] FogBlock = new float[12];
     /// <summary>Own-frame mode: the camera, for the draws that keep the template's lighting.</summary>
     public Transform3D Eye;
@@ -51,10 +51,10 @@ internal sealed class RdWorldFrame
     /// <summary>Own-frame mode: the blended sheets to draw (RdSheets), ranges of the vertices last handed over.</summary>
     public readonly List<RdSheets.Draw> Sheets = [];
     public float GlowCut = -1f;
-    /// <summary>Own-frame mode: PlayerController.RendMap, and the light it adds to every lit surface (svm_vision_ambient).</summary>
+    /// <summary>Own frame: RendMap, and the light it adds to every lit surface (svm_vision_ambient).</summary>
     public int Vision = RenderK.RendMapNormal;
     public float VisionAmbient;
-    /// <summary>Own-frame mode: the vision pass's block (RdFramePost.VisionFloats), its clean rectangles in use, and the render pack's grain, thermal table and sonar backdrop.</summary>
+    /// <summary>Own frame: the vision pass's block, clean rectangles in use, and the pack's textures.</summary>
     public readonly float[] VisionParams = new float[RdFramePost.VisionFloats];
     public int VisionCleanRects;
     public Rid VisionNoise, VisionTable, VisionSonar;
@@ -70,11 +70,9 @@ internal sealed class RdWorldFrame
 }
 
 /// <summary>
-/// The world pass's render-thread half: every RenderingDevice object it owns and the draw into Godot's own colour and
-/// depth buffers (from the main camera's compositor, between Godot's depth pre-pass and its opaque pass). A plain class:
-/// callables queued on the render thread stay valid after the node that queued them is freed. The global shader
-/// parameters are read here, at draw time, after every pre-draw handler has set this frame's values (ShaderGlobals);
-/// that relies on Godot's default thread model, where the render thread is the main thread.
+/// The world pass's render-thread half: its RenderingDevice objects and the draws. Not a node, so that queued callables
+/// outlive one. Global shader parameters are read at draw time, after every pre-draw handler has set them. That relies
+/// on Godot's default thread model, where the render thread is the main thread.
 /// </summary>
 internal sealed class RdWorldGpu
 {
@@ -143,10 +141,10 @@ internal sealed class RdWorldGpu
     private Variant?[] _overVariants = new Variant?[256];
     private Rid[] _overPipelines = new Rid[256];
 
-    // The features a thermal or EMF draw leaves out: its output replaces the lit colour, so no light term is read.
+    // A thermal or EMF output replaces the lit colour, so no light term is read.
     private const RdFeatures VisionFeatures = RdFeatures.NoSpot | RdFeatures.NoDynamic | RdFeatures.NoPortalFog;
 
-    // The global parameters' textures as RenderingDevice textures, by binding place; the version changes with them.
+    // The global parameters' textures as RenderingDevice textures, by binding.
     private ShaderGlobals.Slot[] _slots = [];
     private Rid[] _globalTextures = [];
     private int _globalVersion;
@@ -166,7 +164,7 @@ internal sealed class RdWorldGpu
 
     public bool Failed => _failed;
 
-    /// <summary>Draw calls and render-thread time of the last frame drawn, and the shaders made so far (statistics).</summary>
+    /// <summary>Statistics: the last frame's draw calls and render-thread time, and the shaders made so far.</summary>
     public int LastDraws { get; private set; }
     /// <summary>The last own frame's object draws (statistics).</summary>
     public int LastObjects { get; private set; }
@@ -181,7 +179,7 @@ internal sealed class RdWorldGpu
         lock (_queueLock) return _free.Count > 0 ? _free.Pop() : new RdWorldFrame();
     }
 
-    /// <summary>Queues a filled frame; the next <see cref="Render"/> draws the newest one (main thread).</summary>
+    /// <summary>Queues a filled frame. The next <see cref="Render"/> draws the newest one (main thread).</summary>
     public void Submit(RdWorldFrame frame)
     {
         lock (_queueLock) _pending.Enqueue(frame);
@@ -309,7 +307,7 @@ internal sealed class RdWorldGpu
             _overVariants[k] = null;
             if (vision)
             {
-                // Thermal and EMF: the material with its vision outputs, and its see-through pass.
+                // Thermal and EMF: the material with its vision outputs and its see-through pass.
                 RdWorldGeometry.Batch b = batches[frame.Draws[k]];
                 _drawVariants[k] = null;
                 if (b.VisionMaterial is not { GpuIndex: >= 0 } solid) continue;
@@ -346,10 +344,8 @@ internal sealed class RdWorldGpu
     }
 
     /// <summary>
-    /// Makes, in the first frame (behind the loading cover), every shader variant and pipeline a later frame can ask
-    /// for as lights switch and the camera moves: each light state with and without portal fog. Play then never waits
-    /// for a compile. The first load of a map on a machine compiles them (seconds); later loads read the SPIR-V cache
-    /// and the driver's pipeline cache.
+    /// Makes every shader variant and pipeline a later frame can need, in the first frame behind the loading cover.
+    /// Takes seconds on a map's first load on a machine. Later loads read the SPIR-V and pipeline caches.
     /// </summary>
     private bool Warm(RenderingDevice rd, long format, Rid color, Rid depth)
     {
@@ -404,9 +400,8 @@ internal sealed class RdWorldGpu
     private static readonly bool s_warmThreads = System.Environment.GetEnvironmentVariable("SVM_RD_WARM_THREADS") != "0";
 
     /// <summary>
-    /// Makes the pipelines of a load together, on every core but one: a driver that has never seen a pipeline compiles
-    /// it for tens to hundreds of milliseconds (the whole of a first load's wait on integrated graphics), and it
-    /// compiles on any thread, as for Godot's own pipelines. The render thread waits here, behind the loading cover.
+    /// Makes a load's pipelines on every core but one while the render thread waits behind the loading cover. A driver
+    /// takes tens to hundreds of milliseconds for a pipeline it has never seen.
     /// </summary>
     private void MakePipelines(List<(ShaderGpu Shader, long Key, Func<Rid> Make)> wanted)
     {
@@ -440,7 +435,7 @@ internal sealed class RdWorldGpu
         }
     }
 
-    /// <summary>SVM_RD_WORLD_TEST: measurement only, parts of the pass left out (clear, depth, nosky) or of Godot's frame (only).</summary>
+    /// <summary>SVM_RD_WORLD_TEST, for measuring: parts to leave out (clear, depth, nosky and others).</summary>
     internal static string Test { get; } = System.Environment.GetEnvironmentVariable("SVM_RD_WORLD_TEST") ?? "";
 
     private void Record(RenderingDevice rd, long dl, RdWorldFrame frame, (Rid OneSided, Rid TwoSided) depthPipelines)
@@ -448,8 +443,8 @@ internal sealed class RdWorldGpu
         if (Test.Contains("clear")) return;
         rd.DrawListBindVertexArray(dl, _vertexArray);
         List<RdWorldGeometry.Batch> batches = _geometry.Batches;
-        // Depth first, for the solid world (masked surfaces need their texture, the sky zone lies behind it all): each
-        // pixel then runs the template once, for the nearest surface.
+        // Depth first for the solid world, so each pixel runs the template once. Masked surfaces need their texture,
+        // and the sky lies behind it all.
         if (DepthPrepass)
         {
             Rid bound = default;
@@ -568,7 +563,7 @@ internal sealed class RdWorldGpu
 
         _indexBuffer = rd.IndexBufferCreate((uint)_geometry.Indices.Length, RD.IndexBufferFormat.Uint32, indices, false, 0);
         _frameBuffer = rd.UniformBufferCreate((uint)_frameBlock.Length, ReadOnlySpan<byte>.Empty, 0);
-        // Room for parameters registered later: a shader compiled now names only those it knows.
+        // Leave room for parameters registered later.
         _globalBlock = new byte[Math.Max(1024, (ShaderGlobals.BlockSize + 15) / 16 * 16 * 2)];
         _globalBuffer = rd.UniformBufferCreate((uint)_globalBlock.Length, ReadOnlySpan<byte>.Empty, 0);
         _white = Pixel(rd, RD.TextureType.Type2D, 0xffffffffu);
@@ -627,9 +622,8 @@ internal sealed class RdWorldGpu
     private readonly Dictionary<string, RDShaderSpirV> _precompiled = [];
 
     /// <summary>
-    /// Compiles, together on every core but one, the shaders of <paramref name="wanted"/> that this machine has never
-    /// compiled (a first load of a map: its 70 to 100 shaders, a tenth of a second and more each on a laptop). Compile
-    /// then finds each one ready. The compiler runs on any thread, as it does for a shader asked for in play.
+    /// Compiles the shaders this machine has never compiled (70 to 100 on a map's first load, 0.1 s or more each on a
+    /// laptop) on every core but one.
     /// </summary>
     private void Precompile(RenderingDevice rd, IEnumerable<(string Code, RdFeatures Features, int Actor)> wanted)
     {
@@ -676,8 +670,8 @@ internal sealed class RdWorldGpu
             if (_precompiled.Remove(key, out RDShaderSpirV? ahead)) spirv = ahead;
             if (spirv is null && mayDefer && _ownFrames > LateAfterFrames)
             {
-                // In play a compile from source (tens of milliseconds) must not hold a frame: a worker thread does it,
-                // as Godot's own shader compiler does, and the surface is drawn from the frame it is ready.
+                // A compile from source must not hold a frame in play. A worker does it, and the surface is drawn once
+                // it is ready.
                 if (!_compiling.TryGetValue(key, out System.Threading.Tasks.Task<RDShaderSpirV>? task))
                 {
                     task = System.Threading.Tasks.Task.Run(() => rd.ShaderCompileSpirVFromSource(
@@ -855,7 +849,7 @@ internal sealed class RdWorldGpu
         return rd.TextureCreate(format, new RDTextureView(), [BitConverter.GetBytes(abgr)]);
     }
 
-    /// <summary>This frame's global parameter values into their block, and their textures as RenderingDevice textures.</summary>
+    /// <summary>Writes this frame's global parameter values into their block and looks up their textures.</summary>
     private void UpdateGlobals(RenderingDevice rd)
     {
         ShaderGlobals.Slot[] slots = ShaderGlobals.Slots();
@@ -977,8 +971,7 @@ internal sealed class RdWorldGpu
     }
 
     /// <summary>
-    /// The call that makes a shader's pipeline for a target, with its state read here: the call itself may run on a
-    /// worker thread (the driver compiles there, as for Godot's own pipelines).
+    /// The call that makes a shader's pipeline. State is read here, so the call itself may run on a worker thread.
     /// </summary>
     private Func<Rid> PipelineMaker(RenderingDevice rd, ShaderGpu shader, long framebufferFormat, Rid color, Rid depth, bool mirrored)
     {
@@ -988,8 +981,8 @@ internal sealed class RdWorldGpu
         var raster = new RDPipelineRasterizationState
         {
             CullMode = source.TwoSided ? RD.PolygonCullMode.Disabled : RD.PolygonCullMode.Back,
-            // Godot meshes are clockwise from the front; its projection's y flip keeps that in the framebuffer. A
-            // mirrored instance's model matrix turns the winding over.
+            // Godot meshes are clockwise from the front, which its projection's y flip keeps. A mirrored model matrix
+            // turns it over.
             FrontFace = mirrored ? RD.PolygonFrontFace.CounterClockwise : RD.PolygonFrontFace.Clockwise,
         };
         // A blended material (the own frame only) tests depth and writes none, as Godot's transparent pass.
@@ -1023,7 +1016,7 @@ internal sealed class RdWorldGpu
         var attachment = new RDPipelineColorBlendStateAttachment();
         if (blended)
         {
-            // Godot's factors for each blend mode; the target's alpha stays.
+            // Godot's factors for each blend mode. The target's alpha stays.
             attachment.EnableBlend = true;
             attachment.WriteA = false;
             attachment.ColorBlendOp = attachment.AlphaBlendOp = RD.BlendOperation.Add;
@@ -1074,11 +1067,9 @@ internal sealed class RdWorldGpu
         return pipelines;
     }
 
-    // ---- Own frame (the options' Fast renderer) ----
+    // ---- Own frame (the Fast renderer) ----
     // The scene as the original draws it (docs/PERFORMANCE-LOWEND-2026-11.md, "The original's frame, traced"): one
-    // 8-bit target in display values, one pass with no pre-pass, each surface a shader as small as the original's
-    // texture stages. Godot draws no 3D in the main viewport; the target is shown on the canvas under the HUD.
-    // This is the first stage: the world's solid and masked surfaces only, unfogged.
+    // 8-bit target in display values and small shaders, shown on the canvas under the HUD. Godot draws no 3D.
 
     private const string StageCommon = """
         #version 450
@@ -1183,8 +1174,8 @@ internal sealed class RdWorldGpu
     private readonly byte[] _stageFrameBlock = new byte[208];
 
     /// <summary>
-    /// The frame's last full-screen pass (the gate and the glow added) is the canvas item that shows the scene, not a
-    /// pass of its own into a second target: one full-screen pass fewer. SVM_RD_FRAME_FINAL=pass keeps the pass.
+    /// The canvas item that shows the scene adds the gate and the glow, which saves a full-screen pass.
+    /// SVM_RD_FRAME_FINAL=pass uses a pass of its own.
     /// </summary>
     public static bool CanvasFinal { get; } = System.Environment.GetEnvironmentVariable("SVM_RD_FRAME_FINAL") != "pass";
 
@@ -1200,7 +1191,7 @@ internal sealed class RdWorldGpu
         }
     }
 
-    /// <summary>The glow target for the canvas item to add (<see cref="CanvasFinal"/>); invalid until the first frame made it.</summary>
+    /// <summary>The glow target for the canvas item to add. Invalid until the first frame made it.</summary>
     public Rid LatestOwnGlow
     {
         get
@@ -1253,9 +1244,9 @@ internal sealed class RdWorldGpu
     }
 
     /// <summary>
-    /// A texture a Texture2DRD may show. Godot's texture storage makes an sRGB view of an 8-bit texture it wraps, which
-    /// Vulkan only allows when the texture was made for both formats (VUID-VkImageViewCreateInfo-image-01762: without
-    /// it the view is invalid, and the NVIDIA driver can lose the device when it is used).
+    /// Makes a texture format a Texture2DRD may show. Godot makes an sRGB view of an 8-bit texture, which Vulkan allows
+    /// only when both formats were declared (VUID-VkImageViewCreateInfo-image-01762). Otherwise the NVIDIA driver can
+    /// lose the device.
     /// </summary>
     internal static RDTextureFormat Shown(RDTextureFormat format)
     {
@@ -1266,25 +1257,23 @@ internal sealed class RdWorldGpu
     }
 
     /// <summary>
-    /// The mark of this renderer's passes in the driver's record of a lost device (Godot prints the last passes it
-    /// began): plus 1 the post passes, 2 a shadow tile, 3 the world pass in Godot's frame, 4 the own frame's scene,
-    /// 5 its cloaked bodies, 6 its coronas.
+    /// Marks this renderer's passes in Godot's report of a lost device: plus 1 post passes, 2 a shadow tile, 3 the
+    /// world pass in Godot's frame, 4 the own frame's scene, 5 its cloaked bodies, 6 its coronas.
     /// </summary>
     internal const uint Breadcrumb = 13000000;
 
-    // Frames drawn; those after the first LateAfterFrames (the loading cover is up for longer) are play.
+    // Frames drawn. The first LateAfterFrames are behind the loading cover.
     private int _ownFrames, _lateNotes;
     private bool _stagesMade;
     private string _lastShaderName = "";
     // SVM_RD_WORLD_TEST=defer (a check of the worker-thread path): every actor shader and pipeline is made as a late one.
     private static readonly int LateAfterFrames = Test.Contains("defer") ? 0 : 30;
 
-    // Meshes outside the merged world (RdObjects): geometry handed over once a surface, by a queue no dropped frame
-    // can lose. Programs: rigid or skinned vertex shader with the solid or masked fragment shader.
+    // Meshes outside the merged world (RdObjects). Geometry has its own queue, so a dropped frame cannot lose it.
     private readonly System.Collections.Concurrent.ConcurrentQueue<RdObjects.Upload> _objectUploads = new();
     private readonly Dictionary<int, (Rid Vertices, Rid VertexArray, Rid Indices, Rid IndexArray, bool Skinned)> _objectSurfaces = [];
     private readonly Dictionary<(Rid Texture, int Program), Rid> _objectSets = [];
-    // Programs: masked (1), skinned (2), with the spot lights (4).
+    // By program bits: masked (1), skinned (2), spot lights (4).
     private readonly Rid[] _objectShaders = new Rid[8];
     // By program, one or two sided, and blend (solid, alpha, added).
     private readonly Rid[] _objectPipelines = new Rid[96];
@@ -1342,7 +1331,7 @@ internal sealed class RdWorldGpu
                 if (old.Skinned == upload.Skinned && _objectSurfaceBytes.GetValueOrDefault(upload.Surface) == (upload.Vertices.Length, upload.Indices.Length))
                 {
                     rd.BufferUpdate(old.Vertices, 0, (uint)upload.Vertices.Length, upload.Vertices);
-                    // BufferUpdate copied the bytes: the next rewrite of the mesh can have them.
+                    // BufferUpdate copied the bytes, so the next rewrite can reuse them.
                     upload.Spare?.Add(upload.Vertices);
                     continue;
                 }
@@ -1488,8 +1477,7 @@ internal sealed class RdWorldGpu
             }
         }
 
-        // The copy of the frame the cloaked bodies read: there from the start, so a cloak's shaders are made with the
-        // others and the first cloaked spy costs nothing.
+        // The frame copy that cloaked bodies read. Make it early, so a cloak's shaders are made with the others.
         if (_ownFormat >= 0 && (!_ownBehind.IsValid || _ownBehindSize != _ownSize))
         {
             if (_ownBehind.IsValid) rd.FreeRid(_ownBehind);
@@ -1502,14 +1490,12 @@ internal sealed class RdWorldGpu
             }, new RDTextureView(), []);
         }
 
-        // Materials that entered the scene: both light states of each (and a rigid one's mirrored pipelines), before
-        // any is drawn.
+        // Make both light states of each new material, and a rigid one's mirrored pipelines, before it is drawn.
         _warmAgain.Clear();
         bool canWarm = _ownFormat >= 0 && _objectBuffer.IsValid && _paletteBuffer.IsValid;
         if (canWarm && _ownFrames <= LateAfterFrames && _objectWarm.Count > 1)
         {
-            // The queue of a load (hundreds of materials): a first pass makes their shaders and asks for their
-            // pipelines, which are then made together on every core; the pass below finds them made.
+            // A load queues hundreds. A first pass makes the shaders and collects the pipelines, to be made together.
             _batch = [];
             _batchAsked.Clear();
             var ahead = new List<(string Code, RdFeatures Features, int Actor)>();
@@ -1592,7 +1578,7 @@ internal sealed class RdWorldGpu
     private bool _cloaks;
     private int _objectBufferVersion;
 
-    /// <summary>Everything a template actor draw binds, made before the draw list opens; default when it cannot be drawn.</summary>
+    /// <summary>What a template actor draw binds, made before the draw list opens. Default: not drawn.</summary>
     private (Variant? Variant, Rid Pipeline) PrepareTemplate(RenderingDevice rd, in RdObjects.Draw draw) =>
         PrepareTemplate(rd, draw.Material!, draw.SpotBits != 0, draw.Mirrored);
 
@@ -1642,8 +1628,8 @@ internal sealed class RdWorldGpu
 
             if (_ownFrames > LateAfterFrames)
             {
-                // In play the driver's compile of a pipeline it has never seen (tens of milliseconds each on a first
-                // run) must not hold a frame either: made on a worker thread, drawn from the frame it is ready.
+                // A pipeline the driver has never seen must not hold a frame in play. A worker makes it, and it is
+                // drawn once ready.
                 if (!_pipelining.TryGetValue((shader, pipelineKey), out System.Threading.Tasks.Task<Rid>? making))
                 {
                     making = System.Threading.Tasks.Task.Run(PipelineMaker(rd, shader, _ownFormat, _ownColor, _ownDepth, mirrored));
@@ -1692,8 +1678,8 @@ internal sealed class RdWorldGpu
     // The frame's blended object draws, far to near.
     private readonly List<int> _blendedObjects = [];
 
-    /// <param name="group">0: the solid draws. 1: the blended ones. 3: the cloaked bodies.</param>
-    /// <param name="only">One draw of the group, by its index; negative: all of them.</param>
+    /// <param name="group">0: solid. 1: blended. 3: cloaked bodies. 4: projector decals (SurfaceProjector).</param>
+    /// <param name="only">The index of one draw of the group. Negative: all.</param>
     private void RecordObjects(RenderingDevice rd, long dl, RdWorldFrame frame, int group, int only = -1)
     {
         Rid pipeline = default, set = default;
@@ -1713,7 +1699,7 @@ internal sealed class RdWorldGpu
                 rd.DrawListBindUniformSet(dl, variant.Shader.GlobalSet, 0);
                 rd.DrawListBindUniformSet(dl, variant.Set, 1);
                 rd.DrawListBindUniformSet(dl, variant.Shader.ObjectSet, 2);
-                // Every dynamic light row (a map surface left to this pass has that term; an actor's shader does not).
+                // Every dynamic light row, for map surfaces left to this pass. An actor's shader has no such term.
                 (push[0], push[1], push[2], push[3]) = (draw.SpotBits, -1, draw.Object, Math.Max(0, draw.Palette));
                 rd.DrawListSetPushConstant(dl, _drawBlock, (uint)_drawBlock.Length);
                 rd.DrawListBindVertexArray(dl, surface.VertexArray);
@@ -1805,7 +1791,7 @@ internal sealed class RdWorldGpu
 
         for (int i = _ownRetired.Count - 1; i >= 0; i--)
         {
-            // The main thread shows the new target a frame later; four frames covers the frames in flight.
+            // The main thread shows the new target a frame later. Four frames cover those in flight.
             if (_ownFrame - _ownRetired[i].Frame < 4) continue;
             rd.FreeRid(_ownRetired[i].Color);
             if (_ownRetired[i].Depth.IsValid) rd.FreeRid(_ownRetired[i].Depth);
@@ -1823,11 +1809,10 @@ internal sealed class RdWorldGpu
         (block[48], block[49], block[50], block[51]) = (frame.VisionAmbient, FaithfulView.IsSceneVision(frame.Vision) ? frame.Vision : 0f, 0f, 0f);
         rd.BufferUpdate(_stageFrameBuffer, 0, (uint)_stageFrameBlock.Length, _stageFrameBlock);
 
-        // The draws a spot or dynamic light reaches keep the template's own lighting (the translated shader, with the
-        // light terms that reach them); its frame block and globals are filled as for the pass inside Godot's frame.
+        // Draws that a spot or dynamic light reaches use the translated shader, so fill its globals.
         UpdateGlobals(rd);
-        // The sky zone is fogged as Godot's frame fogs it (its fog is read with the sky's own view positions, which the
-        // one ramp of the world's draws does not fit): its shaders read a copy of the values taken before the override.
+        // The sky zone has its own fog, which the world's one ramp does not fit. Its shaders read a copy of the values
+        // from before the override.
         if (!_skyGlobalBuffer.IsValid || _skyGlobalSize != _globalBlock.Length)
         {
             if (_skyGlobalBuffer.IsValid) rd.FreeRid(_skyGlobalBuffer);
@@ -1887,7 +1872,7 @@ internal sealed class RdWorldGpu
         // Light and shadow projections, coronas, rain, beams and particles are not part of the heat or the EMF picture.
         bool projectors = !vision && PrepareProjectors(rd, frame);
         bool coronas = !vision && PrepareCoronas(rd, frame);
-        // Thermal draws the particles' depth fade over the heat; EMF draws none.
+        // Thermal draws the particles' depth fade over the heat. EMF draws none.
         bool sheets = (!vision || frame.Vision == RenderK.RendMapThermal) && PrepareSheets(rd, frame);
         if (firstClock is not null)
         {
@@ -1906,11 +1891,9 @@ internal sealed class RdWorldGpu
             StageShader? bound = null;
             int sky = -1;
             Span<int> push = MemoryMarshal.Cast<byte, int>(_drawBlock.AsSpan());
-            // Solid first: the world, the sky zone, then the actors and the projections onto the world. Then
-            // everything blended, over all of it: the world's blended surfaces far to near, then the sheets.
-            // Pass 0 the solid world and sky; then the actors and projections; pass 1 the sky's blended layers (the
-            // sky's picture lies under every other blended surface); pass 2 the world's blended surfaces with the
-            // blended actors among them, far to near.
+            // Pass 0: the solid world and sky, then actors and projections. Pass 1: the sky's blended layers, under
+            // every other blended surface. Pass 2: the world's blended surfaces and actors, far to near, then the
+            // sheets.
             int nextObject = 0;
             for (int pass = 0; pass < 3; pass++)
             {
@@ -1955,7 +1938,7 @@ internal sealed class RdWorldGpu
                 RdWorldGeometry.Batch b = batches[frame.Draws[k]];
                 if (vision)
                 {
-                    // The sky zone is not drawn; a see-through pass is blended over the scene with the other blended surfaces.
+                    // No sky here. A see-through pass blends with the other blended surfaces.
                     if (b.Sky) continue;
                     Variant? seen = pass == 2 && !b.Material.Blended ? _overVariants[k] : (b.Material.Blended ? 2 : 0) == pass ? _drawVariants[k] : null;
                     if (seen is null) continue;
@@ -1974,8 +1957,7 @@ internal sealed class RdWorldGpu
                 // A light term left in the draw's shader: a spot or a dynamic light reaches it.
                 RdFeatures lights = RdFeatures.NoSpot | RdFeatures.NoDynamic;
                 bool lit = (b.Material.Applicable & lights & ~(RdFeatures)frame.Features[k]) != 0 && !Test.Contains("unlit");
-                // Blended surfaces always take the template: its blend, opacity and fog rules are the material's own.
-                // The sky zone always: the template fogs it with the sky's own fog, from the sky origin.
+                // Blended surfaces need the template's blend, opacity and fog rules. The sky zone needs its own fog.
                 if (b.Sky || lit || b.Material.Blended || b.Material.Layered)
                 {
                     Variant variant = _drawVariants[k]!;
@@ -2070,13 +2052,13 @@ internal sealed class RdWorldGpu
 
     private bool _ownWarmed;
 
-    // Blended sheets (RdSheets): this frame's vertices from the main thread, and what was made for them.
+    // Blended sheets (RdSheets): this frame's vertices from the main thread, and their GPU objects.
     private byte[]? _sheetPending;
     private int _sheetPendingBytes, _sheetCapacity;
     private readonly Stack<byte[]> _sheetFree = new();
     private long _sheetFormat = -1;
     private Rid _sheetShader, _sheetVertexBuffer, _sheetVertexArray, _sheetIndexBuffer, _sheetFrameSet;
-    // By style, then with and without the depth test.
+    // By style, with and without the depth test.
     private readonly Rid[] _sheetPipelines = new Rid[RdSheets.Styles * 2];
     private readonly List<Rid> _sheetRanges = [];
     private readonly Dictionary<(Rid Texture, bool Repeat), Rid> _sheetSets = [];
@@ -2098,7 +2080,7 @@ internal sealed class RdWorldGpu
         return new byte[Math.Max(bytes * 2, 4096)];
     }
 
-    /// <summary>Hands over this frame's sheet vertices (main thread); the frame's draws name ranges of them.</summary>
+    /// <summary>Hands over this frame's sheet vertices (main thread). The frame's draws name ranges of them.</summary>
     public void SubmitSheets(byte[] vertices, int bytes)
     {
         lock (_queueLock)
@@ -2110,8 +2092,8 @@ internal sealed class RdWorldGpu
     }
 
     /// <summary>
-    /// Set 2 of a shader that reads the spot shadow lights: the first <paramref name="count"/> of their global
-    /// textures (slot rows, depth atlas, cookies, attenuation, ignore table), as they are bound now.
+    /// Set 2 of a shader that reads spot shadow lights: the first <paramref name="count"/> of their global textures
+    /// (slot rows, depth atlas, cookies, attenuation, ignore table).
     /// </summary>
     private Rid MakeSpotSet(RenderingDevice rd, Rid shader, int count)
     {
@@ -2137,7 +2119,7 @@ internal sealed class RdWorldGpu
     private Rid _beamShader, _beamPipeline, _beamFrameSet, _beamSpotSet;
     private int _beamSpotVersion = -1;
 
-    /// <summary>What the light beams among the sheets bind; false when it could not be made (they are then left out).</summary>
+    /// <summary>Makes what light beams bind. False when it failed, and the sheets are then left out.</summary>
     private bool PrepareBeams(RenderingDevice rd)
     {
         if (!_beamShader.IsValid)
@@ -2320,9 +2302,9 @@ internal sealed class RdWorldGpu
         }
     }
 
-    /// <summary>The share of the depth range the sky zone is squeezed into, behind the world (RdWorldRenderer.SkyDepth).</summary>
-    // 2^-50, the template's own SVM_SKY_DEPTH_SCALE (svm_sky_depth.gdshaderinc): a sky surface drawn by the template
-    // (a layered material) and one drawn by a small shader then share one depth order.
+    /// <summary>
+    /// 2^-50, as SVM_SKY_DEPTH_SCALE (svm_sky_depth.gdshaderinc), so every shader shares one depth order.
+    /// </summary>
     internal const float OwnSkyDepth = 8.8817841970012523e-16f;
 
     private Rid _ownColorFramebuffer, _coronaShader, _coronaPipeline, _coronaBuffer, _coronaFrameSet;
@@ -2425,7 +2407,7 @@ internal sealed class RdWorldGpu
         {
             _projectorShader = Compile(rd, RdProjectors.Vertex, RdProjectors.Fragment, "svm_rd_projector", null);
             if (!_projectorShader.IsValid) return false;
-            // At the depth the surface already has; nothing is written to depth, and the target's alpha stays.
+            // Drawn at the surface's own depth, without writing depth or the target's alpha.
             var depthState = new RDPipelineDepthStencilState { EnableDepthTest = true, EnableDepthWrite = false, DepthCompareOperator = RD.CompareOperator.Equal };
             for (int kind = 0; kind < 3; kind++)
             {
@@ -2521,7 +2503,7 @@ internal sealed class RdWorldGpu
                 rd.DrawListBindUniformSet(dl, _projectorFrameSet, 0);
                 rd.DrawListBindUniformSet(dl, _projectorSets[frame.ProjectorTextures[bound]], 1);
                 if (onObject) rd.DrawListBindUniformSet(dl, _objectProjectorSet, 2);
-                // A receiving batch is an 8 m block; the projection falls on the part of it inside the projector's box.
+                // A batch is an 8 m block. Clip it to the projector's box.
                 Rect2 rect = bound < frame.ProjectorRects.Count && !s_testNoScissor ? frame.ProjectorRects[bound] : default;
                 if (rect.Size.X > 0f && rect.Size.Y > 0f)
                 {
@@ -2555,14 +2537,13 @@ internal sealed class RdWorldGpu
         if (scissored) rd.DrawListDisableScissor(dl);
     }
 
-    /// <summary>SVM_RD_WORLD_TEST=noscissor draws every projector's batches whole, as before (a measurement switch).</summary>
+    /// <summary>SVM_RD_WORLD_TEST=noscissor draws every projector's batches whole, for measuring.</summary>
     private static readonly bool s_testNoScissor = Test.Contains("noscissor");
 
     private static readonly StringName s_fogView = "svm_fog_main_view", s_fogColor = "svm_fog_main_color";
 
     /// <summary>
-    /// The template's draws in the own frame get the frame's one fog too: its globals say "one zone's ramp" (mode 1 of
-    /// svm_fog.gdshaderinc) with the camera zone's ramp, whatever the Godot path's mode is.
+    /// Gives the template's draws the frame's one fog: mode 1 of svm_fog.gdshaderinc with the camera zone's ramp.
     /// </summary>
     private void OverrideFog(RenderingDevice rd, RdWorldFrame frame)
     {
@@ -2590,7 +2571,7 @@ internal sealed class RdWorldGpu
         if (changed) rd.BufferUpdate(_globalBuffer, 0, (uint)_globalBlock.Length, _globalBlock);
     }
 
-    /// <summary>The stage shader of a material's kind, with its pipelines, and the material's textures bound for it.</summary>
+    /// <summary>Makes a material's stage shader, pipelines and texture bindings.</summary>
     private bool MakeStageMaterial(RenderingDevice rd, RdMaterial material)
     {
         string code = material.Code;
@@ -2605,7 +2586,7 @@ internal sealed class RdWorldGpu
             var depthState = new RDPipelineDepthStencilState { EnableDepthTest = true, EnableDepthWrite = true, DepthCompareOperator = RD.CompareOperator.GreaterOrEqual };
             var blend = new RDPipelineColorBlendState { Attachments = [new RDPipelineColorBlendStateAttachment()] };
             Rid Pipeline(bool twoSided) => rd.RenderPipelineCreate(stage.Shader, _ownFormat, _vertexFormat, RD.RenderPrimitive.Triangles,
-                // Godot meshes are clockwise from the front; the clip transform's y flip keeps that in the target.
+                // Godot meshes are clockwise from the front. The clip transform's y flip keeps that.
                 new RDPipelineRasterizationState { CullMode = twoSided ? RD.PolygonCullMode.Disabled : RD.PolygonCullMode.Back, FrontFace = RD.PolygonFrontFace.Clockwise },
                 new RDPipelineMultisampleState(), depthState, blend, 0, 0, []);
             stage.OneSided = Pipeline(false);

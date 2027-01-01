@@ -4,8 +4,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Core;
 
 /// <summary>
-/// Allocation-free iteration over level actors of type <typeparamref name="T"/> in list order (UnrealScript
-/// AllActors / DynamicActors). Destroyed actors are skipped. Use it in a foreach.
+/// Allocation-free iteration over level actors of type <typeparamref name="T"/> in list order (UnrealScript AllActors /
+/// DynamicActors). Skips destroyed actors. Use it in a foreach.
 /// </summary>
 public struct ActorIterator<T>
     where T : Actor

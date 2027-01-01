@@ -55,13 +55,9 @@ public enum RootLock
 }
 
 /// <summary>
-/// Builds a skeleton pose from the UE2 animation channels (anim.md rule 3, ANSWERS-anim.md A4 and A5): channel 0 at
-/// weight 1, then every other channel with a clip and an alpha above 0 over the bones from its start bone down, in
-/// channel order, each bone's sampled rotation slerped and translation lerped over the pose so far by the channel's
-/// alpha. A channel tweening in blends from the last blended animation pose, before procedural corrections, by the
-/// tween step (1 - frame / last frame, so the tween is linear in the frame). A mirrored channel swaps left and
-/// right bones; a locked root moves the root bone against the root motion the actor carries since the move
-/// started. The only writer of a pawn skeleton's pose.
+/// Builds a skeleton pose from the UE2 animation channels (anim.md rule 3, ANSWERS-anim.md A4 and A5). Channel 0 comes
+/// first, then every other active channel is blended over its start bone's subtree by its alpha, in order. Nothing else
+/// may write a pawn skeleton's pose.
 /// </summary>
 public sealed class ChannelPoseApplier
 {
@@ -187,9 +183,8 @@ public sealed class ChannelPoseApplier
     public Quaternion AimRotation { get; set; } = Quaternion.Identity;
 
     /// <summary>
-    /// The pose build's IK turn of one bone (BuildPose's per-bone call, editor 0x111022f0): the bone's space base is
-    /// turned after its pose is blended and before its children are built, so the whole subtree follows. Here the
-    /// bone's local rotation is changed so that its skeleton-space rotation becomes AimRotation x the blended one.
+    /// The pose build's IK turn of one bone (BuildPose, editor 0x111022f0). Changes the local rotation so the
+    /// skeleton-space rotation becomes AimRotation x the blended one. The bones below follow.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "BuildPose 0x11109a50 calls 0x111022f0 for each bone after its space base; 0x11102160 rotates the axes and keeps the origin")]
     private void TurnAimBone()
@@ -212,15 +207,13 @@ public sealed class ChannelPoseApplier
     }
 
     /// <summary>
-    /// The bone direction controllers of this pose (SetBoneDirection, spec/native/aim-ik.md rule 5): bone index to the
-    /// rotation the bone takes in skeleton space and the alpha it is laid over the pose by. Set by the caller before
-    /// <see cref="Apply"/>; empty when no bone is held.
+    /// The bone direction controllers (SetBoneDirection, spec/native/aim-ik.md rule 5): bone index to skeleton-space
+    /// rotation and alpha. Set before <see cref="Apply"/>.
     /// </summary>
     public Dictionary<int, (Quaternion Rotation, float Alpha)> Directions { get; } = new();
 
     /// <summary>
-    /// Gives each held bone its controller's rotation (after the aim turn, parent first): the bone's local rotation is
-    /// changed so that its skeleton-space rotation is the controller's, by the alpha, so the bones below it follow.
+    /// Turns each held bone to its controller's rotation by the alpha, parent first, after the aim turn.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "SetBoneDirection space 1 read as the bone's whole rotation replaced after its parent's space base is built (the native pose build's controller step is not decoded)")]
     private void TurnDirectedBones()
@@ -299,11 +292,9 @@ public sealed class ChannelPoseApplier
     public int FindBone(string name) => _bones.TryGetValue(name, out int b) ? b : -1;
 
     /// <summary>
-    /// Poses the skeleton from <paramref name="channels"/> (index = channel). With a root lock the root bone is moved
-    /// by <paramref name="rootOffset"/> (skeleton space: R(lock) - R(t), the root motion the actor carries since the
-    /// lock, coop.md rule 24), or without one keeps its translation at <paramref name="lockClipFrame"/> of channel 0;
-    /// with <see cref="RootLock.Yaw"/> the root (position and rotation) is turned by <paramref name="rootTurn"/> (the
-    /// actor's turn since the lock, taken back out), or without one its turn since that frame is taken out.
+    /// Poses the skeleton from <paramref name="channels"/>. With a root lock, <paramref name="rootOffset"/> and
+    /// <paramref name="rootTurn"/> take back the movement and turn the actor carries since the lock (skeleton space,
+    /// coop.md rule 24). Without them the root stays as at <paramref name="lockClipFrame"/> of channel 0.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "anim.md rule 3: channel order, alpha slerp and lerp, start bone subtree; ANSWERS-anim.md A4 tween from the last drawn pose, A5 sampled key")]
     [Provenance(ProvenanceKind.Decoded, "game pose build 0x109ba4f0 mirrored pass: accumulate space bases, reflect via Pawn.BoneMirrors, convert back to parent-relative transforms; -1 leaves a bone unchanged")]
@@ -313,9 +304,8 @@ public sealed class ChannelPoseApplier
         bool hasRootLock = rootLock != RootLock.None && RootBone >= 0 && channels.Length > 0 && channels[0].Clip is not null;
         if (_hadRootLock && !hasRootLock && RootBone >= 0)
         {
-            // Physics already carried the root displacement of the outgoing climb. Once it unlocks,
-            // a waist-grab/fall tween must inherit the visible root, not the raw clip's displaced root.
-            // Only transfer it at the handoff: caching the lock on every frame would apply it twice.
+            // Physics already carried the climb's root movement. A tween after the unlock must start from the visible
+            // root, not the clip's. Do this only at the handoff: on every frame it would count twice.
             _fromPos[RootBone] = _lockedRootPosition;
             _fromRot[RootBone] = _lockedRootRotation;
         }
@@ -341,9 +331,8 @@ public sealed class ChannelPoseApplier
             ApplyClip(ch, alpha, step);
         }
 
-        // Tweens start from the blended animation pose, before the per-frame corrections below. Caching
-        // the aimed pose would apply the same aim again on each tween frame, folding an armed spy over
-        // during crouch/stand transitions. Root locks and extra posing must likewise be applied only once.
+        // Tweens start from the blended pose before aim, root lock and other corrections. Caching the corrected pose
+        // would apply them again on each tween frame.
         Array.Copy(_pos, _fromPos, _count);
         Array.Copy(_rot, _fromRot, _count);
         Array.Copy(_scale, _fromScale, _count);
@@ -371,9 +360,7 @@ public sealed class ChannelPoseApplier
 
         for (int b = 0; b < _count; b++)
         {
-            // Keep the final submitted pose separately from the unadjusted tween pose. All sampling and
-            // tween bookkeeping still run at the rendered frame rate. Exact equality
-            // avoids suppressing even a tiny animated change. The first pose always initializes every bone.
+            // Skip bones whose final pose did not change. The comparison is exact, so no small movement is lost.
             if (ReuseUnchangedPoses && _hasFrom && _pos[b] == _lastPos[b] && _rot[b] == _lastRot[b] && _scale[b] == _lastScale[b])
             {
                 continue;
@@ -398,9 +385,8 @@ public sealed class ChannelPoseApplier
     }
 
     /// <summary>
-    /// The tween step of a channel this draw (A4): 1 when not tweening; when the frame is below 0, 1 - frame / the
-    /// frame of the last draw (0 when a new tween starts, from -1/N after it), so each draw moves the blended
-    /// animation pose by the frame's share of the rest, before aim and other procedural corrections.
+    /// The tween step of a channel this draw (A4): 1 when not tweening, else 1 - frame / the last draw's frame. Each
+    /// draw moves the pose by the frame's share of the rest, before procedural corrections.
     /// </summary>
     private float TweenStep(int c, ChannelPose ch)
     {
@@ -516,9 +502,8 @@ public sealed class ChannelPoseApplier
     }
 
     /// <summary>
-    /// The original mirrors space bases, not each bone's local X axis. Limb lengths run along local X, so a local
-    /// reflection bends the arms back and also turns the excluded root. The native reflects mesh X and bone Z;
-    /// the converted skeleton maps UE bone Z to Godot Y. Rebuild local transforms before tweening and blending.
+    /// Applies a clip, mirrored when asked. The original mirrors space bases (mesh X and bone Z, here Godot Y), not
+    /// each bone's local X, which would bend the limbs back. Local transforms are rebuilt before tweening and blending.
     /// </summary>
     private void ApplyPreparedClip(ChannelPose ch, float alpha, float tween)
     {
@@ -572,9 +557,8 @@ public sealed class ChannelPoseApplier
             int source = _mirror[bone];
             if (source < 0 || (source == bone && _sampled[bone] == 0))
             {
-                // Unanimated, self-mapped attachments keep their own local frame under the mirrored parent.
-                // ATT_02_HEAD carries the spy's head mesh with different bind axes from B Head; applying the
-                // body's fixed reflection to that helper turns the skinned head down below the neck.
+                // Attachments without animation keep their own frame under the mirrored parent. ATT_02_HEAD's bind axes
+                // differ from B Head's, so the body's reflection would turn the head down below the neck.
                 Transform3D local = new(new Basis(_sampleRot[bone]).ScaledLocal(_sampleScale[bone]), _samplePos[bone]);
                 _mirrorGlobal[bone] = _parent[bone] >= 0 ? _mirrorGlobal[_parent[bone]] * local : local;
             }
@@ -636,12 +620,9 @@ public sealed class ChannelPoseApplier
     }
 
     /// <summary>
-    /// The root during a locked move (anim.md rules 3.4, 5.6; coop.md rule 24): the sampled root bone moved by the root
-    /// motion since the lock (bone(t) + R(lock) - R(t), which for a clip without a root track is the bone at the lock)
-    /// and, with the yaw lock, turned back about the mesh's vertical axis by the actor's turn since the lock (position
-    /// and rotation together, so the body stays put while the actor's yaw carries the turn). Without an offset (no root
-    /// data) the translation is pinned at the lock frame; without a turn the bone's own turn since the lock frame is
-    /// taken out of its rotation.
+    /// The root during a locked move (anim.md rules 3.4, 5.6, coop.md rule 24): bone(t) + R(lock) - R(t), turned back
+    /// by the actor's turn since the lock with the yaw lock. Without an offset the translation is pinned at the lock
+    /// frame. Without a turn the bone's own turn is taken out.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "pose build game 0x109ba4f0: bone 0 with a lock is root + field 0x1f0 - field 0x250 (coop.md rule 24); with lock bit 2 the result is turned back by the root yaw since the lock, position and rotation")]
     private void LockRoot(ChannelPose ch0, AnimClip clip0, RootLock rootLock, float lockClipFrame, Vector3? rootOffset,

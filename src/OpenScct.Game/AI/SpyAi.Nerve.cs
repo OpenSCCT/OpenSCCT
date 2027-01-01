@@ -5,13 +5,10 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>How much a spy risks now, and which mercs are out of action.</summary>
+/// <summary>How much a spy risks now, and which mercs are out of action (docs/AI.md, "How much a spy risks").</summary>
 public sealed partial class SpyAi
 {
-    /// <summary>
-    /// How much this spy risks, from the public clock, the objectives left and his own lives: 1 throws caution away,
-    /// -1 takes all the time there is. A better player reads it better.
-    /// </summary>
+    /// <summary>How much the spy risks: 1 is reckless, -1 takes all the time there is.</summary>
     internal float Nerve { get; private set; }
 
     /// <summary>The part of <see cref="Nerve"/> above 0.</summary>
@@ -27,22 +24,19 @@ public sealed partial class SpyAi
         Nerve = SvmMath.Clamp(Nerve - (.6f * Traits.Lean(AiTrait.Caution)), -1f, 1f);
     }
 
-    /// <summary>The risk from the public numbers alone. <paramref name="lives"/> is 0 in a match without a limit.</summary>
+    /// <summary>The risk from the public numbers. <paramref name="lives"/> is 0 without a limit.</summary>
     internal static float NerveOf(float urgency, bool lastObjective, int lives, float secondsLeft, float skill)
     {
         float nerve = urgency + (lastObjective ? SpyAiK.LastObjectiveNerve : 0f);
-        // The last life is worth nothing once the clock is about to run out.
+        // Saving the last life is pointless when the clock is about to run out.
         if (lives == 1 && secondsLeft > SpyAiK.LastRushSeconds) nerve -= SpyAiK.LastLifeCare;
         return SvmMath.Clamp(nerve, -1f, 1f) * (0.4f + (0.6f * skill));
     }
 
-    /// <summary>How strongly the way avoids light and mercs now.</summary>
+    /// <summary>How strongly routes avoid light and mercs now.</summary>
     private float Caution => Difficulty.Stealth * (1f - (0.5f * Nerve));
 
-    /// <summary>
-    /// The seconds <paramref name="merc"/> stays out of action as this spy knows it: his own shock, a flash in his
-    /// face, a fall he saw, or what the other spy told him. 0 for a merc who can act.
-    /// </summary>
+    /// <summary>Seconds that a merc stays out of action, as far as this spy knows. 0 for one who can act.</summary>
     internal float DisabledFor(Pawn merc, float now)
     {
         float left = SvmMath.Max(ConfirmedShockTimeLeft(merc, now), World.Teams[0].Plays.DownFor(merc, Bot, now));
@@ -51,7 +45,7 @@ public sealed partial class SpyAi
         return left;
     }
 
-    /// <summary>A merc who stood by <paramref name="objective"/> is out of action and no other is believed there.</summary>
+    /// <summary>True when the merc at an objective is out of action and no other is believed there.</summary>
     private bool WindowAt(Actor objective, float now)
     {
         bool open = false;
@@ -65,14 +59,11 @@ public sealed partial class SpyAi
         return open;
     }
 
-    /// <summary>
-    /// The objective he is after is within a short run and nobody who can act guards it: with a merc just frozen he goes in
-    /// rather than spend the time on him.
-    /// </summary>
+    /// <summary>True when the spy's objective is a short run away and no merc who can act guards it.</summary>
     internal bool ObjectiveOpen(float now) => ObjectiveWithin(Pawn.Location, SpyAiK.StunDashRange) &&
         !GuardedByAnother((_target ?? (Actor?)_otherObjective)!, now);
 
-    /// <summary>The objective he is after lies within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    /// <summary>True when the spy's objective lies within <paramref name="range"/> of <paramref name="at"/>.</summary>
     internal bool ObjectiveWithin(FVector at, float range) =>
         (_target ?? (Actor?)_otherObjective) is { } objective && (objective.Location - at).SizeSquared() < range * range;
 
@@ -87,7 +78,7 @@ public sealed partial class SpyAi
         return false;
     }
 
-    /// <summary>What the mercs believed about <paramref name="at"/> add to the way there. One out of action adds nothing.</summary>
+    /// <summary>Extra way cost for mercs believed near <paramref name="at"/> who can act.</summary>
     private float DangerAbout(FVector at, float now)
     {
         float cost = 0f;
@@ -101,10 +92,7 @@ public sealed partial class SpyAi
         return cost;
     }
 
-    /// <summary>
-    /// The merc has noticed the spy or is about to: he hit him, or he faces him and the spy stands in the light, is very
-    /// near, or wears something the merc's goggles show. A gadget used unseen in the dark only gives the spy away.
-    /// </summary>
+    /// <summary>True when the merc has noticed the spy or is about to. Gadgets used unseen give them away.</summary>
     internal bool NoticedBy(Pawn merc, float distance, bool facing, float now)
     {
         if (now - Bot.HurtAt < 1.5f) return true;
@@ -114,7 +102,7 @@ public sealed partial class SpyAi
         if (distance < SpyAiK.TouchNotice) return true;
         float light = World.LightOn(Pawn, AiSight.Eye(merc));
         if (light > EvasionK.LitLevel) return true;
-        // Half in the light, or a merc walking at him: a matter of a second or two.
+        // Half light, or a merc walking closer: noticed within a second or two.
         FVector to = (Pawn.Location - merc.Location).SafeNormal();
         return (light > SpyAiK.DimLight || (merc.Velocity | to) > SpyGadgetK.ClosingSpeed) && distance < SpyAiK.SoonNoticed;
     }
@@ -127,9 +115,8 @@ public sealed partial class SpyAi
     private FVector? _wayTasteTo;
 
     /// <summary>
-    /// The extra cost of the ways to walk, for <see cref="AiBrain.MoveTo"/>: the danger known, and with
-    /// <paramref name="tasteTo"/> this life's taste on the way there. It is one delegate per bot. What it weighs is put
-    /// together when a search first asks for it, so a tick that only follows its path builds nothing.
+    /// Extra way costs for <see cref="AiBrain.MoveTo"/>: known danger and, with <paramref name="tasteTo"/>, this life's
+    /// taste. One delegate per bot, whose data is made only when a search asks.
     /// </summary>
     private Func<int, float> WayCost(float danger, FVector? tasteTo = null)
     {
@@ -151,7 +138,7 @@ public sealed partial class SpyAi
         float cost = _wayDanger?.Invoke(node) ?? 0f;
         if (_wayTasteTo is not { } goal) return cost;
         if (_side == SideStage.Direct) return cost;
-        // The last stretch is the straight one: what is used there is used from the front. In a hurry taste counts less.
+        // Keep the last stretch straight, because objectives are used from the front. Taste counts less in a hurry.
         FVector floor = Follower.Graph.Node(node).Floor;
         if (OnDirectWay(floor)) cost += Follower.Graph.Profile.Spacing * SpyAiK.SideRouteCost;
         return (floor - goal).SizeSquared() < SpyAiK.PlainApproach * SpyAiK.PlainApproach ? cost

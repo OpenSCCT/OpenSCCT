@@ -16,9 +16,9 @@ using OpenScct.Physics.Movement;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Collision pills follow installed spy and merc animation channels on drawing and dedicated machines alike.
-/// The historical type name is retained for callers. Missing clips use the reference pose; sampled channels,
-/// transitions, mirrors and root locks use the same content and pose rules as the visible characters.
+/// Collision pills that follow the spy and merc animation channels, on dedicated machines too. Uses the same content
+/// and pose rules as the visible characters, for every clip despite the type's name. Missing clips use the reference
+/// pose.
 /// </summary>
 public sealed class RollPillPose : IPillPose
 {
@@ -43,8 +43,8 @@ public sealed class RollPillPose : IPillPose
 
         public PawnPoseHistory QueryCopy()
         {
-            // Trace evaluation owns separate reusable buffers; neither samples nor root corrections may
-            // overwrite the simulation's tween history. Nothing mutable is shared between pawn histories.
+            // Trace evaluation has its own buffers: neither samples nor root corrections may overwrite the simulation's
+            // tween history.
             PawnPoseHistory copy = Query ??= new();
             Pose.CopyTo(copy.Pose);
             copy.Time = Time; copy.ResetId = ResetId;
@@ -63,8 +63,8 @@ public sealed class RollPillPose : IPillPose
     public static IPillPose FromContent(string? characters)
     {
         if (characters is null) return EstimatedPillPose.Instance;
-        // The two skeletons are separate files read into separate objects: the spy's (the larger) is read on a worker
-        // meanwhile. A failure of the spy's file is still the one reported when both fail.
+        // Read the spy's skeleton, the larger one, on a worker meanwhile. When both fail, the spy's failure is the one
+        // reported.
         Task<RollPoseContent?> spyRead = Task.Run(() => RollPoseContent.LoadShared(Path.Combine(characters, "SPerso", "ATT_01.glb"), allClips: true));
         RollPoseContent? merc;
         try
@@ -295,7 +295,7 @@ public sealed class RollPillPose : IPillPose
 
     private readonly record struct CollisionPoint(string Bone, FVector Offset);
 
-    // Bone-space collision offsets, independent of animation tracks. spec/native/hit-zones.md; decoded by
+    // Bone-space collision offsets, independent of animation tracks. spec/native/hit-zones.md, decoded by
     // re/ghidra/scripts/actions/pills.py (local/re-out/c/actions/pills-SPerso.json, ATT_01).
     [Provenance(ProvenanceKind.Decoded, "ATT_01's 26 collision points; spec/native/hit-zones.md")]
     private static readonly CollisionPoint[] Points =

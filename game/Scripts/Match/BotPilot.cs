@@ -4,8 +4,8 @@ using OpenScct.Server;
 namespace OpenScctGame.Match;
 
 /// <summary>
-/// Scripted input for test walkers: a wide circle, a circle the other way, a weave and a strafing zig-zag.
-/// Pure functions of the pilot number and the client tick, so every run walks the same paths.
+/// Scripted input for test walkers: two circles, a weave and a zig-zag. Depends only on the pilot number and the client
+/// tick, so every run walks the same paths.
 /// </summary>
 public static class BotPilot
 {

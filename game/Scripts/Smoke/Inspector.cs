@@ -77,10 +77,8 @@ public sealed class InspectIssue
 }
 
 /// <summary>
-/// Per-frame checks of what the player sees and hears in a play scene: drawn pawns animate and stand on the floor,
-/// the camera is inside the level, sound plays, the server does not keep correcting the player, the HUD shows a page
-/// and Escape opens a pause menu. It reads the scene and the client world, never writes them (except turning the
-/// master bus down for quiet runs). See docs/TESTING-PLAY.md.
+/// Checks every frame what the player sees and hears: pawn animation and feet, camera place, sound, server corrections,
+/// the HUD page and the pause menu (docs/TESTING-PLAY.md). Only reads, except for turning the master bus down.
 /// </summary>
 public sealed class PlayInspector
 {
@@ -103,8 +101,8 @@ public sealed class PlayInspector
     public const float InspectFloorSearch = 40f;
 
     /// <summary>
-    /// The nearest the third-person camera may be to the local pawn's axis (uu): the original's m_absoluteMinDist
-    /// (30) less the 8 uu our camera's wall sweeps still differ by (WallCameraTests).
+    /// The nearest the third-person camera may be to the pawn's axis (uu): the original's m_absoluteMinDist (30) less
+    /// the 8 uu our wall sweeps differ by (WallCameraTests).
     /// </summary>
     public const float InspectCameraNearest = 22f;
 
@@ -359,11 +357,9 @@ public sealed class PlayInspector
                 floor.Location.Z - location.Z);
         }
 
-        // The original pulls the camera in to m_absoluteMinDist (30 uu) from the camera target when a wall is right
-        // behind the pawn, which puts it inside the pawn's cylinder and fills the screen with the pawn (captured:
-        // tools/golden/poses/SteeE-walls.json, tests/OpenScctGame.Logic.Tests/Views/WallCameraTests.cs); a crouched pawn
-        // can also be out of the camera's sight behind low walls there. Only a camera nearer the pawn's axis than the
-        // original ever puts it is an issue; the hidden frames are counted.
+        // With a wall right behind the pawn, the original too pulls the camera inside the pawn's cylinder (30 uu,
+        // tools/golden/poses/SteeE-walls.json). A crouched pawn can also be hidden by low walls. Only a camera nearer
+        // than the original's is an issue. Hidden frames are counted.
         FVector rel = location - pawn.Location;
         float horizontal = MathF.Sqrt((rel.X * rel.X) + (rel.Y * rel.Y));
         if (behind && horizontal < InspectCameraNearest && Math.Abs(rel.Z) < pawn.CollisionHeight)
@@ -581,8 +577,8 @@ public sealed class PlayInspector
                 Note(InspectChecks.Corrections, "not watched", "the move calls could not be watched (no local controller)");
             }
 
-            // The server forces a correction every second whatever the error (net-moves.md rule 12, decoded), so
-            // what counts is how many the client had to apply: those at a saved move off by fErrorMax or more.
+            // The server forces a correction every second whatever the error (net-moves.md rule 12). Count only those
+            // the client had to apply (off by fErrorMax or more).
             long received = _net.Corrections + _net.ShortCorrections;
             long applied = _net.Applied(_root.Session?.LocalController);
             double allowed = Math.Max(InspectCorrectionsPer10s, InspectCorrectionsPer10s * _seconds / 10.0);

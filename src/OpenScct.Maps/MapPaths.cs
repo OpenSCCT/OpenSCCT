@@ -14,8 +14,8 @@ public static class MapPaths
     private static readonly string[] TextExtensions = [".int", ".eng", ".fra", ".deu", ".ita", ".esp"];
 
     /// <summary>
-    /// Whether a file of a map is one the game plays with: the map (Packages/Maps/*.sdc), its textures, meshes,
-    /// sounds and animations, and its text (System/_PC_). Editor maps (Packages/MapsEd) and notes are not.
+    /// Whether the game plays with this file: a map (Packages/Maps/*.sdc), its packages and its text (System/_PC_).
+    /// Editor maps (Packages/MapsEd) and notes are not.
     /// </summary>
     public static bool IsPlayable(string path)
     {
@@ -137,8 +137,8 @@ public static class MapPaths
     }
 
     /// <summary>
-    /// Whether a file has the listed hash: its Git blob id (what the repository's tree and the ports list), or its
-    /// plain SHA-1 (what the stock asset packs of <c>asset-catalog.json</c> list). Both are read in one pass.
+    /// Whether a file has the listed hash, as a Git blob id (the repository's tree and the ports list) or as plain
+    /// SHA-1 (the stock asset packs).
     /// </summary>
     public static bool MatchesHash(string path, string hash)
     {

@@ -14,8 +14,7 @@ internal sealed class StopwatchClock : IClock
 }
 
 /// <summary>
-/// Asks Windows for 1 ms timer resolution for this process while the server runs, so the host loop can sleep
-/// between ticks instead of waking up to 15 ms late. Does nothing elsewhere.
+/// Asks Windows for 1 ms timer resolution while the server runs. Sleeps can otherwise end up to 15 ms late.
 /// </summary>
 internal sealed class TimerResolution : IDisposable
 {

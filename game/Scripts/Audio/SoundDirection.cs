@@ -3,30 +3,21 @@ using OpenScct.Core;
 
 namespace OpenScctGame.Audio;
 
-/// <summary>
-/// A sound that got loud enough to be heard: the call's path, the played sound's own path, whether the local player's
-/// pawn made it, and its place, or null for a sound without one (2D, or made by the player).
-/// </summary>
+/// <summary>A sound that became audible. <paramref name="Place"/> is null for 2D and the player's own sounds.</summary>
 public readonly record struct HeardSound(string Call, string? Leaf, bool Own, HeardPlace? Place = null);
 
-/// <summary>
-/// Where a sound is heard from. The sound system moves it only while the sound plays loud enough to be heard, so a
-/// source that moves on in silence leaves it where it was. Behind a wall this is the opening the sound comes through.
-/// </summary>
+/// <summary>Where an audible sound is heard from. Behind a wall this is the opening it comes through.</summary>
 public sealed class HeardPlace(FVector location)
 {
     public FVector Location { get; set; } = location;
 }
 
-/// <summary>
-/// Where the player listens from. <paramref name="Height"/> is the height of the pawn in view, which a camera over its
-/// shoulder is not at.
-/// </summary>
+/// <summary>Where the player listens from. <paramref name="Height"/> is the viewed pawn's, not the camera's.</summary>
 public readonly record struct Listener(FVector Location, FRotator Rotation, float Height);
 
 /// <summary>
-/// The direction of a sound from where the player looks. <paramref name="Turn"/> is in radians clockwise from straight
-/// ahead, or null for a sound straight above or below. <paramref name="Level"/> is 1 above, -1 below and 0 level.
+/// The direction of a sound from the player's view. <paramref name="Turn"/> is radians clockwise from ahead, null when
+/// straight above or below. <paramref name="Level"/> is 1 above, 0 level, -1 below.
 /// </summary>
 public readonly record struct SoundDirection(float? Turn, int Level)
 {

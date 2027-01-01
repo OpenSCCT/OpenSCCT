@@ -36,12 +36,10 @@ public sealed class VoiceRelayStats
 
 /// <summary>
 /// The server side of voice chat (FEATURES rl:voice.codec, rl:voice.routing). Clients send their Opus frames to the
-/// server, never to each other; the relay works out who may hear each frame (<see cref="VoiceRouting"/> over the
-/// roster its <see cref="IVoiceDirectory"/> rebuilds every <see cref="VoiceK.RosterRefreshMs"/>), skips listeners who
-/// have not joined voice or muted the talker, keeps at most <see cref="VoiceK.MaxTalkersPerListener"/> talkers per
-/// listener, and forwards the frame with the talker's id written by the server. It never decodes audio.
-/// <para>Runs on the server's thread: <see cref="VoiceTransport"/> calls it while the driver receives, or the host
-/// calls <see cref="Tick"/>. Local links may be attached from any thread.</para>
+/// server, never to each other. The relay works out who may hear each frame (<see cref="VoiceRouting"/> over a roster
+/// rebuilt every <see cref="VoiceK.RosterRefreshMs"/>), keeps at most <see cref="VoiceK.MaxTalkersPerListener"/>
+/// talkers per listener, and writes the talker's id itself. It never decodes audio.
+/// <para>Runs on the server's thread. Local links may be attached from any thread.</para>
 /// </summary>
 [PortOf("rl:voice.routing", Spec = "spec/game/voice-chat.md#server-relay")]
 public sealed class VoiceRelay : IVoiceEndpoint
@@ -174,7 +172,7 @@ public sealed class VoiceRelay : IVoiceEndpoint
         int index = Roster.IndexOfEndpoint(from);
         if (index < 0 && now - _rosterTime >= UnknownRefreshMicros)
         {
-            // A player who logged in since the last rebuild: look again rather than make him wait for the next one.
+            // A player who logged in since the last rebuild: look again rather than make them wait for the next one.
             Refresh(now, force: true);
             index = Roster.IndexOfEndpoint(from);
         }

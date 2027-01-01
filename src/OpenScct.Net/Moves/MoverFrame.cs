@@ -5,16 +5,15 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Moves;
 
 /// <summary>
-/// OpenSCCT: the mover a player's position is told and compared in (docs/NETCODE.md, "Movers on clients"). Every
-/// machine runs its own copy of a mover and a client's copy is not where the server's is: a position on a moving
-/// mover means the same on both only as an offset from the mover.
+/// OpenSCCT: the mover a player's position is told and compared in (docs/NETCODE.md, "Movers on clients"). A client's
+/// copy of a mover is not where the server's is, so a position on a moving mover only means the same on both as an
+/// offset from it.
 /// </summary>
 public static class MoverFrame
 {
     /// <summary>
-    /// The frame of a pawn on <paramref name="base"/> with <paramref name="physics"/>, given the frame it had before
-    /// (<paramref name="kept"/>): the mover it stands on, or while it falls the mover it left (a jump inside a moving
-    /// car), until it lands on something else.
+    /// The frame of a pawn on <paramref name="base"/>, given the frame it had before (<paramref name="kept"/>): the
+    /// mover it stands on, or while it falls the mover it left, until it lands on something else.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original sends world positions; its only mover rule drops Z from the error for 3 s (move-protocol.md rule 12)")]
     public static Actor? Of(Actor? @base, EPhysics physics, Actor? kept) =>

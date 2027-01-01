@@ -9,9 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Svm;
 
 /// <summary>
-/// Svm.CrawlSpace, an OpenSCCT-native map actor (docs/CRAWLSPACES.md): a low space a crouched, unarmed spy can crawl
-/// through. The actor stands on the space's floor, in the middle, and the space runs along its yaw. It has no mesh and
-/// no collision: it only says where the map lets spies crawl (<see cref="Crawling"/>).
+/// Svm.CrawlSpace, an OpenSCCT map actor (docs/CRAWLSPACES.md): a low space spies can crawl through. It stands on the
+/// middle of the floor and runs along its yaw. No mesh and no collision.
 /// </summary>
 public sealed partial class CrawlSpace : Actor
 {
@@ -24,9 +23,7 @@ public sealed partial class CrawlSpace : Actor
     /// <summary>uu from the floor to the ceiling.</summary>
     public float Height = 80f;
 
-    /// <summary>
-    /// The map lets spies crawl into every low opening, as Double Agent does. An actor that says so marks no space of its own.
-    /// </summary>
+    /// <summary>Spies may crawl into every low opening of the map. Such an actor marks no space of its own.</summary>
     public bool bAnywhere;
 
     private FVector _axis = new(1f, 0f, 0f);
@@ -37,7 +34,7 @@ public sealed partial class CrawlSpace : Actor
         bHidden = true;
         DrawType = EDrawType.DT_None;
         bNoDelete = true;
-        // Every machine reads the space from the map, and nothing about it changes in play.
+        // Every machine reads the space from the map. Nothing about it changes in play.
         RemoteRole = ENetRole.ROLE_None;
         bCollideActors = false;
         bBlockActors = false;
@@ -79,32 +76,26 @@ public sealed partial class CrawlSpace : Actor
         return new FVector(d | _axis, _axis.X * d.Y - _axis.Y * d.X, d.Z);
     }
 
-    /// <summary>
-    /// The feet at <paramref name="feet"/> are between the mouths and the side walls. The floor may lie a step
-    /// above or below the actor's.
-    /// </summary>
+    /// <summary>True between the mouths and side walls, at most a step below the floor.</summary>
     public bool Contains(FVector feet)
     {
         FVector l = Local(feet);
         return MathF.Abs(l.X) <= Length * 0.5f && MathF.Abs(l.Y) <= Width * 0.5f && l.Z >= -Crawling.StepHeight && l.Z <= Height;
     }
 
-    /// <summary>How far off the centre line the body's middle may be with the body (a box that never turns) inside the side walls.</summary>
+    /// <summary>How far off the centre line the body's middle may be before it meets a side wall.</summary>
     public float SideRoom(float radius) =>
         MathF.Max(0f, Width * 0.5f - radius * (MathF.Abs(_axis.X) + MathF.Abs(_axis.Y)) - Crawling.SideMargin);
 }
 
-/// <summary>
-/// The crawlspaces of a level (a level service, installed by the first one). A level without the actor has no field,
-/// so other maps never take that branch. The spaces are kept in map order, which is the same on every machine.
-/// </summary>
+/// <summary>The crawlspaces of a level in map order, a level service. Levels without the actor have none.</summary>
 public sealed class CrawlField
 {
     private readonly List<CrawlSpace> _spaces = [];
 
     public IReadOnlyList<CrawlSpace> Spaces => _spaces;
 
-    /// <summary>Spies crawl into every low opening of this map, marked or not (<see cref="CrawlSpace.bAnywhere"/>).</summary>
+    /// <summary>Spies crawl into every low opening of this map (<see cref="CrawlSpace.bAnywhere"/>).</summary>
     public bool Anywhere { get; set; }
 
     public static CrawlField Install(Level level)
@@ -132,7 +123,9 @@ public sealed class CrawlField
         return false;
     }
 
-    /// <summary>The space at <paramref name="feet"/> that runs most nearly along <paramref name="push"/>, or null when none does within 45 degrees.</summary>
+    /// <summary>
+    /// The space at <paramref name="feet"/> most nearly along <paramref name="push"/>, or null beyond 45 degrees.
+    /// </summary>
     public CrawlSpace? Along(FVector feet, FVector push)
     {
         CrawlSpace? best = null;

@@ -19,8 +19,7 @@ public enum SvJsonKind : byte
 }
 
 /// <summary>
-/// A parsed SVMap JSON value. Unlike a general JSON DOM it keeps whether a number token was a float (it had a
-/// <c>.</c>, <c>e</c> or <c>E</c>) and stores floats as binary32, as the SVMap conventions require.
+/// A parsed SVMap JSON value. Unlike a general JSON DOM it remembers whether a number was written as a float.
 /// </summary>
 public abstract class SvJsonNode
 {
@@ -80,8 +79,7 @@ public sealed class SvJsonString : SvJsonNode
 }
 
 /// <summary>
-/// A number. A float token is held as the binary32 it rounds to; an integer token is held as its canonical
-/// decimal text (any size, <c>-0</c> becomes <c>0</c>).
+/// A number. A float is held as binary32, an integer as its decimal text of any size (<c>-0</c> becomes <c>0</c>).
 /// </summary>
 public sealed class SvJsonNumber : SvJsonNode
 {

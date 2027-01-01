@@ -13,8 +13,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// A spy delivers the Story hard drive with the real Use key: the disk must be put in the open case, and the lid must
-/// not close through his hand. SVM_PLAY_SHOTS keeps a picture every few frames.
+/// A spy delivers the Story hard drive with the Use key. The disk must lie in the open case, and the lid must not close
+/// through the hand. SVM_PLAY_SHOTS saves a picture every few frames.
 /// </summary>
 public sealed class BriefcaseSmoke : SmokeTest
 {

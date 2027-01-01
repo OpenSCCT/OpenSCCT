@@ -8,10 +8,9 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// What "Keep my rules" (docs/MENUS.md, "Create Session") remembers beside the session's own setup: the rules another
-/// mode does not have, and the disks a smaller map had no room for. The game length, the series, the voice and the like
-/// are in every setup and need no memory. Merc Deathmatch is a game without sides, so its lives and respawn are apart
-/// from the other modes'. Immutable. A value nobody set yet is null, and the map gives it.
+/// What "Keep my rules" (docs/MENUS.md, "Create Session") remembers beside the session's setup: the rules another mode
+/// does not have, and the disks a smaller map had no room for. Merc Deathmatch has no sides, so its lives and respawn
+/// are apart from the other modes'. Immutable. Null means nobody set the value, and the map gives it.
 /// </summary>
 public sealed record KeptRules
 {
@@ -70,8 +69,8 @@ public sealed record KeptRules
     }
 
     /// <summary>
-    /// <paramref name="setup"/> on another map or in another mode with the map's own rules. The voice, the series, the bots,
-    /// the alternate rules and the other choices about the session stay.
+    /// <paramref name="setup"/> on another map or in another mode with the map's own rules. The choices about the
+    /// session (voice, series, bots, alternate rules) stay.
     /// </summary>
     public static LobbySetup MapRules(LobbySetup setup, string map, EGameMode mode, USMapSettings? settings, int players)
     {

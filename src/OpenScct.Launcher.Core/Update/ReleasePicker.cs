@@ -7,8 +7,7 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Update;
 
 /// <summary>
-/// A release whose tag is a semantic version, with the game files release (<see cref="ReleasePicker.StoreTag"/>) when
-/// its files are kept there.
+/// A release whose tag is a semantic version, with the release that holds its shared game files if there is one.
 /// </summary>
 public sealed record VersionedRelease(SemVersion Version, ReleaseInfo Release)
 {
@@ -17,14 +16,8 @@ public sealed record VersionedRelease(SemVersion Version, ReleaseInfo Release)
 }
 
 /// <summary>
-/// Picks platform-specific release assets. Launcher downloads have a stable filename and an independent
-/// version in their label; their checksums retain that version in the name. Game manifests, blobs and
-/// checksums may live in the shared <see cref="StoreTag"/> release. Older versioned launcher names and
-/// full game ZIPs remain supported. Omitted platform arguments use the current operating system.
-/// </summary>
-/// <summary>
-/// How one product names its release assets: the prefix of its build zip and file list, and the tag of the release
-/// that holds its shared files. The Godot game keeps its legacy ZIP fallback; the Unreal build has none.
+/// How one product names its release assets: the prefix of its zip and file list, and the tag of the release with its
+/// shared files. Only the Godot game has a legacy ZIP fallback.
 /// </summary>
 internal sealed record ReleaseNames(string Prefix, string StoreTag, bool LegacyZip)
 {
@@ -35,6 +28,7 @@ internal sealed record ReleaseNames(string Prefix, string StoreTag, bool LegacyZ
     public static ReleaseNames Unreal { get; } = new(ReleasePicker.UnrealPrefix, OpenScct.Launcher.Unreal.UnrealService.StoreTag, false);
 }
 
+/// <summary>Picks the release assets of a platform. Without a platform argument: the current system.</summary>
 public static class ReleasePicker
 {
     public const string GamePrefix = "OpenSCCT-";
@@ -84,8 +78,8 @@ public static class ReleasePicker
     }
 
     /// <summary>
-    /// The newest semantic version; excludes drafts and optionally prereleases. An explicit platform also
-    /// requires a matching game or launcher asset, looking in the supplied shared store for game manifests.
+    /// The newest version that is not a draft. With an explicit platform it must also have a matching game or launcher
+    /// asset, here or in the shared store.
     /// </summary>
     public static VersionedRelease? Latest(IEnumerable<ReleaseInfo> releases, bool includePrereleases, LauncherPlatform? platform = null, ReleaseInfo? store = null)
     {
@@ -120,8 +114,8 @@ public static class ReleasePicker
     }
 
     /// <summary>
-    /// The game ZIP: the exact name first, then a legacy ZIP for the selected platform (never the Unreal build's,
-    /// whose name also starts with <see cref="GamePrefix"/>).
+    /// The game ZIP: the exact name first, then a legacy ZIP for the platform. Skips the Unreal build's, whose name
+    /// also starts with <see cref="GamePrefix"/>.
     /// </summary>
     public static ReleaseAsset? GameAsset(VersionedRelease release, LauncherPlatform? platform = null) => GameAsset(release, platform, ReleaseNames.Game);
 
@@ -139,9 +133,8 @@ public static class ReleasePicker
     }
 
     /// <summary>
-    /// The launcher exe of the release, or null when the release does not carry one. The launcher has its own version
-    /// (LauncherVersion in Directory.Build.props), in the asset's label (or, in older releases, its name): a game
-    /// release carries the current launcher, often an older version than the game's. With several, the newest.
+    /// The newest launcher exe of the release, or null. The launcher has its own version, often older than the game's.
+    /// It is in the asset's label, or in the name for older releases.
     /// </summary>
     public static ReleaseAsset? LauncherAsset(VersionedRelease release, LauncherPlatform? platform = null) => Launcher(release, platform)?.Asset;
 
@@ -186,8 +179,7 @@ public static class ReleasePicker
     }
 
     /// <summary>
-    /// Where the checksum of <paramref name="asset"/> is published: its own .sha256 file (in the version release or
-    /// the game files release; for the launcher, the one named by its version) first, then the version release's
+    /// Where the checksum of <paramref name="asset"/> is published: its own .sha256 file first, then the release's
     /// checksums.txt.
     /// </summary>
     public static ReleaseAsset? ChecksumAsset(VersionedRelease release, ReleaseAsset asset, LauncherPlatform? platform = null)

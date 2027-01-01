@@ -4,8 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Point-to-zone lookup of a level's world BSP (UModel::PointRegion). The physics layer installs its collision world
-/// as this level service; without it actors keep the zone they have.
+/// Point-to-zone lookup of a level's world BSP (UModel::PointRegion). The physics layer installs it as a level service.
+/// Without it actors keep the zone they have.
 /// </summary>
 public interface IZoneRegions
 {
@@ -14,17 +14,15 @@ public interface IZoneRegions
 }
 
 /// <summary>
-/// Actor zone tracking (ULevel::SetActorZone): keeps <see cref="Actor.Region"/> up to date as actors spawn and move and
-/// sends the zone events (old zone ActorLeaving, actor ZoneChange, new zone ActorEntered). See
-/// spec/devices/zone-info.md rules 1 to 4.
+/// Actor zone tracking (ULevel::SetActorZone): keeps <see cref="Actor.Region"/> up to date and sends the zone events
+/// (spec/devices/zone-info.md rules 1 to 4).
 /// </summary>
 public static class ZoneRegions
 {
     /// <summary>
-    /// Sets <paramref name="Actor"/>'s zone from its location. A changed zone sends the old zone's ActorLeaving, the
-    /// actor's ZoneChange and the new zone's ActorEntered unless <paramref name="bTest"/>.
-    /// <paramref name="bForceRefresh"/> first leaves the current zone and puts the actor in the LevelInfo's zone (spawn
-    /// and map start), so a real zone is entered with its events. The LevelInfo is always in its own zone.
+    /// Sets <paramref name="Actor"/>'s zone from its location. A change sends the old zone's ActorLeaving, the actor's
+    /// ZoneChange and the new zone's ActorEntered, unless <paramref name="bTest"/>. <paramref name="bForceRefresh"/>
+    /// (spawn and map start) first puts the actor in the LevelInfo's zone, so a real zone is entered with its events.
     /// </summary>
     [UcNative("ULevel::SetActorZone")]
     [PortOf("eng:ULevel::SetActorZone", Spec = "spec/devices/zone-info.md#rules")]

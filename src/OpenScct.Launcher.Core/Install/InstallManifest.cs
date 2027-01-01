@@ -5,9 +5,8 @@ using System.Text.Json;
 namespace OpenScct.Launcher.Install;
 
 /// <summary>
-/// The current pointer: which version folder Play starts and which one is kept for rollback. Switching versions is
-/// one atomic write of this file, so a crash leaves either the old or the new version current, never a mix.
-/// A manifest is used instead of a junction: it switches in one step and nothing can delete through it.
+/// Which version Play starts and which one is kept for rollback. A switch is one atomic write of this file, so a crash
+/// cannot leave a mix. Unlike a junction, nothing can delete through it.
 /// </summary>
 public sealed class InstallManifest
 {

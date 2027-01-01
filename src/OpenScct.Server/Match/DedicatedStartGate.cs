@@ -7,12 +7,10 @@ using GameK = OpenScct.Game.GameFlow.K;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The match start of a dedicated server, which has no host loading page: the server side of Loading_Menu's
-/// <c>s_Server</c> gate (spec/game/match-lifecycle.md rules 9 and 10) run by the host. Every second, once no client is
-/// still connecting and at least <see cref="PlayersToStart"/> players are in, it checks that every player's PRI
-/// reported waiting (each client's loading page sends <c>PlayerWaitingToPlayToServer(true)</c>); one second after
-/// that holds it clears <c>bDelayedStart</c>, sets <c>GRI.bMatchHasBegun</c> and calls <c>StartMatch</c>, as
-/// <c>StartMatchOnServer</c> does for a listen host.
+/// The match start of a dedicated server, which has no host loading page: Loading_Menu's <c>s_Server</c> gate
+/// (spec/game/match-lifecycle.md rules 9 and 10). Every second, once no client is connecting and
+/// <see cref="PlayersToStart"/> players are in, it checks that every PRI reported waiting. One second after that holds
+/// it clears <c>bDelayedStart</c>, sets <c>GRI.bMatchHasBegun</c> and calls <c>StartMatch</c>.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "The dedicated host has no loading page; the start uses the listen host's gate with a player count")]
 public sealed class DedicatedStartGate
@@ -29,8 +27,8 @@ public sealed class DedicatedStartGate
     }
 
     /// <summary>
-    /// Players that must be in (and waiting) before the match starts. An online session lowers it when an expected
-    /// player does not come back after a map change.
+    /// Players that must be in and waiting before the match starts. An online session lowers it when an expected player
+    /// does not come back after a map change.
     /// </summary>
     public int PlayersToStart
     {

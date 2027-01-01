@@ -16,7 +16,7 @@ public sealed class MasterException : Exception
 {
     /// <summary>
     /// True when all of <paramref name="error"/> is a master server that did not answer, or a request given up. A page
-    /// closed while its request is under way leaves such a task behind: nothing is wrong with the program.
+    /// closed during its request leaves such a task behind, which is no fault.
     /// </summary>
     public static bool IsMissedAnswer(Exception? error) => error switch
     {
@@ -50,8 +50,8 @@ public sealed class MasterException : Exception
 }
 
 /// <summary>
-/// The master's HTTP API for hosts (heartbeat, unlist) and browsers (list, join, status). Never points at the
-/// original game's or the Reloaded patch's master; the base address always comes from our own settings.
+/// The master's HTTP API for hosts and browsers. The base address always comes from our own settings. Never point it at
+/// the original game's or the Reloaded patch's master.
 /// </summary>
 public sealed class MasterClient : IDisposable
 {
@@ -152,8 +152,8 @@ public sealed class MasterClient : IDisposable
         }
 
         AppearanceUpdateResult result = await Read<AppearanceUpdateResult>(response, cancellationToken).ConfigureAwait(false);
-        // Middleware and older masters can return an ordinary error object on this path. It is not an
-        // appearance snapshot, and must never become an empty selection offered by the Reload action.
+        // Middleware and older masters can return an ordinary error object here. It must never become an empty
+        // selection that the Reload action offers.
         if (result.Appearance is not { Revision: > 0 } || result.Appearance.Spy is null || result.Appearance.Merc is null ||
             (!response.IsSuccessStatusCode && result.Success))
         {
@@ -164,8 +164,8 @@ public sealed class MasterClient : IDisposable
     }
 
     /// <summary>
-    /// A trusted server's finished round (needs <see cref="ServerKey"/>). The answer carries the stored round's id;
-    /// it is empty (no id) from masters before demos.
+    /// A trusted server's finished round (needs <see cref="ServerKey"/>). The answer carries the stored round's id, or
+    /// nothing from masters before demos.
     /// </summary>
     public async Task<ResultsResponse> ReportResultsAsync(ResultsReport report, CancellationToken cancellationToken = default)
     {
@@ -233,9 +233,9 @@ public sealed class MasterClient : IDisposable
         SendAsync<DemoDownloadResponse>(HttpMethod.Post, MasterApi.RoundDemoDownloadPath(roundId), new { }, cancellationToken);
 
     /// <summary>
-    /// The listed servers. <paramref name="protocol"/> keeps only servers of that build; <paramref name="content"/>
-    /// keeps only servers whose map has one of these content hashes (null keeps every map). <paramref name="kind"/>
-    /// picks game servers (the default, as older masters list) or hubs of older versions.
+    /// The listed servers. <paramref name="protocol"/> keeps only servers of that build, <paramref name="content"/>
+    /// only those whose map has one of these content hashes (null keeps all). <paramref name="kind"/> picks game
+    /// servers (the default) or hubs of older versions.
     /// </summary>
     public Task<ServerListResponse> ListAsync(ulong? protocol = null, IEnumerable<ulong>? content = null,
         CancellationToken cancellationToken = default, ServerKind kind = ServerKind.Game)

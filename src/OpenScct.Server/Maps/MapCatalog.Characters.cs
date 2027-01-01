@@ -23,8 +23,8 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Shared character clip timing/root tracks and skeletal mesh/bone data, independent of the chosen map.
-    /// Cached with this catalog's loaded animation source. Texture files are outside this gameplay contract.
+    /// Hash of the shared character clips, root tracks and skeletons, independent of the map and cached with this
+    /// catalog. Textures are not covered.
     /// </summary>
     public ulong CharacterContentHash
     {

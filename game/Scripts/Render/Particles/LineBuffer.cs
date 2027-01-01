@@ -6,8 +6,8 @@ using Godot;
 namespace OpenScctGame.Render.Particles;
 
 /// <summary>
-/// Rewrites a spark's line surface without rebuilding its Godot arrays. The segment count is exact: unlike
-/// zero-area triangles, padded zero-length lines are not guaranteed to produce no fragments on every renderer.
+/// Rewrites a spark's line surface in place. The segment count must match exactly: unlike zero-area triangles,
+/// zero-length lines can still draw a pixel.
 /// </summary>
 public sealed class LineBuffer
 {
@@ -31,7 +31,7 @@ public sealed class LineBuffer
 
     public static int Fallbacks { get; private set; }
 
-    /// <summary>Retains only the known uncompressed position/RGBA8/UV/UV2 layout; other layouts rebuild normally.</summary>
+    /// <summary>Null unless the surface has the plain position/RGBA8/UV/UV2 layout. Others rebuild as usual.</summary>
     public static LineBuffer? For(ArrayMesh mesh, int segments)
     {
         int vertices = segments * 2;
@@ -54,7 +54,7 @@ public sealed class LineBuffer
         return new LineBuffer(mesh, segments);
     }
 
-    /// <summary>Updates the same line vertices, UVs and byte colours; false when the primitive count changed.</summary>
+    /// <summary>Updates the vertices, UVs and colours. False when the segment count changed.</summary>
     public bool Fill(List<SparkSegment> segments)
     {
         if (segments.Count != Count || Count == 0) return false;

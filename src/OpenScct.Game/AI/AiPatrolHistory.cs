@@ -4,7 +4,7 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Small, decaying map memory of approaches Merc bots have directly seen.</summary>
+/// <summary>Where merc bots have directly seen spies approach. Entries fade with each round.</summary>
 public sealed class AiPatrolHistory
 {
     private const int MaxCells = 64;

@@ -5,10 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// A shock for the other spy's sake: he is at an objective somewhere else and the merc this spy has in sight would go
-/// there, or the merc is shooting at him. The freeze holds the merc up (docs/AI.md, "Two spies together").
-/// </summary>
+/// <summary>Shocks that hold up a merc for the other spy (docs/AI.md, "Two spies together").</summary>
 public sealed partial class SpyAi
 {
     private Pawn? _helpMerc;
@@ -18,7 +15,7 @@ public sealed partial class SpyAi
     private int _mateHealth;
     private float _mateHitAt = -100f;
 
-    /// <summary>Shocks begun to hold a merc up for the other spy.</summary>
+    /// <summary>Shocks started for the other spy's sake.</summary>
     public int ShocksForMate { get; private set; }
 
     private void ForgetMateHelp()
@@ -28,14 +25,14 @@ public sealed partial class SpyAi
         _mateHitAt = -100f;
     }
 
-    /// <summary>Begins the shock when there is a reason, a merc to hold up and the will to help. One roll for each merc and occasion.</summary>
+    /// <summary>Starts the shock when there is a reason. One roll per merc and occasion.</summary>
     private bool ShockForMate(float now)
     {
         if (World.FreeForAll) return false;
         Mate(out SPawnAttaque? mate);
         NoteMateHit(mate, now);
         if (!CanShock(now) || AtTerminal || Pawn.CarriedFlag is not null) return false;
-        // With his own objective a short run off he sees to that: two at once hold the mercs up better than a shock.
+        // Two attacks at once hold the mercs up better than a shock, so go for an objective that is close.
         if (ObjectiveWithin(Pawn.Location, SpyAiK.StunDashRange)) return false;
         bool attacks = MateAttacks(mate);
         bool shotAt = mate is not null && now - _mateHitAt < CoverK.HitSeconds;
@@ -56,7 +53,7 @@ public sealed partial class SpyAi
         return true;
     }
 
-    /// <summary>The nearest merc in sight worth a shock: any while an objective is under attack, else the one who faces the other spy.</summary>
+    /// <summary>The nearest merc in sight worth a shock, or null.</summary>
     private SBasePawn? HoldUp(SPawnAttaque? mate, bool attacks, float now)
     {
         SBasePawn? best = null;
@@ -66,7 +63,7 @@ public sealed partial class SpyAi
         {
             if (!c.Visible || !c.Confirmed || c.Pawn is not SBasePawn m || !Shockable(m, now) || DisabledFor(m, now) > 0.5f) continue;
             float d = (m.Location - Pawn.Location).Size();
-            // A back within a step or two is better grabbed: that takes him out for good.
+            // Within a step or two grab the merc from behind instead, which takes them out for good.
             if (d >= bestD || Goal == GGrab && ReferenceEquals(m, _grabTarget) && d < CoverK.GrabRange ||
                 !attacks && !(mate is not null && Faces(m, mate.Location, 0.9f) && World.LineOpen(AiSight.Eye(m), mate.Location)) ||
                 !World.LineOpen(eye, AiSight.Eye(m))) continue;
@@ -77,13 +74,10 @@ public sealed partial class SpyAi
         return best;
     }
 
-    /// <summary>
-    /// The other spy hacks, plants or takes something, a charge of his burns, or he carries the disk: what the alarm, the
-    /// HUD and a word over the radio tell.
-    /// </summary>
+    /// <summary>True when the other spy works on an objective, as the alarm, HUD and radio tell.</summary>
     private bool MateAttacks(SPawnAttaque? mate)
     {
-        // A charge burns on after the one who planted it is dead.
+        // A charge burns on after its planter is dead.
         if (World.ObjectiveUnderAttack()) return true;
         if (mate is null) return false;
         if (mate.CarriedFlag is not null) return true;
@@ -93,11 +87,11 @@ public sealed partial class SpyAi
                 return Difficulty.Teamwork > SpyPlayK.ListenTeamwork && bot.Brain is SpyAi { AtTerminal: true, Goal: GHack or GObjective };
         }
 
-        // A person: he stands at the thing he is after.
+        // A person counts as attacking when standing at their target.
         return World.HumanIntent(0) is { } his && (his.Location - mate.Location).SizeSquared() < CoverK.HumanAtIt * CoverK.HumanAtIt;
     }
 
-    /// <summary>The other spy's health bar went down.</summary>
+    /// <summary>Notes when the other spy's health bar goes down.</summary>
     private void NoteMateHit(SPawnAttaque? mate, float now)
     {
         if (mate is not null && ReferenceEquals(mate, _mateSeen) && mate.Health < _mateHealth) _mateHitAt = now;

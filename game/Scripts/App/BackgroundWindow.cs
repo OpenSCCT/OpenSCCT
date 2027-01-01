@@ -5,11 +5,10 @@ using Godot;
 namespace OpenScctGame;
 
 /// <summary>
-/// Keeps a test run's window away from the person using the machine: it never takes focus, has no taskbar button and
-/// sits off-screen, where it still renders and saves its frames (SVM_PLAY_SHOTS reads the game's own image, not the
-/// screen). A window started minimised (game/override.cfg) is restored off-screen, because a minimised window does not
-/// draw. Used for smoke runs and for windowed runs started with --svm-background, SVM_BACKGROUND=1 or SVM_PLAY_SHOTS;
-/// SVM_SMOKE_FOCUS=1 turns it off for debugging.
+/// Keeps a test run's window off-screen, without focus or a taskbar button. A minimised window does not draw, so one
+/// started minimised (game/override.cfg) is restored off-screen.
+/// Used for smoke runs, --svm-background, SVM_BACKGROUND=1 and SVM_PLAY_SHOTS. SVM_SMOKE_FOCUS=1 turns it off for
+/// debugging.
 /// </summary>
 public partial class BackgroundWindow : Node
 {
@@ -108,8 +107,8 @@ public partial class BackgroundWindow : Node
         }
     }
 
-    // Benchmarks only: SVM_BACKGROUND_AT=x,y (physical desktop pixels) puts the window on a display nobody is
-    // looking at, such as an output of the integrated GPU, so it presents there instead of through an off-screen copy.
+    // Benchmarks only: SVM_BACKGROUND_AT=x,y (physical desktop pixels) puts the window on an unused display, so it
+    // presents there instead of through an off-screen copy.
     private static (int X, int Y) Spot()
     {
         string? at = System.Environment.GetEnvironmentVariable("SVM_BACKGROUND_AT");

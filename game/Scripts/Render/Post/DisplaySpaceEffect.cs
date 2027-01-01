@@ -10,8 +10,8 @@ namespace OpenScctGame.Render.Post;
 public sealed record DisplayPostSettings
 {
     /// <summary>
-    /// The view's distance fog (the zone's ZoneInfo.bDistanceFog, blended on a zone change; EMF's own): colour as a
-    /// display value, start and end in uu. Not in thermal.
+    /// The view's distance fog: display colour, start and end in uu. From the zone's ZoneInfo.bDistanceFog, or EMF's
+    /// own.
     /// </summary>
     public bool Fog { get; init; }
 
@@ -30,8 +30,7 @@ public sealed record DisplayPostSettings
     public bool GlowGate { get; init; } = true;
 
     /// <summary>
-    /// LevelInfo.GlowThreshold: the bright pass keeps what is brighter than this / 255 and the glow composite adds it
-    /// back blurred (with the gate, normal view only). 255 adds nothing, so the glow passes are skipped.
+    /// LevelInfo.GlowThreshold: what is brighter than this / 255 glows, in the normal view. 255: none.
     /// </summary>
     public int GlowThreshold { get; init; } = 255;
 
@@ -43,7 +42,7 @@ public sealed record DisplayPostSettings
 
     public int MtvOffset { get; init; } = RenderK.DefaultMtvOffset;
 
-    /// <summary>The shared render pack (thermal table, grain, sonar); without it the grain is a stand-in and thermal has no table.</summary>
+    /// <summary>The shared render pack. Without it the grain is a stand-in and thermal has no table.</summary>
     public RenderPack? Pack { get; init; }
 
     /// <summary>The final sRGB decode. Off only for diagnostics.</summary>
@@ -54,9 +53,8 @@ public sealed record DisplayPostSettings
     public float Far { get; init; } = RenderK.FarClipUnits;
 
     /// <summary>
-    /// The motion tracker's clean view rectangles (ASMotionTrackingVision::Tick's list, 0x10ac0e30) as parts of the
-    /// picture (0..1); in motion vision the scene inside each is redrawn in clean monochrome. At most
-    /// <see cref="MaxCleanRects"/> are drawn.
+    /// Parts of the picture (0..1) that motion vision redraws in clean monochrome (ASMotionTrackingVision::Tick,
+    /// 0x10ac0e30). At most <see cref="MaxCleanRects"/>.
     /// </summary>
     public Rect2[] CleanRects { get; init; } = [];
 
@@ -83,13 +81,11 @@ public sealed record DisplayPostSettings
 }
 
 /// <summary>
-/// The Faithful pipeline's post pass (docs/RENDERING.md#display-space, #vision-modes). Materials write the original's
-/// display values into the colour buffer (in thermal its heat buffer); after the transparent pass this compute pass
-/// applies fallback fog for unregistered views and the glow gate, builds the vision blur pyramid when thermal or motion need
-/// it, runs the vision pass of RendMap in display space, then decodes sRGB exactly, so Godot's Linear tonemapper at
-/// exposure 1 (whose output encode is the exact sRGB curve) puts the display value back on screen.
-/// Registered views apply fog in their materials before transparency blending and skip its post-pass upload/work.
+/// The Faithful pipeline's post pass, after the transparent pass: glow gate, blur pyramid, the vision pass of RendMap,
+/// then an exact sRGB decode. Godot's Linear tonemapper at exposure 1 encodes that back, so the original's display
+/// values reach the screen. docs/RENDERING.md#display-space, #vision-modes.
 /// </summary>
+/// <remarks>Registered views apply fog in their materials. This pass only fogs the others.</remarks>
 [PortOf("eng:Render.DisplaySpace", Spec = "docs/RENDERING.md#display-space")]
 public partial class DisplaySpaceEffect : CompositorEffect
 {
@@ -123,15 +119,14 @@ public partial class DisplaySpaceEffect : CompositorEffect
     private int _portalFogBytes;
     private PortalFogFrame? _uploadedPortalFog;
     private readonly Rid[] _params = new Rid[2];
-    // The blur pyramid: the vision levels (RenderK.BlurTargets) then the glow's two further runs (GlowExtraTargets),
-    // at the frame's detail scale (RenderK.PostDetailScale): remade when the frame width crosses its thresholds.
+    // The vision levels (RenderK.BlurTargets), then the glow's two further runs, at RenderK.PostDetailScale. Remade
+    // when the frame width crosses its thresholds.
     private static readonly Vector2I[] BaseLevelSizes = [.. RenderK.BlurTargets, .. RenderK.GlowExtraTargets];
     private Vector2I[] _levelSizes = BaseLevelSizes;
     private Vector2I _brightSize = RenderK.GlowBrightTarget;
     private Vector2I _detail = Vector2I.One;
     private readonly Rid[] _levels = new Rid[BaseLevelSizes.Length];
-    // Uniform sets of the pyramid passes that read a level or the bright target (made once per detail scale: they hold
-    // only this effect's own resources and are freed before them).
+    // Made once per detail scale. They hold only this effect's resources and are freed before them.
     private readonly Rid[] _levelSets = new Rid[BaseLevelSizes.Length];
     private readonly Rid[] _glowPairSets = new Rid[BaseLevelSizes.Length / 2];
     private RenderPack? _uploaded;
@@ -156,7 +151,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
         set => _settings = value ?? new DisplayPostSettings();
     }
 
-    /// <summary>The RendMap of the last frame the pass drew (render thread writes), or -1 before the first.</summary>
+    /// <summary>The RendMap of the last frame drawn (written on the render thread), or -1.</summary>
     public int LastDrawnRendMap => _lastDrawnRendMap;
 
     private volatile int _lastDrawnRendMap = -1;
@@ -174,10 +169,8 @@ public partial class DisplaySpaceEffect : CompositorEffect
 
     public bool WarmupComplete => _warmupComplete || Error is not null || !Enabled || _released;
 
-    /// <summary>True once the compute pipelines exist.</summary>
     public bool Ready => _pipeline.IsValid && _blurPipeline.IsValid && _glowPipeline.IsValid;
 
-    /// <summary>Why the pass could not start, or null.</summary>
     public string? Error { get; private set; }
 
     /// <summary>True once the render pack's thermal table, grain and sonar are on the GPU.</summary>
@@ -194,8 +187,8 @@ public partial class DisplaySpaceEffect : CompositorEffect
     }
 
     /// <summary>
-    /// Frees the pass's GPU resources on the render thread; the pass draws nothing afterwards. The view calls it when it
-    /// goes away, so a left play session does not keep them until the process ends.
+    /// Frees the GPU resources on the render thread. Nothing is drawn afterwards. Without this a closed play session
+    /// keeps them until the process ends.
     /// </summary>
     public void Release()
     {
@@ -271,7 +264,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
         _sonar = Upload([255, 255, 255, 255], 1, 1);
         _portalFog = _rd.StorageBufferCreate(16);
         _portalFogBytes = 16;
-        // One parameter block per stage, so the second dispatch of a frame never sees the first one's block rewritten.
+        // One block per stage, so a frame's second dispatch does not see the first one's block rewritten.
         _params[0] = _rd.UniformBufferCreate(ParamVectors * 16);
         _params[1] = _rd.UniformBufferCreate(ParamVectors * 16);
         MakeTargets(Vector2I.One);
@@ -384,8 +377,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
     }
 
     /// <summary>
-    /// A stand-in for Engine.Noise0_gauss (128 x 128, mean 0.5) when the render pack is missing: seeded Gaussian grain,
-    /// so every run draws the same.
+    /// A stand-in for Engine.Noise0_gauss (128 x 128, mean 0.5): seeded grain, so every run draws the same.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "mean 0.5 and spread of Engine.Noise0_gauss (std 0.085 measured on the converted texture)")]
     private static byte[] GaussNoise()
@@ -412,7 +404,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
         return bytes;
     }
 
-    /// <summary>The next of the grain's per-frame random numbers in [0, 1): a seeded sequence, so renders repeat.</summary>
+    /// <summary>The next of the grain's random numbers in [0, 1). Seeded, so renders repeat.</summary>
     private float NextGrain()
     {
         _grain ^= _grain << 13;
@@ -433,23 +425,20 @@ public partial class DisplaySpaceEffect : CompositorEffect
     public static bool TakesFog(int rendMap) => rendMap != RenderK.RendMapThermal;
 
     /// <summary>
-    /// True when the frame runs the glow composite (gate and glow): the normal view. The night pass (0x10963090) reads
-    /// the scene before any composite and replaces it, and the thermal, motion and EMF passes have their own.
+    /// Whether the frame runs the glow gate and glow. The night pass (0x10963090) reads the scene before them. The
+    /// other vision passes have their own.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "glow driver 0x10967740 is called by the normal composite 0x10966010 (mode 0) and the night pass (mode 1) only")]
     public static bool RunsGlowComposite(int rendMap) => rendMap is RenderK.RendMapNormal or RenderK.RendMapBinoculars;
 
-    /// <summary>The bright pass threshold (0..1) of a GlowThreshold, or null when nothing can pass it (255).</summary>
+    /// <summary>The bright pass threshold (0..1), or null when nothing can pass it (255).</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10966010: GlowThreshold byte x 1/255 (0x10c10a5c) into c5.a; cnd keeps L > T, and L is at most 1")]
     public static float? GlowCut(int glowThreshold) => glowThreshold >= 255 ? null : Math.Max(0, glowThreshold) / 255f;
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        // Release the scene buffers' managed wrapper here, on the render thread. Left to the garbage collector it can
-        // hold the last reference to a freed viewport's buffers, whose destructor then frees GPU resources on the
-        // finalizer thread (free_rid errors) and crashes the process at exit after a play session was left.
-        // The frame's render data gets a new managed wrapper every call: released here it is not left to the finalizer
-        // (a finalizable object and a tracked handle per frame for the garbage collector).
+        // Release both wrappers here, on the render thread. Left to the finalizer, the scene buffers' wrapper can free
+        // a closed viewport's GPU resources on the wrong thread and crash the process at exit.
         using RenderData? frameData = renderData;
         using RenderSceneBuffers? sceneBuffers = renderData?.GetRenderSceneBuffers();
         if (_rd is null || !Ready || sceneBuffers is not RenderSceneBuffersRD buffers)
@@ -493,14 +482,12 @@ public partial class DisplaySpaceEffect : CompositorEffect
         float offU = NextGrain();
         float offV = NextGrain();
         int mode = s.RendMap;
-        // Keep the grain sequence advancing across vision switches. Normal and binocular views
-        // ignore it, so their otherwise unchanged parameter block can stay on the GPU.
+        // Only the vision modes use grain. Leaving it alone in other views lets their parameter block stay on the GPU.
         bool grain = mode is >= RenderK.RendMapNight and <= RenderK.RendMapEmf;
         _lastDrawnRendMap = mode;
         _lastDrawnCleanRects = mode == RenderK.RendMapMotion ? Math.Min(s.CleanRects.Length, DisplayPostSettings.MaxCleanRects) : 0;
         bool fog = !s.SurfaceFogApplied && TakesFog(mode) && (s.Fog || s.PortalFog is not null);
-        // The glow composite (the gate, and the glow when the threshold lets anything through) runs on the normal frame
-        // only (night vision draws its own glow term, not ported); vision passes skip it.
+        // Normal frame only. Night vision has its own glow term, which is not ported.
         bool gate = s.GlowGate && RunsGlowComposite(mode);
         float? cut = gate ? GlowCut(s.GlowThreshold) : null;
         bool glow = cut is not null;
@@ -551,8 +538,8 @@ public partial class DisplaySpaceEffect : CompositorEffect
             Rid depth = buffers.GetDepthLayer(view, false);
             if (_warmupRequested && !_warmupComplete)
             {
-                // These write only this effect's scratch targets. Do not switch the live view's vision mode,
-                // mutate the gameplay colour buffer or advance a goggle/flash animation during loading.
+                // Write only this effect's scratch targets, so loading never touches the live vision mode or the colour
+                // buffer.
                 Glow(color, size, 228f / 255f, emf: true);
                 Blur(color, size, _levels[0], new Vector2(0f, 1f), fromFrame: true);
                 Blur(_levels[0], _levelSizes[0], _levels[1], new Vector2(1f, 0f), fromFrame: false);
@@ -562,7 +549,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
             }
             if (glow)
             {
-                // The bright pass reads the fogged scene, so fog runs first; the gate and glow follow the pyramid.
+                // The bright pass reads the fogged scene, so fog runs first.
                 if (fog)
                 {
                     Main(values, StageFog, color, depth, size);
@@ -584,8 +571,8 @@ public partial class DisplaySpaceEffect : CompositorEffect
 
                 if (mode == RenderK.RendMapEmf)
                 {
-                    // 0x109678b0: threshold the inverted scene, blur four levels, remove the
-                    // mask interior with SRCALPHASAT, then multiply the scene by 1 - halo.
+                    // 0x109678b0: threshold the inverted scene, blur four levels, remove the mask interior with
+                    // SRCALPHASAT, then multiply the scene by 1 - halo.
                     Glow(color, size, 228f / 255f, emf: true);
                     Main(values, StageGlow, color, depth, size);
                 }
@@ -615,20 +602,19 @@ public partial class DisplaySpaceEffect : CompositorEffect
     private readonly byte[]?[] _mainBytes = new byte[]?[2];
     private byte[]? _blurBytes;
 
-    // Stage bits of the main pass: zone fog; the glow composite (gate, glow); the vision pass and the sRGB decode.
     private const int StageFog = 1;
     private const int StageVision = 2;
     private const int StageGlow = 4;
 
-    /// <summary>SVM_POST_LEAN=0 runs the normal view through the full post shader, as before (a measurement switch).</summary>
+    /// <summary>SVM_POST_LEAN=0 runs the normal view through the full post shader, for measuring.</summary>
     private static bool LeanNormal { get; } = System.Environment.GetEnvironmentVariable("SVM_POST_LEAN") != "0";
 
     private UniformSlots? _normalSlots;
     private readonly byte[] _normalBytes = new byte[48];
 
     /// <summary>
-    /// The last pass of a normal frame (svm_display_normal.glsl): the glow composite's gate, the glow when
-    /// <paramref name="glow"/>, and the sRGB decode, as stages 4 and 2 of <see cref="Main"/> compute them.
+    /// The last pass of a normal frame (svm_display_normal.glsl): glow gate, glow and sRGB decode, with the results of
+    /// stages 4 and 2 of <see cref="Main"/>.
     /// </summary>
     private void Normal(Rid color, Vector2I size, bool gate, bool glow, bool linearize)
     {
@@ -692,10 +678,9 @@ public partial class DisplaySpaceEffect : CompositorEffect
     }
 
     /// <summary>
-    /// One blur pass into <paramref name="target"/>. For glow, <paramref name="fused"/> combines two passes when each
-    /// axis shrinks by exactly half. The frame (<paramref name="fromFrame"/>) is read as an image and
-    /// filtered in the shader; pyramid levels are read through the bilinear sampler. The unused source binding gets a
-    /// texture of the pyramid that the pass does not write.
+    /// One blur pass. <paramref name="fused"/> joins two glow passes when each axis shrinks by exactly half. The frame
+    /// is read as an image, pyramid levels through the bilinear sampler. The unused source binding gets a texture the
+    /// pass does not write.
     /// </summary>
     private void Blur(Rid source, Vector2I sourceSize, Rid target, Vector2 axis, bool fromFrame, bool fused = false)
     {
@@ -763,9 +748,8 @@ public partial class DisplaySpaceEffect : CompositorEffect
     private byte[]? _glowBytes;
 
     /// <summary>
-    /// The normal glow driver (0x10967740) and EMF halo driver (0x109678b0): the bright pass of the frame into the 512 x 512 target, four blur runs
-    /// (each a vertical then a horizontal pass, as the vision pyramid) to 256, 128, 64 and 32 texels square, then the
-    /// weighted sum of the four levels back into the bright target, which the main pass adds over the gated frame.
+    /// The glow driver (0x10967740) and the EMF halo driver (0x109678b0): the bright pass at 512 x 512, four blur runs
+    /// down to 256, 128, 64 and 32 texels, then their weighted sum back into the bright target.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "glow driver 0x10967740 mode 0: bright pass 0x10967200 (ps 0x10c4e898), 0x10967d70 x 4, composite 0x109684f0 (ps 0x10c4ed00)")]
     [Provenance(ProvenanceKind.Estimated, "the bright pass samples the frame bilinear; the original asks for texture filter 5 (gaussian cubic), which drivers do not offer")]
@@ -776,12 +760,11 @@ public partial class DisplaySpaceEffect : CompositorEffect
         _rd!.CaptureTimestamp("Display Glow Blur");
         Rid source = _bright;
         Vector2I sourceSize = _brightSize;
-        // Levels 1 (256), 3 (128), 5 (64) and 7 (32) are the pyramid.
+        // Levels 1 (256), 3 (128), 5 (64) and 7 (32).
         for (int i = 1; i < _levels.Length; i += 2)
         {
-            // The fused tile addresses two source columns for each output column.
-            // High-resolution vision changes the first and third pairs to 1:1 and 4:1.
-            // Those need the two general passes, otherwise the halo contains a scaled copy of the scene.
+            // The fused tile reads two source columns per output column. High-resolution vision has 1:1 and 4:1 pairs,
+            // where it would leave a scaled copy of the scene in the halo. Use the two general passes there.
             if (sourceSize.X == _levelSizes[i].X * 2)
                 Blur(source, sourceSize, _levels[i], Vector2.Zero, fromFrame: false, fused: true);
             else
@@ -800,7 +783,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
     private UniformSlots? _brightSlots;
     private readonly byte[] _brightBytes = new byte[32];
 
-    /// <summary>The normal view's bright pass (GlowPass mode 0) with the frame read through a bilinear sampler (svm_glow_bright.glsl).</summary>
+    /// <summary>The normal view's bright pass (GlowPass mode 0), sampled bilinearly (svm_glow_bright.glsl).</summary>
     private void Bright(Rid color, float cut)
     {
         RenderingDevice rd = _rd!;
@@ -824,7 +807,7 @@ public partial class DisplaySpaceEffect : CompositorEffect
         rd.ComputeListEnd();
     }
 
-    /// <summary>One pass into the bright target: normal bright/composite (0/1), EMF mask/halo (2/3).</summary>
+    /// <summary>One pass into the bright target: normal bright or composite (0, 1), EMF mask or halo (2, 3).</summary>
     private void GlowPass(Rid color, Vector2I frameSize, float mode, float cut)
     {
         UniformSlots slots = _glowSlots ??= new UniformSlots(RenderingDevice.UniformType.SamplerWithTexture,

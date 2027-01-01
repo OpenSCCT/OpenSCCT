@@ -4,7 +4,7 @@ namespace OpenScct.Net.Moves;
 
 /// <summary>
 /// How late a client's newest input reaches the server: the server's tick less the input's tick, for the last
-/// <see cref="Window"/> batches. The two clocks start apart, so only differences between the values mean anything.
+/// <see cref="Window"/> batches. The clocks start apart, so only differences between the values mean anything.
 /// </summary>
 public sealed class InputArrivals
 {

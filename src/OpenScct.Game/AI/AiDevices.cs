@@ -8,47 +8,45 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>How the bots judge the map's switches (choices of the bots, not game values; docs/AI.md, "Map devices").</summary>
+/// <summary>Tuning for how bots judge the map's switches (docs/AI.md, "Map devices").</summary>
 public static class AiDeviceK
 {
-    /// <summary>What one hazard, camera, beam or volume sensor is worth to the mercs while it is on.</summary>
+    /// <summary>Worth to the mercs of one hazard, camera, beam or volume sensor while it is on.</summary>
     public const float Hazard = 3f, Camera = 2f, Beam = 2f, Sensor = 1.5f;
 
-    /// <summary>A light of full brightness and radius 32 (it reaches 825 uu) is worth this much; no light is worth more than <see cref="LightMost"/>.</summary>
+    /// <summary>Worth of a full-brightness light of radius 32 (825 uu), and the most for any light.</summary>
     public const float Light = 1f, LightMost = 1f;
 
     public const float FullLightBrightness = 255f, FullLightRadius = 32f;
 
-    /// <summary>A switch is worth a walk from this value on: a lone indicator lamp is not.</summary>
+    /// <summary>Least worth that justifies a walk. One indicator lamp is below it.</summary>
     public const float WorthPressing = 0.75f;
 
-    /// <summary>One side must gain this many times what it loses by the same press.</summary>
+    /// <summary>One side must gain this many times what it loses by the press.</summary>
     public const float Outweighs = 2f;
 
-    /// <summary>What a merc gains by putting back a mover a spy moved with the paired switch (a curtain, a waterfall).</summary>
+    /// <summary>Worth to a merc of putting back a mover that a spy moved with the paired switch.</summary>
     public const float Restore = 1.2f;
 
-    /// <summary>An effect undone by the same press within this long (s) is a passing one: worth it only with an enemy there.</summary>
+    /// <summary>An effect this short (s) is passing, and only worth it with an enemy there.</summary>
     public const float PassingAfter = 2f;
 
-    /// <summary>After a team used a switch it leaves the switch and its counterpart alone this long (s).</summary>
+    /// <summary>How long a team leaves a switch and its counterpart alone after using it (s).</summary>
     public const float TeamRestSeconds = 60f;
 
-    /// <summary>A hazard's reach round its volume's centre when somebody is looked for in it (uu).</summary>
+    /// <summary>Radius round a hazard's centre in which to look for enemies (uu).</summary>
     public const float HazardReach = 500f;
 
-    /// <summary>Relays followed one after another at most.</summary>
+    /// <summary>Most relays followed in a row.</summary>
     public const int RelayDepth = 6;
 }
 
-/// <summary>What a press of a switch would do, for the mercs (a positive value) or the spies (negative).</summary>
+/// <summary>What a press would do. Positive values help the mercs, negative ones the spies.</summary>
 public readonly record struct AiDeviceEffect(float MercValue, bool Passing, IReadOnlyList<SDamageVolume> Hazards);
 
 /// <summary>
-/// The map's switches and computers as the bots understand them. Nothing here knows a map: a press is followed along
-/// the level's own events (switch, relays, tagged actors) to the hazards, cameras, beams, sensors and lights it
-/// reaches, and the change it would make to each from its present state says whom it helps. A switch whose effect
-/// cannot be told that way (doors, scenery, objectives) is left alone.
+/// The map's switches and computers. Follows a press along the level's events to the devices it reaches, whose present
+/// state decides whom it helps. Leaves out switches with other effects.
 /// </summary>
 public sealed class AiDevices
 {
@@ -106,7 +104,7 @@ public sealed class AiDevices
         _claims.TryGetValue(entry, out (AiController Bot, float Until) claim) && now < claim.Until &&
         !ReferenceEquals(claim.Bot, bot) && claim.Bot.Team == bot.Team && !_world.FreeForAll;
 
-    /// <summary>The team has pressed <paramref name="button"/>: it is not pressed again, nor undone, for a while.</summary>
+    /// <summary>The team pressed <paramref name="button"/>: leave it alone for a while.</summary>
     public void Used(SInterrupteur button, int team, float now) => _rest[team & 1][button.Event] = now + AiDeviceK.TeamRestSeconds;
 
     public bool Resting(SInterrupteur button, int team, float now) =>
@@ -114,7 +112,7 @@ public sealed class AiDevices
 
     // ---- what a press does ---------------------------------------------------------------------------------------
 
-    /// <summary>True while the switch's entry takes a press from the bot's side now (its place and facing aside).</summary>
+    /// <summary>True when the switch accepts a press from the bot's side now, ignoring place and facing.</summary>
     public static bool Pressable(SInterrupteur button, SPlayerController pc, float now) =>
         !button.bDeleteMe && button.Event != Name.None &&
         button.TriggerInteraction is { bDeleteMe: false, bUsable: true, bInUse: false, bMaintain: false } entry &&
@@ -126,10 +124,7 @@ public sealed class AiDevices
     private static readonly Name NameActive = new("s_Active");
     private static readonly Name NamePatrol = new("s_Patrol");
 
-    /// <summary>
-    /// The effect of one press of <paramref name="button"/> from the present state of everything it is wired to, or
-    /// null when it cannot be told or an earlier press is still running.
-    /// </summary>
+    /// <summary>The effect of a press now. Null when unknown or an earlier press is still running.</summary>
     public AiDeviceEffect? Predict(SInterrupteur button)
     {
         ArgumentNullException.ThrowIfNull(button);
@@ -171,7 +166,7 @@ public sealed class AiDevices
                 if (!ReferenceEquals(_deliveries[j].Actor, d.Actor)) continue;
                 state = After(d.Actor, state, _deliveries[j].Trigger);
                 if (state != on) continue;
-                // Undone in the same breath: nothing happens. Undone later: a passing effect.
+                // Undone almost at once: no effect. Undone later: a passing effect.
                 if (_deliveries[j].Delay - d.Delay < AiDeviceK.PassingAfter) after = on;
                 undone = true;
                 break;
@@ -187,8 +182,8 @@ public sealed class AiDevices
 
         if (movers && !strong)
         {
-            // What a mover opens or closes cannot be told from its wiring. The mercs' switch that puts back what a
-            // spy's switch moved can: it is shown to them only once the spies have used theirs.
+            // The wiring does not tell what a mover opens. The exception is a merc switch that undoes a spy's: mercs
+            // see it only after the spies used theirs.
             return Restores(button) ? new AiDeviceEffect(AiDeviceK.Restore, false, hazards) : null;
         }
 
@@ -199,7 +194,7 @@ public sealed class AiDevices
 
     private readonly Dictionary<SInterrupteur, bool> _opensForSpies = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>A switch the spies can press that moves something or turns off something that hurts: it opens a way for them.</summary>
+    /// <summary>A switch for spies that moves something or turns off a hazard, and so opens a way for them.</summary>
     internal bool OpensForSpies(SInterrupteur button)
     {
         if (button.bDeleteMe || button.TriggerInteraction is not { bDeleteMe: false } entry || !ObjectiveNatives.UsableByAllows(entry.UsableBy, PawnType.SPAWNOFFENSE)) return false;
@@ -210,10 +205,7 @@ public sealed class AiDevices
         return _opensForSpies[button] = opens;
     }
 
-    /// <summary>
-    /// Collects what <paramref name="name"/> reaches, in the order it arrives. False when work of an earlier press is
-    /// still queued on the way: its result is not known yet.
-    /// </summary>
+    /// <summary>Collects what an event reaches, in order. False when an earlier press is still on the way.</summary>
     private bool Follow(Name name, bool trigger, float delay, Actor sender, int depth)
     {
         if (name == Name.None || depth > AiDeviceK.RelayDepth) return true;
@@ -242,7 +234,7 @@ public sealed class AiDevices
         return true;
     }
 
-    /// <summary>A merc-only switch that starts out of use and shares its event with a spies' switch.</summary>
+    /// <summary>A merc-only switch that starts disabled and shares its event with a spies' switch.</summary>
     private bool Restores(SInterrupteur button)
     {
         if (button.bInitialyUsable || button.TriggerInteraction is not { UsableBy: Usable.U_SPAWNDEFENSE }) return false;
@@ -281,7 +273,7 @@ public sealed class AiDevices
         _ => actor.IsInState(NameActive),
     };
 
-    /// <summary>The state after a trigger or an untrigger, by the actor's own rules (spec/devices).</summary>
+    /// <summary>The actor's state after a trigger or an untrigger, by its own rules (spec/devices).</summary>
     private static bool After(Actor actor, bool on, bool trigger) => actor switch
     {
         SDamageVolume volume => trigger && (!volume.bToggle || !on),
@@ -297,12 +289,11 @@ public sealed class AiDevices
         _ => on,
     };
 
-    // A camera or a beam: running, an untrigger stops it and a trigger stops it unless triggers mean "on"; stopped, a
-    // trigger starts it and an untrigger does too unless triggers mean "on".
+    // With TriggerControl a trigger means on and an untrigger off. Otherwise either one flips the state.
     private static bool Watching(TriggerType method, bool on, bool trigger) =>
         method == TriggerType.TriggerControl ? trigger : !on;
 
-    /// <summary>True when a living pawn of <paramref name="side"/> (0 spies, 1 mercs) other than nobody stands in or right by a hazard.</summary>
+    /// <summary>True when a living pawn of <paramref name="side"/> (0 spies, 1 mercs) is in or by a hazard.</summary>
     internal bool TeamInHazard(IReadOnlyList<SDamageVolume> hazards, int side)
     {
         if (_world.FreeForAll) return false;
@@ -316,7 +307,7 @@ public sealed class AiDevices
         return false;
     }
 
-    /// <summary>True when the bot believes an enemy to be in or by one of the hazards.</summary>
+    /// <summary>True when the bot believes an enemy is in or by one of the hazards.</summary>
     internal static bool EnemyBelievedIn(AiMemory memory, IReadOnlyList<SDamageVolume> hazards)
     {
         foreach (AiContact c in memory.Contacts)
@@ -334,6 +325,6 @@ public sealed partial class AiWorld
 {
     private AiDevices? _devices;
 
-    /// <summary>The map's switches, ammo crates and health stations, read from the level the first time a bot asks.</summary>
+    /// <summary>The map's switches, ammo crates and health stations. Read from the level on first use.</summary>
     public AiDevices Devices => _devices ??= new AiDevices(this);
 }

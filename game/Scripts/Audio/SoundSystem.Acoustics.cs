@@ -45,9 +45,8 @@ public sealed partial class SoundSystem
                 _zoneBeds[source.Sound] = (source.ActorId, score);
         }
         if (Acoustics is not { PortalCount: > 0 }) return;
-        // A weather bed authored in several zones and local area actors is one
-        // continuous field, rather than several copies whose volumes add up.
-        // Ordinary independent speakers without a zone bed keep their semantics.
+        // One weather sound placed in several zones and actors is one field. Its copies must not add up. Speakers
+        // without a zone bed are left alone.
         foreach (AmbientSource source in _ambient)
         {
             if (!source.Loop || source.RepeatInterval > 0 || source.IsZone || !_zoneBeds.TryGetValue(source.Sound, out var previous) ||

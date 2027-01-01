@@ -8,10 +8,9 @@ using System.Threading;
 namespace OpenScct.Launcher.Update;
 
 /// <summary>
-/// Replaces the launcher's own exe. Windows lets a running exe be renamed but not overwritten, so the swap is:
-/// the verified new exe is staged as <c>&lt;exe&gt;.new</c>; on restart the running exe is renamed to
-/// <c>&lt;exe&gt;.old</c>, the new one takes its name and is started, and that new process deletes the .old file.
-/// A swap cut short is finished (or undone) the next time the launcher starts.
+/// Replaces the launcher's own exe. Windows lets a running exe be renamed but not overwritten: the new one is staged as
+/// <c>&lt;exe&gt;.new</c>, and on restart the running one becomes <c>&lt;exe&gt;.old</c>, which the new process
+/// deletes. An interrupted swap is finished or undone at the next start.
 /// </summary>
 public sealed class LauncherSwap
 {
@@ -43,9 +42,8 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Where the staged exe goes. A launcher still under an old versioned name (<c>OpenSCCT.Launcher-0.8.0-win-x64.exe</c>)
-    /// takes the plain name <c>OpenSCCT.Launcher.exe</c>; any other name (a player's own, or the plain one) is kept, as
-    /// is the old name when a file already has the plain one.
+    /// Where the staged exe goes. An old versioned name (<c>OpenSCCT.Launcher-0.8.0-win-x64.exe</c>) becomes
+    /// <c>OpenSCCT.Launcher.exe</c> unless that file exists. Any other name is kept.
     /// </summary>
     public string TargetPath()
     {
@@ -62,9 +60,8 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Run by a launcher just started after an update: renames its own exe (Windows allows renaming a running exe) to
-    /// <see cref="TargetPath"/>, for an update done by an older launcher that kept a versioned name. Never throws;
-    /// returns the exe's path afterwards (unchanged when the name stays).
+    /// Renames this running exe to <see cref="TargetPath"/>, for an update done by an older launcher that kept a
+    /// versioned name. Never throws. Returns the exe's path afterwards.
     /// </summary>
     public string RenameToPlainName()
     {
@@ -87,8 +84,7 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Puts the staged exe in place, under <see cref="TargetPath"/>. Returns the path to start; the
-    /// caller starts it and exits, or calls <see cref="Undo"/> when it does not start.
+    /// Puts the staged exe in place and returns the path to start. Call <see cref="Undo"/> when it does not start.
     /// </summary>
     public string Swap()
     {
@@ -119,8 +115,7 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Takes back a <see cref="Swap"/> whose new exe (<paramref name="target"/>) did not start: this launcher gets its
-    /// name back and the new exe is staged again, so the player can try once more.
+    /// Takes back a <see cref="Swap"/> whose new exe did not start, and stages that exe again for another try.
     /// </summary>
     public void Undo(string target)
     {
@@ -136,7 +131,7 @@ public sealed class LauncherSwap
 
     /// <summary>
     /// Loads every assembly this process can still need. A single-file exe reads them on first use from the path it was
-    /// started from. After a rename that path is another file or none, and each later load fails.
+    /// started from, so loads fail after the rename.
     /// </summary>
     private static void LoadBundledAssemblies()
     {
@@ -164,8 +159,8 @@ public sealed class LauncherSwap
     }
 
     /// <summary>
-    /// Run at start: finishes a swap that stopped between the two renames and removes the old exe once the process
-    /// that ran it has exited. Never throws; a file still locked is removed on a later start.
+    /// Run at start: finishes an interrupted swap and removes the old exe once its process has exited. Never throws. A
+    /// file that is still locked is removed on a later start.
     /// </summary>
     public void CleanupAfterStart(TimeSpan waitForOldProcess)
     {
@@ -181,8 +176,7 @@ public sealed class LauncherSwap
             return;
         }
 
-        // The old exe is this one's .old, or, after an update that renamed a versioned launcher to the plain name, the
-        // versioned name's .old in the same folder.
+        // The old exe is this one's .old, or a versioned name's .old after an update to the plain name.
         string[] olds;
         try
         {

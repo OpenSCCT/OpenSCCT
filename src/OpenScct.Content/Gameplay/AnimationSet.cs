@@ -4,9 +4,8 @@ using System.Collections.Generic;
 namespace OpenScct.Content;
 
 /// <summary>
-/// The default animation set of one skeletal mesh that actors use (SVMap 1.1 <c>animations</c>): the MeshAnimation
-/// and its sequences with frame counts, rates and notifies. The server needs the notifies: AnimNotify_Trigger fires
-/// events (the SteeE crane).
+/// The default animation set of a skeletal mesh that actors use (SVMap 1.1 <c>animations</c>). The server needs its
+/// notifies: AnimNotify_Trigger fires events (the SteeE crane).
 /// </summary>
 public sealed class AnimationSet
 {
@@ -60,8 +59,8 @@ public sealed record AnimSequenceInfo(string Name, int Frames, float Rate, IRead
 }
 
 /// <summary>
-/// One notify of a sequence: its normalized time (0 to 1), and the notify object (path, class and typed props such
-/// as <c>AnimNotify_Trigger.EventName</c>). Members the document does not store are null.
+/// One notify of a sequence: its time from 0 to 1 and the notify object's properties, such as
+/// <c>AnimNotify_Trigger.EventName</c>.
 /// </summary>
 public sealed record AnimNotifyInfo(float Time, PropBag Props)
 {
@@ -78,9 +77,8 @@ public sealed record AnimNotifyInfo(float Time, PropBag Props)
     public bool HasProps { get; init; } = true;
 
     /// <summary>
-    /// Seconds into a sequence of <paramref name="frames"/> frames at <paramref name="rate"/> at which this notify
-    /// fires at play rate 1, in float32: <c>(time * frames) / rate</c>, 0 when the rate is not positive
-    /// (spec/svmap/1.1/README.md, notify edges).
+    /// Seconds into the sequence at which this notify fires at play rate 1: <c>(time * frames) / rate</c> in float32, 0
+    /// when the rate is not positive (spec/svmap/1.1/README.md, notify edges).
     /// </summary>
     public float SecondsInto(int frames, float rate) => NotifySeconds(Time, frames, rate);
 

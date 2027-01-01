@@ -15,8 +15,7 @@ public readonly record struct UcParamInfo(string Name, string Type, UcPropertyFl
 }
 
 /// <summary>
-/// One UnrealScript function (a coverage unit): name, bytecode SHA-1, flags and signature. No body: ports are
-/// written by hand from the specs and carry <c>[Uc(UcPath, Sha1 = Sha1)]</c>.
+/// One UnrealScript function (a coverage unit). Ports are written by hand and carry <c>[Uc(UcPath, Sha1 = Sha1)]</c>.
 /// </summary>
 public sealed class UcFunctionInfo
 {
@@ -91,14 +90,13 @@ public sealed class UcFunctionInfo
     public bool IsDelegate => (Flags & UcFunctionFlags.FUNC_Delegate) != 0;
 
     /// <summary>
-    /// Path for <c>[Uc]</c>: <c>Pkg.Class.Func</c> or <c>Pkg.Class.State.Func</c>, for example
-    /// <c>SBase.SInterrupteur.Trigger</c>.
+    /// Path for <c>[Uc]</c>: <c>Pkg.Class[.State].Func</c>, for example <c>SBase.SInterrupteur.Trigger</c>.
     /// </summary>
     public string UcPath => State is null ? Class.Path + "." + Name : Class.Path + "." + State.Name + "." + Name;
 
     /// <summary>
     /// Coverage unit id: <c>nat:Pkg.Class.Func</c> for natives, else <c>uc:Pkg.Class:Func</c> or
-    /// <c>uc:Pkg.Class:State.Func</c> (the inventory's forms).
+    /// <c>uc:Pkg.Class:State.Func</c>.
     /// </summary>
     public string UnitId => IsNative
         ? "nat:" + Class.Path + "." + Name

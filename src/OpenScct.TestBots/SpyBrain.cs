@@ -7,10 +7,8 @@ using OpenScct.Game.SBase;
 namespace OpenScct.TestBots;
 
 /// <summary>
-/// A spy's route script: the terminals of the map ranked by walking distance from the spy's spawn, and which of them
-/// this spy takes (every <see cref="Stride"/>-th from <see cref="Offset"/>), so two spies split the map. With
-/// <see cref="TakeLeftovers"/> a spy that finished its share hacks any terminal still standing. <see cref="Idle"/>
-/// spies stay where they spawn.
+/// A spy's script. The spy takes every <see cref="Stride"/>-th terminal by walking distance from <see cref="Offset"/>,
+/// so two spies split the map. With <see cref="TakeLeftovers"/> it then hacks any terminal left.
 /// </summary>
 public sealed record SpyScript
 {
@@ -22,7 +20,7 @@ public sealed record SpyScript
 
     public bool Idle { get; init; }
 
-    /// <summary>Walks from terminal to terminal without using them (a spy that only crosses the map).</summary>
+    /// <summary>True for a spy that walks from terminal to terminal without using them.</summary>
     public bool Roam { get; init; }
 
     public static SpyScript HackShare(int offset, int stride = 2) => new() { Offset = offset, Stride = stride };
@@ -33,29 +31,26 @@ public sealed record SpyScript
 }
 
 /// <summary>
-/// A spy bot: walks to a terminal's use spot, faces it, stands still, holds Use until the Use menu opens and releases
-/// it (the menu sends <c>InteractionInit</c> for the terminal's entry), then leaves the input alone while the
-/// terminal states walk it to the spot and hack, until the terminal is taken. A hack that does not start within
-/// <see cref="StartTimeout"/> seconds is asked again, and a terminal that cannot be reached or started is left for
-/// later.
+/// A spy bot that walks to terminals and hacks them through the Use menu. Leaves one it cannot reach, or start within
+/// <see cref="StartTimeout"/> seconds, for later.
 /// </summary>
 public sealed class SpyBrain : BotBrain
 {
-    /// <summary>Seconds the spy stands still at the spot before asking.</summary>
+    /// <summary>How long the spy stands still at the spot before asking (s).</summary>
     public const float SettleSeconds = 0.4f;
 
     public const float StartTimeout = 3f;
 
-    /// <summary>Seconds between two crouch presses while the spy is standing.</summary>
+    /// <summary>Time between two crouch presses while the spy is standing (s).</summary>
     public const float CrouchRetrySeconds = 0.5f;
 
-    /// <summary>Seconds a spy that gave up every terminal waits before trying them all again.</summary>
+    /// <summary>Wait after giving up every terminal before trying all again (s).</summary>
     public const float RetryAllSeconds = 5f;
 
-    /// <summary>Seconds a terminal that could not be reached or started is left alone before it is tried again.</summary>
+    /// <summary>How long a terminal that could not be reached or started is left alone (s).</summary>
     public const float GiveUpSeconds = 20f;
 
-    /// <summary>Longest the spy holds Use waiting for the menu.</summary>
+    /// <summary>Longest time Use is held for the menu (s).</summary>
     public const float UseHoldSeconds = 1f;
 
     private readonly SpyScript _script;
@@ -97,7 +92,7 @@ public sealed class SpyBrain : BotBrain
     /// <summary>InteractionInit calls sent.</summary>
     public int Requests { get; private set; }
 
-    /// <summary>Terminals this spy saw taken while it hacked them.</summary>
+    /// <summary>Terminals taken while this spy was hacking them.</summary>
     public int Hacked { get; private set; }
 
     /// <summary>Terminals given up (unreachable or never started).</summary>
@@ -121,7 +116,7 @@ public sealed class SpyBrain : BotBrain
         }
 
         _grid ??= context.Nav.Get(context.Map, spy: true);
-        // A spy gives way at the second stuck spell blamed on a pawn (a merc gives way at the first).
+        // Give way at the second pawn in the way. Mercs do at the first.
         _nav ??= new BotNavigator(_grid, BotNavigator.Seed(context.Session.Settings.PlayerName)) { GiveWayAfter = 2 };
         if (!ReferenceEquals(_pawn, context.Pawn))
         {
@@ -133,8 +128,8 @@ public sealed class SpyBrain : BotBrain
         float now = context.Now;
         BotInput input = Decide(context, now);
 
-        // The spy walks crouched (its start stance, and what the walk graph is sized for): a landing that stood it
-        // up is followed by a crouch press.
+        // The spy walks crouched, and the walk graph is sized for that. Press crouch when a landing has made it stand
+        // up.
         if (_phase is EPhase.Choose or EPhase.Walk && !context.Pawn.bIsCrouched && context.Pawn.Physics == EPhysics.PHYS_Walking &&
             now - _crouchPressAt > CrouchRetrySeconds)
         {
@@ -154,7 +149,7 @@ public sealed class SpyBrain : BotBrain
                 ForgetOldGiveUps(now);
                 if (_target is null && _given.Count > 0)
                 {
-                    // Everything left was given up: wait a little, then try again from here.
+                    // Every terminal was given up. Wait a little and try again from here.
                     _gaveUpAllAt = _gaveUpAllAt < 0f ? now : _gaveUpAllAt;
                     if (now - _gaveUpAllAt > RetryAllSeconds)
                     {
@@ -192,7 +187,7 @@ public sealed class SpyBrain : BotBrain
                 {
                     if (_script.Roam)
                     {
-                        // A roaming spy only passes by: on to the next terminal (this one goes to the back).
+                        // A roaming spy only passes by. Go on to the next terminal.
                         _lastVisited = _target;
                         _share!.Remove(_target);
                         _share.Add(_target);
@@ -218,7 +213,7 @@ public sealed class SpyBrain : BotBrain
                 return Face(context, use: true);
 
             case EPhase.PressUse:
-                // Hold Use until the menu opens, then release it: the menu sends InteractionInit for its entry.
+                // Hold Use until the menu opens, then release it. The menu sends InteractionInit for its entry.
                 if (InState(context, NAME_s_MenuInteraction) || now - _phaseTime > UseHoldSeconds)
                 {
                     Enter(EPhase.Asked, now);
@@ -247,7 +242,7 @@ public sealed class SpyBrain : BotBrain
                     }
                     else
                     {
-                        // Walk back to the spot (the menu or a bump may have moved the spy) and ask again.
+                        // Walk back to the spot, because the menu or a bump may have moved the spy, and ask again.
                         _nav!.SetGoal(_nav.Goal);
                         Enter(EPhase.Walk, now);
                     }
@@ -271,7 +266,7 @@ public sealed class SpyBrain : BotBrain
 
                 if (!_target.bTriggering && !InTerminalStates(context) && now - _phaseTime > 1f)
                 {
-                    // The hack stopped without the terminal being taken: back to the spot and ask again.
+                    // The hack stopped before the terminal was taken. Go back and ask again.
                     Enter(EPhase.Choose, now);
                 }
 
@@ -311,12 +306,12 @@ public sealed class SpyBrain : BotBrain
     private BotInput Face(BotContext context, bool use = false) => new()
     {
         View = new FRotator(0, _yaw, 0), bUsing = (byte)(use ? 1 : 0),
-        // A holstered spy turns its body with movement, independently of its camera. Settle the body as a player
-        // would with a brief forward press; changing only the view can leave every subsequent Use facing away.
+        // A holstered spy's body turns with movement, not with the view. A short forward press turns it. Without that
+        // every Use could face away.
         BT_Up = (byte)(!InTerminalStates(context) && !FacingUseSpot(context) ? 1 : 0),
     };
 
-    // While the terminal states run, the spy leaves the view alone (the walk to the spot turns it).
+    // Leave the view alone while the terminal states run. Their walk to the spot turns it.
     private static BotInput Idle() => BotInput.Idle;
 
     private static bool InState(BotContext context, Name state) => context.Controller.IsInState(state);
@@ -333,7 +328,7 @@ public sealed class SpyBrain : BotBrain
         _phaseTime = now;
     }
 
-    // This spy's terminals: all of them ranked by walking distance from the first spawn, every Stride-th from Offset.
+    // All terminals ranked by walking distance from the first spawn, then every Stride-th from Offset.
     private List<SComputerObjectiveTrigger> Rank(BotContext context)
     {
         var ranked = new List<(float Length, int Order, SComputerObjectiveTrigger Terminal)>();

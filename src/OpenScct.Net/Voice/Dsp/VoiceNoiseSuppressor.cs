@@ -4,17 +4,16 @@ namespace OpenScct.Net.Voice.Dsp;
 
 /// <summary>
 /// Noise suppression (FEATURES rl:voice.noise) and the echo canceller's residual echo suppression: a short-time
-/// spectral Wiener filter with the decision-directed a priori SNR (Ephraim and Malah), the textbook method behind
-/// speexdsp's and WebRTC's classic suppressors.
+/// spectral Wiener filter with the decision-directed a priori SNR (Ephraim and Malah).
 /// <list type="bullet">
 /// <item>Frames of twice <see cref="VoiceDsp.Block"/> samples, half overlap, square-root Hann windows on the way in and
-/// out (they add back to the input exactly); one block of delay.</item>
-/// <item>The noise estimate follows the minimum of the smoothed power per bin: it falls to a quieter level quickly
-/// and rises only slowly (about 2.5 dB a second), so speech does not count as noise; it starts from the average of the
-/// first blocks.</item>
-/// <item>The gain never goes below the level's floor (Low 15 dB, Standard 30, High 45, Extreme 60 of attenuation).</item>
-/// <item>A quarter of the echo canceller's estimate is added to the disturbance, so what is left of the echo is
-/// suppressed with the noise.</item>
+/// out (they add back to the input exactly). One block of delay.</item>
+/// <item>The noise estimate follows the minimum of the smoothed power per bin. It falls quickly and rises about 2.5 dB
+/// a second, so speech does not count as noise.</item>
+/// <item>The gain never goes below the level's floor (Low 15 dB, Standard 30, High 45, Extreme 60 of
+/// attenuation).</item>
+/// <item>A quarter of the echo canceller's estimate is added to the disturbance, which suppresses what is left of the
+/// echo.</item>
 /// </list>
 /// </summary>
 internal sealed class VoiceNoiseSuppressor
@@ -78,7 +77,7 @@ internal sealed class VoiceNoiseSuppressor
     }
 
     /// <summary>
-    /// One block in place. <paramref name="floor"/> is the smallest gain (amplitude); <paramref name="echo"/> is the
+    /// One block in place. <paramref name="floor"/> is the smallest gain (amplitude). <paramref name="echo"/> is the
     /// echo canceller's estimate for this block, or empty.
     /// </summary>
     public void Process(Span<float> block, ReadOnlySpan<float> echo, float floor, bool suppressNoise)

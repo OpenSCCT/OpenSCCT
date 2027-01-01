@@ -7,10 +7,8 @@ using System.Text.Json;
 namespace OpenScct.Content.Maps;
 
 /// <summary>
-/// One translation of a map's client texts, <c>ui/text/&lt;lang&gt;.json</c> (SVMap 1.2, spec/svmap/1.2/README.md):
-/// identity texts (name, description, dossier lines, place names) and <c>ui/mapinfo.json</c> strings (the legends, the
-/// briefing explanations, the per-mode texts). Each value overrides the map's base text and anything missing keeps it.
-/// Reading never throws: a missing or broken file gives <see cref="None"/>. Actor strings are not read yet.
+/// One translation of a map's texts, <c>ui/text/&lt;lang&gt;.json</c> (SVMap 1.2, spec/svmap/1.2/README.md). A missing
+/// value keeps the map's base text. Reading never throws. Actor strings are not read yet.
 /// </summary>
 public sealed class MapText
 {
@@ -54,8 +52,7 @@ public sealed class MapText
         Modes.TryGetValue(mode, out IReadOnlyDictionary<string, string>? strings) && strings.TryGetValue(key, out string? text) ? text : fallback;
 
     /// <summary>
-    /// The translation of an SVMap folder into <paramref name="language"/> (a BCP 47 primary tag), or <see cref="None"/>
-    /// when the map has none (a map in that language needs none either).
+    /// The map's translation into <paramref name="language"/> (a BCP 47 primary tag), or <see cref="None"/>.
     /// </summary>
     public static MapText Load(string mapFolder, string? language)
     {

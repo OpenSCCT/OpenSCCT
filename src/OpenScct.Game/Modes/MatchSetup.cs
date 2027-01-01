@@ -6,9 +6,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Modes;
 
 /// <summary>
-/// The settings a network match starts with when the host leaves the menu untouched (spec/game/game-modes.md rules
-/// 1 to 5): the map's entry for the mode, clamped as the match creation page does, Merc Deathmatch's kill limit
-/// defaults, and what the page stores: the URL options and the host's disk counts.
+/// The settings of a network match when the host leaves the menu untouched (spec/game/game-modes.md rules 1 to 5).
 /// </summary>
 public sealed class MatchSetup
 {
@@ -33,9 +31,8 @@ public sealed class MatchSetup
     public int NumDisksMax { get; }
 
     /// <summary>
-    /// The untouched page for <paramref name="mode"/> on a map with <paramref name="settings"/> (null: no entry):
-    /// LoadMatchRules (LoadModeRules, then SetMercDeathMatchRules in Merc Deathmatch) and ApplyMatchRules. A revenge
-    /// pair forces two games in a row; the lobby launch turns team balancing off.
+    /// The untouched page for <paramref name="mode"/>. Null settings mean the map has no entry. A revenge pair forces
+    /// two games in a row.
     /// </summary>
     [PortOf("uc:GUI.Create_Match:LoadMatchRules", Spec = "spec/game/game-modes.md#rules")]
     [PortOf("uc:GUI.Create_Match:LoadModeRules", Spec = "spec/game/game-modes.md#rules")]
@@ -47,8 +44,7 @@ public sealed class MatchSetup
     public static MatchSetup Defaults(USMapSettings? settings, EGameMode mode, string levelName,
         bool revenge = false, int gamesInARow = 1, int maxPlayers = 4)
     {
-        // The six boxes: time, spy lives (the kill limit in Merc Deathmatch), merc lives, respawn, active disks, disks
-        // to take.
+        // The page's six boxes. The spies box holds the kill limit in Merc Deathmatch.
         int time, spies, mercs, respawn, handicap, toWin, disksMax = 0;
         int index = settings?.SearchForGameMode(USMatchInfo.RulesModeFor(mode)) ?? -1;
         if (index < 0)
@@ -111,8 +107,7 @@ public sealed class MatchSetup
     }
 
     /// <summary>
-    /// The offline launch's rules (GUI.loading.Timer with no network: a tutorial, the next tutorial or a Visit a Map):
-    /// no time limit, unlimited lives on both sides and a 5 s respawn, whatever the map's entry says.
+    /// The rules of an offline launch: no time limit, unlimited lives and a 5 s respawn, whatever the map says.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "GUI.loading.Timer with NET_NONE: TimeLimit 0, NumLivesATT 0, NumLivesDEF 0, TimesRespawn 5 (spec/game/tutorials.md rule 4)")]
     public MatchSetup WithOfflineRules()
@@ -125,13 +120,12 @@ public sealed class MatchSetup
     }
 
     /// <summary>
-    /// The map URL options the lobby launch travels with (match-options.md rule 27): the match options and the
-    /// expected player count.
+    /// The map URL options of the lobby launch (match-options.md rule 27), with the expected player count.
     /// </summary>
     public string GameOptions(int nbPlayers) =>
         Match.GetOptionsString() + "?NBPlayers=" + nbPlayers.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Stores the disk counts in the host's settings object, as ApplyMatchRules and LoadModeRules do.</summary>
+    /// <summary>Stores the disk counts in the host's settings, as ApplyMatchRules and LoadModeRules do.</summary>
     public void ApplyTo(USPersistentData persistent)
     {
         persistent.NumDisks = NumDisks;

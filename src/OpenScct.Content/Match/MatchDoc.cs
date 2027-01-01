@@ -7,8 +7,8 @@ using OpenScct.Core.Match;
 namespace OpenScct.Content;
 
 /// <summary>
-/// <c>sim/match.json</c> (SVMap 1.2, optional; spec/svmap/1.2/match.md): the map's player-count rules and win targets
-/// by team size, as a <see cref="MatchRuleSet"/>. A map without the file plays everything at every count.
+/// <c>sim/match.json</c> (SVMap 1.2, optional; spec/svmap/1.2/match.md): player-count rules and win targets by team
+/// size. Without the file a map plays everything at every count.
 /// </summary>
 public static class MatchDoc
 {

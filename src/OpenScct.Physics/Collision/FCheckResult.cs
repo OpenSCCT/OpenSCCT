@@ -5,9 +5,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Result of a collision query (UE2 FCheckResult). <see cref="Time"/> is the fraction of the trace travelled
-/// before the hit (1 when nothing was hit); <see cref="Location"/> is where the trace stopped and
-/// <see cref="Normal"/> the unit surface normal facing the trace start.
+/// Result of a collision query (UE2 FCheckResult). <see cref="Time"/> is the fraction of the trace travelled, 1 for no
+/// hit. <see cref="Location"/> is where the trace stopped. <see cref="Normal"/> faces the trace start.
 /// </summary>
 public struct FCheckResult
 {

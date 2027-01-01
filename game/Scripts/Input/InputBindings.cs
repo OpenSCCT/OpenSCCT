@@ -7,10 +7,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// The key layout of one side: the built-in SCCT Enhanced defaults, with the player's own changes from <c>user://svm_keys_spy.ini</c> or
-/// <c>user://svm_keys_merc.ini</c> on top (same <c>[Engine.Input]</c> IK_ format, written on the first run so it can
-/// be edited). The Godot InputMap gets one action per bound key (<c>svm_IK_W</c> and so on), so the layout is also
-/// visible to Godot tools.
+/// One side's key layout: the SCCT Enhanced defaults with the player's changes from <c>user://svm_keys_spy.ini</c> or
+/// <c>svm_keys_merc.ini</c> on top. Each bound key also gets a Godot InputMap action (<c>svm_IK_W</c>).
 /// </summary>
 public sealed class InputBindings
 {
@@ -151,9 +149,8 @@ public sealed class InputBindings
     public const string GearKey = DefaultKeyLayout.GearKey;
 
     /// <summary>
-    /// Changes one key and saves the user file. The InputMap is only reseeded by a layout that seeds it (the options
-    /// screen's copy does not, so editing the other side's keys leaves the played side's InputMap alone); a running
-    /// round picks the change up through <see cref="Rebound"/>.
+    /// Changes one key and saves the file. A running round picks it up through <see cref="Rebound"/>. Only a layout
+    /// that seeds the InputMap updates it, so the options screen can edit the other side's keys.
     /// </summary>
     public InputBindings Rebind(string key, string command)
     {

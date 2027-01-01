@@ -14,19 +14,13 @@ using OpenScctGame.Play;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-hitch</c>: SteeE as the spy with three bots, launched as <c>--svm-play=SteeE --side=spy
-/// --rules=playlevel --bots=3 --difficulty=normal</c> (host thread, wall clock, HUD, sound), played for
-/// <see cref="PlaySeconds"/> of real time. Every frame's wall time is measured; the smoke fails when a frame after
-/// the warm-up takes longer than <see cref="MaxFrameMs"/> (windowed) or <see cref="MaxFrameMsHeadless"/>. Each slow
-/// frame is printed with what ran in it: the simulation and view costs, the client ticks, the .NET collections and
-/// their pause, the bytes allocated, Godot's pipeline compilations and the longest gap between server ticks.
-/// <c>SVM_HITCH_SECONDS</c> changes the play time, <c>SVM_HITCH_MS</c> the threshold and <c>SVM_HITCH_LOG_MS</c> the
-/// frame time from which a frame is printed (default 20 ms). The summary line has the frame time distribution, the
-/// collections and their pause per minute and the allocation rate. <c>--svm-play=</c> picks another map,
-/// <c>SVM_HITCH_BOTS</c> the number of bots, and <c>SVM_HITCH_TOUR=1</c> moves the player to another start or objective of
-/// the map every two seconds while his view turns, so the whole map is drawn. A second summary line has the server
-/// thread's tick times. The smoke also fails above <see cref="MaxFinalizable"/> finalizable objects a frame. Places of a map
-/// are compared with the switches in PlayHitchSmoke.Places.cs. docs/TESTING-PLAY.md#frame-time.
+/// <c>--svm-smoke=play-hitch</c>: plays SteeE as the spy with three bots for <see cref="PlaySeconds"/> and measures
+/// every frame (docs/TESTING-PLAY.md#frame-time). Fails on a frame over <see cref="MaxFrameMs"/> (or
+/// <see cref="MaxFrameMsHeadless"/>) after the warm-up, or above <see cref="MaxFinalizable"/> finalizable objects a
+/// frame. Slow frames are printed with what ran in them.
+/// <para>Switches: <c>--svm-play=</c> map, <c>SVM_HITCH_SECONDS</c> play time, <c>SVM_HITCH_MS</c> limit,
+/// <c>SVM_HITCH_LOG_MS</c> print from this time (20 ms), <c>SVM_HITCH_BOTS</c>, and <c>SVM_HITCH_TOUR=1</c> to visit
+/// another start or objective every two seconds. More in PlayHitchSmoke.Places.cs.</para>
 /// </summary>
 public sealed partial class PlayHitchSmoke : SmokeTest
 {
@@ -38,23 +32,17 @@ public sealed partial class PlayHitchSmoke : SmokeTest
     /// <summary>Seconds after the local pawn exists that are not measured (the first replication, spawns, warm-up).</summary>
     public const double WarmupSeconds = 3.0;
 
-    /// <summary>
-    /// Windowed limit: two frames of a 60 Hz display. A frame over it is a visible hitch (a skipped picture and a
-    /// skipped sim tick on screen); vsync makes the normal frame 16.7 ms, so a single late present stays under it.
-    /// </summary>
+    /// <summary>Windowed limit: two frames at 60 Hz, which a single late vsync present stays under.</summary>
     public const double MaxFrameMs = 33.4;
 
-    /// <summary>
-    /// Headless limit, the same: without a window the frame loop sleeps on the OS timer (15.6 ms steps on Windows), so
-    /// frames of 16 to 22 ms with no work in them are normal there; a hitch of our own still shows over 33 ms.
-    /// </summary>
+    /// <summary>Headless limit. The loop sleeps on the OS timer, so idle frames take 16 to 22 ms.</summary>
     public const double MaxFrameMsHeadless = 33.4;
 
     private const double SlowMs = 20.0;
 
     /// <summary>
-    /// Objects with a finalizer a frame may leave to the garbage collector. They set how long each collection stops the
-    /// game: 45 to 67 a frame gave pauses of 12 to 30 ms, 10 to 15 a frame about 8 ms.
+    /// Finalizable objects a frame may leave behind. They set the collection pause: 45 to 67 a frame gave 12 to 30 ms,
+    /// 10 to 15 about 8 ms.
     /// </summary>
     public const double MaxFinalizable = 30.0;
 

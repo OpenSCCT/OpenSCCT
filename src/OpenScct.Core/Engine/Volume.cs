@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.Volume: a brush region. Maps use it for location names (PlayerReplicationInfo.UpdatePlayerLocation), as the
-/// detection region of SVolumetricSensor, and with AssociatedActorTag to forward touches to another actor (state
-/// AssociatedTouch). See spec/devices/volume.md.
+/// Engine.Volume: a brush region (spec/devices/volume.md). Used for location names, as SVolumetricSensor's detection
+/// region, and with AssociatedActorTag to forward touches to another actor (state AssociatedTouch).
 /// </summary>
 public partial class Volume
 {

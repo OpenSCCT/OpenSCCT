@@ -8,9 +8,7 @@ public sealed partial class Conveyor
     public override UcClassInfo GetUcClass() => UcMeta.Class;
 
     /// <summary>
-    /// Metadata of Svm.Conveyor, written by hand: the class is OpenSCCT's own, so it has no original layout (offsets
-    /// and sizes are 0) and no script units. It gives the class table, the map loader and the editor the class's
-    /// editable properties by their map names.
+    /// Metadata of Svm.Conveyor, written by hand. The class is OpenSCCT's own, so offsets and sizes are 0.
     /// </summary>
     public static new class UcMeta
     {

@@ -7,31 +7,26 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Svm;
 
 /// <summary>
-/// The items riding a level's conveyors (spec/additions/conveyors.md#items), stepped one server tick at a time from
-/// the conveyors' phases. Items move with their belt and keep their distance: an item stops behind the one in front
-/// (a queue builds behind a stopped belt or a busy merge). The end items leave by hands them to the conveyor its
-/// <see cref="Conveyor.Next"/> names when that end meets it, else they shrink away there; an end nothing feeds
-/// brings new items in. Machines that see the same belt history show the same items: a belt change that arrives
-/// after the flow has passed its tick (a late or resent update) takes the flow back to a saved state before it and
-/// steps it again. A flow first drawn late in a match starts a while before then, so its queues can differ from
-/// those of machines that ran the whole match. It draws only: items never collide with pawns.
+/// The items riding a level's conveyors (spec/additions/conveyors.md#items), stepped once per server tick and only
+/// drawn. Machines with the same belt history show the same items. When a belt change arrives late, the flow goes back
+/// to a saved state and steps again.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: spec/additions/conveyors.md#items")]
 public sealed class ConveyorItemFlow
 {
-    // An end of a conveyor this close (along it) to where another conveyor's end meets it counts as end to end.
+    // Another conveyor's end this close to an end of this one, along it, counts as end to end.
     private const float EndJoin = 16f;
 
-    // How far (flat) another conveyor's end may be outside this one's strip, and above or below its surface, to join.
+    // How far another conveyor's end may be from this one's strip, sideways or in height, and still join.
     private const float JoinReach = 32f;
 
     /// <summary>
-    /// A flow first advanced past this many ticks starts this far back, with the items spread as at tick 0: queues
-    /// settle well within it, and stepping a whole long match would stall a late joiner's first frame.
+    /// A flow first drawn later than this starts this many ticks back, so a late joiner's first frame does not stall.
+    /// Its queues can differ from other machines'.
     /// </summary>
     public const int WarmUpTicks = 20 * Sim.Hz;
 
-    // Saved states to go back to when a belt change arrives late: one every half second, the last four seconds.
+    // Saved states for late belt changes: one every half second, the last four seconds.
     private const int SaveEvery = Sim.Hz / 2;
     private const int Saves = 8;
 
@@ -41,10 +36,10 @@ public sealed class ConveyorItemFlow
     private int _tick;
     private bool _started;
 
-    /// <param name="conveyors">The level's conveyors in map order (<see cref="Conveyor.Next"/> links between them count).</param>
+    /// <param name="conveyors">The level's conveyors in map order.</param>
     /// <param name="itemLength">
-    /// The length an item of each conveyor takes up along the belt, at its <see cref="Conveyor.ItemScale"/> (its mesh's
-    /// width): items stop this far apart, centre to centre (the mean of the two lengths for items of two conveyors).
+    /// The length an item of each conveyor takes up along the belt at its <see cref="Conveyor.ItemScale"/>. Items stop
+    /// this far apart, centre to centre.
     /// </param>
     public ConveyorItemFlow(IReadOnlyList<Conveyor> conveyors, Func<Conveyor, float> itemLength)
     {
@@ -84,8 +79,7 @@ public sealed class ConveyorItemFlow
     }
 
     /// <summary>
-    /// Steps the items up to server tick <paramref name="tick"/>. A belt change since the last call that took effect
-    /// before <see cref="Tick"/> first takes the items back to a saved state before it.
+    /// Steps the items up to server tick <paramref name="tick"/>, going back first if a belt change arrived late.
     /// </summary>
     public void AdvanceTo(int tick)
     {
@@ -116,10 +110,7 @@ public sealed class ConveyorItemFlow
         }
     }
 
-    /// <summary>
-    /// Every item at <paramref name="tick"/>, a fractional server tick at most <see cref="Tick"/> and less than one
-    /// before it: each item between where it was a tick before and where it is now.
-    /// </summary>
+    /// <summary>Places every item at a fractional server tick within the last tick stepped.</summary>
     public void Place(double tick, List<ConveyorItemPlace> into)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -136,9 +127,8 @@ public sealed class ConveyorItemFlow
     }
 
     /// <summary>
-    /// Where along <paramref name="next"/> (half width <paramref name="nextHalfWidth"/>) one end of
-    /// <paramref name="path"/> (its start when <paramref name="atStart"/>, else its end) meets it, so items leaving by
-    /// that end land on it; false when the end is too far from it.
+    /// Where along <paramref name="next"/> one end of <paramref name="path"/> meets it: the start when
+    /// <paramref name="atStart"/>, else the end. False when too far away.
     /// </summary>
     public static bool HandsOnAt(ConveyorPath path, bool atStart, ConveyorPath next, float nextHalfWidth, out float along)
     {
@@ -161,9 +151,7 @@ public sealed class ConveyorItemFlow
     }
 
     /// <summary>
-    /// Finds where each conveyor hands its items on and which ends are fed. <c>Next</c> takes the items from whichever
-    /// end meets it; an end that meets the next conveyor's start (end to end) also takes that conveyor's items back
-    /// when it runs backwards.
+    /// Finds where each conveyor hands its items on and which ends are fed. End to end joins work both ways.
     /// </summary>
     private void Link()
     {
@@ -202,7 +190,7 @@ public sealed class ConveyorItemFlow
         }
     }
 
-    /// <summary>Marks the end of the conveyor an exit lands on as fed when it lands there.</summary>
+    /// <summary>Marks the conveyor end that an exit lands on as fed.</summary>
     private void Feed(Exit? exit)
     {
         if (exit is not { } e || _lanes[e.Lane].Path.IsLoop)
@@ -215,10 +203,7 @@ public sealed class ConveyorItemFlow
         to.FedAtEnd |= e.Along >= to.Path.Length - EndJoin;
     }
 
-    /// <summary>
-    /// Goes back to the newest saved state at or before the earliest belt change the flow has stepped past without
-    /// knowing it (the oldest saved state when none is that old).
-    /// </summary>
+    /// <summary>Goes back to the newest saved state from before the earliest belt change the flow missed.</summary>
     private void CatchUp()
     {
         int from = int.MaxValue;
@@ -303,14 +288,14 @@ public sealed class ConveyorItemFlow
         }
     }
 
-    /// <summary>Moves a conveyor's items front first, each stopping behind the one ahead; the front one may leave.</summary>
+    /// <summary>Moves a conveyor's items, front one first. Each stops behind the one ahead.</summary>
     private void MoveLane(Lane lane, int tick)
     {
         List<Item> items = lane.Items;
         float d = lane.Move, length = lane.Path.Length;
         bool forward = d > 0f;
         int n = items.Count;
-        // On a loop the front item is held back by the rearmost one, a lap ahead.
+        // On a loop the front item is held back by the rearmost one.
         Item? ahead = lane.Path.IsLoop && n > 1 ? items[forward ? 0 : n - 1] : null;
         float wrap = lane.Path.IsLoop ? (forward ? length : -length) : 0f;
         for (int k = 0; k < n; k++)
@@ -370,8 +355,7 @@ public sealed class ConveyorItemFlow
     }
 
     /// <summary>
-    /// Puts <paramref name="item"/> on the conveyor <paramref name="exit"/> names, where it joins, when there is room
-    /// there and that conveyor would not carry it straight back off.
+    /// Hands <paramref name="item"/> on when there is room and the next belt would not carry it straight back.
     /// </summary>
     private bool TryHandOn(Item item, Exit exit, int tick)
     {
@@ -409,7 +393,7 @@ public sealed class ConveyorItemFlow
     /// <summary>Where an item leaving through an end goes: a conveyor and the distance along it.</summary>
     private readonly record struct Exit(int Lane, float Along);
 
-    /// <summary>A belt's replicated running state: a different value is a change the flow has not stepped with.</summary>
+    /// <summary>A belt's replicated running state. A new value is a change the flow has not stepped with.</summary>
     private readonly record struct BeltState(int ChangeTick, float PhaseAtChange, float Speed, float SpeedBefore)
     {
         public static BeltState Of(Conveyor c) => new(c.ChangeTick, c.PhaseAtChange, c.SurfaceSpeed, c.SpeedBeforeChange);
@@ -462,7 +446,7 @@ public sealed class ConveyorItemFlow
         public float Move;
         public bool Forward = true;
 
-        /// <summary>The items at tick 0: spread along the path as the spacing and seed say, none closer than they fit.</summary>
+        /// <summary>The items at tick 0, spread along the path by the spacing and seed without overlaps.</summary>
         public void Fill()
         {
             int count = ConveyorLayout.ItemCount(Conveyor, Path);
@@ -490,7 +474,7 @@ public sealed class ConveyorItemFlow
             _spawned = (uint)count;
         }
 
-        /// <summary>A new item at an end nothing feeds, when the belt has moved one spacing since the last and there is room.</summary>
+        /// <summary>Adds an item at an end nothing feeds, one spacing after the last, when there is room.</summary>
         public void Spawn(int tick)
         {
             if (Path.IsLoop || Conveyor.ItemMeshes.Count == 0 || Conveyor.ItemSpacing <= 0f || (Forward ? FedAtStart : FedAtEnd))
@@ -510,7 +494,7 @@ public sealed class ConveyorItemFlow
             Item? nearest = Items.Count == 0 ? null : Forward ? Items[0] : Items[^1];
             if (nearest is not null && SvmMath.Abs(nearest.Along - entry) - into < (ItemLength + nearest.Length) * 0.5f)
             {
-                // The queue reaches the entry: the next item waits.
+                // The queue reaches the entry, so the next item waits.
                 _sinceSpawn = spacing;
                 return;
             }
@@ -538,7 +522,7 @@ public sealed class ConveyorItemFlow
             Forward = state.Forward;
         }
 
-        /// <summary>An item of <paramref name="origin"/> at <paramref name="along"/> this path, as it is drawn.</summary>
+        /// <summary>Where an item is drawn at <paramref name="along"/> this path.</summary>
         public ConveyorItemPlace PlaceOf(Item item, Conveyor origin, float along)
         {
             Path.Evaluate(along, out FVector location, out FVector tangent);
@@ -552,8 +536,7 @@ public sealed class ConveyorItemFlow
         }
 
         /// <summary>
-        /// 0 to 1 by the distance to an end where items appear or vanish the way the belt runs (over
-        /// <see cref="Conveyor.ItemFade"/>); ends that hand items on or are handed them do not shrink them.
+        /// 0 to 1 over <see cref="Conveyor.ItemFade"/> from an end that is not joined to another conveyor.
         /// </summary>
         private float Fade(float along)
         {
@@ -569,7 +552,7 @@ public sealed class ConveyorItemFlow
             return SvmMath.Clamp(near / fade, 0f, 1f);
         }
 
-        // Spacing jitter per item from the seed (a quarter of the spacing either way), as the spread at tick 0.
+        // Random spacing per item, up to a quarter of the spacing either way.
         private float Jitter(uint id) => (ConveyorLayout.Unit(ConveyorLayout.Hash((uint)Conveyor.ItemSeed, id)) - 0.5f) * Conveyor.ItemSpacing * 0.5f;
 
         /// <summary>A lane's items and counters at a saved tick.</summary>

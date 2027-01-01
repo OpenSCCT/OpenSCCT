@@ -4,11 +4,8 @@ using Godot;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// The resolved colour buffer as a storage image for in-place post passes. Callers explicitly request the
-/// single-sample layer. When that layer lacks storage usage but permits sampling and copying back, <see cref="Begin"/>
-/// copies it through a sampler into this helper's storage texture, and <see cref="End"/> copies the result back
-/// before tonemapping. Unsupported sample/usage combinations skip the pass rather than bind an invalid image.
-/// Render thread only.
+/// The resolved colour buffer as a storage image for in-place post passes. When the buffer itself lacks that usage,
+/// <see cref="Begin"/> makes a copy and <see cref="End"/> writes it back before tonemapping. Render thread only.
 /// </summary>
 public sealed class StorageColor
 {
@@ -37,7 +34,7 @@ public sealed class StorageColor
     private RenderingDevice.DataFormat _workFormat;
     private UniformSlots? _slots;
 
-    // The last colour buffer looked at and what it allows (TextureGetFormat makes a wrapper, so once per buffer).
+    // The last colour buffer and what it allows. TextureGetFormat makes a wrapper, so ask once per buffer.
     private Rid _checked;
     private bool _checkedStorage;
     private bool _checkedCopyBack;
@@ -57,8 +54,8 @@ public sealed class StorageColor
     public StorageColor(string owner) => _owner = owner;
 
     /// <summary>
-    /// The image the passes write for <paramref name="color"/> (<paramref name="size"/> pixels): the buffer itself when
-    /// it is a storage image, else this helper's copy of it, or an invalid id when neither works (the passes skip).
+    /// The image to write for <paramref name="color"/>: the buffer, its copy, or an invalid id when the pass must be
+    /// skipped.
     /// </summary>
     public Rid Begin(RenderingDevice rd, Rid color, Vector2I size)
     {
@@ -156,8 +153,7 @@ public sealed class StorageColor
         _checked = default;
     }
 
-    // Mobile scene buffers are render attachments without storage or copy-destination usage.
-    // Draw the processed HDR copy back into that attachment before Godot's tone mapping.
+    // Mobile scene buffers have neither storage nor copy usage, so draw the result back before tone mapping.
     private void Present(RenderingDevice rd, Rid color)
     {
         _presentTarget[0] = color;

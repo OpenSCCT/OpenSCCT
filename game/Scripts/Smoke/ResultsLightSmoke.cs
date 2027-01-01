@@ -15,8 +15,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" results and scoreboard from 800×600 to 4K: a small and a full round, one that earned something, one
-/// from a server without scoreboards, an unfinished one, a deathmatch and a kept round with its timeline. Then the keys.
+/// The light results and scoreboard from 800×600 to 4K: small, full, unfinished and deathmatch rounds, one without a
+/// scoreboard, and a kept one with its timeline. Then the keys.
 /// </summary>
 public sealed class ResultsLightSmoke : SmokeTest
 {

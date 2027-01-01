@@ -8,12 +8,9 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// Parses a replication condition written as UnrealScript text (<c>bNetInitial &amp;&amp; Role == ROLE_Authority</c>)
-/// into a <see cref="RepExpr"/>, with UnrealScript precedence (<c>!</c>, then <c>&lt;</c> <c>&lt;=</c> <c>&gt;</c>
-/// <c>&gt;=</c>, then <c>==</c> <c>!=</c>, then <c>&amp;&amp;</c>, then <c>||</c>).
-/// <c>Role</c>, <c>RemoteRole</c>, <c>bNetInitial</c>, <c>bNetOwner</c>, <c>bNetDirty</c> and
-/// <c>Level.NetMode</c> are net inputs; enum members of ENetRole, ENetMode, EPhysics, EDrawType and ELightType are
-/// literals; <c>A.B</c> reads property B of the object property A refers to; anything else names a property. Used
-/// for the decoded native property lists and in tests.
+/// into a <see cref="RepExpr"/>, with UnrealScript precedence. <c>Role</c>, <c>RemoteRole</c>, <c>bNetInitial</c>,
+/// <c>bNetOwner</c>, <c>bNetDirty</c> and <c>Level.NetMode</c> are net inputs. Members of ENetRole, ENetMode, EPhysics,
+/// EDrawType and ELightType are literals. Anything else names a property, and <c>A.B</c> reads B of the object in A.
 /// </summary>
 public static class RepConditionParser
 {

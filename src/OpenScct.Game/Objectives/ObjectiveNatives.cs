@@ -6,11 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
-/// <summary>
-/// The level services the objective port uses, the engine natives OpenScct.Core does not declare yet (SetCollisionSize,
-/// SetRotation, bone attachment, run-time Spawn, RadiusActors) and small shared rules (alive, side, team, state
-/// changes). The other natives (SetCollision, SetLocation, SetStaticMesh, PlaySound...) are the Actor methods.
-/// </summary>
+/// <summary>Shared objective rules and the engine natives that OpenScct.Core does not declare.</summary>
 public static class ObjectiveNatives
 {
     /// <summary>The level's net hooks, or the local stand-in.</summary>
@@ -21,10 +17,7 @@ public static class ObjectiveNatives
 
     // ---- collision and placement ---------------------------------------------------------------------------
 
-    /// <summary>
-    /// UnrealScript SetCollisionSize: through the level's physics driver when there is one (so touches update),
-    /// otherwise the fields only.
-    /// </summary>
+    /// <summary>UnrealScript SetCollisionSize. Uses the physics driver when there is one, so touches update.</summary>
     [UcNative("AActor::execSetCollisionSize", Exe = 0x10a24d50)]
     public static void SetCollisionSize(Actor actor, float NewRadius, float NewHeight)
     {
@@ -38,13 +31,12 @@ public static class ObjectiveNatives
         actor.CollisionHeight = NewHeight;
     }
 
-    /// <summary>UnrealScript SetRotation (no encroachment test: the objective code only turns unblocked actors).</summary>
+    /// <summary>UnrealScript SetRotation without an encroachment test.</summary>
     [UcNative("AActor::execSetRotation")]
     public static void SetRotation(Actor actor, FRotator NewRotation) => actor.Rotation = NewRotation;
 
     /// <summary>
-    /// Attaches <paramref name="attachment"/> to <paramref name="host"/> at <paramref name="BoneName"/> (base and
-    /// bone name only: bone placement belongs to the animation system).
+    /// Sets the base and bone name. The animation system places <paramref name="attachment"/> on the bone.
     /// </summary>
     [UcNative("AActor::execAttachToBone")]
     [Provenance(ProvenanceKind.Estimated, "Attachment bookkeeping only; the bone transform comes from the animation port")]
@@ -68,8 +60,7 @@ public static class ObjectiveNatives
     // ---- spawning ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A run-time UnrealScript Spawn: as in UE2 it fails for bStatic and bNoDelete classes, even while the map
-    /// loads (the runtime's map loader may place such actors, script cannot). The spawn ignores collision.
+    /// A run-time UnrealScript Spawn. As in UE2 it fails for bStatic and bNoDelete classes. Ignores collision.
     /// </summary>
     [UcNative("AActor::execSpawn")]
     [Provenance(ProvenanceKind.Estimated, "UE2 SpawnActor refuses bStatic/bNoDelete classes outside the editor")]
@@ -88,8 +79,7 @@ public static class ObjectiveNatives
     // ---- searches ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The first <typeparamref name="T"/> in actor-list order within <paramref name="Radius"/> of
-    /// <paramref name="Center"/> (UnrealScript <c>foreach RadiusActors(class'T', A, Radius)</c> then break).
+    /// The first <typeparamref name="T"/> in actor-list order within <paramref name="Radius"/> of a point.
     /// </summary>
     [UcNative("AActor::execRadiusActors")]
     [Provenance(ProvenanceKind.Estimated, "RadiusActors distance test from the actor centre, strict less-than; SCCT body not checked")]
@@ -131,8 +121,7 @@ public static class ObjectiveNatives
     public static int TeamIndexOf(Controller c) => c.PlayerReplicationInfo?.Team?.TeamIndex ?? -1;
 
     /// <summary>
-    /// Server-ordered state change (UnrealScript MirrorState): a player goes through the controller's state sync
-    /// (<c>SPlayerController.MirrorState</c>), any other actor has no owning connection and changes state here.
+    /// UnrealScript MirrorState, a state change ordered by the server. Only players have a connection to send it to.
     /// </summary>
     public static void MirrorState(Actor actor, Name State, Name Label = default, bool bDontSaveCurrentState = false)
     {
@@ -146,7 +135,7 @@ public static class ObjectiveNatives
         }
     }
 
-    /// <summary>State change on the machine that runs the player's input (<c>SPlayerController.ChangeState</c>).</summary>
+    /// <summary>State change on the machine that runs the player's input (SPlayerController.ChangeState).</summary>
     public static void ChangeState(Actor actor, Name State, Name Label = default, bool bDontSaveCurrentState = false)
     {
         if (actor is SPlayerController pc)
@@ -159,10 +148,7 @@ public static class ObjectiveNatives
         }
     }
 
-    /// <summary>
-    /// <c>GameReplicationInfo.PreciseElapsedTime()</c>: ElapsedTime + (TimeSeconds - SecondCount) / TimeDilation
-    /// (spec/game/replication-info.md rule 5). Zero without a GRI.
-    /// </summary>
+    /// <summary>GameReplicationInfo.PreciseElapsedTime() (replication-info.md rule 5). Zero without a GRI.</summary>
     [Provenance(ProvenanceKind.Decoded, "spec/game/replication-info.md rule 5")]
     public static float PreciseElapsedTime(LevelInfo level)
     {
@@ -172,13 +158,12 @@ public static class ObjectiveNatives
             return 0f;
         }
 
-        // Use the host clock even when an interaction begins inside a movement-command time scope.
+        // Use the host clock even when an interaction begins inside a movement command's time scope.
         return gri.ElapsedTime + (level.XLevel.WorldTimeSeconds - gri.SecondCount) / level.TimeDilation;
     }
 
     /// <summary>
-    /// An actor's object name for stats (UnrealScript <c>self.Name</c>). The runtime keeps no map export names
-    /// yet, so this is the class name and actor id.
+    /// An actor's name for stats. Map export names are not kept, so this is the class name and actor id.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Stand-in for the map object name until the loader records export names")]
     public static Name ObjectName(Actor actor) =>

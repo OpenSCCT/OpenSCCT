@@ -6,8 +6,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Net.Scoreboards;
 
 /// <summary>
-/// One player's own round as a results report, and which rounds count. The master uses it for the rounds of accounts,
-/// the game for the progress kept on this PC, so both count the same rounds the same way.
+/// One player's own round as a results report, and which rounds count. The master uses it for accounts and the game for
+/// the progress on this PC, so both count alike.
 /// </summary>
 public static class PersonalRounds
 {

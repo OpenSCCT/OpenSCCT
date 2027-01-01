@@ -3,9 +3,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Content.Actors;
 
 /// <summary>
-/// Marker for a placed actor whose class has no C# class (generated or ported). It keeps the original class, the map
-/// record and the class defaults of the map's class table, so the actor still has its place in the level (id, tag,
-/// location, the Actor fields its class sets) and later code can read its full state; it has no behaviour.
+/// Stands in for a placed actor whose class has no C# class. It keeps the map record and the class defaults, so the
+/// actor has its place in the level and its state can be read. It has no behaviour.
 /// </summary>
 public sealed class UnportedActor : Actor
 {
@@ -20,7 +19,7 @@ public sealed class UnportedActor : Actor
 
     /// <summary>
     /// The effective value of one original property: the record's value overlaid on the class default
-    /// (<see cref="ClassTable.Overlay"/>), else the class default; null when neither has one.
+    /// (<see cref="ClassTable.Overlay"/>). Null when neither has one.
     /// </summary>
     public PropValue? GetEffective(string name)
     {

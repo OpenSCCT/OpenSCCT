@@ -13,9 +13,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=hud-prompts</c>: on TestRange a spy stands at a terminal and then may talk to a grabbed merc, each
-/// with the interaction prompt on and then off (the switch of Options, HUD, "HUD areas"). On must draw
-/// the prompt, off must draw none, and holding Use must still bring up the list to choose from.
+/// <c>--svm-smoke=hud-prompts</c>: the interaction prompt at a terminal and at a grabbed merc, on and off ("HUD
+/// areas"). Off draws no prompt, but holding Use must still open the list.
 /// </summary>
 public sealed class HudPromptsSmoke : SmokeTest
 {

@@ -6,11 +6,7 @@ using CK = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The camouflage suit: put on with its key to let a merc walk past, to finish a hack with one on his way, to hide where
-/// it is not dark, and to walk past a camera. It runs down in about twelve seconds, needs a slow walk and empty hands,
-/// fails in rain and glows in EMF (docs/AI.md, "The camouflage suit").
-/// </summary>
+/// <summary>The camouflage suit: when to wear it and how to move in it (docs/AI.md, "The camouflage suit").</summary>
 public sealed partial class SpyAi
 {
     private float _cloakKeyAt = -100f;
@@ -25,27 +21,21 @@ public sealed partial class SpyAi
     /// <summary>Times the suit was put on.</summary>
     public int Cloaks { get; private set; }
 
-    /// <summary>The suit is on, or coming up.</summary>
+    /// <summary>True when the suit is on or coming on.</summary>
     internal bool Cloaked => Pawn is SPawnAttaque { DesiredGlassEffect: CK.FullGlass };
 
-    /// <summary>
-    /// The suit is on and hides him from somebody at <paramref name="eye"/> without EMF: still, or far enough off, or in the
-    /// dark. On the move near a merc the air shimmers (<see cref="AiShimmer"/>, the rule the mercs see by).
-    /// </summary>
+    /// <summary>True when the suit hides the spy from an eye without EMF (<see cref="AiShimmer"/>).</summary>
     internal bool SuitHidesFrom(FVector eye) => Cloaked && AiShimmer.Strength((AiSight.BodyCenter(Pawn) - eye).Size(),
         NavFollower.Horizontal(Pawn.Velocity), AiShimmer.Light(World, Pawn, eye), 0f) < AiShimmer.Sure;
 
     private float CloakSecondsLeft => Pawn is SPawnAttaque spy && spy.GlassEffectEnergyUsePerTick > 0f
         ? spy.EnergyLevel / spy.GlassEffectEnergyUsePerTick : 0f;
 
-    /// <summary>The suit would come on once he is slow enough: the host allows it, his hands are empty, it is dry, and nobody wears EMF.</summary>
+    /// <summary>True when the suit would come on at a slow walk.</summary>
     private bool CloakPossible => Pc.HostRules is not { CloakDisabled: true } && Pawn is SPawnAttaque { CurrentRainVolume: null, bStickyShocking: false, WeaponLoaded: 0, bWeaponTransit: false, HandItem: null } &&
         Bot.Gadgets.Active == SpyGadgetAct.None && !InMelee && Goal is not (GShock or GDrop) && !WatchedInEmf();
 
-    /// <summary>
-    /// Past a camera in the suit rather than with a shot: with mercs about to hear it, or no pistol. True while he stops to
-    /// put it on.
-    /// </summary>
+    /// <summary>Passes a camera in the suit when a shot would be heard. True while putting it on.</summary>
     internal bool CloakPastCamera(float now, ref AiPlan plan)
     {
         if (!Cloaked && (!CloakPossible || CloakSecondsLeft < SpyAiK.CloakCameraSeconds ||
@@ -57,7 +47,7 @@ public sealed partial class SpyAi
         return true;
     }
 
-    /// <summary>Stands still in the suit, or to put it on, while a merc goes by. The walk rests meanwhile.</summary>
+    /// <summary>Stands still in the suit, or to put it on, while a merc goes by. The walk pauses meanwhile.</summary>
     private bool StandsInSuit(float now, ref AiPlan plan)
     {
         if (now - _cloakLookAt >= SpyAiK.CloakLookSeconds || now < _cloakLookAt)
@@ -75,7 +65,7 @@ public sealed partial class SpyAi
             }
         }
 
-        // A shock he has decided on is fired, not waited out.
+        // Fire a shock that is already decided.
         if (Goal == GShock && _shockPhase != ShockPhase.None)
         {
             _cloakUntil = now;
@@ -84,7 +74,7 @@ public sealed partial class SpyAi
 
         if (!_cloakStill || now >= _cloakUntil || AtTerminal || InMelee || !(Cloaked ? CloakSecondsLeft > 0.3f : CloakPossible)) return false;
         plan.Crouched = true;
-        // Standing still on purpose is not being stuck.
+        // Standing still on purpose does not count as stuck.
         _progressAt = _objectiveProgressAt = now;
         return true;
     }
@@ -107,7 +97,7 @@ public sealed partial class SpyAi
         if (want) Cloaks++;
     }
 
-    /// <summary>A merc the suit would hide him from now, and whether he should stand still in it.</summary>
+    /// <summary>True when the suit would help against a merc now. Also tells whether to stand still in it.</summary>
     private bool CloakReason(float now, out bool still)
     {
         still = false;
@@ -121,27 +111,27 @@ public sealed partial class SpyAi
             float d = (c.Position - Pawn.Location).Size();
             if (hacking)
             {
-                // Only for as long as it lasts, and before he is here.
+                // Only when the suit lasts until the hack ends, and before the merc arrives.
                 if (HackSecondsLeft(_target!) > CloakSecondsLeft + 2f || d > SpyAiK.CloakHackRange) continue;
             }
             else
             {
                 if (d > SpyAiK.CloakPassRange || !World.LineOpen(c.BelievedEye, body)) continue;
-                // The dark hides him already, unless the merc comes close.
+                // Darkness is enough unless the merc comes close.
                 if (d > SpyAiK.TouchNotice && World.LightOn(Pawn, c.BelievedEye) < SpyAiK.DimLight) continue;
             }
 
-            // The suit is for a merc who goes by. One who is after him, or whose way leads to where he stands, finds him.
+            // The suit works on a merc who passes by. One who hunts the spy or walks right at them will find them.
             if (!hacking && (HuntedAt(now) || Goal == GEvade && !AtHideSpot || WalksInto(c, d, now))) continue;
 
-            // He waits for a merc to go by, once. One who stays gets walked round.
+            // Wait for a passing merc once. Walk around one who stays.
             if (!hacking && now - _cloakWaitFrom > SpyAiK.CloakWaitSeconds && now - _cloakWaitFrom < SpyAiK.CloakAgainSeconds && now >= _cloakWaitFrom) continue;
 
-            // Vanishing in front of a merc who looks at him only makes the merc search with EMF.
+            // Vanishing in front of a merc who is looking makes the merc search with EMF.
             if (!Cloaked && !hacking && d < SpyAiK.CloakSeenRange && now - c.PoseTime < SpyAiK.GrabMemorySeconds && c.Pose is { } pose &&
                 ((Pawn.Location - pose.Position).SafeNormal() | pose.Rotation.Vector()) > 0.75f) continue;
             if (!Cloaked && !CloakRoll(now)) return false;
-            // In the suit he stands still: on the move this near it only shimmers.
+            // Stand still: moving this close to a merc shimmers.
             still = !hacking;
             if (still && (now - _cloakWaitFrom >= SpyAiK.CloakAgainSeconds || now < _cloakWaitFrom)) _cloakWaitFrom = now;
             return true;
@@ -150,7 +140,7 @@ public sealed partial class SpyAi
         return false;
     }
 
-    /// <summary>Standing still in the suit is no use any more: somebody is after him or walks right into him.</summary>
+    /// <summary>True when standing still no longer helps: somebody hunts the spy or walks right into them.</summary>
     private bool StandingIsOver(float now)
     {
         if (HuntedAt(now) || now - Bot.HurtAt < 2f) return true;
@@ -163,7 +153,7 @@ public sealed partial class SpyAi
         return false;
     }
 
-    /// <summary>The merc seen or heard a moment ago is near, and going on as he does he comes within reach of the spy.</summary>
+    /// <summary>True when a merc sensed a moment ago is heading close to the spy.</summary>
     private bool WalksInto(AiContact c, float distance, float now)
     {
         if (distance > SpyAiK.CloakBumpRange || now - c.Time > 1.5f) return false;
@@ -177,7 +167,7 @@ public sealed partial class SpyAi
         return ahead > 0f && (to - (way * ahead)).Size() < SpyAiK.CloakBumpWidth;
     }
 
-    /// <summary>One roll for each occasion: a practised spy thinks of the suit nearly every time.</summary>
+    /// <summary>One roll per occasion. A practised spy thinks of the suit nearly every time.</summary>
     private bool CloakRoll(float now)
     {
         if (now - _cloakRollAt > SpyAiK.CloakRollSeconds || now < _cloakRollAt)

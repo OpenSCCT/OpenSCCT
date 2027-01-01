@@ -12,13 +12,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-hurt</c>: the spy's damage overlay (spec/hud/screen-effects.md rule 7) as a player sees it. SteeE
-/// as the spy with no bots, set up as the launchers do (host thread, wall clock, HUD). The spy walks at the keys (W)
-/// while the server, on its own thread, hits him with a body shot (the merc rifle's PawnTakeDamage, SDTBase): the
-/// hit reaches his machine as ClientDamage and his HUD must show the red wash (90, 0, 0) through the canvas at 120,
-/// fading to 0 over 0.5 s. Once at 16:9 (1280 x 720) and once at 4:3 (1024 x 768) with a window. Passes when the HUD
-/// runs the wash after each hit and, with a window, the frame at the wash is redder than the one before the hit.
-/// With SVM_PLAY_SHOTS the frames before and at each wash are saved.
+/// <c>--svm-smoke=play-hurt</c>: the spy's damage overlay (spec/hud/screen-effects.md rule 7). The server hits the
+/// walking spy, and the HUD must show the red wash (90, 0, 0) at 120, fading over 0.5 s. With a window at 16:9 and 4:3
+/// the frame must also be redder than before. SVM_PLAY_SHOTS saves the frames.
 /// </summary>
 public sealed class PlayHurtSmoke : PlayPoseSmoke
 {

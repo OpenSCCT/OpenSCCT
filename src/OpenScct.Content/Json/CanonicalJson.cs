@@ -5,9 +5,8 @@ using System.Text;
 namespace OpenScct.Content.Json;
 
 /// <summary>
-/// Canonical SVMap JSON (conventions.md, "Canonical sim hash"): keys sorted by their ASCII bytes, no whitespace,
-/// only <c>"</c>, <c>\</c> and control characters escaped, floats in the float32 text form. Also the on-disk
-/// pretty form the pipeline writes, so files written here are byte-identical to the Python ones.
+/// Canonical SVMap JSON (conventions.md, "Canonical sim hash"), and the pretty form on disk. Both are byte-identical to
+/// what the Python pipeline writes.
 /// </summary>
 public static class CanonicalJson
 {

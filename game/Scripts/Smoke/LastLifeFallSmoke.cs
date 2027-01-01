@@ -16,12 +16,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=last-life-fall</c> and <c>last-life-fall-online</c>: a spy on his last life with half his
-/// health walks into the shaft beside the spies' start on River Mall (Map12, a drop of 1,305 units) with the forward key
-/// and dies from the landing. The
-/// death must play before the round's result: no banner and no end music for 2.5 s, the falling death on the body
-/// meanwhile (spec/game/end-of-round.md rules 23 to 25). The online form joins a dedicated server over a simulated link
-/// of 100 ms. With a window it saves the fall, the impact, the moments after it and the banner.
+/// <c>--svm-smoke=last-life-fall</c> and <c>last-life-fall-online</c> (100 ms link): a spy on their last life dies from
+/// a fall on River Mall. The death must play for 2.5 s before the banner and the end music (spec/game/end-of-round.md
+/// rules 23 to 25). Saves pictures with a window.
 /// </summary>
 public sealed class LastLifeFallSmoke(bool online) : SmokeTest
 {

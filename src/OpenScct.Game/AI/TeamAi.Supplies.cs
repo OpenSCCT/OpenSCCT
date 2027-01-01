@@ -8,8 +8,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-// Sharing gadget charges through the Use menu ("Refill" from a mate's back pack, "Give" one to a mate), and standing
-// still for a mate who comes to help (docs/AI.md, "Helping team mates").
+// Sharing gadget charges through the Use menu ("Refill" and "Give"), and standing still for a teammate who comes to
+// help (docs/AI.md, "Helping team mates").
 public sealed partial class TeamAi
 {
     private bool _gave;
@@ -25,12 +25,10 @@ public sealed partial class TeamAi
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: within 20 degrees of a mate's front, inside what the mate search takes")]
     private const float FacedSlope = 0.36f;
 
-    /// <summary>Ticks stood still for a mate on his way to help (diagnostics).</summary>
+    /// <summary>Ticks spent standing still for a teammate who came to help (diagnostics).</summary>
     public int HeldTicks { get; private set; }
 
-    /// <summary>
-    /// A quiet moment, some time after the last hand-over: no enemy believed about, not hit lately, no alarm for a merc.
-    /// </summary>
+    /// <summary>True in a quiet moment some time after the last sharing.</summary>
     private bool SupplyTime(float now)
     {
         if (_bot.Teamwork < TeamAiK.SupplyTeamwork || now - _bot.HurtAt < TeamAiK.SupplyQuietSeconds) return false;
@@ -47,7 +45,7 @@ public sealed partial class TeamAi
         return _bot.Brain is MercAi { Goal: MercAi.GGuard } or SpyAi { AtTerminal: false, InMelee: false, Goal: SpyAi.GIdle or SpyAi.GHack or SpyAi.GObjective };
     }
 
-    /// <summary>The mate's back pack holds a charge for one of the bot's gadgets that has run out.</summary>
+    /// <summary>True when the teammate's back pack holds a charge for a gadget the bot has used up.</summary>
     private static bool PackHoldsMine(SBasePawn pawn, SBasePawn mate)
     {
         bool a = ReferenceEquals(mate.aBackPackOwner_A, pawn);
@@ -74,7 +72,7 @@ public sealed partial class TeamAi
         return false;
     }
 
-    /// <summary>A gadget the bot has two or more of and the mate carries but has used up.</summary>
+    /// <summary>A gadget of which the bot has two or more and the teammate carries none left.</summary>
     private static SGadget? GadgetToGive(SBasePawn pawn, SBasePawn mate)
     {
         for (SGadget? mine = pawn.MyGadget; mine is not null; mine = mine.MyGadget)
@@ -99,7 +97,7 @@ public sealed partial class TeamAi
         _ => pawn.aNbChargesGad3,
     };
 
-    /// <summary>"Give" hands over the selected gadget: selects the one the mate is out of. True while it does.</summary>
+    /// <summary>Selects the gadget to give, because "Give" hands over the selected one. True while it does.</summary>
     private bool SelectGift(SBasePawn pawn, SBasePawn mate, float now, ref AiPlan plan)
     {
         if (GadgetToGive(pawn, mate) is not { } gift || ReferenceEquals(pawn.SelectedGadget, gift)) return false;
@@ -112,11 +110,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>
-    /// A mate comes to heal the bot, take a mark off it or share a charge: the bot stops for him, as a player would.
-    /// The Use menu's mate entries want both of them face to face and nearly still; a bot that walked on was followed
-    /// until the helper gave up.
-    /// </summary>
+    /// <summary>Stops for a helper. The Use menu needs both face to face and nearly still.</summary>
     private bool HoldForHelper(SBasePawn pawn, float now, ref AiPlan plan)
     {
         if (pawn.Physics != EPhysics.PHYS_Walking || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds || EnemyClose(pawn) ||
@@ -127,14 +121,14 @@ public sealed partial class TeamAi
         if (now < _holdRestUntil)
         {
             if (now - _heldAgainAt < TeamAiK.HoldRestSeconds || NavFollower.Horizontal(helper.Location - pawn.Location) > HoldAgainRange) return false;
-            // He came late but is here now: worth stopping once more.
+            // The teammate came late but is here now. Stop once more.
             _heldAgainAt = _holdSince = _holdRestUntil = now;
         }
 
         if (now - _holdSince > TeamAiK.HoldSeconds + 1f || now < _holdSince) _holdSince = now;
         if (now - _holdSince > TeamAiK.HoldSeconds)
         {
-            // He does not get here: on with the round for a while.
+            // The teammate does not get here. Carry on for a while.
             _holdRestUntil = now + TeamAiK.HoldRestSeconds;
             _holdSince = -100f;
             return false;
@@ -143,8 +137,8 @@ public sealed partial class TeamAi
         HeldTicks++;
         plan.Keys = default;
         plan.Crouched = false;
-        // Turned to him, he is in front already and walks straight up. A spy's body follows his steps, not his view: one
-        // slow step the helper's way turns it.
+        // Turn to the teammate, who then walks straight up. A spy's body follows its steps, not its view, so take one
+        // slow step their way.
         LookAt(pawn, helper.Location, ref plan);
         int yaw = NavFollower.YawTo(pawn.Location, helper.Location);
         if (pawn is SPawnAttaque && NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance)

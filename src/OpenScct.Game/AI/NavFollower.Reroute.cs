@@ -6,22 +6,22 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A new plan made while the old path is still walked, and what the follower remembers of its troubles.</summary>
+/// <summary>Planning a new route while walking the old one, and the record of earlier failures.</summary>
 public sealed partial class NavFollower
 {
-    /// <summary>How far ahead on the path danger is looked for (steps).</summary>
+    /// <summary>How many steps ahead on the path to look for danger.</summary>
     private const int DangerSteps = 40;
 
-    /// <summary>A goal that moved farther than this from where its troubles began is another goal (uu).</summary>
+    /// <summary>A goal this far from where the failures began counts as a new goal (uu).</summary>
     private const float SameGoalReach = 300f;
 
-    /// <summary>A walker this far from where it last planned again has got on (uu).</summary>
+    /// <summary>A walker this far from its last new plan has made progress (uu).</summary>
     private const float ForgiveReach = 300f;
 
-    /// <summary>A walker that stays within <see cref="StandReach"/> uu for this long while it is steered is stuck, wherever its goal has moved to (s).</summary>
+    /// <summary>A steered walker that stays within <see cref="StandReach"/> uu this long is stuck (s).</summary>
     private const float StandSeconds = 3f, StandReach = 40f;
 
-    /// <summary>Plans again in a row, and in all for one goal, before the goal is given up.</summary>
+    /// <summary>Most new plans in a row, and in total for one goal, before giving up.</summary>
     private const int MostReplans = 6, MostReplansInAll = 20;
 
     private bool _keepsPath;
@@ -34,17 +34,14 @@ public sealed partial class NavFollower
     private float _standAt = -1f;
     private SBase.SBasePawn? _dropOver;
 
-    /// <summary>A search is under way, with or without a path to walk meanwhile (<see cref="Planning"/>).</summary>
+    /// <summary>True while a search runs, with or without a path to walk meanwhile (<see cref="Planning"/>).</summary>
     public bool Searching => _pending is not null;
 
-    /// <summary>The old path can be walked while a plan to <paramref name="floor"/> is made: the goal has not moved far.</summary>
+    /// <summary>True when the goal has not moved far, so the old path still helps.</summary>
     public bool CanKeepPath(FVector floor) => _hasGoal && !Failed && !Arrived && !_partial && _phase == TPhase.None && !Planning && !WantsPlan &&
         _next < _path.Count && Horizontal(_goal - floor) < 2f * SameGoalReach && MathF.Abs(_goal.Z - floor.Z) < 120f;
 
-    /// <summary>
-    /// Searches the way to the same goal again with what is known now, the old path being walked meanwhile. False when
-    /// it cannot be searched: the old path stays.
-    /// </summary>
+    /// <summary>Starts a new search for the same goal while the old path is walked. False if it cannot.</summary>
     public bool BeginReroute(Pawn pawn, NavGraph.PathSearch search, Func<int, float>? penalty)
     {
         ArgumentNullException.ThrowIfNull(pawn);
@@ -57,7 +54,7 @@ public sealed partial class NavFollower
         return false;
     }
 
-    /// <summary>What the next steps of the path cost more than when it was planned: danger learned since, a fan that has started, a door that has shut (uu).</summary>
+    /// <summary>Extra cost of the next steps since planning (uu): danger, a fan or a closed door.</summary>
     public float NewDanger(Func<int, float>? penalty)
     {
         _world.RefreshWayCosts(_spy);
@@ -80,7 +77,7 @@ public sealed partial class NavFollower
         return penalty is null ? n => world.WayCost(spy, n) : n => penalty(n) + world.WayCost(spy, n);
     }
 
-    /// <summary>A kept path is replaced by the new one. False when the old one is walked on.</summary>
+    /// <summary>True when the new path replaces the old one.</summary>
     private bool TakesOver(Pawn pawn, NavGraph.PathSearch search)
     {
         bool late = _phase != TPhase.None || _pendingFrom < 0 || Horizontal(Graph.Node(_pendingFrom).Floor - pawn.Location) > ForgiveReach;
@@ -89,7 +86,7 @@ public sealed partial class NavFollower
         return false;
     }
 
-    /// <summary>The walker has gone on while the search ran: steps already behind it are skipped.</summary>
+    /// <summary>Skips the steps the walker passed while the search ran.</summary>
     private void SkipPassed(Pawn pawn)
     {
         FVector feet = Feet(pawn);
@@ -101,10 +98,7 @@ public sealed partial class NavFollower
         }
     }
 
-    /// <summary>
-    /// What it costs this walker to get to each node within <paramref name="maxCost"/> of the pawn (<see cref="AiWorld.SweepRoom"/>),
-    /// without the edges <paramref name="without"/>.
-    /// </summary>
+    /// <summary>Walking cost to each node, without some edges. Uses the shared storage.</summary>
     internal float[] CostsAround(Pawn pawn, float maxCost, IReadOnlySet<int>? without = null)
     {
         float[] costs = _world.SweepRoom(_spy);
@@ -114,23 +108,20 @@ public sealed partial class NavFollower
 
     // ---- troubles --------------------------------------------------------------------------------------------
 
-    /// <summary>One more plan for this goal. True when there have been too many.</summary>
+    /// <summary>Counts one more plan for this goal. True when there have been too many.</summary>
     private bool TriedEnough(Pawn pawn)
     {
         _troubleAt = pawn.Location;
         return ++_replans > MostReplans | ++_replansInAll > MostReplansInAll;
     }
 
-    /// <summary>The walker got on: earlier troubles no longer count.</summary>
+    /// <summary>Clears earlier failures once the walker has made progress.</summary>
     private void Forgive(FVector at)
     {
         if (_replans > 0 && Horizontal(at - _troubleAt) > ForgiveReach) _replans = 0;
     }
 
-    /// <summary>
-    /// The goal is set. One that is near the last one is the same chase: its troubles stay, so that somebody who runs
-    /// after a moving target into a corner still finds out that he is stuck.
-    /// </summary>
+    /// <summary>Sets the goal. Keeps failures for a goal near the last one, as a chased target moves.</summary>
     private void RememberGoal(FVector goal)
     {
         bool other = !_hasGoalBefore || Horizontal(_goalOrigin - goal) > SameGoalReach || MathF.Abs(_goalOrigin.Z - goal.Z) > 120f;
@@ -155,10 +146,7 @@ public sealed partial class NavFollower
 
     private void Avoid(int node, float seconds) => _avoid[node] = MathF.Max(_avoid.GetValueOrDefault(node), _world.Now + seconds);
 
-    /// <summary>
-    /// Something is in the way right ahead (a spy running for his life does not wait for the stuck clock): the next place
-    /// on the path and the nodes round it are left out of this bot's plans for a while.
-    /// </summary>
+    /// <summary>Leaves the next place on the path out of this bot's plans for a while.</summary>
     internal void AvoidAhead()
     {
         if (_next >= _path.Count) return;
@@ -169,15 +157,12 @@ public sealed partial class NavFollower
 
     private bool Avoided(int node) => _avoid.TryGetValue(node, out float until) && _world.Now < until;
 
-    /// <summary>How long a walker keeps low after a beam stopped it (s), and how far ahead it looks for the beam (uu).</summary>
+    /// <summary>How long a walker stays low after hitting a beam (s), and how far ahead it checks (uu).</summary>
     private const float DuckSeconds = 1f, DuckReach = 24f;
 
     private float _duckUntil = -100f;
 
-    /// <summary>
-    /// Something at head height stops the walker on a walk: he goes on crouched when that clears it. On a slope a body
-    /// rests on its higher edge, so at the foot of a flight of stairs it can meet a beam the graph takes for high enough.
-    /// </summary>
+    /// <summary>Crouches when something at head height stops the walk, as a low beam over stairs does.</summary>
     private bool Ducks(SBasePawn pawn, FVector target, float now)
     {
         if (now < _duckUntil && now > _duckUntil - 2f * DuckSeconds) return true;
@@ -189,7 +174,7 @@ public sealed partial class NavFollower
         return true;
     }
 
-    /// <summary>A standing body is stopped on its way by <paramref name="step"/> and a crouched one is not.</summary>
+    /// <summary>True when <paramref name="step"/> stops a standing body and not a crouched one.</summary>
     private bool HeadBlocked(FVector feet, FVector step)
     {
         NavProfile p = Graph.Profile;
@@ -197,14 +182,14 @@ public sealed partial class NavFollower
 
         bool Hits(float height)
         {
-            // A step up is no obstacle to either, so the body is looked at from there up.
+            // Both can step up, so test from there.
             var body = new FVector(p.Radius, p.Radius, height - p.StepUp * 0.5f);
             FVector from = feet + new FVector(0f, 0f, height + p.StepUp * 0.5f);
             return _world.Collision.LineCheck(out _, NavBuilder.CollisionProbe, from + step, from, body, WorldFlags);
         }
     }
 
-    /// <summary>The time from here on does not count as stuck.</summary>
+    /// <summary>Resets the stuck clock.</summary>
     private void ResetClock()
     {
         _progressAt = -1f;
@@ -212,22 +197,19 @@ public sealed partial class NavFollower
         _haltSince = -1f;
     }
 
-    /// <summary>
-    /// A spy who runs for this long and does not move at all has something in front of him (s): longer than a change of
-    /// stance roots him, and well short of the usual count.
-    /// </summary>
+    /// <summary>A running spy that does not move this long is blocked (s). Longer than a stance change.</summary>
     private const float HaltSeconds = 0.7f, HaltSpeed = 20f;
 
-    /// <summary>A side step round a teammate that does not get on for this long goes the other way (s).</summary>
+    /// <summary>A side-step around a teammate without progress for this long changes side (s).</summary>
     private const float SidestepHaltSeconds = 0.35f;
 
-    /// <summary>The way ahead this far above or below his feet is on another floor (uu), and the least time between two plans for it (s).</summary>
+    /// <summary>Height of another floor (uu), and the shortest time between two plans for it (s).</summary>
     private const float OtherFloor = 90f, OtherFloorSeconds = 1f;
 
     private static readonly Name NameWalking = new("s_PlayerWalking");
     private float _haltSince = -1f, _otherFloorAt = -100f;
 
-    /// <summary>On his feet, so the keys move him: not knocked down, not in the middle of a hit, a grab or a menu.</summary>
+    /// <summary>True when the keys move the pawn: not knocked down, hit, grabbed or in a menu.</summary>
     internal static bool OnHisFeet(Pawn pawn) => pawn.Physics == EPhysics.PHYS_Walking &&
         pawn is SBasePawn { bLyingOnGround: false, Controller: SPlayerController pc } && pc.IsInState(NameWalking);
 
@@ -240,7 +222,7 @@ public sealed partial class NavFollower
         return pushes && now - _haltSince > HaltSeconds;
     }
 
-    /// <summary>A spy who walks on another floor than the next step of his way starts from (he slipped, was hit, or dropped short).</summary>
+    /// <summary>True when a spy is on another floor than the next step, after a slip, a hit or a short drop.</summary>
     private bool OffTheFloor(Pawn pawn, float now)
     {
         if (!_spy || _phase != TPhase.None || _next >= _path.Count || !OnHisFeet(pawn) ||
@@ -255,7 +237,7 @@ public sealed partial class NavFollower
         return true;
     }
 
-    /// <summary>The walker has stood in one place while it was steered, for longer than any stop of a walk takes.</summary>
+    /// <summary>True when a steered walker has stood in one place longer than any normal stop.</summary>
     private bool Stands(FVector at, float now, bool paused)
     {
         if (_standAt < 0f || paused || Horizontal(at - _stand) > StandReach || MathF.Abs(at.Z - _stand.Z) > 60f)

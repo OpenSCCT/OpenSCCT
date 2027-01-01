@@ -7,8 +7,8 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// Bit stream reader (UE2 FBitReader) over a range of bits in a byte array. Reading past the end sets
-/// <see cref="IsError"/> and returns zeros (UE2 ArIsError); callers check the flag after a group of reads.
-/// The reader is reusable: <see cref="SetData(byte[], int, int)"/> points it at new data without allocating.
+/// <see cref="IsError"/> and returns zeros, so callers check the flag after a group of reads.
+/// <see cref="SetData(byte[], int, int)"/> reuses the reader.
 /// </summary>
 public sealed class FBitReader
 {
@@ -328,8 +328,8 @@ public sealed class FBitReader
     }
 
     /// <summary>
-    /// Bit length of a packet that ends with a 1 terminator bit followed by zero padding (the UE2 packet trailer):
-    /// the index of the highest set bit. -1 when there is no terminator.
+    /// Bit length of a packet that ends with a 1 terminator bit and zero padding (the UE2 packet trailer). -1 when
+    /// there is no terminator.
     /// </summary>
     public static int FindTerminatedBitLength(ReadOnlySpan<byte> data)
     {

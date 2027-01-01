@@ -6,25 +6,23 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// One connection between a client and a server (UE2 UNetConnection): packets with sequence numbers and
-/// piggybacked acks, loss detection, round trip estimates, and the channels whose bunches the packets carry.
-/// <para>Rules:</para>
+/// One connection between a client and a server (UE2 UNetConnection): numbered packets with piggybacked acks, loss
+/// detection, round trip estimates, and the channels whose bunches the packets carry.
 /// <list type="bullet">
-/// <item>Only newer packets advance the snapshot timeline. Reliable bunches and explicitly reorder-safe extensions
-/// from the preceding 32 packets may still fill sequence gaps; other stale unreliable data is discarded. A late packet
-/// is acked unless it carried something the sender would have to send again (actor properties).</item>
-/// <item>A packet counts as lost when newer ones were acked and it was not: at once, since a repair sent twice costs
-/// less than one sent late, and taken back when its ack still comes. One with no ack after the ack timeout (at least 1 s, more on slow links) is lost too.</item>
-/// <item>A lost packet makes its reliable bunches go out again in the next packet and tells each actor channel,
-/// which marks the unreliable properties it carried as dirty. A reliable bunch whose ack is overdue goes again without
-/// waiting for that (the last packet of a burst has no newer one to report it).</item>
-/// <item>Bunches are written into the packet being built; a bunch that does not fit flushes it first.</item>
-/// <item>Bandwidth: sending adds bytes to the send budget, time pays them off (spec/native/net-driver.md rules 2
-/// and 3). In the game build the budget belongs to the driver: on a server every client connection shares one
-/// budget and one adaptive rate (<see cref="NetDriver.NetSpeed"/>), so they all become not ready at the same
-/// moment. Connections over loopback (a listen host's local players) are not counted.</item>
-/// <item>Once per statistics period (1 s) the connection averages the acknowledgement lag and the loss, and the
-/// driver steps the adaptive net speed (the SCCT CONF* law, rule 8).</item>
+/// <item>Only newer packets advance the snapshot timeline. Reliable bunches and reorder-safe extensions from the
+/// preceding 32 packets may still fill gaps. A late packet is acked unless it carried actor properties, which the
+/// sender must send again.</item>
+/// <item>A packet counts as lost as soon as newer ones were acked and it was not, because a repair sent twice costs
+/// less than one sent late. Its late ack takes that back. A packet without an ack after the ack timeout (at least 1 s,
+/// more on slow links) is lost too.</item>
+/// <item>A lost packet sends its reliable bunches again and marks the unreliable properties it carried as dirty. A
+/// reliable bunch whose ack is overdue goes again without waiting for that, because the last packet of a burst has no
+/// newer one to report it.</item>
+/// <item>Sending adds bytes to the send budget and time pays them off (spec/native/net-driver.md rules 2 and 3). In the
+/// game build all client connections share one budget and one adaptive rate (<see cref="NetDriver.NetSpeed"/>).
+/// Loopback connections are not counted.</item>
+/// <item>Once a second the connection averages the acknowledgement lag and the loss. The driver then steps the adaptive
+/// net speed (the SCCT CONF* law, rule 8).</item>
 /// </list>
 /// </summary>
 public sealed partial class NetConnection : INetObjectMap
@@ -36,8 +34,8 @@ public sealed partial class NetConnection : INetObjectMap
     public const int PacketOverheadBytes = 28;
 
     /// <summary>
-    /// Largest packet the wire format allows. Bunch lengths are written against this fixed limit, so two sides
-    /// with different packet sizes still agree on the format.
+    /// Largest packet the wire format allows. Bunch lengths are written against this fixed limit, so sides with
+    /// different packet sizes agree on the format.
     /// </summary>
     public const int MaxPacketBytesLimit = 2048;
 
@@ -126,9 +124,9 @@ public sealed partial class NetConnection : INetObjectMap
     internal readonly HashSet<int> SentTemporaries = new();
 
     /// <summary>
-    /// Server: for a map actor whose channel closed (out of range), the properties this client was last sent a
-    /// value other than the default for. The client keeps the actor with those values, and a new channel starts from
-    /// the defaults: these are sent again on it, or one that went back to its default meanwhile would never be corrected.
+    /// Server: for a map actor whose channel closed, the properties this client holds at a value other than the
+    /// default. A new channel starts from the defaults, so these are sent again on it. Otherwise one that went back to
+    /// its default meanwhile would never be corrected.
     /// </summary>
     internal readonly Dictionary<int, bool[]> ResendOnReopen = new();
 
@@ -164,8 +162,8 @@ public sealed partial class NetConnection : INetObjectMap
         _body = new FBitWriter(_bodyMaxBits);
         _packet = new FBitWriter(_maxPacketBits);
         _outBunch = new FOutBunch(_maxPayloadBits);
-        // Keep one channel window available on both sides before simulation starts. A later reorder/loss peak
-        // must not allocate a few additional packet records merely because warm-up happened on a quieter link.
+        // Allocate a full channel window on both sides before simulation starts, so a later peak of loss or reordering
+        // allocates nothing.
         int payloadBytes = (_maxPayloadBits + 7) >> 3;
         for (int i = 0; i < K.RELIABLE_BUFFER; i++)
         {
@@ -184,10 +182,9 @@ public sealed partial class NetConnection : INetObjectMap
     public EConnectionState State { get; internal set; }
 
     /// <summary>
-    /// The connection's salt, stamped on every packet both ways (docs/NETCODE-M0.md "Packets"): the connecting side
-    /// picks it at random, the other side takes it from the first packet. A packet with another salt is dropped, so a
-    /// datagram spoofed from this endpoint, or a late one of an earlier connection on the same socket, cannot disturb
-    /// this one. 0 until known.
+    /// The connection's salt, stamped on every packet both ways (docs/NETCODE-M0.md "Packets"). The connecting side
+    /// picks it at random, the other side learns it from the first packet. Packets with another salt are dropped, which
+    /// stops spoofed datagrams and late ones of an earlier connection. 0 until known.
     /// </summary>
     public uint Salt => _salt;
 
@@ -208,8 +205,8 @@ public sealed partial class NetConnection : INetObjectMap
     }
 
     /// <summary>
-    /// The actor this connection plays through (UE2 UNetConnection::Actor, normally the PlayerController).
-    /// Actors owned by it, directly or through their Owner chain, replicate with bNetOwner set.
+    /// The actor this connection plays through (UE2 UNetConnection::Actor), normally the PlayerController. Actors it
+    /// owns, directly or through their Owner chain, replicate with bNetOwner set.
     /// </summary>
     public Actor? Actor { get; set; }
 
@@ -222,9 +219,9 @@ public sealed partial class NetConnection : INetObjectMap
     public NetStats Stats { get; } = new();
 
     /// <summary>
-    /// Bytes per second (UE2 CurrentNetSpeed). On a client it is the send rate, steered by the client CONF* row; on
-    /// a server it is the speed the client asked for, capped at MaxClientRate, which in the game build only feeds
-    /// the correction rate limit of the move protocol (spec/native/net-driver.md rule 10).
+    /// Bytes per second (UE2 CurrentNetSpeed). On a client the send rate. On a server the speed the client asked for,
+    /// capped at MaxClientRate, which in the game build only feeds the correction rate limit of the move protocol
+    /// (spec/native/net-driver.md rule 10).
     /// </summary>
     public int CurrentNetSpeed { get; set; }
 
@@ -232,14 +229,14 @@ public sealed partial class NetConnection : INetObjectMap
     public bool IsLocal { get; }
 
     /// <summary>
-    /// True for a demo recorder (<see cref="NetDriver.OpenRecorderConnection"/>): its packets go to a demo file instead
-    /// of the transport, each counts as acked once written (so nothing is resent), and it never times out.
+    /// True for a demo recorder (<see cref="NetDriver.OpenRecorderConnection"/>): its packets go to a demo file, count
+    /// as acked once written, and it never times out.
     /// </summary>
     public bool IsRecorder => _recorder is not null;
 
     /// <summary>
-    /// On a server with <see cref="SendBudgetMode.PerClientAdaptive"/>: this client's own adaptive send rate in bytes
-    /// per second, steered by the CONF* law from this connection's lag, up to MaxClientRate. Unused otherwise.
+    /// Server with <see cref="SendBudgetMode.PerClientAdaptive"/>: this client's own send rate in bytes per second,
+    /// steered by the CONF* law, up to MaxClientRate. Unused otherwise.
     /// </summary>
     public int SendRate { get; internal set; }
 
@@ -247,8 +244,8 @@ public sealed partial class NetConnection : INetObjectMap
     public RateControl? Rate { get; }
 
     /// <summary>
-    /// Server: a file is on its way to this client while nobody plays, so its rate may climb past
-    /// <see cref="NetDriverSettings.MaxClientRate"/> to <see cref="NetDriverSettings.BulkClientRate"/>.
+    /// Server: a file is on its way to this client while nobody plays, so its rate may pass
+    /// <see cref="NetDriverSettings.MaxClientRate"/>, up to <see cref="NetDriverSettings.BulkClientRate"/>.
     /// </summary>
     public bool BulkTransfer
     {
@@ -269,8 +266,8 @@ public sealed partial class NetConnection : INetObjectMap
     public int Allowance { get; internal set; }
 
     /// <summary>
-    /// Server: the send budget has been running out frame after frame, so distant pawns are sent less often. It
-    /// takes a quarter second to set and longer to clear, so one large packet does not switch it.
+    /// Server: the send budget keeps running out, so distant pawns are sent less often. Takes a quarter second to set
+    /// and longer to clear, so one large packet does not switch it.
     /// </summary>
     public bool IsTight { get; private set; }
 
@@ -278,7 +275,7 @@ public sealed partial class NetConnection : INetObjectMap
     private bool _refused;
 
     /// <summary>
-    /// Bytes the map's actors are owed of this client's budget (<see cref="K.WorldShare"/>): while above zero, pawn
+    /// Bytes of this client's budget owed to the map's actors (<see cref="K.WorldShare"/>). While above zero, pawn
     /// traffic leaves that much for them. Negative after they took more than their share.
     /// </summary>
     internal long WorldDebt;
@@ -309,10 +306,7 @@ public sealed partial class NetConnection : INetObjectMap
     /// </summary>
     internal long QueuedBytes;
 
-    /// <summary>
-    /// True while there is send budget left, counting the packet being built (UE2 IsNetReady: the queued bytes
-    /// plus the send buffer must not be above zero).
-    /// </summary>
+    /// <summary>True while there is send budget left, counting the packet being built (UE2 IsNetReady).</summary>
     [UcNative("UNetConnection::IsNetReady", Editor = 0x11144570)]
     public bool IsNetReady
     {
@@ -337,8 +331,8 @@ public sealed partial class NetConnection : INetObjectMap
     public int LossyPeriods { get; private set; }
 
     /// <summary>
-    /// Server: driver time of this connection's last replication pass (spec/native/net-replication.md rule 8). It
-    /// starts at 0, so the first pass after a connection opens has a long dt and every actor passes the frequency gate.
+    /// Server: driver time of this connection's last replication pass (spec/native/net-replication.md rule 8). Starts
+    /// at 0, so the first pass has a long dt and every actor passes the frequency gate.
     /// </summary>
     public long LastServerTickTime { get; internal set; }
 
@@ -350,9 +344,9 @@ public sealed partial class NetConnection : INetObjectMap
     internal long LastPacketTime { get; private set; }
 
     /// <summary>
-    /// An absolute driver-clock deadline before which receive silence alone cannot close this connection.
-    /// The host sets it once for an accepted scene load and clears it when the player reports ready.
-    /// Zero keeps the normal idle timeout; this does not bypass protocol failures or explicit closes.
+    /// Driver time before which silence alone cannot close this connection, or 0 for the normal idle timeout. The host
+    /// sets it once for an accepted scene load and clears it when the player is ready. Protocol failures and explicit
+    /// closes still apply.
     /// </summary>
     public long ReceiveTimeoutNotBeforeMicros { get; set; }
 
@@ -364,9 +358,9 @@ public sealed partial class NetConnection : INetObjectMap
     public string? CloseReason { get; private set; }
 
     /// <summary>
-    /// The round trip to show a player, in microseconds, or -1 before one is known. Unlike <see cref="NetStats.RttMicros"/>
-    /// it leaves out the wait for the next tick at both ends where the transport can measure that
-    /// (<see cref="ITransport.LinkRoundTripMicros"/>). For display only: rates and timeouts use the measured one.
+    /// The round trip to show a player, in microseconds, or -1 before one is known. Leaves out the wait for the next
+    /// tick at both ends where the transport can measure it (<see cref="ITransport.LinkRoundTripMicros"/>). Rates and
+    /// timeouts use <see cref="NetStats.RttMicros"/>.
     /// </summary>
     public long DisplayRttMicros => _driver.Transport.LinkRoundTripMicros(RemoteEndpoint) is >= 0 and var link ? link
         : Stats.HasRtt ? Stats.RttMicros : -1;
@@ -401,9 +395,8 @@ public sealed partial class NetConnection : INetObjectMap
         FBitWriter.CeilLogTwo((uint)EChannelType.CHTYPE_MAX) + FBitWriter.CeilLogTwo(BunchLengthMax);
 
     /// <summary>
-    /// True when a datagram from an unknown endpoint can start a connection: a valid header that acks nothing
-    /// and a first bunch that opens the control channel. Anything else (stray, late or duplicated packets of a
-    /// closed connection, garbage) does not create a connection.
+    /// True when a datagram from an unknown endpoint can start a connection: a valid header that acks nothing and a
+    /// first bunch that opens the control channel. Late packets of a closed connection do not.
     /// </summary>
     internal static bool IsConnectionStart(byte[] data, int length, FBitReader reader)
     {
@@ -437,8 +430,8 @@ public sealed partial class NetConnection : INetObjectMap
     // ---- channels ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Creates a channel. A negative index picks the next free index after the last one handed out (round robin
-    /// above the control channel), so an index that just closed is not reused at once.
+    /// Creates a channel. A negative index picks the next free one round robin, so an index that just closed is not
+    /// reused at once.
     /// </summary>
     public Channel CreateChannel(EChannelType type, bool openedLocally, int chIndex = -1)
     {
@@ -558,10 +551,10 @@ public sealed partial class NetConnection : INetObjectMap
             if (delta <= 0)
             {
                 Stats.InPacketsOld++;
-                // Jitter can put a unique reliable control behind a newer movement packet. Dropping it
-                // wholesale stalls every movement command fenced behind that control until retransmission.
-                // Channels already order/deduplicate reliable sequences. A packet with unreliable properties is
-                // not acked: they are deliberately skipped here, and the sender must send them again.
+                // Jitter can put a unique reliable control behind a newer movement packet. Dropping it stalls every
+                // move that waits for that control until it is sent again. Channels order reliable sequences and drop
+                // duplicates themselves. A packet with unreliable properties is not acked: they are skipped here, and
+                // the sender must send them again.
                 if (delta < 0 && delta >= -32)
                 {
                     uint bit = 1u << (-delta - 1);
@@ -658,8 +651,8 @@ public sealed partial class NetConnection : INetObjectMap
         int chSequence = reliable ? (int)r.ReadInt(K.MAX_CHSEQUENCE) : 0;
         var chType = reliable || bOpen ? (EChannelType)r.ReadInt((uint)EChannelType.CHTYPE_MAX) : EChannelType.CHTYPE_None;
         int payloadBits = (int)r.ReadInt(BunchLengthMax);
-        // No sender writes more than _maxPayloadBits (FOutBunch's size): the buffers that hold a bunch waiting for
-        // an earlier one are that big, and a packet with the short header has room for a little more.
+        // No sender writes more than _maxPayloadBits, and the buffers for bunches that wait are that big. A packet with
+        // the short header has room for more, so check it.
         if (r.IsError || payloadBits > r.BitsLeft || payloadBits > _maxPayloadBits)
         {
             return false;
@@ -680,8 +673,8 @@ public sealed partial class NetConnection : INetObjectMap
         }
         if (channel is null)
         {
-            // Unreliable data for a channel that is not open is ignored, like UE2, except an unreliable opening (a
-            // bNetTemporary actor, opened and closed in one bunch).
+            // Like UE2, ignore unreliable data for a channel that is not open. The exception is an unreliable opening:
+            // a bNetTemporary actor, opened and closed in one bunch.
             if (!reliable && !bOpen)
             {
                 return true;
@@ -695,9 +688,8 @@ public sealed partial class NetConnection : INetObjectMap
 
             if (!_driver.AcceptChannel(this, chType, chIndex))
             {
-                // A client's reliable call on a channel the server has closed since (the packet was lost and sent
-                // again, or came late): it is taken as received and dropped. Only an open the server did not ask for
-                // is an error.
+                // A client's reliable call on a channel the server has closed since, because it came late or was sent
+                // again. Take it as received and drop it. Only an open the server did not ask for is an error.
                 if (_driver.IsServer && chIndex != 0 && !bOpen)
                 {
                     InReliable[chIndex] = chSequence;
@@ -707,8 +699,8 @@ public sealed partial class NetConnection : INetObjectMap
                 return false;
             }
 
-            // The first reliable bunch to arrive opens the channel, even if the open bunch itself is still on
-            // its way; bunches wait in order inside the channel.
+            // The first reliable bunch to arrive opens the channel, even when the open bunch itself is still on its
+            // way. Bunches wait in order inside the channel.
             channel = CreateChannel(chType, openedLocally: false, chIndex);
         }
 
@@ -817,8 +809,7 @@ public sealed partial class NetConnection : INetObjectMap
 
             if (sent.State == ESent.Lost)
             {
-                // It was only overtaken. What it carried went again already: a repair sent twice costs a few bytes,
-                // one sent late can be seen.
+                // It was only overtaken. What it carried has already gone again.
                 sent.State = ESent.Acked;
                 Stats.OutSpuriousLosses++;
                 Stats.OutPacketsLost--;
@@ -888,8 +879,8 @@ public sealed partial class NetConnection : INetObjectMap
     }
 
     /// <summary>
-    /// Whether the other side acknowledged the packet, and so took in its reorder-safe calls (one that came late too).
-    /// False for one still on its way, lost, or sent more than <see cref="SentWindow"/> packets ago.
+    /// Whether the other side acknowledged the packet and took in its reorder-safe calls, even late. False for one
+    /// still on its way, lost, or sent more than <see cref="SentWindow"/> packets ago.
     /// </summary>
     public bool IsAcked(ushort packetSeq) =>
         _sent[packetSeq & SentMask] is { State: ESent.Acked } sent && sent.Seq == packetSeq;
@@ -978,9 +969,8 @@ public sealed partial class NetConnection : INetObjectMap
     }
 
     /// <summary>
-    /// Queues a bunch in the packet being built and returns that packet's sequence number, or -1 when nothing
-    /// was sent (connection closed, bunch overflowed, reliable buffer full). Reliable bunches are kept until
-    /// acknowledged and resent when their packet is lost.
+    /// Queues a bunch in the packet being built and returns that packet's sequence number, or -1 when nothing was sent
+    /// (connection closed, bunch overflowed, reliable buffer full). Reliable bunches are kept until acknowledged.
     /// </summary>
     public int SendBunch(FOutBunch bunch)
     {
@@ -1012,8 +1002,8 @@ public sealed partial class NetConnection : INetObjectMap
         rec.bClose = bunch.bClose;
         channel.NumOutRec++;
 
-        // Calls are sent whether or not there is budget. When a fight makes hundreds of them at once on a link that is
-        // full already, the rest wait here in order instead of in the router's queue. The end of the connection does not wait.
+        // Calls are sent whether or not there is budget. When a fight makes hundreds at once on a full link, the rest
+        // wait here in order instead of in the router's queue. The end of the connection does not wait.
         if (!(rec.bClose && channel.ChIndex == 0) && (_held.Count > 0 || DeepInDebt || !WindowOpen(channel)))
         {
             if (_held.Count >= K.MaxHeldBunches)
@@ -1101,9 +1091,9 @@ public sealed partial class NetConnection : INetObjectMap
     }
 
     /// <summary>
-    /// Puts early copies of <paramref name="channel"/>'s small unacknowledged reliable bunches in the packet being built,
-    /// each in the two packets after its first. The receiver drops the copies it does not need by their sequence. A lost
-    /// packet then costs what waits for such a bunch one packet instead of the round trip a resend takes.
+    /// Puts early copies of <paramref name="channel"/>'s small unacknowledged reliable bunches in the two packets after
+    /// their first. The receiver drops the copies it does not need. A lost packet then costs one packet of delay
+    /// instead of a round trip.
     /// </summary>
     internal void RepeatReliable(Channel channel)
     {
@@ -1183,8 +1173,8 @@ public sealed partial class NetConnection : INetObjectMap
     public bool HasPendingData => _body.NumBits > 0;
 
     /// <summary>
-    /// Sends the packet being built. Without <paramref name="force"/> nothing goes out unless there are
-    /// bunches, an ack is owed, a flush-complete mark is set or the keep-alive time has passed.
+    /// Sends the packet being built. Without <paramref name="force"/> nothing goes out unless there are bunches, an ack
+    /// is owed, a flush-complete mark is set or the keep-alive time has passed.
     /// </summary>
     public void FlushNet(long now, bool force = false)
     {
@@ -1256,8 +1246,8 @@ public sealed partial class NetConnection : INetObjectMap
         _periodOutPackets++;
         if (_recorder is not null || _driver.Transport.IsPlayback)
         {
-            // Recording writes and playback's discarded client replies have no remote peer to acknowledge them.
-            // Complete them locally, including reliable spectator RPCs, instead of filling their resend buffers.
+            // A recorder's writes and the replies of a playing demo have no peer to acknowledge them. Complete them
+            // locally, or reliable spectator RPCs fill their resend buffers.
             ushort seq = (ushort)(_outSeq - 1);
             _sent[seq & SentMask].State = ESent.Acked;
             _oldestInFlight = _outSeq;
@@ -1278,9 +1268,7 @@ public sealed partial class NetConnection : INetObjectMap
         return units >= ushort.MaxValue ? ushort.MaxValue : (ushort)units;
     }
 
-    /// <summary>
-    /// Housekeeping before the flush: statistics and connection timeouts.
-    /// </summary>
+    /// <summary>Housekeeping before the flush: statistics and connection timeouts.</summary>
     internal void Tick(long now)
     {
         if (State == EConnectionState.USOCK_Closed)
@@ -1295,8 +1283,8 @@ public sealed partial class NetConnection : INetObjectMap
         }
 
         _lastTickTime = now;
-        // A local player can stop pumping packets while loading or compiling render resources, while its listen
-        // server keeps ticking. Explicit closes still travel over loopback; remote peers retain their timeout.
+        // A local player can stop pumping packets while loading, when its listen server keeps ticking. Explicit closes
+        // still travel over loopback. Remote peers keep their timeout.
         if (IsLocal || _recorder is not null || _driver.Transport.IsPlayback)
         {
             LastReceiveTime = now;
@@ -1324,8 +1312,8 @@ public sealed partial class NetConnection : INetObjectMap
     }
 
     /// <summary>
-    /// Before anything new is written in a frame: packets whose ack is overdue count as lost, and reliable bunches that
-    /// were lost or not acknowledged in time go out again, ahead of new data and within the budget.
+    /// Runs before anything new is written in a frame: packets whose ack is overdue count as lost, and lost or overdue
+    /// reliable bunches go out again within the budget.
     /// </summary>
     internal void ResendOverdue(long now)
     {
@@ -1377,9 +1365,8 @@ public sealed partial class NetConnection : INetObjectMap
                 continue;
             }
 
-            // New reliable calls go out whether or not there is budget, so what they wait behind must not stand back
-            // for it: the other side would hold ever more of them for one that is missing. Over budget, a packet's
-            // worth a frame still goes, oldest first.
+            // New reliable calls ignore the budget, so the bunch they wait behind must not stand back for it. Otherwise
+            // the other side holds ever more of them. Over budget, still send a packet's worth a frame, oldest first.
             if (_driver.PacesResends && overBudgetBits <= 0 && !IsNetReady)
             {
                 break;
@@ -1452,8 +1439,8 @@ public sealed partial class NetConnection : INetObjectMap
     // ---- closing -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Closes the connection: the control channel close goes out at once (UE2 tells the other side by closing
-    /// channel 0), every channel is cleaned up and the driver is told.
+    /// Closes the connection: sends the control channel close at once (UE2 tells the other side by closing channel 0),
+    /// cleans up every channel and tells the driver.
     /// </summary>
     public void Close(string? reason = null) => CloseInternal(reason, notifyRemote: true);
 

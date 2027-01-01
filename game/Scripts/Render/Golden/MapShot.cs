@@ -8,28 +8,26 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Render.Golden;
 
 /// <summary>
-/// <c>--svm-mapshot=&lt;request.json&gt;</c>: renders a map's pictures (menu, loading screens) with the game's own
-/// renderer and quits (docs/MAPS.md "Map pictures"). The request is a golden camera file (<see cref="GoldenShots"/>)
-/// without pawns, plus <c>map</c> (the map id, found like any map), an optional <c>folder</c> (the SVMap folder to use
-/// instead), <c>out</c> (where the PNGs go; the request's folder when absent) and <c>mode</c> (whose objective props
-/// show; Story when absent). Each shot is drawn in an <see cref="OffscreenView"/> at twice its size (as far as 4096
-/// pixels allow) and scaled down to it, so edges are smooth, with its look (plain, night vision or thermal), and saved
-/// as its <c>image</c>. Prints one <c>SVM_MAPSHOT</c> JSON line per shot
-/// and quits with 0 when every shot was saved, 1 otherwise. Needs a real renderer: start it with --svm-background,
-/// never --headless.
+/// <c>--svm-mapshot=&lt;request.json&gt;</c>: renders a map's pictures with the game's own renderer and quits
+/// (docs/MAPS.md "Map pictures"). Prints one <c>SVM_MAPSHOT</c> JSON line per shot. The exit code is 0 when every shot
+/// was saved. Needs a real renderer: use --svm-background, never --headless.
 /// </summary>
+/// <remarks>
+/// The request is a golden camera file (<see cref="GoldenShots"/>) plus <c>map</c>, <c>folder</c> (optional),
+/// <c>out</c> (default: the request's folder) and <c>mode</c> (default: Story).
+/// </remarks>
 public partial class MapShot : Node
 {
-    /// <summary>Frames drawn before the first picture, so streaming and shader compilation have settled.</summary>
+    /// <summary>Frames drawn first, so streaming and shader compilation settle.</summary>
     private const int WarmUpFrames = 30;
 
     /// <summary>Frames drawn after a camera move or a look change before the picture is read.</summary>
     private const int SettleFrames = 6;
 
-    /// <summary>Frames between freeing the view and quitting, so no render-thread callback runs into the shutdown.</summary>
+    /// <summary>Frames between freeing the view and quitting, for pending render-thread callbacks.</summary>
     private const int TeardownFrames = 4;
 
-    /// <summary>The largest side drawn; a shot is supersampled only as far as this allows.</summary>
+    /// <summary>The largest side drawn, which limits supersampling.</summary>
     private const int MaxRenderSide = 4096;
 
     private readonly string _request;
@@ -50,8 +48,7 @@ public partial class MapShot : Node
     }
 
     public override void _Ready() =>
-        // The app adds this node from its own _Ready, while the root is still setting up its children: the view can
-        // only join the tree a moment later.
+        // The root is still setting up its children in the app's _Ready, so join the tree a moment later.
         Callable.From(Begin).CallDeferred();
 
     private void Begin()
@@ -63,7 +60,7 @@ public partial class MapShot : Node
         }
     }
 
-    /// <summary>Reads the request and builds the map's view; the reason when it cannot.</summary>
+    /// <summary>Reads the request and builds the map's view. Returns the reason when it cannot.</summary>
     private string? Start()
     {
         if (DisplayServer.GetName() == "headless")
@@ -158,8 +155,7 @@ public partial class MapShot : Node
         Image image = _view.Capture();
         if (image.GetWidth() != shot.Width || image.GetHeight() != shot.Height)
         {
-            // OffscreenView draws without anti-aliasing (golden comparisons need that); a menu picture is smoothed by
-            // drawing it larger and scaling it down.
+            // OffscreenView has no anti-aliasing, as golden comparisons need. Smooth the picture by scaling it down.
             image.Resize(shot.Width, shot.Height, Image.Interpolation.Lanczos);
         }
 
@@ -199,7 +195,7 @@ public partial class MapShot : Node
         _view.View.SetUeCamera(shot.CameraLocation, shot.CameraRotation, shot.Fov, cut: true);
     }
 
-    /// <summary>The size a shot is drawn at: twice its own, or less when that would pass <see cref="MaxRenderSide"/>.</summary>
+    /// <summary>Twice the shot's size, or less when that would pass <see cref="MaxRenderSide"/>.</summary>
     private static Vector2I RenderSize(GoldenShot shot)
     {
         float scale = Math.Clamp(MaxRenderSide / (float)Math.Max(shot.Width, shot.Height), 1f, 2f);

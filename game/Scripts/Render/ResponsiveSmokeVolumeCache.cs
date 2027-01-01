@@ -6,7 +6,7 @@ using OpenScctGame.Render.Post;
 
 namespace OpenScctGame.Render;
 
-/// <summary>Integrates one cumulative view volume before surface shading; bullet silhouettes retain the exact path.</summary>
+/// <summary>Integrates one view volume before surface shading. Bullet holes keep the exact path.</summary>
 internal static class ResponsiveSmokeVolumeCache
 {
     // Match Header: wider rows keep adjacent atlas writes and sampling rays together without changing samples.
@@ -51,7 +51,7 @@ internal static class ResponsiveSmokeVolumeCache
         if (slots.Length == 0 && sceneSlots.Length == 0) { Idle(); return; }
         if (Error is not null) return;
         PrepareSource();
-        // Values are rendering resources, not scene objects; their RD identities are resolved only on the render thread.
+        // These are rendering resources. Their RD identities are resolved only on the render thread.
         var (spots,depth,cookies,spotCount) = SpotShadowLight.VolumeInputs();
         Rid f = fields.GetRid(), p = frame.GetRid(), g = growth.GetRid(), s = spots.GetRid(), d = depth.GetRid(), c = cookies.GetRid();
         Rid n = shape.GetRid();
@@ -110,8 +110,7 @@ internal static class ResponsiveSmokeVolumeCache
                 first = 0;
             }
         }
-        // Capacity survives an enabled match's quiet periods and smaller view layouts. Every active tile is
-        // overwritten, and textureSize supplies the retained atlas dimensions to both sampling paths.
+        // Keep the capacity through quiet periods and smaller layouts. Every active tile is overwritten.
         bool resized = s_size.X < size.X || s_size.Y < size.Y || !s_output.IsValid;
         if (resized)
         {
@@ -180,9 +179,8 @@ internal static class ResponsiveSmokeVolumeCache
             Dispatches++;
         }
         rd.ComputeListEnd();
-        // Keep the exported RenderingServer texture identity stable. Reassigning TextureRdRid on every
-        // ping-pong swap calls texture_replace in Godot and invalidates materials throughout the map.
-        // A GPU copy retains last frame's history without rebuilding those resource bindings.
+        // Copy the history on the GPU. Reassigning TextureRdRid on every swap would invalidate materials throughout the
+        // map.
         Godot.Error copied = rd.TextureCopy(s_output,s_history,Vector3.Zero,Vector3.Zero,new(s_size.X,s_size.Y,1),0,0,0,0);
         rd.CaptureTimestamp("ResponsiveSmokeEnd");
         if (copied != Godot.Error.Ok)
@@ -198,7 +196,7 @@ internal static class ResponsiveSmokeVolumeCache
         s_frameNumber++;
     }
 
-    /// <summary>No dispatch while idle; keep the current viewport allocation but reject its stale history.</summary>
+    /// <summary>Idle frames dispatch nothing. The allocation stays and its stale history is rejected.</summary>
     public static void Idle()
     {
         LastGpuMilliseconds = 0;

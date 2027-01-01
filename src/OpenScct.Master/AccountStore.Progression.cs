@@ -92,9 +92,7 @@ internal sealed partial class AccountStore
         }
     }
 
-    /// <summary>
-    /// Adds a counted round's XP (and that of the achievements it earned) to the account; inside ApplyResults' transaction.
-    /// </summary>
+    /// <summary>Adds the XP of a counted round and its achievements. Runs inside ApplyResults' transaction.</summary>
     private void AwardLocked(long accountId, ResultsReportRow row, ResultsReport report, IReadOnlyList<Achievement> newlyEarned,
         ISet<string> earnedNow, long now)
     {

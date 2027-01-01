@@ -7,10 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// The camera network: in a quiet moment at his post a merc looks through the map's cameras, one after another. What a
-/// camera shows him he knows as if he had seen it himself (<see cref="CameraView"/>), so his team hears of a spy far
-/// from anybody. His body stands blind meanwhile and can be grabbed, so he does it only with nothing going on, and
-/// leaves at the first sign of trouble.
+/// A merc at a quiet post looks through the map's cameras in turn. The body is blind meanwhile, so this stops at the
+/// first sign of trouble.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -39,7 +37,7 @@ public sealed partial class MercAi
     private bool InCameraNetwork => Pc.IsInState(GadgetStates.s_UseObject_CamNetwork) ||
         Pc.IsInState(GadgetStates.s_UseObject_CamNetworkStWaitForServer) || Pc.IsInState(GadgetStates.s_UseObject_CamNetworkCrWaitForServer);
 
-    /// <summary>The picture on his screen while he looks through a camera; <paramref name="dark"/> while a shot has put it out.</summary>
+    /// <summary>The camera's picture on screen. <paramref name="dark"/> while the camera is shot out.</summary>
     internal bool CameraView(out FVector eye, out FRotator view, out bool dark)
     {
         eye = default;
@@ -52,7 +50,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>At the post, nothing going on: the look round the cameras begins. True when it takes this tick's keys.</summary>
+    /// <summary>Starts the camera round at a quiet post. True when it uses this tick's keys.</summary>
     private bool OpenCameras(float now, ref AiPlan plan)
     {
         if (_camNext < 0f) _camNext = now + (4f + 6f * Bot.Random.FRand()) * Bot.Personality.Tempo;
@@ -90,7 +88,7 @@ public sealed partial class MercAi
         _cam = _camFirst = null;
         _camSeen = 0;
         _camFoundAt = -1f;
-        // The stop lasts at least as long as the look.
+        // Stay at the post at least as long as the look.
         _postUntil = System.MathF.Max(_postUntil, now + 12f);
         plan.Keys = default;
         plan.Keys.Press(AiCommand.AltFire);
@@ -98,7 +96,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>In the camera view: sweep, stare at a shape, step round the ring, leave. True while the view is on.</summary>
+    /// <summary>Sweeps, stares at shapes, switches to the next camera and leaves. True while the view is on.</summary>
     private bool WatchCameras(float now, ref AiPlan plan)
     {
         if (!InCameraNetwork) return false;
@@ -124,7 +122,7 @@ public sealed partial class MercAi
         foreach (AiContact c in Bot.Memory.Contacts)
         {
             if (c.Visible && (shape is null || c.Confirmed && !shape.Confirmed)) shape = c;
-            // A step or a voice by his own body: up from the screen.
+            // A noise near the merc's body: leave the screen.
             else if (!c.Visible && c.Confidence > 0.3f && now - c.Time < 1.5f && (c.Position - Pawn.Location).Size() < 900f) near = true;
         }
 

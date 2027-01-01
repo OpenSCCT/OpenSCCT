@@ -6,9 +6,9 @@ namespace OpenScct.Net.Cosmetics;
 /// <summary>
 /// Recolours the spy pistol's laser without making it harder to see: each texel gets the item's colour at the lowest
 /// level that looks as bright as the retail red texel and gives as much light, on a black wall and on a lit one. Equal
-/// light alone is not enough, because a saturated red looks brighter than a green or a white of the same luminance: such
-/// a green dot was plainly dimmer than the red one. <see cref="Brightness"/> adds that effect to CIE lightness (Fairchild
-/// and Pirrotta 1991, "Predicting the lightness of chromatic object colors using CIELAB").
+/// light alone is not enough, because a saturated red looks brighter than a green of the same luminance.
+/// <see cref="Brightness"/> adds that effect to CIE lightness (Fairchild and Pirrotta 1991, "Predicting the lightness
+/// of chromatic object colors using CIELAB").
 /// </summary>
 public static class LaserColour
 {
@@ -40,8 +40,8 @@ public static class LaserColour
     private static float Response(float t) => t > 0.008856f ? SvmMath.Pow(t, 1f / 3f) : (7.787f * t) + (16f / 116f);
 
     /// <summary>
-    /// A retail texel (0..1) in the colour <paramref name="rgb"/> (0xRRGGBB). The hot core of the dot is paler than its
-    /// rim, and stays so. A colour that cannot be that bright turns paler until it is.
+    /// A retail texel (0..1) in the colour <paramref name="rgb"/> (0xRRGGBB). The dot's hot core stays paler than its
+    /// rim. A colour that cannot be that bright turns paler until it is.
     /// </summary>
     public static (float R, float G, float B) Recolour(float r, float g, float b, uint rgb, float power)
     {

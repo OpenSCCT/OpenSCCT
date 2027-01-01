@@ -2,14 +2,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.Pawn possession, used by the game flow's spawn and respawn. Written from
-// spec/game/respawn-and-spawning.md.
+// Engine.Pawn possession. Written from spec/game/respawn-and-spawning.md.
 public abstract partial class Pawn
 {
     /// <summary>
-    /// The controller takes this pawn: replication info, owner name, roles and eye height. A player pawn becomes
-    /// AutonomousProxy off Standalone and the view target (its eye height follows its base from then on, on the
-    /// server too). Not ported here: ChangeAnimation (the animation layer).
+    /// The controller takes this pawn: replication info, owner name, roles and eye height. Off Standalone a player pawn
+    /// becomes AutonomousProxy. It also becomes the view target, on the server too. ChangeAnimation is not ported here.
     /// </summary>
     [Uc("Engine.Pawn.PossessedBy", Sha1 = "9e0270e1809607f856c9392f0ed2b538119887f2")]
     [PortOf("uc:Engine.Pawn:PossessedBy", Spec = "spec/game/respawn-and-spawning.md#rules")]
@@ -51,8 +49,8 @@ public abstract partial class Pawn
     }
 
     /// <summary>
-    /// The owning machine takes the pawn: no velocity or acceleration, the default eye height. Not ported here:
-    /// PlayWaiting (the animation layer).
+    /// The owning machine takes the pawn: no velocity or acceleration, the default eye height. PlayWaiting is not
+    /// ported here.
     /// </summary>
     [Uc("Engine.Pawn.ClientRestart", Sha1 = "8cd8d16faa8af38a443d21f389d7a80297c964b9")]
     [PortOf("uc:Engine.Pawn:ClientRestart", Spec = "spec/game/respawn-and-spawning.md#rules")]

@@ -5,11 +5,7 @@ using Godot;
 
 namespace OpenScctGame.Diagnostics;
 
-/// <summary>
-/// The auxiliary SubViewports render code creates (sky zone, spot shadows, flare cube faces), so the FPS benchmark
-/// can measure their GPU and CPU render time per kind. Registering only stores the reference; freed viewports are
-/// dropped through <see cref="GodotObject.IsInstanceValid"/>.
-/// </summary>
+/// <summary>The SubViewports render code creates, so the FPS benchmark can time each kind.</summary>
 public static class ViewportTimings
 {
     public const string Sky = "sky";
@@ -79,10 +75,9 @@ public static class ViewportTimings
 
     /// <summary>
     /// Adds this frame's GPU and CPU ms and the number of viewports that rendered, per kind (arrays indexed like
-    /// <see cref="Kinds"/>). Godot keeps a viewport's last measured time while it is idle, so a viewport counts only
-    /// when its measured time is above zero and changed since the previous sample. Godot reads timestamps back a few
-    /// frames late and keeps them only for viewports that also draw in the frame of the read-back, so a viewport drawn
-    /// once (spot-static) or every few frames (flare faces) may never report; its count then stays 0.
+    /// <see cref="Kinds"/>).
+    /// Godot keeps an idle viewport's last time, so only a changed time counts. It reads times back a few frames late
+    /// and only for viewports that draw then. One drawn once or every few frames may never report.
     /// </summary>
     public static void Sample(Span<double> gpuMs, Span<double> cpuMs, Span<int> count)
     {

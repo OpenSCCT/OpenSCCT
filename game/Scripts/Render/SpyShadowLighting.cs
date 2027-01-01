@@ -16,9 +16,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The local spy's logical projected shadow, sampled after simulation and before calc view. Its light cache uses
-/// live actors and collision rather than the previous draw's shader uniforms; a rendered shadow texture invokes
-/// the original sticky-camera view solver a second time even when the texture is later culled.
+/// The local spy's logical shadow, from live actors and collision, sampled between simulation and calc view. Rendering
+/// a shadow texture would run the original's sticky-camera view solver a second time.
 /// </summary>
 [PortOf("eng:Render.ActorShadowLighting", Spec = "spec/native/camera.md")]
 public sealed class SpyShadowLighting
@@ -84,7 +83,7 @@ public sealed class SpyShadowLighting
         _lastTime = time;
         _lastTeleported = pawn.bJustTeleported;
 
-        // ShadowProjector.Tick attaches from the previous render's darkness; this render then refreshes it.
+        // ShadowProjector.Tick attaches by the previous render's darkness. This render then refreshes it.
         bool updateView = _lighting.Darkness != 0 && !pawn.bHidden;
         SamplePawn(pawn, out FVector center, out float radius, out FVector shadowOrigin);
         CollectLights(pawn, center, radius);
@@ -116,8 +115,8 @@ public sealed class SpyShadowLighting
                 ? _client.Driver.MapBinding.Get(record.Index) : null;
             if (replacement is null && !previous.bStatic && !previous.bNoDelete)
             {
-                // Dynamic map actors are destroyed on the client before replication. As DeviceViews does,
-                // bind the server copy by class and placed location (the wire rounds positions to whole units).
+                // The client destroys dynamic map actors before replication. Bind the server copy by class and
+                // location, as DeviceViews does (the wire rounds positions to whole units).
                 foreach (Actor candidate in level.DynamicActors<Actor>())
                 {
                     if (candidate.bDeleteMe || _bound.Contains(candidate) || candidate.GetType() != previous.GetType()) continue;
@@ -183,7 +182,7 @@ public sealed class SpyShadowLighting
                 _runtime.Add(actor);
         }
 
-        // Retain off lights so the native cache can fade them, and report destruction before dropping their key.
+        // Keep lights that are off so the native cache can fade them. Report destruction before dropping their key.
         _gone.Clear();
         foreach (Actor actor in _runtime)
         {

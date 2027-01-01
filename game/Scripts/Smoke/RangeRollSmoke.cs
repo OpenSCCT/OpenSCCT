@@ -15,14 +15,10 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=range-roll</c>: the spy's roll and his run under fire at the keys, on TestRange (spy, no bots, host
-/// thread, wall clock, HUD). <see cref="KeyPilot"/> runs him at full speed facing +X, taps the roll key, then holds
-/// the right key and turns the mouse while he rolls: the roll keeps the direction it began with and the view does not
-/// turn (s_PlayerRolling.PlayerMove has no UpdateRotation, spec/movement/roll.md). Then the server puts him back at
-/// the spawn and he runs while the server hits him with rifle rounds every third of a second: the hits reach his
-/// machine (PlayAnimDmg, adrenaline 1.2 for 5 s) and the run must not be pulled back (no applied correction above
-/// 16 uu; spec/native/net-moves.md Edge cases). With a window and <c>SVM_PLAY_SHOTS</c> it saves frames at the roll
-/// and the run.
+/// <c>--svm-smoke=range-roll</c>: on TestRange a roll must keep its direction and view whatever the keys and mouse do
+/// (s_PlayerRolling.PlayerMove, spec/movement/roll.md). Then the spy runs under rifle fire (PlayAnimDmg, adrenaline 1.2
+/// for 5 s) and must not be pulled back more than 16 uu (spec/native/net-moves.md Edge cases). <c>SVM_PLAY_SHOTS</c>
+/// saves frames.
 /// </summary>
 public sealed class RangeRollSmoke : SmokeTest
 {

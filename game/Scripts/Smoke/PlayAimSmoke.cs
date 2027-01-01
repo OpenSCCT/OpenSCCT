@@ -11,12 +11,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-aim</c>: the upper body follows the aim (spec/native/aim-ik.md). SteeE as the spy with three
-/// bots, as the launchers play it. The spy at the keys draws the Shocker (E), looks up, holds, looks down, holds.
-/// The drawn aim is the elevation of the right hand seen from B Spine2 (the bone the aim turns); the view's pitch is
-/// the controller's. Passes when the drawn elevation looking up is above the one looking down by at least half of the
-/// share of the pitch change the aim takes (0.85), so the arms and pistol follow the view. The merc bots' drawn
-/// elevation against the pitch they aim at (their iDesiredYawPitch) is reported.
+/// <c>--svm-smoke=play-aim</c>: the spy's drawn arms follow the aim (spec/native/aim-ik.md). Measures the right hand's
+/// elevation from B Spine2 while looking up and down. It must change by at least half of the aim's share (0.85) of the
+/// pitch change. The merc bots' values are only reported.
 /// </summary>
 public sealed class PlayAimSmoke : PlayPoseSmoke
 {

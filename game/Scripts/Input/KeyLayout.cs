@@ -32,9 +32,9 @@ public readonly record struct KeyAction(KeyActionKind Kind, string Name, int Arg
 }
 
 /// <summary>
-/// An original key layout (<c>Default_kbd_0.ini</c> for the spy, <c>Default_kbd_1.ini</c> for the merc): the
-/// <c>[Engine.Input]</c> aliases and the <c>IK_*</c> bindings, each binding resolved through the aliases into
-/// buttons, exec commands and axes, in the order the ini lists them (UE2 runs a binding's parts left to right).
+/// An original key layout (<c>Default_kbd_0.ini</c> spy, <c>Default_kbd_1.ini</c> merc). Each <c>IK_*</c> binding is
+/// resolved through the <c>[Engine.Input]</c> aliases into buttons, commands and axes, in ini order (UE2 runs them left
+/// to right).
 /// </summary>
 public sealed class KeyLayout
 {

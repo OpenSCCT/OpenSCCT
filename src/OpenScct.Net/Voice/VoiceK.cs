@@ -3,9 +3,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Voice;
 
 /// <summary>
-/// Voice chat constants (docs/VOICE.md). Values Reloaded's code fixes are decoded (spec/native/reloaded-features-from-code.md);
-/// values its config file ships are decoded from the config; the rewrite's own choices follow spec/reloaded/FEATURES.md
-/// section 5 and are marked estimated.
+/// Voice chat constants (docs/VOICE.md). Values from Reloaded's code (spec/native/reloaded-features-from-code.md) and
+/// config file are decoded. OpenSCCT's own follow spec/reloaded/FEATURES.md section 5 and are marked estimated.
 /// </summary>
 public static class VoiceK
 {
@@ -40,9 +39,8 @@ public static class VoiceK
     public const int FramesPerSecond = 1000 / FrameMilliseconds;
 
     /// <summary>
-    /// The wire's talker id of a player: its PlayerReplicationInfo.PlayerID plus one, because GameInfo hands out ids from
-    /// 0 (the first player to log in, a listen host's own player, has PlayerID 0) and talker 0 means nobody. 0 for an id
-    /// the wire cannot carry.
+    /// The wire's talker id of a player: PlayerReplicationInfo.PlayerID plus one. GameInfo hands out ids from 0 (a
+    /// listen host's own player has 0), and talker 0 means nobody. 0 for an id the wire cannot carry.
     /// </summary>
     public static ushort TalkerOf(int playerId) => playerId is >= 0 and < ushort.MaxValue ? (ushort)(playerId + 1) : (ushort)0;
 

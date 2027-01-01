@@ -26,28 +26,8 @@ public enum SpyGadgetAct : byte
 }
 
 /// <summary>
-/// A spy bot's gadgets, played after the brain from what the bot knows (its memory, its own screen):
-/// <list type="bullet">
-/// <item><b>Smoke</b>: quick-launched at the feet when a merc shoots it or faces it close, or to cover the last steps
-/// to a terminal with a merc about; thrown at a guard (it pops on him, he coughs, and faints after 6 s inside).</item>
-/// <item><b>Flash-bang</b>: at a merc that faces the spy at close to mid range: quick-launched at the feet when
-/// holstered (it pops at once and flashes every merc within 2500 uu that faces it with an open line), thrown at him
-/// when the Shocker is out.</item>
-/// <item><b>Chaff</b>: thrown at a merc guarding the target terminal, or quick-launched at the feet when a merc closes
-/// in: within 300 uu of the burst his goggles go back to normal vision and his HUD is jammed for as long as he stays,
-/// and his torch fails for 5 s. Against beams, sensors and laser mines: see SpyGadgets.Chaff.cs.</item>
-/// <item><b>Heartbeat</b>: on the way to a terminal, or when the bot does not know where the mercs are, the sensor is
-/// selected and the Shocker drawn for a short sweep; what the radar shows (every merc within 2200 uu in a 60 degree
-/// cone of the view, through walls) goes into the memory.</item>
-/// <item><b>Sticky cam</b>: shot onto a wall near a guard so that the gas point (192 uu in front of the cam, which
-/// faces the spy after the entry) is where he stands; the bot watches through the cam (its sight then comes from the
-/// cam, see <see cref="CamView"/>) and releases the gas when a merc comes within reach, then leaves the view.</item>
-/// <item><b>Stun combo</b>: grenades at a merc the Shocker has just frozen, see SpyGadgets.Combo.cs.</item>
-/// <item><b>Alarm snare, spy bullet, clone, mine hack</b>: see SpyGadgets.Decoys.cs.</item>
-/// </list>
-/// Everything goes through the keys: GadgetQuickChoice (holstered), SelectGadget, the fire-mode key to draw and
-/// holster, AltFire for an aimed throw or a cam, Use for the gas. The difficulty's GadgetUse sets how readily and how
-/// carefully (aim tolerance) the gadgets are used; every skill uses all of them.
+/// A spy bot's gadgets, played through the keys after the brain (docs/AI.md, "Spy gadgets"). GadgetUse sets how often
+/// and how exactly.
 /// </summary>
 public sealed partial class SpyGadgets
 {
@@ -120,14 +100,11 @@ public sealed partial class SpyGadgets
 
     public int Gassings { get; private set; }
 
-    /// <summary>True while the bot looks through a sticky cam (its screen is the cam's picture).</summary>
+    /// <summary>True while the bot looks through a sticky cam.</summary>
     public bool InCamView => _bot.Pawn is SPawnAttaque { UsedObject: SStickyCam { bDeleteMe: false } } &&
         GadgetStates.InStickyCamView(_bot.Controller);
 
-    /// <summary>
-    /// The view the bot's screen shows while it looks through its sticky cam: the cam's place and rotation. False
-    /// outside the cam view (the pawn's own eye then).
-    /// </summary>
+    /// <summary>The view through the bot's sticky cam. False outside the cam view.</summary>
     public bool CamView(out FVector eye, out FRotator view)
     {
         if (InCamView && _bot.Pawn!.UsedObject is SStickyCam cam)
@@ -142,7 +119,7 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>The seconds a merc this bot flash-banged stays blind (a moment to slip past, hack or close in), or 0.</summary>
+    /// <summary>Seconds that a merc flash-banged by this bot stays blind, or 0.</summary>
     public float BlindFor(Pawn merc, float now)
     {
         foreach ((Pawn p, float until) in _blinded)
@@ -172,7 +149,7 @@ public sealed partial class SpyGadgets
         ResetDecoys();
     }
 
-    /// <summary>Adjusts the brain's plan for this tick: carries on with a gadget in use, or picks one when due.</summary>
+    /// <summary>Continues a gadget in use, or chooses one, and adjusts the brain's plan.</summary>
     public void Apply(ref AiPlan plan, float now)
     {
         if (_bot.Pawn is not SPawnAttaque spy || _bot.Brain is not SpyAi brain)
@@ -195,7 +172,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // The cam was given up (a new goal, a hit) with its picture still on: out of it before anything else.
+        // The cam was given up (a new goal, a hit) while its picture is still on. Leave it first.
         if (GadgetStates.InStickyCamView(_bot.Controller))
         {
             _gadget = null;
@@ -232,10 +209,10 @@ public sealed partial class SpyGadgets
         bool holstered = spy.WeaponLoaded == 0;
         bool hurt = now - _bot.HurtAt < 1.5f;
         Pawn? merc = NearestSeen(spy, out float dist, out bool facing);
-        // Unseen in the dark a burst at his feet would only tell the merc where to look.
+        // A burst at the feet of an unseen spy only tells the merc where to look.
         bool noticed = merc is not null ? brain.NoticedBy(merc, dist, facing, now) : hurt;
 
-        // A merc who has the spy, or is about to, at close to mid range: flash him.
+        // A merc who has noticed the spy, or is about to, at close to mid range: flash them.
         if (merc is not null && noticed && facing && dist > SpyGadgetK.FlashMin && dist < SpyGadgetK.FlashMax && BlindFor(merc, now) <= 0f &&
             now >= _nextFlash && Roll(use * (hurt ? 0.9f : 0.6f)) && Slot(spy, out SGadFlashBang? flash) is >= 0 and var fs &&
             Ready(flash!, now))
@@ -253,7 +230,7 @@ public sealed partial class SpyGadgets
             }
         }
 
-        // Shot at, or a merc facing it close: smoke at the feet to break the line.
+        // Shot at, or faced from close: smoke at the feet to break the line.
         if ((hurt || (noticed && facing && dist < SpyGadgetK.SmokeDefendRange)) && holstered && QuickReady(now) &&
             now >= _nextSmoke && !_bot.World.InSmoke(spy.Location) && Roll(use * 0.7f) &&
             Slot(spy, out SGadSmokeGrenade? smoke) is >= 0 and var ss && Ready(smoke!, now))
@@ -262,7 +239,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // A merc closing in: chaff at the feet jams him when he comes within 300 uu.
+        // A merc closing in: chaff at the feet jams them within 300 uu.
         if (merc is not null && dist < SpyGadgetK.ChaffCloseRange && holstered && QuickReady(now) && now >= _nextChaff &&
             Closing(merc, spy) && Roll(use * 0.5f) && Slot(spy, out SGadChaffeGrenade? chaff) is >= 0 and var cs && Ready(chaff!, now))
         {
@@ -272,12 +249,12 @@ public sealed partial class SpyGadgets
 
         if (SendClone(spy, brain, merc, dist, noticed && facing, hurt, now)) return;
 
-        // Everything below takes a second or more on the spot with both hands: not with a merc after him.
+        // Everything below needs a second or more of standing with both hands busy, so not while hunted.
         if (brain.Hunted || noticed && facing) return;
         if (!hurt && StartMineHack(spy, brain, merc, dist, facing, now)) return;
         if (!hurt && (SetSnare(spy, brain, merc, dist, facing, now) || MarkMerc(spy, brain, merc, dist, facing, now))) return;
 
-        // A merc standing or strolling with his eyes elsewhere: the sleep cam, whatever the spy was on its way to.
+        // A merc standing or strolling and looking elsewhere: the sleep cam, whatever the spy was going to do.
         if (!hurt && brain.Goal is SpyAi.GHack or SpyAi.GIdle or SpyAi.GObjective or SpyAi.GHide && SleepCam(spy, now)) return;
 
         if (!hurt && (merc is null || !facing || dist > 650f) && TryPairedSmoke(spy, brain, now)) return;
@@ -290,7 +267,7 @@ public sealed partial class SpyGadgets
             }
         }
 
-        // The last steps to a terminal with a merc about: a smoke at the feet covers the hack.
+        // The last steps to a terminal with a merc near: smoke at the feet covers the hack.
         if (brain.Goal == SpyAi.GHack && brain.Target is { } t && !ReferenceEquals(t, _coveredTerminal) &&
             (t.Location - spy.Location).Size() < SpyGadgetK.CoverHackRange && holstered && QuickReady(now) && now >= _nextSmoke &&
             !_bot.World.InSmoke(spy.Location) && MercKnownWithin(spy.Location, SpyGadgetK.CoverHackMercRange, 0.4f) &&
@@ -301,7 +278,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // The heartbeat on the way to a terminal, or when the bot does not know where the mercs are.
+        // The heartbeat sensor on the way to a terminal, or when the bot does not know where the mercs are.
         if (merc is null && now >= _nextScan && brain.Goal is SpyAi.GHack or SpyAi.GIdle &&
             Slot(spy, out SGadHeartBeatSensor? hb) is >= 0 and var hs)
         {
@@ -341,7 +318,7 @@ public sealed partial class SpyGadgets
             }
             if (threat is null) continue;
 
-            // Screen the line from the guard's last credible position to the hacker's approach.
+            // Screen the line from the guard's last known position to the terminal's use spot.
             FVector delta = threat.Position - floor;
             FVector along = new FVector(delta.X, delta.Y, 0).SafeNormal();
             FVector screen = floor + along * 135f + new FVector(0, 0, 40f);
@@ -366,11 +343,7 @@ public sealed partial class SpyGadgets
     private bool _sleepRollOk;
     private float _gasInReachAt = -1f;
 
-    /// <summary>
-    /// The sleep cam as players use it: whenever a merc the spy sees (or saw a moment ago) stands or strolls within
-    /// the cam's range and is not looking at the spy, a sticky cam goes on a wall whose gas point reaches him, and the
-    /// gas is let off at once. One roll per merc per <see cref="SpyGadgetK.SleepRollSeconds"/>, likelier with skill.
-    /// </summary>
+    /// <summary>The sleep cam: gas from a wall for a merc who does not look at the spy. Rolled per merc.</summary>
     private bool SleepCam(SBasePawn spy, float now)
     {
         if (now < _nextCam || Slot(spy, out SGadStickyCam? cam) is not (>= 0 and var slot) || !HasCharge(cam!) || !Ready(cam!, now))
@@ -382,8 +355,8 @@ public sealed partial class SpyGadgets
         float bestD = float.MaxValue;
         foreach (AiContact c in _bot.Memory.Contacts)
         {
-            // merc that way, and a cam on the spot gasses him when he is, or walks, within reach. One it has seen
-            // must be on his feet, without a mask and not running.
+            // A merc not in view counts while the memory is fresh, because the gas also gets one who walks into reach.
+            // One who was seen must be standing, without a mask and not running.
             if (c.Pawn is not SPAWNDEFENSE m || c.Pose is { OnFeet: false } ||
                 !(c.Visible && c.Confirmed || c.Confidence > 0.5f && now - c.Time < SpyGadgetK.SleepFreshSeconds) ||
                 c.BodyVisible && (m.bGasMask || c.Velocity.Size() > SpyGadgetK.SleepMaxSpeed))
@@ -398,7 +371,7 @@ public sealed partial class SpyGadgets
                 continue;
             }
 
-            // Looking this way from close: he shoots before the cam is on the wall.
+            // A merc who faces the spy from close shoots before the cam is on the wall.
             bool faces = c.Visible && d > 1f && (to | m.Rotation.Vector()) / d > 0.75f;
             if (faces && d < SpyGadgetK.SleepFacedMin)
             {
@@ -424,8 +397,8 @@ public sealed partial class SpyGadgets
             _sleepRollOk = Roll(SpyGadgetK.SleepBaseChance + SpyGadgetK.SleepSkillChance * _bot.Utility);
         }
 
-        // A wall for it is looked for once a second while the roll stands (33 traces a look). A merc only believed
-        // there is given a wider fit: the cam is watched until he walks into the gas.
+        // Look for a wall once a second while the roll stands (33 traces each time). A merc who is only believed there
+        // gets a wider fit, and the bot watches the cam until they walk into the gas.
         if (!_sleepRollOk || now < _sleepLookAt)
         {
             return false;
@@ -438,7 +411,7 @@ public sealed partial class SpyGadgets
             return false;
         }
 
-        // One try per roll: a cam that finds no wall, or misses, is not shot again at once.
+        // One try per roll, whether the cam finds no wall or misses.
         _sleepRollOk = false;
         StartCam(slot, cam!, best.Pawn, aim, now);
         return true;
@@ -451,10 +424,7 @@ public sealed partial class SpyGadgets
         _supportThrown = false;
     }
 
-    /// <summary>
-    /// A merc guarding the target terminal (a believed position near it): a sticky cam with gas where he stands, a
-    /// chaff grenade at his feet, or a smoke grenade at him.
-    /// </summary>
+    /// <summary>Uses a cam, chaff or smoke on a merc believed near the target terminal.</summary>
     private bool GuardPlay(SBasePawn spy, SpyAi brain, float now)
     {
         if (now < _nextGuard || brain.Target is not { } terminal)
@@ -504,7 +474,7 @@ public sealed partial class SpyGadgets
 
         if (now >= _nextChaff && Roll(use * 0.5f) && Slot(spy, out SGadChaffeGrenade? chaff) is >= 0 and var chaffSlot && Ready(chaff!, now))
         {
-            // At his feet, a little short (it bounces on).
+            // At the feet and a little short, because it bounces.
             FVector feet = at - new FVector(0f, 0f, guard.Pose?.CollisionHeight ?? AiK.StandingHeight) + (spy.Location - at).SafeNormal() * 60f;
             StartAimed(SpyGadgetAct.Chaff, chaffSlot, chaff!, guard.Pawn, feet, now);
             return true;
@@ -520,7 +490,7 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>The nearest merc the bot sees now (confirmed), and whether it faces the spy.</summary>
+    /// <summary>The nearest merc the bot sees now (confirmed), and whether they face the spy.</summary>
     private Pawn? NearestSeen(SBasePawn spy, out float distance, out bool facing)
     {
         Pawn? best = null;
@@ -565,7 +535,7 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>The quick launch is allowed: no fire-mode press pending and 2 s since the last one.</summary>
+    /// <summary>True when a quick launch is allowed: no fire-mode press pending and 2 s since the last one.</summary>
     private bool QuickReady(float now) =>
         _bot.Controller.fDateFireMode == 0f && now > _bot.Controller.fDateLaunchedLastQuickGadget + EK.QuickLaunchCooldown + 0.1f;
 
@@ -573,10 +543,7 @@ public sealed partial class SpyGadgets
 
     private static bool Ready(SGadget g, float now) => HasCharge(g) && now - g.LastUsed >= g.RefireRate;
 
-    /// <summary>
-    /// The slot (0 to 3, as the gadget keys count) of the first gadget of type <typeparamref name="T"/>, or -1; only
-    /// the team's slots count (STeamInfo.iNBGadgets).
-    /// </summary>
+    /// <summary>Slot (0 to 3) of the first usable gadget of type <typeparamref name="T"/>, or -1.</summary>
     private int Slot<T>(SBasePawn pawn, out T? gadget) where T : SGadget
     {
         int slot = 0;
@@ -648,7 +615,7 @@ public sealed partial class SpyGadgets
         _camDoses = -1;
     }
 
-    /// <summary>How unpractised the bot is with the cam: 1 with no gadget skill, 0 at full skill.</summary>
+    /// <summary>How unpractised the bot is with the cam: 1 without gadget skill, 0 at full skill.</summary>
     private float CamClumsiness => SvmMath.Clamp(1f - _bot.Utility, 0f, 1f);
 
     // ---- carrying on ----------------------------------------------------------------------------------------------
@@ -670,8 +637,8 @@ public sealed partial class SpyGadgets
 
         bool inCam = GadgetStates.InStickyCamView(_bot.Controller);
 
-        // The shocker, a melee move or a hack takes over (not while the cam view is on: it is left first).
-        // A combo begins in the shock itself and goes on from it.
+        // A shock, a melee move or a hack takes over, but leave the cam view first. A combo starts inside the shock and
+        // goes on.
         if (!inCam && _step is not Step.CamLeave and not Step.Holster &&
             (brain.Goal == SpyAi.GShock && _comboTarget is null || brain.AtTerminal || brain.InMelee))
         {
@@ -679,8 +646,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // Hit, or a merc after him (not the one he has just frozen), in the middle of a sensor sweep, a cam or an aimed throw: dropped, he runs. The brain
-        // holsters the gun on the way.
+        // Hit or hunted while preparing a gadget: drop it and run. The brain holsters the gun on the way.
         if (_step is Step.Select or Step.Draw or Step.Aim or Step.Scan or Step.CamWait or Step.Hack &&
             (brain.HitSince(_actAt, now) || brain.Hunted && _act != SpyGadgetAct.Flash && _comboTarget is null))
         {
@@ -760,7 +726,7 @@ public sealed partial class SpyGadgets
         _retried = false;
     }
 
-    /// <summary>The gadget is done: a pause before the same kind again (longer after a failure).</summary>
+    /// <summary>Ends the gadget and sets a pause before the same kind again, longer after a failure.</summary>
     private void Finish(float now, float pause)
     {
         switch (_act)
@@ -796,7 +762,7 @@ public sealed partial class SpyGadgets
 
         _decoyDone = false;
 
-        // A route followed while standing still for a while is planned afresh.
+        // Plan the route again after standing still for a while.
         if (now - _actAt > 1f)
         {
             _bot.Brain?.Follower.Clear();
@@ -812,7 +778,7 @@ public sealed partial class SpyGadgets
         _usingHeld = false;
     }
 
-    /// <summary>The brain's gadget keys are dropped while a gadget is in use (this class owns them then).</summary>
+    /// <summary>Removes the brain's gadget keys while this class uses a gadget.</summary>
     private static void Scrub(ref AiPlan plan)
     {
         plan.Keys.bFireMode = 0;
@@ -844,15 +810,15 @@ public sealed partial class SpyGadgets
         plan.Crouched = null;
     }
 
-    /// <summary>The quick launch (GadgetQuickChoice, holstered): stand still until the grenade leaves the hand.</summary>
+    /// <summary>The quick launch. Stands still until the grenade leaves the hand.</summary>
     private void Quick(SBasePawn spy, float now, ref AiPlan plan)
     {
-        // The launch needs no stand: on the run the grenade drops behind him, between him and the merc.
+        // On the run no stop is needed. The grenade drops behind the spy, between them and the merc.
         bool run = _onTheRun || _act != SpyGadgetAct.Clone && _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade } && plan.Keys.Moving;
         if (!run) StandStill(ref plan);
         if (_act == SpyGadgetAct.Clone)
         {
-            // It runs the way the spy looks.
+            // The clone runs the way the spy looks.
             plan.Yaw = _cloneYaw;
             plan.Pitch = 0;
             plan.Tolerance = 65536;
@@ -885,7 +851,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>SelectGadget on the slot until it is the selected one.</summary>
+    /// <summary>Presses SelectGadget on the slot until it is selected.</summary>
     private void Select(SBasePawn spy, float now, ref AiPlan plan)
     {
         if (ComboWaits(now, ref plan)) return;
@@ -908,7 +874,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // One press, and once more if the first was refused.
+        // One press, and one more if it was refused.
         if (!_pressed || now - _stepAt > 0.4f && _gadget is not null && !_retried)
         {
             _retried = _pressed;
@@ -917,7 +883,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>The Shocker out: the fire-mode key held past half a second (no laser), then wait for the draw.</summary>
+    /// <summary>Draws the Shocker with a press of over half a second, so that there is no laser.</summary>
     [Provenance(ProvenanceKind.Decoded, "spy-shocker.md rule 1: a 0.5 s hold draws without the laser")]
     private void Draw(SBasePawn spy, float now, ref AiPlan plan)
     {
@@ -944,7 +910,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>Turns to the aim and lets fly once it is close enough (a careless bot fires sooner).</summary>
+    /// <summary>Turns to the aim and fires when close enough. A careless bot fires sooner.</summary>
     private void Aim(SBasePawn spy, float now, ref AiPlan plan)
     {
         StandStill(ref plan);
@@ -962,7 +928,7 @@ public sealed partial class SpyGadgets
 
         if (_straight && !_pressed)
         {
-            // Drawing and stopping took time. Replan from the current stance and the target's latest contact.
+            // Drawing and stopping took time. Plan again from the present stance and the target's latest contact.
             _pressed = true;
             if (_gadget is not SGadStickyCam cam || _target is null || _bot.Memory.Find(_target) is not { } contact ||
                 !FindCamSpot(spy, cam, CamTarget(contact), out _aimRot, contact.BodyVisible ? SpyGadgetK.CamFit : SpyGadgetK.CamFitBelieved))
@@ -991,13 +957,13 @@ public sealed partial class SpyGadgets
         int yawErr = NavFollower.YawError(view.Yaw & 0xFFFF, aim.Yaw & 0xFFFF);
         int pitchErr = Math.Abs(Wrap(view.Pitch) - Wrap(aim.Pitch));
         float tolerance = (_straight ? SpyGadgetK.CamAimDegrees : SpyGadgetK.ThrowAimDegrees + (1f - _bot.Difficulty.GadgetUse) * 3f) * (65536f / 360f);
-        // Lining a cam up takes a beginner most of a second; a practised player shoots as the sight arrives.
+        // A beginner needs most of a second to line up a cam. A practised player shoots as soon as the sight arrives.
         if (_straight && now - _stepAt < SpyGadgetK.CamAimSeconds * CamClumsiness)
         {
             return;
         }
 
-        // A quick cam only takes the shot once the launcher is on aim.
+        // A quick cam only fires with the launcher on aim.
         if (_straight && (yawErr > tolerance || pitchErr > tolerance))
         {
             if (now - _stepAt > 1.5f) Enter(Step.Holster, now);
@@ -1022,7 +988,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>The key let go (a tap under 0.25 s throws at full strength); a cam goes on the press.</summary>
+    /// <summary>Lets go of the key. A tap under 0.25 s throws at full strength, and a cam fires on the press.</summary>
     private void Release(SBasePawn spy, SpyAi brain, float now, ref AiPlan plan)
     {
         StandStill(ref plan);
@@ -1059,7 +1025,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>The heartbeat sweep: the view turns over the cone while the walk goes on; the radar feeds memory.</summary>
+    /// <summary>The heartbeat sweep: turns the view while walking and remembers the radar's mercs.</summary>
     private void Scan(SBasePawn spy, float now, ref AiPlan plan)
     {
         float t = now - _stepAt;
@@ -1083,10 +1049,7 @@ public sealed partial class SpyGadgets
         Sense(spy, now);
     }
 
-    /// <summary>
-    /// What the sensor's radar shows: every merc within its range in the cone of the view (no wall or team test,
-    /// spec/equipment/heartbeat-sensor.md rule 2), as a position on the radar.
-    /// </summary>
+    /// <summary>Reads the sensor's radar, through walls (spec/equipment/heartbeat-sensor.md rule 2).</summary>
     private void Sense(SBasePawn spy, float now)
     {
         if (_gadget is not SGadHeartBeatSensor sensor)
@@ -1109,7 +1072,7 @@ public sealed partial class SpyGadgets
                 continue;
             }
 
-            // The radar's scale blurs a little with distance.
+            // Positions on the radar are less exact with distance.
             float blur = d.Size() * SpyGadgetK.RadarBlur;
             FVector at = p.Location + new FVector(_bot.Random.RandRange(-blur, blur), _bot.Random.RandRange(-blur, blur), 0f);
             _bot.Memory.Report(p, at, now, SpyGadgetK.SensorConfidence, AiContactSource.Sensed);
@@ -1117,9 +1080,8 @@ public sealed partial class SpyGadgets
     }
 
     /// <summary>
-    /// The cam fired: wait for the cam view. The smooth entry ends in the camera code of the player's machine when the
-    /// view reaches the cam (within 80 uu at 2000 uu/s); a server bot draws no camera, so the arrival comes after that
-    /// flight time.
+    /// Waits for the cam view after the shot. A server bot draws no camera, so this waits for the flight time of a
+    /// player's view (to within 80 uu at 2000 uu/s).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "PlayerCalcView.SmoothToStickyView (camera.md rule 4.4): 2000 uu/s, arrival within 80 uu")]
     private void CamWait(SBasePawn spy, float now, ref AiPlan plan)
@@ -1146,16 +1108,13 @@ public sealed partial class SpyGadgets
 
         if (now - _stepAt > 1.5f)
         {
-            // No cam (it did not stick, or the server did not enter the view).
+            // No cam: it did not stick, or the server did not enter the view.
             _nextCam = now + 15f;
             Enter(Step.Holster, now);
         }
     }
 
-    /// <summary>
-    /// Watching through the cam: the gas when a merc comes within reach of the gas point (192 uu in front of the cam,
-    /// 128 uu round it; the cloud keeps catching for 6 s), then out of the view.
-    /// </summary>
+    /// <summary>Watches through the cam, releases the gas when a merc is in reach and leaves the view.</summary>
     private void CamWatch(SBasePawn spy, float now, ref AiPlan plan)
     {
         plan.Keys = default;
@@ -1220,7 +1179,7 @@ public sealed partial class SpyGadgets
 
             if (fresh && (at - gas).SizeSquared() < EK.StickyGasRadiusSquared && !_usingHeld)
             {
-                // The thumb is on the gas after the bot's reaction time, a little longer for the unpractised.
+                // Press after the reaction time, plus a little for the unpractised.
                 inReach = true;
                 if (_gasInReachAt < 0f)
                 {
@@ -1261,7 +1220,7 @@ public sealed partial class SpyGadgets
 
     }
 
-    /// <summary>Alt-fire leaves the view; the leave state then holsters the pistol itself.</summary>
+    /// <summary>Leaves the cam view with alternate fire. The leave state holsters the pistol.</summary>
     private void CamLeave(float now, ref AiPlan plan)
     {
         plan.Keys = default;
@@ -1282,7 +1241,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>Holsters a Shocker this class drew (one tap of the fire-mode key), then done.</summary>
+    /// <summary>Holsters a Shocker this class drew (one tap of the fire-mode key), then finishes.</summary>
     private void Holster(SBasePawn spy, float now, ref AiPlan plan)
     {
         plan.Yaw = null;
@@ -1356,10 +1315,7 @@ public sealed partial class SpyGadgets
 
     private static int Wrap(int angle) => ((angle + 32768) & 0xFFFF) - 32768;
 
-    /// <summary>
-    /// The aim of a full-strength throw at the target point (the target pawn followed while seen, led by its speed):
-    /// the low arc for the throw's speed under the grenade's gravity, plus the difficulty's aim spread.
-    /// </summary>
+    /// <summary>The aim of a full-strength throw: a low arc plus the difficulty's aim spread.</summary>
     [Provenance(ProvenanceKind.Decoded, "grenade-throw.md rules 2 to 4a: a tap throws at v = 1, Force = (v + 1)^2 x 900 / 2, launch Force + 210, falling at 750 uu/s^2")]
     private FRotator ThrowAim(SBasePawn spy)
     {
@@ -1367,7 +1323,7 @@ public sealed partial class SpyGadgets
         FVector point = _aimPoint;
         if (_target is not null && _bot.Memory.Find(_target) is { Visible: true } contact)
         {
-            // Smoke and flash go at the body (they pop on touch); chaff at the feet, as planned.
+            // Smoke and flash pop on touch, so aim at the body. Chaff goes at the feet, as planned.
             point = _act == SpyGadgetAct.Chaff ? _aimPoint : contact.Position;
             float t0 = (point - eye).Size() / SpyGadgetK.ThrowSpeed;
             point += contact.Velocity * (t0 * _bot.Difficulty.LeadFactor);
@@ -1416,7 +1372,7 @@ public sealed partial class SpyGadgets
         return true;
     }
 
-    /// <summary>Searches launch angles using the same muzzle and replicated mount as a real shot.</summary>
+    /// <summary>Searches for launch angles with the muzzle and mount of a real shot.</summary>
     private bool FindCamSpot(SBasePawn spy, SGadStickyCam launcher, FVector spot, out FRotator aim, float fitWithin = SpyGadgetK.CamFit)
     {
         aim = default;

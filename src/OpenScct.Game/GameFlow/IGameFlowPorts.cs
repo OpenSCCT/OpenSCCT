@@ -6,17 +6,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.GameFlow;
 
 /// <summary>
-/// Calls from the game-flow port (spec/game) into units other areas own and port: inventory and vision (equipment), the controller's input, camera and pawn actions (movement and
-/// camera), poison (combat), the HUD, zone tips and voice chat. Install an implementation with
-/// <see cref="Level.SetService{T}"/>; without one, <see cref="GameFlowPortsLocal"/> applies the plain local
-/// behaviour described on each member.
+/// Calls from the game flow (spec/game) into inventory, input, camera, HUD and voice. <see cref="GameFlowPortsLocal"/>
+/// is the default.
 /// </summary>
 public interface IGameFlowPorts
 {
     /// <summary>SBasePawn.UpdateInventory then AddDefaultGadgets for the game mode (inventory spec).</summary>
     void AddDefaultInventory(SBasePawn Pawn, EGameMode Mode);
 
-    /// <summary>SBasePawn.DeleteAllInventory.</summary>
     void DeleteAllInventory(SBasePawn Pawn);
 
     /// <summary>SGoggle.ResetVisionMode on the controller's goggles.</summary>
@@ -26,15 +23,12 @@ public interface IGameFlowPorts
     void CountPoisonDrain(SPlayerController PC);
 
     /// <summary>
-    /// The side-specific start of a spawn that other areas own: camera mode, the forced pawn actions, the merc HUD
-    /// flash, weapon loading and selection, the reticle (SPlayerController.EnterStartState).
+    /// The start of a spawn (SPlayerController.EnterStartState): camera, forced actions, HUD and weapon.
     /// </summary>
     void EnterStartState(SPlayerController PC, SBasePawn Pawn, bool bSpy);
 
     /// <summary>
-    /// The death entry other areas own (SPlayerController s_Dead.BeginState): zip line sound, screen effect, radar
-    /// marks, gadget unload, the sticky shock end, voice chat, HUD alarms, the death camera. The disks, the hand item
-    /// and the Story disk are dropped by the state itself.
+    /// The death entry other areas own (s_Dead.BeginState). The state itself drops the disks and the hand item.
     /// </summary>
     void BeginDeath(SPlayerController PC);
 
@@ -59,14 +53,11 @@ public interface IGameFlowPorts
     /// <summary>SGameInfo.UpdateVoiceChatMuting (voice spec).</summary>
     void UpdateVoiceChatMuting(SGameInfo Game, bool bInit);
 
-    /// <summary>GameInfo.HearVoiceChatter (voice spec): mute or unmute <paramref name="Speaker"/> for <paramref name="Listener"/>.</summary>
+    /// <summary>GameInfo.HearVoiceChatter: mute or unmute one speaker for one listener.</summary>
     void HearVoiceChatter(SGameInfo Game, PlayerController Listener, PlayerController Speaker, bool Mute);
 }
 
-/// <summary>
-/// <see cref="IGameFlowPorts"/> until the owning areas install theirs: every call does nothing (presentation, input,
-/// inventory, vision, voice and poison stay with their areas).
-/// </summary>
+/// <summary>The <see cref="IGameFlowPorts"/> used when none is installed.</summary>
 [Provenance(ProvenanceKind.Estimated, "Local stand-in for units of other areas")]
 public sealed class GameFlowPortsLocal : IGameFlowPorts
 {
@@ -133,7 +124,6 @@ public sealed class GameFlowPortsLocal : IGameFlowPorts
     }
 }
 
-/// <summary>Lookups of the game-flow services of a level.</summary>
 public static class GameFlowServices
 {
     /// <summary>The level's game-flow ports, or the local stand-in.</summary>

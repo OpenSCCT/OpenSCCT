@@ -11,13 +11,9 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// <c>--svm-smoke=play-aimcam</c>: the spy's aiming camera (SecondPerson, spec/native/camera.md mode 4) stays out of
-/// the spy's head. SteeE as the spy with three bots. The spy at the keys looks through the binoculars and puts them away
-/// (B; the view goes from the eyes to the following camera in one frame), selects the sticky cam launcher (3), draws it
-/// (E), holds, looks round, strafes left and right while turning and looks up and down. Every frame while armed, the
-/// drawn camera (what is on the screen) is measured against the drawn head bone (B Head) and the drawn goggle glow of
-/// the own spy. Passes when the camera never comes nearer the head than <see cref="NearestHead"/> and the own glow is
-/// never in front of the camera nearer than <see cref="NearestGlow"/>: the original's over-the-shoulder view keeps the
-/// head 30 uu or more away and shows no glow from behind (local/goggle-glow/game/spy-back-5.png).
+/// the spy's head while they aim the sticky cam launcher and move. Fails when the camera comes nearer than
+/// <see cref="NearestHead"/> or the spy's own goggle glow nearer than <see cref="NearestGlow"/> in front of it. The
+/// original keeps the head 30 uu or more away.
 /// </summary>
 public sealed class PlayAimCamSmoke : PlayPoseSmoke
 {
@@ -119,9 +115,8 @@ public sealed class PlayAimCamSmoke : PlayPoseSmoke
     }
 
     /// <summary>
-    /// Every frame of the behind view (the binoculars put away included): the drawn camera's distance from the pawn's
-    /// axis, as the play inspector measures it; nearer than <see cref="PlayInspector.InspectCameraNearest"/> at head
-    /// height is a frame drawn from inside the spy.
+    /// Checks the camera's distance from the pawn's axis in the behind view. Nearer than
+    /// <see cref="PlayInspector.InspectCameraNearest"/> at head height is drawn from inside the spy.
     /// </summary>
     private void CheckAxis(PlaySession session, string step)
     {

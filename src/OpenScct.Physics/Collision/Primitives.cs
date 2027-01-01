@@ -16,10 +16,9 @@ internal struct Float9
 }
 
 /// <summary>
-/// A world-space collision triangle prepared for separating-axis tests against an axis-aligned box: its unit
-/// normal, its bounds (the box face axes) and the nine edge-cross-box axes, each with the triangle's projection
-/// interval. The Minkowski sum of the triangle and any axis-aligned box is the intersection of these slabs widened
-/// by the box's support on each axis, so sweeping the box centre through them is exact.
+/// A world-space triangle prepared for separating-axis tests against an axis-aligned box: its normal, bounds, and the
+/// projection interval on the nine edge-cross-box axes. Widened by the box's support, these slabs are the exact
+/// Minkowski sum of the two.
 /// </summary>
 internal struct TriPrim
 {

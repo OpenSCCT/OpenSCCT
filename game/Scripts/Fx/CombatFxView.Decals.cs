@@ -11,8 +11,7 @@ using OpenScctGame.Render.Particles;
 
 namespace OpenScctGame.Fx;
 
-// The abandoned projections of the client world (Projector.AbandonProjector): the flare's burn mark, the shotgun's
-// pellet marks and the footprints.
+// Projector.AbandonProjector in the client world: the flare's burn mark, shotgun pellet marks and footprints.
 public partial class CombatFxView
 {
     private readonly Dictionary<int, MeshInstance3D> _projections = new();
@@ -49,10 +48,7 @@ public partial class CombatFxView
     /// <summary>Abandoned projections drawn so far.</summary>
     public int Projections { get; private set; }
 
-    /// <summary>
-    /// New projections get a quad on the first surface along their forward axis within MaxTraceDistance, facing out of
-    /// it; each goes at its time.
-    /// </summary>
+    /// <summary>Gives new projections a quad on the first surface ahead within MaxTraceDistance.</summary>
     [Provenance(ProvenanceKind.Estimated, "The projection is not decoded: a quad of the texture's size x DrawScale (an orthographic projector's frustum) on the surface hit along the projector's axis, alpha blended")]
     private void TrackProjections(Level level)
     {
@@ -144,9 +140,8 @@ public partial class CombatFxView
             return null;
         }
 
-        // The shotgun's scripted scale grows with range. Our flat quad approximation cannot clip the
-        // projection like the original projector, so cap each mark at its class-default scale instead
-        // of stretching eight overlapping textures across the wall. Keep the range-dependent spread.
+        // The script grows the scale with range. A flat quad cannot clip the texture like the original projector, so
+        // each mark is capped at its class-default scale. The range-dependent spread stays.
         float drawScale = p.Class == new Name("SShotGunProjector") || p.Class == new Name("SBase.SShotGunProjector")
             ? Math.Clamp(p.DrawScale, 0f, 0.3f)
             : p.DrawScale;
@@ -178,9 +173,8 @@ public partial class CombatFxView
     }
 
     /// <summary>
-    /// The quad's frame on the surface: facing out of it (the quad's +Z), with the texture's U (the quad's +X) running
-    /// against the projector's Z axis laid onto the surface (its Y axis when Z is along the normal). For a footprint
-    /// cast straight down under the pawn's yaw the print's length runs along the walk, toes (U = 0) forward.
+    /// The quad's frame: +Z out of the surface, +X (texture U) against the projector's Z axis, or its Y axis when Z is
+    /// along the normal. This points a footprint's toes (U = 0) along the walk.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The projector's texture axes are not decoded: U against the projector's Z (the footprint texture's toes are at U = 0)")]
     private static Basis ProjectionBasis(FVector surfaceNormal, FVector projectorY, FVector projectorZ)
@@ -207,9 +201,8 @@ public partial class CombatFxView
         texture is not null && _library is { Available: true } lib ? lib.Texture(lib.TexturePng(texture)) : null;
 
     /// <summary>
-    /// A projection whose material was built at run time (SFootPrint's Combiner): the colour is the tint's, the
-    /// opacity the texture's alpha times the tint's (CO_Use_Color_From_Material2, AO_Multiply), alpha blended; the
-    /// right foot's TexScaler turns the texture upside down.
+    /// SFootPrint's run-time Combiner: the tint's colour, and the texture's alpha times the tint's. The right foot's
+    /// TexScaler turns the texture upside down.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SFootPrint.PostBeginPlay: Combiner CO_Use_Color_From_Material2, AO_Multiply; TexScaler VScale -1, VOffset 32; FrameBufferBlendingOp PB_AlphaBlend")]
     private ShaderMaterial TintedProjectionMaterial(string path, Texture2D texture)

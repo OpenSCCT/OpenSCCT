@@ -42,8 +42,8 @@ public abstract partial class Pawn : Actor
     }
 
     /// <summary>
-    /// A pawn is its own Instigator, which the replication's autonomous downgrade relies on (a pawn goes to every
-    /// connection but its owner's as a simulated proxy). Only the Instigator part of Pawn.PreBeginPlay is ported here.
+    /// A pawn is its own Instigator. Replication relies on it to send a pawn as a simulated proxy to everyone but its
+    /// owner. Only this part of Pawn.PreBeginPlay is ported here.
     /// </summary>
     [Uc("Engine.Pawn.PreBeginPlay", Sha1 = "989a8b64d39787a9557cd95313e9cbc480e55a16")]
     [PortOf("uc:Engine.Pawn:PreBeginPlay", Spec = "spec/native/net-replication.md#building-an-update-replicateactor")]

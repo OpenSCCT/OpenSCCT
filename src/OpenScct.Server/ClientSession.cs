@@ -24,8 +24,8 @@ public sealed record ClientSettings
     public bool AdaptiveInterpolation { get; init; } = true;
 
     /// <summary>
-    /// Content hash sent in Hello: 0 (the default) lets the server accept and the client check the map after
-    /// Welcome; a non-zero value must equal the server map's (tests use it to provoke a refusal).
+    /// Content hash sent in Hello. With 0 the client checks the map after Welcome. Any other value must equal the
+    /// server map's (tests use it to provoke a refusal).
     /// </summary>
     public ulong ContentHash { get; init; }
 
@@ -36,14 +36,14 @@ public sealed record ClientSettings
     public MapCatalog? Maps { get; init; }
 
     /// <summary>
-    /// URL options sent after the name in Hello (for example <c>?Team=1</c>): the server's game rules log the player
-    /// in with them.
+    /// URL options sent after the name in Hello (for example <c>?Team=1</c>), which the server's game rules log the
+    /// player in with.
     /// </summary>
     public string LoginOptions { get; init; } = string.Empty;
 
     /// <summary>
-    /// The player's key (rl:ac.bans): it signs the server's join challenge, so the server knows the player by it. Null
-    /// answers a challenge without a key (bots, tests, tools).
+    /// The player's key (rl:ac.bans), which signs the server's join challenge. Null answers a challenge without a key
+    /// (bots, tests, tools).
     /// </summary>
     public Online.PlayerKey? Key { get; init; }
 
@@ -51,33 +51,33 @@ public sealed record ClientSettings
     public string? ServerId { get; init; }
 
     /// <summary>
-    /// Run the gameplay services on the loaded map (movement, devices, equipment and combat, the device events from
-    /// the server) for a server running the SBase game rules, and report the player waiting once its controller
-    /// arrives, as the client's loading page does (spec/game/match-lifecycle.md rule 11).
+    /// Run the gameplay services on the loaded map, for a server running the SBase game rules, and report the player
+    /// waiting once its controller arrives (spec/game/match-lifecycle.md rule 11).
     /// </summary>
     public bool Gameplay { get; init; }
 
-    /// <summary>Headless clients are ready when their controller arrives. Rendered clients call
-    /// <see cref="ClientSession.MarkReadyToPlay"/> after their scene finishes loading.</summary>
+    /// <summary>
+    /// Headless clients are ready when their controller arrives. Rendered clients call
+    /// <see cref="ClientSession.MarkReadyToPlay"/> after their scene finishes loading.
+    /// </summary>
     public bool AutoReportReady { get; init; } = true;
 
     /// <summary>
-    /// The view layer's host: the game rules' presentation calls for this player (sounds, messages, menus, HUD) and
-    /// the server's calls no port runs arrive here. Null drops them.
+    /// The view layer's host: the game rules' presentation calls for this player and the server's calls no port runs
+    /// arrive here. Null drops them.
     /// </summary>
     public IGameHost? ViewHost { get; init; }
 
     /// <summary>
-    /// With <see cref="Gameplay"/>: install <see cref="GameplayServices"/> after the map loads (default). A client whose
-    /// map loader already installs a playing machine's services (the game's play map loader) turns it off and keeps
-    /// only the network bridges.
+    /// With <see cref="Gameplay"/>: install <see cref="GameplayServices"/> after the map loads. Turn it off for a
+    /// client whose map loader already installs them (the game's play map loader).
     /// </summary>
     public bool InstallGameplayServices { get; init; } = true;
 
     /// <summary>
-    /// With <see cref="Gameplay"/>: draw the impacts of this player's own bullets at once from its own trace, instead
-    /// of a round trip later from the server (Reloaded's fire prediction, spec/net/lag-compensation.md). On by default,
-    /// as in Reloaded; the server then does not send this player those impacts, so they are never drawn twice.
+    /// With <see cref="Gameplay"/>: draw the impacts of this player's own bullets at once from its own trace
+    /// (Reloaded's fire prediction, spec/net/lag-compensation.md). The server then does not send this player those
+    /// impacts. On by default, as in Reloaded.
     /// </summary>
     public bool FirePrediction { get; init; } = true;
 }
@@ -91,13 +91,9 @@ public enum EClientState : byte
 }
 
 /// <summary>
-/// A client: its own <see cref="World"/> in NM_Client mode with the server's map loaded (map actors prepared for
-/// replication and bound by SVMap index), a client <see cref="NetDriver"/> and the local player's input. Each tick
-/// it receives, sends the newest walker moves (the last <see cref="K.MoveResendCount"/>, as the original resends
-/// moves), ticks its world and shows every interpolated actor at a render time about two server send intervals in
-/// the past.
-/// <para>After Welcome the client loads the map and compares its content hash with the server's; on a mismatch it
-/// leaves with the original wording and names the sim file that differs.</para>
+/// A client: its own <see cref="World"/> in NM_Client mode with the server's map, a client <see cref="NetDriver"/> and
+/// the local player's input. After Welcome it loads the map and compares the content hash. On a mismatch it leaves with
+/// the original wording and names the sim file that differs.
 /// </summary>
 public sealed partial class ClientSession : INetworkNotify, IDisposable
 {
@@ -116,8 +112,8 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Connects to <paramref name="serverAddress"/> and sends Hello at once. With <paramref name="ownsTransport"/>
-    /// the session disposes the transport when it is disposed.
+    /// Connects to <paramref name="serverAddress"/> and sends Hello at once. With <paramref name="ownsTransport"/> the
+    /// session disposes the transport.
     /// </summary>
     public ClientSession(ITransport transport, string serverAddress, long nowMicros, ClientSettings? settings = null,
         bool ownsTransport = false)
@@ -185,13 +181,12 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
 
     /// <summary>
     /// Raised each tick after the packets were received and before the world ticks: the place to write the local
-    /// player's input (a bot, the input layer).
+    /// player's input.
     /// </summary>
     public event Action<ClientSession>? BeforeWorldTick;
 
     /// <summary>
-    /// Diagnostics only: called with a phase name around the client's map load (the game's load timer). It must not
-    /// change anything; null by default.
+    /// Diagnostics only: called with a phase name around the client's map load. It must not change anything.
     /// </summary>
     public static Action<string>? LoadPhase { get; set; }
 
@@ -268,18 +263,17 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     public PresentationClock Presentation { get; } = new();
 
     /// <summary>
-    /// How far behind the server's estimated time the client shows replicated actors: <see
-    /// cref="ClientSettings.InterpolationIntervals"/> send intervals of the server's rate (<see cref="ServerNetRate"/>, from
-    /// Welcome), in world ticks. Stock 20 Hz: 6 ticks (100 ms); Enhanced 60 Hz: 2 ticks (33 ms). The view time it gives is
-    /// <see cref="RenderTimeFixed"/>; lag compensation rewinds other players to it.
+    /// How far behind the server's estimated time the client shows replicated actors, in world ticks:
+    /// <see cref="ClientSettings.InterpolationIntervals"/> send intervals of <see cref="ServerNetRate"/>. Stock 20 Hz:
+    /// 6 ticks (100 ms). Enhanced 60 Hz: 2 ticks (33 ms).
     /// </summary>
     public int InterpolationDelayTicks => Settings.InterpolationIntervals * ((Sim.Hz + ServerNetRate - 1) / ServerNetRate);
 
     /// <summary>
-    /// The server time at which this client shows other players this tick (fixed point like <see cref="RenderTimeFixed"/>),
-    /// or -1 before any packet: the render time when it interpolates them; with the stock dead reckoning, which walks
-    /// them on to the newest server time it knows, that newer time. Combat calls to the server carry it, and a server
-    /// with lag compensation traces their shots there (<see cref="LagCompensation"/>).
+    /// The server time at which this client shows other players this tick (fixed point like
+    /// <see cref="RenderTimeFixed"/>), or -1 before any packet. The render time when it interpolates them. The newest
+    /// server time it knows with the stock dead reckoning. Combat calls carry it, and lag compensation traces their
+    /// shots there (<see cref="LagCompensation"/>).
     /// </summary>
     public long ViewTimeFixed => _presentedTimeFixed >= 0 ? _presentedTimeFixed : RenderTimeFixed < 0
         ? -1
@@ -289,8 +283,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     public float InterpolationDelayMs => Settings.AdaptiveInterpolation ? Presentation.DelayMs : InterpolationDelayTicks * Sim.DeltaTime * 1000f;
 
     /// <summary>
-    /// How this client shows other players' pawns: the server's mode from Welcome (Enhanced hosts interpolate, Stock
-    /// hosts dead reckon).
+    /// How this client shows other players' pawns, from Welcome: Enhanced hosts interpolate, Stock hosts dead reckon.
     /// </summary>
     public PawnProxyMode PawnProxies { get; private set; } = PawnProxyMode.DeadReckoning;
 
@@ -312,8 +305,8 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     public event Action<ActorChannel>? ActorChannelOpened;
 
     /// <summary>
-    /// Ticks the client's loop dropped after a stall: real time went on, this client will not live it. The view time and
-    /// the input clock go on with it, or both would run that far behind the server until they had caught up.
+    /// Ticks the client's loop dropped after a stall. The view time and the input clock go on with real time, or both
+    /// run that far behind the server until they catch up.
     /// </summary>
     public void SkipTicks(long ticks)
     {
@@ -386,8 +379,8 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     public void SendText(string text) => _connection?.ControlChannel?.Send(ControlMessage.TextLine(text));
 
     /// <summary>
-    /// Sends a chat line the player typed (Say or TeamSay); the server checks the chat rules and relays it to its
-    /// recipients, this player included (spec/hud/chat.md).
+    /// Sends a chat line the player typed. The server checks the chat rules and relays it to its recipients, this
+    /// player included (spec/hud/chat.md).
     /// </summary>
     public void SendChat(EChatScope scope, string text)
     {

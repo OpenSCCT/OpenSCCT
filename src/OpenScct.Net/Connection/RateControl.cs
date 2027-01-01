@@ -4,14 +4,13 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// The send rate of one connection from what its link shows (<see cref="RateControlMode.Congestion"/>, an OpenSCCT
-/// addition; spec/net/modern-synchronization.md, "Send rate and shares"). Several times a second it looks at two signs:
-/// a queue (the round trip stays above its lowest of the last ten seconds) and loss well above what a wireless link
-/// loses by itself. Either one sets the rate a little below what the link was seen to deliver. Without them the rate
-/// climbs back, quickly up to where trouble began and carefully past it.
-/// <para>A peer that says nothing at all (a frozen game, a pulled cable) proves neither: its silence and the burst of
-/// late acknowledgements after it are ignored. When slowing down does not make a sign go away, its cause is not this
-/// connection, so the sign becomes the new normal and the rate comes back.</para>
+/// The send rate of one connection from what its link shows (<see cref="RateControlMode.Congestion"/>). OpenSCCT:
+/// spec/net/modern-synchronization.md, "Send rate and shares". Two signs lower the rate to just below what the link
+/// delivered: a queue (the round trip stays above its lowest of the last ten seconds) and loss well above what a
+/// wireless link loses by itself. Without them it climbs, quickly up to where trouble began and carefully past it.
+/// <para>A peer that says nothing at all (a frozen game, a pulled cable) proves neither, so its silence and the late
+/// acknowledgements after it are ignored. When slowing down does not make a sign go away, this connection is not its
+/// cause, and the sign becomes the new normal.</para>
 /// </summary>
 public sealed class RateControl
 {
@@ -25,8 +24,8 @@ public sealed class RateControl
     private const float LossLimit = 0.1f;
 
     /// <summary>
-    /// Packets the smoothed loss looks back over: about four seconds at 60 Hz. Over fewer, chance alone takes a link
-    /// that loses 5 % past the limit now and then.
+    /// Packets the smoothed loss looks back over: about four seconds at 60 Hz. Over fewer, a link that loses 5 % passes
+    /// the limit by chance now and then.
     /// </summary>
     private const float LossMemory = 240f;
 
@@ -181,8 +180,8 @@ public sealed class RateControl
 
     private void Decide(long now, long queue, NetStats stats)
     {
-        // On a link whose round trips vary by themselves even the best of an interval varies, so it takes more there.
-        // One slow interval is a hiccup of the radio or of a frame; a queue is still there in the next one.
+        // On a link with varying round trips even the best of an interval varies, so it takes more there. One slow
+        // interval is a hiccup of the radio or of a frame. A queue is still there in the next one.
         _queued = queue > QueueDelay + stats.JitterMicros ? _queued + 1 : 0;
         if (now < _nextCut)
         {

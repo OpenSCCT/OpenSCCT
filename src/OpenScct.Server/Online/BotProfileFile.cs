@@ -9,7 +9,7 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// The bot profile library's file. A write replaces it whole. A file that cannot be read, or that holds something this
-/// version would lose, is copied aside before a new one takes its place.
+/// version would lose, is copied aside first.
 /// </summary>
 public sealed class BotProfileFile(string path)
 {

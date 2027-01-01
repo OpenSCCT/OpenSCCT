@@ -7,11 +7,8 @@ using PawnType = OpenScct.Core.Engine.PawnType;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// Turns keyboard and mouse into the local player's per-tick input (<see cref="LocalInput"/>) through the side's
-/// <see cref="InputBindings"/>: a key's buttons are held while it is down (a press shorter than a tick still counts
-/// for one tick), its exec commands run once on the press, its axes feed while it is down, and the mouse counts of a
-/// tick are summed with no smoothing or clamp (Reloaded's modern mouse). The pointer is captured when play starts
-/// and released with Escape; while it is free, no game input is read.
+/// Turns keyboard and mouse into the local player's per-tick input (<see cref="LocalInput"/>). A press shorter than a
+/// tick still counts for one tick. Mouse counts are summed without smoothing or clamp (Reloaded's modern mouse).
 /// </summary>
 public partial class PlayInput : Node
 {
@@ -123,10 +120,7 @@ public partial class PlayInput : Node
     /// <summary>Capture the pointer for play and on a refocusing click (off for headless runs).</summary>
     public bool CapturePointer { get; set; } = true;
 
-    /// <summary>
-    /// When true (the window), game input is read only while the pointer is captured. Off for headless runs, where
-    /// there is no pointer to capture.
-    /// </summary>
+    /// <summary>Reads game input only while the pointer is captured. Off for headless runs.</summary>
     public bool RequireCapture { get; set; } = true;
 
     /// <summary>The mouse counts gathered since the last tick took them (the drawn view turns by them ahead of the tick).</summary>
@@ -397,11 +391,7 @@ public partial class PlayInput : Node
 
     private readonly List<(string Ik, bool Pressed)> _pending = new();
 
-    /// <summary>
-    /// Writes the input gathered since the last tick into <paramref name="input"/>: presses run their commands and
-    /// set their buttons, releases clear them after the tick has seen them, the mouse counts are handed over.
-    /// Call it once per client tick, before the tick.
-    /// </summary>
+    /// <summary>Writes the input gathered since the last tick. Call once per client tick, before the tick.</summary>
     public void FillTick(LocalInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -448,8 +438,8 @@ public partial class PlayInput : Node
                 input.Commands.Add(new InputCommand(SpectatorHudKey.Command));
             foreach (KeyAction a in actions)
             {
-                // A quick-slot binding may share the legacy mouse alias for alternate fire.
-                // Only its explicit target should run; the currently displayed gadget must stay idle.
+                // A quick-slot key may share the mouse alias for alternate fire. Then only its own gadget runs, not the
+                // displayed one.
                 if (targetedGadget && (a.Name.Equals("bAltFire", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("AltFire", StringComparison.OrdinalIgnoreCase))) continue;
                 if (IsTeamPing(a)) continue;
                 // Taken by UI.ScreenshotTaker, in play and in menus alike.
@@ -527,9 +517,8 @@ public partial class PlayInput : Node
                         }
                         else if (!IsButtonHeld(a.Name))
                         {
-                            // _down includes later events in this batch: a quick re-press of this key
-                            // must keep holding its buttons after the delayed release would run.
-                            // Keep it down for this tick if it was pressed since the last one.
+                            // _down already includes later events of this batch, so a quick re-press keeps the button
+                            // held. Otherwise it goes up after this tick.
                             _pressedSinceTick.Add(b);
                         }
 
@@ -626,10 +615,7 @@ public partial class PlayInput : Node
         _latched.Clear();
     }
 
-    /// <summary>
-    /// A toggled Interact stays down only while its menu is open: the next press then chooses. Left on with nothing in
-    /// reach, it would open the menu of whatever the player walks past.
-    /// </summary>
+    /// <summary>Drops a toggled Interact when its menu is not open, so it cannot open the next menu passed.</summary>
     private void ExpireUseLatch(LocalInput input)
     {
         if (!_latched.IsOn("bUsing") || ++_useLatchTicks < UseLatchTicks) return;

@@ -41,8 +41,8 @@ public enum PropKind : byte
 }
 
 /// <summary>
-/// One typed property value. Accessors throw <see cref="InvalidOperationException"/> on a kind mismatch; the
-/// <c>TryGet</c> forms return false instead.
+/// One typed property value. Accessors throw <see cref="InvalidOperationException"/> on a wrong kind, and the
+/// <c>TryGet</c> forms return false.
 /// </summary>
 public readonly struct PropValue : IEquatable<PropValue>
 {

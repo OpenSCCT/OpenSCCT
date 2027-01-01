@@ -12,9 +12,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=own-menu-music</c>: the player's own menu music file plays and loops, a broken or missing one gives the
-/// game's music and a reason in Options. <c>SVM_MENU_MUSIC_FILES</c> names more files that must load (split by |). The Master
-/// bus is muted throughout.
+/// <c>--svm-smoke=own-menu-music</c>: the player's music file plays and loops. A broken or missing one gives the game's
+/// music and a reason in Options. <c>SVM_MENU_MUSIC_FILES</c> names more files that must load (split by |). Runs muted.
 /// </summary>
 public sealed class OwnMenuMusicSmoke : SmokeTest
 {

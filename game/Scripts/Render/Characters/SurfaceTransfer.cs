@@ -6,16 +6,12 @@ using System.Threading.Tasks;
 namespace OpenScctGame.Render.Characters;
 
 /// <summary>
-/// Where each texel of a mesh's material lies on another mesh of the same rig: both are taken to the second mesh's
-/// bind pose (<see cref="BindMesh.PosedLike"/>), and every texel of the first mesh's UV layout finds the nearest
-/// point of the second's surface facing the same way. A texture laid out for the second mesh can then be redrawn for
-/// the first (<see cref="TexelMap.Bake"/>): a map outfit's model gets the stock suit's heat, EMF and wet masks, and the
-/// first-person arms get the outfit's sleeves.
+/// Redraws a texture made for one mesh onto another of the same rig. In the second mesh's bind pose
+/// (<see cref="BindMesh.PosedLike"/>), each texel of the first takes the nearest surface point that faces the same way.
 /// </summary>
 internal sealed class SurfaceTransfer
 {
-    // Texels left without a source point (between UV islands) take a neighbour's, this many texels out, so filtering and
-    // mipmaps do not pull in the empty colour at island edges.
+    // Texels this far outside a UV island copy a neighbour, so filtering does not pull in empty colour at its edges.
     private const int Bleed = 4;
 
     private readonly BindMesh _target;
@@ -45,7 +41,7 @@ internal sealed class SurfaceTransfer
             return;
         }
 
-        // Cells about the size of an average triangle, so a query tests a handful of them.
+        // Cells about the size of an average triangle, so a query tests only a few.
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         float extent = 0f;
         for (int t = 0; t < _source.TriangleCount; t++)
@@ -82,9 +78,8 @@ internal sealed class SurfaceTransfer
     }
 
     /// <summary>
-    /// The source point of every texel of the target material <paramref name="material"/>, at <paramref name="size"/>
-    /// squared. Triangles with a corner the bones could not place (<see cref="BindMesh.PosedLike"/>) give their texels
-    /// none.
+    /// The source point of every texel of a target material, at <paramref name="size"/> squared. Triangles with an
+    /// unplaced corner give none.
     /// </summary>
     public TexelMap Map(int material, int size)
     {
@@ -177,8 +172,8 @@ internal sealed class SurfaceTransfer
         public int Query { get; set; }
     }
 
-    // The nearest source point, by distance stretched up to twice where the surfaces face apart (a sleeve's inside is
-    // not the chest it touches).
+    // The nearest source point. Distance counts up to twice where surfaces face apart, so a sleeve's inside does not
+    // match the chest.
     private (int Triangle, Vector2 Uv)? Nearest(Vector3 p, Vector3 normal, Probe probe)
     {
         int query = ++probe.Query;
@@ -226,7 +221,7 @@ internal sealed class SurfaceTransfer
                 }
             }
 
-            // Every triangle beyond this ring is at least ring cells away, and the score is never below the distance.
+            // Triangles beyond this ring are at least ring cells away. The score is never below the distance.
             if (found is not null && best <= ring * _cell)
             {
                 break;
@@ -338,8 +333,7 @@ internal sealed class TexelMap
     }
 
     /// <summary>
-    /// RGBA8 texels: <paramref name="sample"/> of each texel's source point, or <paramref name="empty"/>'s for a texel
-    /// with none.
+    /// RGBA8 texels: <paramref name="sample"/> where there is a source point, else <paramref name="empty"/>.
     /// </summary>
     public byte[] Bake(Func<int, Vector2, Rgba> sample, Func<int, Rgba> empty)
     {

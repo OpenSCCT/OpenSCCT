@@ -11,8 +11,8 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Net;
 
 /// <summary>
-/// One scalar value of a replicated property: the whole property for simple types, or one field of a struct that
-/// is sent member by member. Reads and writes the object through a compiled <see cref="PropertyPath"/>.
+/// One scalar value of a replicated property: the whole property, or one field of a struct that is sent member by
+/// member. Reads and writes through a compiled <see cref="PropertyPath"/>.
 /// </summary>
 public sealed class RepLeaf
 {
@@ -309,8 +309,8 @@ public sealed class RepLeaf
 }
 
 /// <summary>
-/// A replicated property element of a <see cref="RepLayout"/> (static arrays get one per element, sent with the
-/// element index as UE2 does): its rep index, condition, leaves and place in the shadow block.
+/// A replicated property of a <see cref="RepLayout"/>. A static array gets one per element, sent with the element index
+/// as in UE2.
 /// </summary>
 public sealed class RepProperty
 {
@@ -433,8 +433,8 @@ public sealed class RepParam
 public sealed record RepParamLeaf(string Name, RepLeafKind Kind, int EnumCount, FieldInfo[] Fields);
 
 /// <summary>
-/// A replicated function of a <see cref="RepLayout"/>: its rep index, the condition of its first declaration, its
-/// flags (FUNC_Net, FUNC_NetReliable, FUNC_Simulated, the SCCT FUNC_NetAllClients) and its parameters.
+/// A replicated function of a <see cref="RepLayout"/>, with the condition of its first declaration and its flags
+/// (FUNC_Net, FUNC_NetReliable, FUNC_Simulated, the SCCT FUNC_NetAllClients).
 /// </summary>
 public sealed class RepFunction
 {
@@ -490,10 +490,8 @@ public sealed class RepFunction
 }
 
 /// <summary>
-/// How one replicated class replicates (UE2 FClassNetCache plus the native property list): every replicated
-/// property element and function of the class and its ancestors, root class first and each class's blocks in source
-/// order, with the conditions bound to the class, the shadow block layout and the initial shadow (the class
-/// defaults with config properties zeroed, spec/native/net-replication.md rule 16).
+/// How one class replicates (UE2 FClassNetCache plus the native property list): every replicated property and function
+/// of the class and its ancestors, root class first and each class's blocks in source order.
 /// </summary>
 public sealed class RepLayout
 {
@@ -605,8 +603,8 @@ public sealed class RepLayout
     }
 
     /// <summary>
-    /// The initial shadow of a channel: the class defaults (a fresh object of the class, as the class default
-    /// object), with config properties zeroed so they always go in the first bunch.
+    /// The initial shadow of a channel: the class defaults, with config properties zeroed so they always go in the
+    /// first bunch (spec/native/net-replication.md rule 16).
     /// </summary>
     public void CopyDefaults(Span<int> words, Span<object?> objects)
     {

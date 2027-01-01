@@ -2,11 +2,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// UE2 events. Each event has two parts:
-//  - a protected virtual method with the UnrealScript name: the class-level (global) version. Subclasses override
-//    it; UnrealScript Super.X() is base.X() and Global.X() is X().
-//  - a public eventX dispatcher (the name UE2 natives use), which goes through the current state first. Natives and
-//    other actors must call eventX so state overrides and ignores apply.
+// UE2 events. Each has two parts:
+//  - a protected virtual with the UnrealScript name, the class-level version. Super.X() is base.X(), Global.X() is X().
+//  - a public eventX dispatcher, which asks the current state first. Natives and other actors must call eventX, or
+//    state overrides and ignores do not apply.
 public abstract partial class Actor
 {
     // ---- class-level (global) versions ---------------------------------------------------------------------
@@ -139,8 +138,7 @@ public abstract partial class Actor
 
     public void eventTimer() => _state.Timer(this);
 
-    // Pawn/controller traversal remains on input time. Devices touched or triggered by that movement
-    // schedule work on world time (for example Aquarius's four-second door-release relay).
+    // Players move on input time. Devices touched by that movement schedule their work on world time.
     private OpenScct.Core.Level.ReplayClock DeviceEventTime() =>
         this is Pawn or Controller ? default : WorldEventTime();
 

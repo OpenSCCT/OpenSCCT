@@ -8,7 +8,7 @@ public abstract partial class AiBrain
     /// <summary>How the goals of this brain ended (diagnostics).</summary>
     public AiGoalLog Endings { get; } = new();
 
-    /// <summary>A count that grows each time <paramref name="goal"/> does what it is for.</summary>
+    /// <summary>A count that grows each time <paramref name="goal"/> achieves its purpose.</summary>
     protected virtual int Achieved(int goal) => 0;
 
     private protected int ErrandsDoneInAll
@@ -24,10 +24,10 @@ public abstract partial class AiBrain
     /// <summary>How far the goal has come, for the log.</summary>
     protected virtual string StageOf(int goal) => string.Empty;
 
-    /// <summary>What made the brain turn from its goal to <paramref name="to"/>.</summary>
+    /// <summary>Why the brain left its goal for <paramref name="to"/>.</summary>
     protected virtual string WhyLeft(int to, float now) => GoalText(to);
 
-    /// <summary>The goal under way could not go on because of <paramref name="why"/>.</summary>
+    /// <summary>Records why the current goal could not go on.</summary>
     protected void NoteFailure(string why) => _failure = why;
 
     private void BeginGoalLog(int goal)
@@ -36,7 +36,7 @@ public abstract partial class AiBrain
         _failure = null;
     }
 
-    /// <summary>Counts how the goal under way ended. Called before anything of it is reset.</summary>
+    /// <summary>Counts how the current goal ended. Call before any of its state is reset.</summary>
     private AiGoalEnding? EndGoalLog(int to, float now)
     {
         if (Goal < 0) return null;

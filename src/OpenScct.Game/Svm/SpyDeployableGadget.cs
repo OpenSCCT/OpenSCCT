@@ -8,7 +8,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Svm;
 
-/// <summary>A Spy gadget whose effect and charge are committed together by the server.</summary>
+/// <summary>A spy gadget whose effect and charge change together on the server.</summary>
 public abstract class SpyDeployableGadget : SGadget
 {
     protected override void SetDefaults()

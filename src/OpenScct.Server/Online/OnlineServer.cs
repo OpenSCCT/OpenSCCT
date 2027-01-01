@@ -47,8 +47,8 @@ public sealed record OnlineServerSettings
     public int NetRate { get; init; }
 
     /// <summary>
-    /// Network profile of each round's server (<see cref="ServerSettings.Profile"/>): Stock by default; the dedicated
-    /// server and the game's own host choose Enhanced.
+    /// Network profile of each round's server (<see cref="ServerSettings.Profile"/>). The dedicated server and the
+    /// game's own host choose Enhanced.
     /// </summary>
     public NetProfile Profile { get; init; } = NetProfile.Stock;
 
@@ -57,8 +57,8 @@ public sealed record OnlineServerSettings
     public MapCatalog? Maps { get; init; }
 
     /// <summary>
-    /// Where a map came from when it was downloaded from the SCCT-Maps repository (null: not downloaded), told to
-    /// players with the setup so those without the map can fetch it. Null: never told.
+    /// Where a map downloaded from the SCCT-Maps repository came from (null: not downloaded). Told to players with the
+    /// setup, so those without the map can fetch it. Null: never told.
     /// </summary>
     public Func<string, MapSourceInfo?>? MapSource { get; init; }
 
@@ -87,8 +87,8 @@ public sealed record OnlineServerSettings
     public float LoadTimeoutSeconds { get; init; } = 60f;
 
     /// <summary>
-    /// Seconds the old map's connections may still send after the travel line (clients wait longer than this before
-    /// they connect again, see <see cref="SessionTransport"/>).
+    /// Seconds the old map's connections may still send after the travel line. Clients wait longer than this before
+    /// they connect again (<see cref="SessionTransport"/>).
     /// </summary>
     public float TravelGraceSeconds { get; init; } = 1.5f;
 
@@ -116,15 +116,15 @@ public sealed record OnlineServerSettings
     public MasterLinkSettings? Master { get; init; }
 
     /// <summary>
-    /// Only signed-in players (with a ticket from <see cref="Master"/>) may join; a listen host's own player always
-    /// may. Without a master nobody could have a ticket, so the server runs open.
+    /// Only signed-in players (with a ticket from <see cref="Master"/>) may join, and a listen host's own player.
+    /// Without a master nobody can have a ticket, so the server runs open.
     /// </summary>
     public bool RequireAccounts { get; init; }
 
     /// <summary>
-    /// A listen server's own signed-in account (its id and claimed name), or null: the host's player (the one with
-    /// <see cref="HostKey"/>) has no master ticket for a server that is only now registering, so it goes by this
-    /// account instead of a guest's <c>Name#tag</c>. The server runs in the host's own game, which knows the sign-in.
+    /// A listen server's own signed-in account, or null. The host's player (the one with <see cref="HostKey"/>) has no
+    /// master ticket for a server that is only now registering, so they go by this account instead of a guest's
+    /// <c>Name#tag</c>.
     /// </summary>
     public HostAccount? HostAccount { get; init; }
 
@@ -135,23 +135,21 @@ public sealed record OnlineServerSettings
     public TimeProvider WallClock { get; init; } = TimeProvider.System;
 
     /// <summary>
-    /// Lag compensation of the players' shots on every round (<see cref="ServerSettings.LagCompensation"/>); on by
-    /// default, as in Reloaded. The console's <c>lagcomp</c> and the chat command <c>!lagcomp</c> change it while the session runs.
+    /// Lag compensation of the players' shots on every round (<see cref="ServerSettings.LagCompensation"/>). On by
+    /// default, as in Reloaded. The console's <c>lagcomp</c> and the chat command <c>!lagcomp</c> change it while the
+    /// session runs.
     /// </summary>
     public bool LagCompensation { get; init; } = true;
 
     /// <summary>The longest rewind of <see cref="LagCompensation"/>, in milliseconds.</summary>
     public int LagCompensationCeilingMs { get; init; } = OpenScct.Server.LagCompensation.DefaultCeilingMs;
 
-    /// <summary>
-    /// Relay voice chat (docs/VOICE.md) on every map of the session, lobby included, routed by the setup's voice mode,
-    /// "Voice in Lobby" and the players' "Restrict Mic to Team".
-    /// </summary>
+    /// <summary>Relay voice chat (docs/VOICE.md) on every map of the session, lobby included.</summary>
     public bool Voice { get; init; } = true;
 
     /// <summary>
-    /// Makes the server bots of each round (Create Session's "Bots"; OpenScct.Bots' <c>OnlineServerBots.Factory</c>);
-    /// null: the session has no bots whatever the setup says.
+    /// Makes the server bots of each round (OpenScct.Bots' <c>OnlineServerBots.Factory</c>). Null: the session has no
+    /// bots whatever the setup says.
     /// </summary>
     public OnlineBotFactory? Bots { get; init; }
 
@@ -168,15 +166,16 @@ public sealed record OnlineServerSettings
     public OnlineBotPreparation? PrepareBots { get; init; }
 
     /// <summary>
-    /// Records each round as a demo (docs/DEMOS.md) into this folder; null (the default) records nothing.
+    /// Records each round as a demo (docs/DEMOS.md) into this folder. Null records nothing.
     /// <see cref="OnlineServer.DemoRecorded"/> reports each finished file.
     /// </summary>
     public string? DemoFolder { get; init; }
 
     /// <summary>
-    /// Puts the finished demo at this path online for the players of a hosted round (docs/ONLINE.md, "Demos"); the task
-    /// ends true once they can fetch it. Called on the host's thread. The file goes when this server closes, so copy
-    /// it first if the upload may outlast that. Null: this server sends every player the demo itself. Trusted servers upload through the master link instead.
+    /// Puts the finished demo at this path online for the players of a hosted round (docs/ONLINE.md, "Demos"). The task
+    /// ends true once they can fetch it. Called on the host's thread. The file goes when this server closes, so copy it
+    /// first if the upload may outlast that. Null: this server sends every player the demo itself. Trusted servers
+    /// upload through the master link instead.
     /// </summary>
     public Func<string, System.Threading.Tasks.Task<bool>>? UploadHostedDemo { get; init; }
 
@@ -228,8 +227,7 @@ public sealed class SessionPlayer
 
     /// <summary>
     /// A server bot: a lobby row with no connection, always ready, that the round's map logs in and plays with the
-    /// game's AI. Bots come and go with the setup's "Bots" and the people on each side, and never count as people
-    /// (voice, the launch's ready check, the server's player count).
+    /// game's AI. Bots never count as people (voice, the launch's ready check, the server's player count).
     /// </summary>
     public bool IsBot { get; internal set; }
 
@@ -252,20 +250,20 @@ public sealed class SessionPlayer
 
     /// <summary>
     /// Banned from voice by the host or an admin (PlayerReplicationInfo.bVoiceBanned, which the original set from Xbox
-    /// Live), kept across the maps: nobody hears him and he hears nobody.
+    /// Live), kept across the maps: nobody hears them and they hear nobody.
     /// </summary>
     public bool VoiceBanned { get; internal set; }
 
-    /// <summary>The signed-in player's master account (from his ticket), or null for a guest or a bot.</summary>
+    /// <summary>The signed-in player's master account (from their ticket), or null for a guest or a bot.</summary>
     public long? AccountId { get; internal set; }
 
     /// <summary>
-    /// The player's proven key (<see cref="PlayerKey"/>: he signed the server's join challenge), or null for a client
-    /// without one, a bot, or the listen host's own player.
+    /// The player's proven key (<see cref="PlayerKey"/>), or null for a client without one, a bot, or the listen host's
+    /// own player.
     /// </summary>
     public string? PublicKey { get; internal set; }
 
-    /// <summary>The player joined with a valid master ticket: his name is his account's claimed name.</summary>
+    /// <summary>The player joined with a valid master ticket: their name is the account's claimed name.</summary>
     public bool Verified { get; internal set; }
 
     /// <summary>What the player's ticket (or the listen host's account) unlocks; none for guests and bots. A look changed in the lobby is checked against it.</summary>
@@ -282,10 +280,10 @@ public sealed class SessionPlayer
     /// <summary>The rank with the checked title (PlayerRank packed; 0 for guests and bots).</summary>
     public int Rank { get; internal set; }
 
-    /// <summary>The round place this player came back to (he dropped out of it), until he is in again.</summary>
+    /// <summary>The round place this player dropped out of and came back to, until they are in again.</summary>
     internal DroppedPlayer? Rejoin { get; set; }
 
-    /// <summary>Kicked or banned: he gets no place to rejoin.</summary>
+    /// <summary>Kicked or banned: no place is kept to rejoin.</summary>
     internal bool Kicked { get; set; }
 
     internal SessionPlayerFlags Flags(SessionPhase phase) =>
@@ -298,10 +296,8 @@ public sealed class SessionPlayer
 }
 
 /// <summary>
-/// An online session (docs/ONLINE.md): the lobby, where players pick sides, get ready and the host (or, on a
-/// dedicated server, the lobby itself) sets up and launches the match; the travel to the match map, where the round is
-/// the game's own SGameInfo started by the start gate once everyone loaded; the end screen and the results; then the
-/// next game of the series, a rematch or the lobby (spec/game/round-travel.md). Each map runs its own
+/// An online session (docs/ONLINE.md): the lobby, the travel to the match map, the round, the results, then the next
+/// game of the series, a rematch or the lobby (spec/game/round-travel.md). Each map runs its own
 /// <see cref="ServerHost"/> on a <see cref="SessionTransport"/> generation of one socket, and clients reconnect on
 /// travel as UE2 clients do. The session's own commands travel as <see cref="SessionProtocol"/> lines.
 /// <para>Single-threaded: call <see cref="Tick"/> (or <see cref="RunRealtime"/>) from one thread.</para>
@@ -366,9 +362,9 @@ public sealed partial class OnlineServer : IDisposable
     }
 
     /// <summary>
-    /// Who talks in the lobby: the session's players on the lobby level (which has no game rules, so no controllers),
-    /// talker id = session player id. The lobby rules of spec/game/voice-chat.md apply: everyone hears everyone, but
-    /// only with "Voice in Lobby" on, and a player who restricted his mic to his team is not heard by the other team.
+    /// Who talks in the lobby, which has no controllers: talker id = session player id. The lobby rules of
+    /// spec/game/voice-chat.md: everyone hears everyone, but only with "Voice in Lobby" on, and a player who restricted
+    /// their mic to the team is not heard by the other one.
     /// </summary>
     private sealed class LobbyVoiceDirectory(OnlineServer server) : IVoiceDirectory
     {
@@ -395,9 +391,8 @@ public sealed partial class OnlineServer : IDisposable
     }
 
     /// <summary>
-    /// A session on <paramref name="transport"/> (the server's socket, or a composite of a listen host's loopback and
-    /// UDP); <paramref name="udp"/> is the UDP part when there is one (server info answers, master probes, master
-    /// registration). The session takes ownership of the transport.
+    /// A session on <paramref name="transport"/>, which it takes ownership of. <paramref name="udp"/> is its UDP part
+    /// when there is one, for server info answers, master probes and registration.
     /// </summary>
     public OnlineServer(ITransport transport, OnlineServerSettings settings, long nowMicros, LiteNetLibTransport? udp = null)
     {
@@ -523,7 +518,7 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// Raised when a round's demo is complete on disk (<see cref="OnlineServerSettings.DemoFolder"/>): the file, and
-    /// the round's results (null when the round stopped early: everyone left, a map change).
+    /// the round's results (null when the round stopped early).
     /// </summary>
     public event Action<string, MatchResults?>? DemoRecorded;
 
@@ -546,8 +541,8 @@ public sealed partial class OnlineServer : IDisposable
         }
         else
         {
-            // Map creation (including cold bot navigation) can block for longer than the client load budget.
-            // Its tick timestamp predates that work, so start the budget on the first tick of the ready host.
+            // Map creation with cold bot navigation can block for longer than the client load budget. Its tick's time
+            // stamp predates that work, so start the budget on the first tick of the ready host.
             if (Phase == SessionPhase.Loading && _phaseStart < 0)
             {
                 _phaseStart = nowMicros;
@@ -598,7 +593,7 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// Runs <see cref="Tick"/> at 60 Hz from <paramref name="clock"/> until cancelled or <see cref="Close"/>, calling
-    /// <paramref name="afterTick"/> after each tick; a stall drops its backlog. While <see cref="IsIdle"/> it ticks
+    /// <paramref name="afterTick"/> after each tick. A stall drops its backlog. While <see cref="IsIdle"/> it ticks
     /// only <see cref="RealtimeLoop.IdleHz"/> times a second.
     /// </summary>
     public void RunRealtime(IClock clock, CancellationToken cancellationToken, Action<OnlineServer>? afterTick = null) =>
@@ -615,8 +610,8 @@ public sealed partial class OnlineServer : IDisposable
     private long _slowestTick;
 
     /// <summary>
-    /// A tick longer than its 60 Hz slot puts the server behind its clients (they see it as lag with no packet lost):
-    /// the log says how many there were and the longest, at most every five seconds of a round.
+    /// A tick longer than its 60 Hz slot puts the server behind its clients, who see lag with no packet lost. The log
+    /// says how many there were and the longest, at most every five seconds of a round.
     /// </summary>
     private void ReportSlowTicks(long now, long took)
     {
@@ -643,8 +638,8 @@ public sealed partial class OnlineServer : IDisposable
     }
 
     /// <summary>
-    /// True when nobody is on the server: in the lobby, no players, no connections (not even one still connecting),
-    /// no travel, kick or close waiting. <see cref="RunRealtime"/> then ticks slowly.
+    /// True when nobody is on the server: in the lobby, no players, no connections, and no travel, kick or close
+    /// waiting. <see cref="RunRealtime"/> then ticks slowly.
     /// </summary>
     public bool IsIdle =>
         _travel is null && Phase == SessionPhase.Lobby && _players.Count == 0 && _kicks.Count == 0 && _closeAt < 0
@@ -679,8 +674,8 @@ public sealed partial class OnlineServer : IDisposable
     /// <summary>The server a player's key answer names is this one, as far as this server can tell.</summary>
     private bool IsMeant(NetConnection connection, KeyAudience audience)
     {
-        // What counted once keeps counting: the visit signs the same at every map change, while this server may learn
-        // its public address in between.
+        // What counted once keeps counting: the visit signs the same at every map change, but this server may learn its
+        // public address in between.
         if (_audiences.Contains(audience))
         {
             return true;
@@ -741,8 +736,8 @@ public sealed partial class OnlineServer : IDisposable
     {
         SessionTransport.Generation generation = _transport.NewGeneration();
         bool isLobby = gameOptions is null;
-        // Native series URLs omit added match rules. Freeze the pending host choice into both the
-        // game initialization URL and recorded metadata before creating the next round.
+        // Native series URLs omit added match rules. Put the host's choice into both the game's URL and the recorded
+        // metadata before creating the next round.
         if (!isLobby)
             gameOptions = NativeUrl.Rebuild(gameOptions + LobbySetup.NoRetiredWeapons +
                 $"?SvmResponsiveSmoke={(Setup.ResponsiveSmoke ? 1 : 0)}");
@@ -811,8 +806,8 @@ public sealed partial class OnlineServer : IDisposable
         };
         if (host.Game is { } game)
         {
-            // The session admits its listen host even when spectator places are full (for example on a rejoin).
-            // Reserve that place in the game too; FilterLogin remains authoritative for ordinary spectators.
+            // The session admits its listen host even when spectator places are full, for example on a rejoin. Reserve
+            // that place in the game too. FilterLogin still decides for other spectators.
             game.MaxSpectators = Settings.MaxSpectators + (!Settings.Dedicated && Settings.HostKey is { Length: > 0 } ? 1 : 0);
             // The host settings the rules read (Disk Hunt's disk counts), as the match creation page stores them.
             Setup.ApplyTo(game.PersistentData);
@@ -927,8 +922,8 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// The round's bots on <paramref name="host"/>, each on its lobby side with the series count, so the game's Login
-    /// swaps them in a revenge game as it swaps the people. The bots log in and report waiting like loaded clients,
-    /// so the start gate (its player count includes them) waits for them too.
+    /// swaps them in a revenge game as it swaps the people. They report waiting like loaded clients, and the start gate
+    /// counts them.
     /// </summary>
     private IOnlineBotRunner? StartBots(ServerHost host, bool addingBot = false)
     {
@@ -983,15 +978,15 @@ public sealed partial class OnlineServer : IDisposable
             p.Ready = p.IsBot;
         }
 
-        // The third field picks the map's loading picture on every client alike. It is UI only: the time of the travel
-        // keeps it from repeating from one session to the next, as the match seed alone would.
+        // The third field picks the map's loading picture on every client alike. The time of the travel keeps it from
+        // repeating from one session to the next, as the match seed alone would.
         ulong mix = ((Settings.MatchSeed + (ulong)RoundsStarted) * 0x9E3779B97F4A7C15UL) ^ (ulong)_now;
         _loadingPicture = (int)(mix >> 33);
         Send(null, SessionProtocol.Line("travel", map, MasterApi.Hex(content), _loadingPicture.Value));
         Host.AcceptingConnections = false;
 
-        // The players come back on the same peers (a punched mapping, a relay session): the old map's server lets
-        // go of its connections without dropping the peers underneath.
+        // The players come back on the same peers (a punched mapping, a relay session), so the old map's server lets go
+        // of its connections without dropping the peers.
         if (_transport.Current is { } generation)
         {
             generation.HoldDisconnects = true;
@@ -1103,9 +1098,8 @@ public sealed partial class OnlineServer : IDisposable
     private bool AutoLaunch => Settings.AutoLaunch ?? Settings.Dedicated;
 
     /// <summary>
-    /// A player who never came back from the travel to the lobby (a crash, a lost relay) has no connection whose end
-    /// would remove him: once the load timeout has passed he is taken off the list, or he would keep his place and
-    /// his account could not join again.
+    /// A player who never came back from the travel to the lobby has no connection whose end would remove them. After
+    /// the load timeout they are taken off the list, or they keep their place and their account cannot join again.
     /// </summary>
     private void DropAbsentPlayers()
     {
@@ -1278,11 +1272,10 @@ public sealed partial class OnlineServer : IDisposable
             return;
         }
 
-        // A listen server's own player loads on the machine the server runs on, and its game sends nothing while its
-        // load holds the main thread. A first load can pass the timeout (70 s on an Intel UHD 630 with no shader
-        // cache); dropping the host then returns the session to a lobby its game never sees. So neither the load
-        // timeout nor the connection's silence counts until the host's player has loaded. A host who leaves is
-        // removed from the players as usual.
+        // A listen server's own player loads on this machine, and its game sends nothing while the load holds the main
+        // thread. A first load can pass the timeout (70 s on an Intel UHD 630 with no shader cache), and dropping the
+        // host returns the session to a lobby its game never sees. Neither the load timeout nor silence counts until
+        // the host's player has loaded. A host who leaves is removed as usual.
         if (!Settings.Dedicated && _players.Find(p => p.IsHost && !p.IsBot) is { } own &&
             own.Slot?.Controller?.PlayerReplicationInfo?.bWaitingPlayer != true)
         {
@@ -1302,7 +1295,7 @@ public sealed partial class OnlineServer : IDisposable
         }
 
         // Start with those who loaded. A player whose game still reports that it loads is waited for (up to
-        // ServerHost.MaxLoadSeconds); the others are dropped from the session.
+        // ServerHost.MaxLoadSeconds). The others are dropped from the session.
         var missing = new List<SessionPlayer>();
         int stillLoading = 0;
         string loadingNames = string.Empty;
@@ -1333,8 +1326,8 @@ public sealed partial class OnlineServer : IDisposable
             KeepDropped(p, p.Slot?.Controller);
             if (p.Slot is { } slot)
             {
-                // A connected renderer can time out too. Remove its gameplay connection/PRI, not just the
-                // session roster entry, or the start gate will keep seeing an unready ghost participant.
+                // A connected renderer can time out too. Remove its gameplay connection and PRI, not just the session
+                // roster entry, or the start gate keeps seeing an unready ghost.
                 _byConnection.Remove(slot.Connection);
                 p.Slot = null;
                 slot.Connection.Close("Map loading timed out");
@@ -1430,10 +1423,10 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// Uploads a finished round's demo file to the master's bucket (docs/ONLINE.md, "Demos"), once the master has
-    /// stored the round's results. Call on the host's thread after the round ended (from <see cref="RoundEnded"/> or
-    /// during the results) and before the next round starts. False when it will not be uploaded: no trusted master,
-    /// uploads off (<see cref="MasterLinkSettings.UploadDemos"/>) or the round was not reported. The file must stay
-    /// in place until the upload is done; the outcome comes out of the master link's notices.
+    /// stored the round's results. Call on the host's thread after the round ended and before the next one starts.
+    /// False when it will not be uploaded: no trusted master, uploads off
+    /// (<see cref="MasterLinkSettings.UploadDemos"/>) or the round was not reported. The file must stay in place until
+    /// the upload is done.
     /// </summary>
     public bool SubmitDemo(string path, DemoMeta meta)
     {
@@ -1571,8 +1564,8 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// After the results: the next game of the series (EndingMenuRules.NextRoundUrl: GamesInARow one lower, revenge
-    /// points swapped), else a rematch of the same setup on a listen host whose players all asked for one, else the
-    /// lobby with the next map of the rotation.
+    /// points swapped), else a rematch on a listen host whose players all asked for one, else the lobby with the next
+    /// map of the rotation.
     /// </summary>
     private void NextRound()
     {
@@ -1592,9 +1585,9 @@ public sealed partial class OnlineServer : IDisposable
             return;
         }
 
-        // The series is over: everyone goes back to the lobby with the session's options (Ending_Menu.Timer), where
-        // the host launches again for a rematch. A dedicated server moves on with its rotation; Random Map draws the
-        // next map (spec/game/lobby-and-match-creation.md rules 19 and 20) and a host's playlist goes on.
+        // The series is over: everyone goes back to the lobby with the session's options (Ending_Menu.Timer). A
+        // dedicated server moves on with its rotation. Random Map draws the next map
+        // (spec/game/lobby-and-match-creation.md rules 19 and 20), and a host's playlist goes on.
         if (Settings.Dedicated && Settings.Rotation.Count > 0)
         {
             _rotationIndex = (_rotationIndex + 1) % Settings.Rotation.Count;
@@ -1620,7 +1613,7 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// Random Map (Ending_Menu.ChooseRandomMap): a map drawn from the installed maps that have the mode, never the one
-    /// just played; each is drawn once before the pool refills. Null when no other map has the mode.
+    /// just played. Each is drawn once before the pool refills. Null when no other map has the mode.
     /// </summary>
     [PortOf("uc:GUI.Ending_Menu:ChooseRandomMap", Spec = "spec/game/lobby-and-match-creation.md#rules")]
     private string? RandomMap()
@@ -1661,8 +1654,8 @@ public sealed partial class OnlineServer : IDisposable
         }
         catch (Exception e) when (e is SvMapFormatException or IOException)
         {
-            // An incomplete/unsupported conversion is not a rotation candidate. One bad installed map must not
-            // terminate a running session when the revenge pair returns to the lobby.
+            // An incomplete or unsupported conversion is not a rotation candidate. One bad installed map must not end a
+            // running session.
             return false;
         }
     }
@@ -1767,7 +1760,7 @@ public sealed partial class OnlineServer : IDisposable
         {
             if (player.Slot is { } old)
             {
-                // Back on a new connection before the server missed the old one. In a match his place and score are
+                // Back on a new connection before the server missed the old one. In a match their place and score are
                 // those of a player who dropped out: a cut line must not give a fresh set of lives.
                 if (Phase == SessionPhase.Match && _travel is null)
                 {
@@ -1794,12 +1787,12 @@ public sealed partial class OnlineServer : IDisposable
             PlayerTicket? ticket = CheckTicket(UcOptions.ParseOption(options, "SvmTicket"), out string ticketProblem);
             HostAccount? hostAccount = host && ticket is null ? Settings.HostAccount : null;
 
-            // A player who dropped out of the round comes back to his place; a signed-in one (his ticket proves who
-            // he is) needs no password, as he may be rejoining from another PC.
+            // A player who dropped out of the round comes back to their place. A signed-in one needs no password,
+            // because the ticket proves who they are and they may rejoin from another PC.
             DroppedPlayer? dropped = host ? null : FindDropped(ticket?.AccountId, installId, playerKey);
 
-            // The visit's own token names him too, and then he is the same signed-in player without a new ticket: a
-            // game that reconnects after a cut line may not reach the master.
+            // The visit's own token names them too, as the same signed-in player without a new ticket: a game that
+            // reconnects after a cut line may not reach the master.
             SessionPlayer? same = null;
             if (!host && Phase != SessionPhase.Lobby && token != 0 && _dropped.Find(d => d.Token == token) is { } byToken &&
                 (ticket is null || ticket.AccountId == byToken.AccountId))
@@ -1858,7 +1851,7 @@ public sealed partial class OnlineServer : IDisposable
             bool wantsSpectator = requested == SessionProtocol.SpectatorTeam ||
                 UcStrings.EqualsIgnoreCase(UcOptions.ParseOption(options, "SpectatorOnly"), "true");
             bool spectator = wantsSpectator || (Phase != SessionPhase.Lobby && dropped is null);
-            // Bots never take a person's place: they make room (UpdateBots) when he joins.
+            // Bots never take a person's place: they make room (UpdateBots) when one joins.
             if (!spectator && CountHumans(spectators: false) >= Setup.MaxPlayers)
             {
                 spectator = true;
@@ -1869,7 +1862,7 @@ public sealed partial class OnlineServer : IDisposable
                 return LoginDecision.Refuse(Phase == SessionPhase.Lobby ? "The server is full" : "A round is being played and the spectator places are taken.");
             }
 
-            // A claimed name is the account's own (never with '#'); a guest of a server on a master is Name#tag, so
+            // A claimed name is the account's own, never with '#'. A guest of a server on a master is Name#tag, so
             // nobody passes for a signed-in player. Without a master there are no claimed names to keep apart.
             string shown = ticket is not null
                 ? ticket.Name
@@ -1944,7 +1937,7 @@ public sealed partial class OnlineServer : IDisposable
 
     /// <summary>
     /// A new player's master ticket when it is good: signed by the master, for this server, not expired and not used
-    /// before (each ticket id is taken once). Null with the reason otherwise.
+    /// before. Null with the reason otherwise.
     /// </summary>
     private PlayerTicket? CheckTicket(string text, out string problem)
     {
@@ -2045,7 +2038,7 @@ public sealed partial class OnlineServer : IDisposable
     }
 
     /// <summary>
-    /// Admin commands from the master's portal (trusted servers only): each runs as a console line and its output goes
+    /// Admin commands from the master's portal (trusted servers only). Each runs as a console line, and its output goes
     /// back with the next heartbeat. Closing the server is not taken from the master.
     /// </summary>
     private void OnMasterCommands(IReadOnlyList<MasterCommand> commands)
@@ -2093,8 +2086,8 @@ public sealed partial class OnlineServer : IDisposable
         CosmeticLook.ParseHex(UcOptions.ParseOption(options, key)).Validate(side, unlocks);
 
     /// <summary>
-    /// The look a player brings from the progress on his own PC, or null when this server does not take it. Only a
-    /// server without a master does: nothing is earned there. With a master the signed ticket alone decides.
+    /// The look a player brings from the progress on their own PC, or null when this server does not take it. Only a
+    /// server without a master does, because nothing is earned there. With a master the signed ticket alone decides.
     /// </summary>
     private CosmeticLook? OfflineLook(string text, CosmeticSide side) =>
         Settings.Master is null && text.Length > 0 ? CosmeticLook.ParseHex(text).Validate(side, CosmeticUnlocks.All) : null;
@@ -2144,9 +2137,9 @@ public sealed partial class OnlineServer : IDisposable
     private int CountTeam(byte team) => _players.FindAll(p => p.Team == team && !p.IsBot).Count;
 
     /// <summary>
-    /// The lobby's bots for the setup and the people on each side (<see cref="OnlineBotRoster.Wanted"/>): the last
-    /// bots of a side leave when it has too many, new ones join (always ready) when it has too few. Only in the lobby:
-    /// a series keeps its bots from map to map, and the revenge game swaps their sides as it swaps everyone's.
+    /// The lobby's bots for the setup and the people on each side (<see cref="OnlineBotRoster.Wanted"/>): the last bots
+    /// of a side leave when it has too many, and new ones join when it has too few. Only in the lobby: a series keeps
+    /// its bots from map to map.
     /// </summary>
     private void UpdateBots()
     {
@@ -2224,9 +2217,9 @@ public sealed partial class OnlineServer : IDisposable
             voicePri.bVoiceBanned = p.VoiceBanned;
         }
 
-        // The session keeps the side the player chose in the lobby (the original's profile team): a revenge game logs
-        // him in on the other side (Login), but back in the lobby he is on his own side again. Only a player the
-        // lobby gave no side yet takes the side the game put him on.
+        // The session keeps the side the player chose in the lobby (the original's profile team). A revenge game logs
+        // them in on the other side, but back in the lobby they are on their own side again. Only a player without a
+        // lobby side takes the one the game gave.
         if (slot.Controller?.PlayerReplicationInfo?.Team is { } team && !p.IsSpectator && p.Team is not (0 or 1))
         {
             p.Team = (byte)team.TeamIndex;
@@ -2259,13 +2252,13 @@ public sealed partial class OnlineServer : IDisposable
             return;
         }
 
-        // The player's own connection ended, or a new player left before it finished joining. A returning player
-        // whose new connection failed stays expected until the load timeout.
+        // The player's own connection ended, or a new player left before it finished joining. A returning player whose
+        // new connection failed stays expected until the load timeout.
         if (ReferenceEquals(p.Slot, slot) || (p.Slot is null && !p.Expected))
         {
             p.Slot = null;
-            // Why the connection ended, when the player did not close it himself: the host's own log is the only
-            // place a server-side close (a protocol check, a full queue, a timeout) is recorded.
+            // Why the connection ended, when the player did not close it: the host's own log is the only place that
+            // records a server-side close (a protocol check, a full queue, a timeout).
             if (slot.Connection.CloseReason is not NetConnection.ClosedByRemote)
             {
                 Log($"{p.Name}'s connection was closed by the server: {slot.Connection.CloseReason ?? "no reason given"}");

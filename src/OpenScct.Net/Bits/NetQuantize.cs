@@ -4,8 +4,8 @@ using OpenScct.Core;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Quantisation used on the wire. Replication compares values in quantised form, so a change smaller than one
-/// step is not sent and the client ends up with exactly the value the server's shadow holds.
+/// Quantisation used on the wire. Replication compares quantised values, so the client ends up with exactly what the
+/// server's shadow holds.
 /// </summary>
 public static class NetQuantize
 {
@@ -16,8 +16,8 @@ public static class NetQuantize
     public const int DefaultVectorBits = 30;
 
     /// <summary>
-    /// Maps <paramref name="value"/> from [min, max] onto 0..2^bits-1, rounding to nearest. NaN maps to min.
-    /// At most 24 bits, the float mantissa.
+    /// Maps <paramref name="value"/> from [min, max] onto 0..2^bits-1, rounding to nearest. NaN maps to min. At most 24
+    /// bits, the float mantissa.
     /// </summary>
     public static uint QuantizeFloat(float value, float min, float max, int bits)
     {

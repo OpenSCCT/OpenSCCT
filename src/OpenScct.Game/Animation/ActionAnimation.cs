@@ -7,13 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The animation side of ExecuteAction (spec/native/execute-action.md) that the action ports leave out: the prologue
-/// (BlendChangeTime and the blend into channel 0 reset), the walk blender sets AnimateWalking writes, the blend
-/// params and rate scales of the overlay channels (the draw channel 14, the roll and landing channel 15, the no-run
-/// overlay on 1, the elbow, interact and palm overlays), the blend of the roll into channel 0 and the set refresh after a
-/// roll. The action ports (PawnActions, TraversalActions, MovesetActions, the gadgets) play the clips;
-/// <see cref="Begin"/> runs before them and <see cref="End"/> after. The cases no port plays are
-/// <see cref="CombatActionAnimation"/>'s.
+/// The animation part of ExecuteAction (spec/native/execute-action.md) that the action ports leave out.
+/// <see cref="Begin"/> runs before the port plays its clip and <see cref="End"/> after.
 /// </summary>
 public static class ActionAnimation
 {
@@ -93,7 +88,7 @@ public static class ActionAnimation
         return entry;
     }
 
-    /// <summary>The channel work of <paramref name="action"/> beyond the clips the action ports play (execute-action.md section 4).</summary>
+    /// <summary>The channel work of <paramref name="action"/> beyond its clips (execute-action.md section 4).</summary>
     [UcNative("ASBasePawn::ExecuteAction", Exe = 0x10ad6800, Editor = 0x11215980)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "ExecuteAction cases 20 to 134: the blend params, rate scales, walk sets and roll blends")]
@@ -130,7 +125,7 @@ public static class ActionAnimation
 
                 break;
 
-            // Crouch and stand walk tails (75, 76, 85 to 87): the draw and roll channels off, the set, the set after a roll.
+            // Crouch and stand walk tails (75, 76, 85 to 87): draw and roll channels off, then the walk set.
             case SBasePawn.SA_WALK_CR_0H:
             case SBasePawn.SA_WALK_CR_2H:
             case SBasePawn.SA_WALK_ST_0H:
@@ -151,7 +146,7 @@ public static class ActionAnimation
                 }
 
                 break;
-            // Feet-hop exits (201, 202) restore the walk set; the unarmed exit runs on immediately.
+            // Feet-hop exits (201, 202) restore the walk set. The unarmed exit runs on immediately.
             case SBasePawn.SA_WALK_ST_0H_AFTERFL:
                 DrawAndRollOff(pawn);
                 WalkSet(pawn, SBasePawn.SA_WALK_ST_0H);
@@ -184,8 +179,7 @@ public static class ActionAnimation
                 WalkSet(pawn, action);
                 break;
 
-            // Jumps (90, 91): the no-run overlay off, a running quick gadget cancelled (palm blend out, flag cleared,
-            // NotifyQuickLaunch).
+            // Jumps (90, 91): the no-run overlay goes off and a running quick gadget is cancelled (NotifyQuickLaunch).
             case SBasePawn.SA_JUMP_ST_0H:
             case SBasePawn.SA_JUMP_ST_2H:
                 a.SetBlendParams(1, 0f);
@@ -193,8 +187,8 @@ public static class ActionAnimation
 
                 break;
 
-            // Landings: high tails (92, 93, 98, 99, 101) the roll channel off; low tails (94, 96, 100) the draw
-            // channel too; 96 runs on with the no-run overlay.
+            // Landings. High tails (92, 93, 98, 99, 101) turn the roll channel off. Low tails (94, 96, 100) also turn
+            // the draw channel off. 96 runs on with the no-run overlay.
             case SBasePawn.SA_LAND_DROPATTACK:
             case SBasePawn.SA_LAND_ST_0H_HIGH:
             case SBasePawn.SA_LAND_ST_0HTo2H_HIGH:
@@ -205,8 +199,7 @@ public static class ActionAnimation
                 a.SetBlendParams(SBasePawn.DBLJUMPCHANNEL, 0f);
                 if (action is SBasePawn.SA_LAND_DROPATTACK or SBasePawn.SA_LAND_INERTE)
                 {
-                    // Their own cases (92, 101: walking physics, the stop, the landing clip) are the combat port's;
-                    // this group caught them before the default reached it.
+                    // 92 and 101 also have combat work (walking physics, the stop, the landing clip).
                     CombatActionAnimation.Execute(pawn, action);
                 }
 
@@ -239,8 +232,8 @@ public static class ActionAnimation
                 a.SetChannelRateScale(SBasePawn.DRAWCHANNEL, 0f);
                 if (action == SBasePawn.SA_FALL_INERTE)
                 {
-                    // Case 106 (falling physics, the inert fall clip, collision) is the combat port's: without it a
-                    // pawn drop-attacked while hanging from a ledge stayed in PHYS_Ledge with no control.
+                    // 106 also has combat work (falling physics, the inert clip, collision). Without it a pawn
+                    // drop-attacked on a ledge stays in PHYS_Ledge without control.
                     CombatActionAnimation.Execute(pawn, action);
                 }
 
@@ -257,7 +250,7 @@ public static class ActionAnimation
                 pawn.BlendChangeTime = LedgeBlendChangeTime;
                 break;
 
-            // Back to wall: the corner holds the shimmy blend (20), its exit blends over 0.2 s.
+            // Back to wall: the corner holds the shimmy blend (20). Its exit blends over 0.2 s.
             case SBasePawn.SA_BTW_CORNER:
                 pawn.BlendChangeTime = AnimationK.ShimmyCornerBlendTime;
                 break;
@@ -280,8 +273,8 @@ public static class ActionAnimation
                 a.SetBlendParams(SBasePawn.DRAWCHANNEL, 0f);
                 break;
 
-            // The overlays the ports play without their blend: the elbow (8 to 10) on the attack channel, the hand
-            // interaction and the mine (13 to 16, 290) on the interact channel, the palm (38) from 0.1.
+            // Overlays the ports play without their blend: the elbow (8 to 10) on the attack channel, hand interaction
+            // and the mine (13 to 16, 290) on the interact channel, the palm (38) from 0.1.
             case SBasePawn.SA_ELBOW_ATTACK:
             case SBasePawn.SA_ELBOW_ATTACK_MISSED:
                 a.SetBlendParams(SBasePawn.ATTACKCHANNEL, 1f, bone: BoneSpine1);
@@ -317,9 +310,8 @@ public static class ActionAnimation
     private const float PalmBlendIn = 0.2f;
 
     /// <summary>
-    /// The set part of ASBasePawn::AnimateWalking(Action) (execute-action.md rule 5.1): the speed limits 200 and 250,
-    /// then the walk blender set and coefficients of the action and the state it clears. The wait loop on channel 0
-    /// and the tween are the action ports' (PawnActions.AnimateWalking).
+    /// The set part of ASBasePawn::AnimateWalking (execute-action.md rule 5.1).
+    /// <see cref="PawnActions.AnimateWalking"/> plays the wait loop.
     /// </summary>
     [UcNative("ASBasePawn::AnimateWalking", Editor = 0x111fd360)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -447,9 +439,8 @@ public static class ActionAnimation
     }
 
     /// <summary>
-    /// PlayJumpStart (execute-action.md rule 5.7): LastZipP far away, BlendChangeTime 0.05, then above 10 uu/s the
-    /// forward jump of the leading foot (bIsLeftPart follows it), at rest the standing jump unless the pawn wants to
-    /// crouch. The armed jump (91) uses JumpStAlFL2 and JumpStAlFR2.
+    /// PlayJumpStart (execute-action.md rule 5.7): the forward jump of the leading foot above 10 uu/s, else the
+    /// standing jump.
     /// </summary>
     [UcNative("ASBasePawn::PlayJumpStart", Editor = 0x111f97a0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -482,8 +473,7 @@ public static class ActionAnimation
     }
 
     /// <summary>
-    /// PlayRoll and PlayRollUp: bIsRolling, and the roll clip for the leading foot of the run cycle (channel 4's
-    /// frame in [0.1, 0.6]: left) blended into channel 0 over 0.1 s on channel 15.
+    /// PlayRoll and PlayRollUp: the roll clip for the leading foot, blended into channel 0 over 0.1 s.
     /// </summary>
     [UcNative("ASBasePawn::PlayRoll", Editor = 0x111fe260)]
     [UcNative("ASBasePawn::PlayRollUp", Editor = 0x111fe360)]
@@ -497,7 +487,7 @@ public static class ActionAnimation
         PlayAnimWithBlend(pawn, clip, SBasePawn.DBLJUMPCHANNEL, RollBlendTime, 1f);
     }
 
-    /// <summary>The run cycle's leading foot: channel 4's frame in [0.1, 0.6] is the left one.</summary>
+    /// <summary>The run cycle's leading foot: left while channel 4's frame is in [0.1, 0.6].</summary>
     [Provenance(ProvenanceKind.Decoded, "PlayRoll, PlayRollUp, PlayJumpStart: left when the run channel's frame is not below 0.1 nor above 0.6")]
     public static bool IsLeftFoot(SBasePawn pawn)
     {
@@ -506,7 +496,7 @@ public static class ActionAnimation
         return !(f < LeftFootFrom || LeftFootTo < f);
     }
 
-    /// <summary>PlayAnimWithBlend: a one-shot on the channel (rate 0 plays at 1) that the walk blender fades in over the time.</summary>
+    /// <summary>PlayAnimWithBlend: a one-shot the walk blender fades in over the time. Rate 0 plays at 1.</summary>
     [UcNative("ASBasePawn::PlayAnimWithBlend", Editor = 0x111f9fd0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#notation-used-in-the-tables")]
     public static void PlayAnimWithBlend(SBasePawn pawn, Name sequence, int channel, float time, float rate)
@@ -522,7 +512,7 @@ public static class ActionAnimation
         pawn.fBlendTimeWithC0 = time;
     }
 
-    /// <summary>SetAnimSetAfterRolling: the walk set straight onto 5 to 8 and 4, channel 4 at alpha 1, frames 5 to 13 at 0.</summary>
+    /// <summary>SetAnimSetAfterRolling: the walk set on channels 4 to 8, with only channel 4 visible.</summary>
     [UcNative("ASBasePawn::SetAnimSetAfterRolling", Editor = 0x111ff7e0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
     public static void SetAnimSetAfterRolling(SBasePawn pawn)
@@ -542,8 +532,7 @@ public static class ActionAnimation
     }
 
     /// <summary>
-    /// SetAnimSetAfterRollingUp: as <see cref="SetAnimSetAfterRolling"/>, plus the crouched copies on 9 to 13 (the Copy*
-    /// fields), channel 9 at alpha 1 and 4 to 8 at 0.
+    /// <see cref="SetAnimSetAfterRolling"/> plus the crouched copies on 9 to 13, with only channel 9 visible.
     /// </summary>
     [UcNative("ASBasePawn::SetAnimSetAfterRollingUp", Editor = 0x111ff8f0)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#5-helper-natives-called-by-the-cases")]
@@ -575,9 +564,7 @@ public static class ActionAnimation
     }
 
     /// <summary>
-    /// SBasePawn.AnimateBTW (ANSWERS-anim.md A8): the shimmy set by stance, then the hold loop of the BTW value on
-    /// channel 0 (stand and crouch untweened when entering, else over 0.2 s; peeks and fire poses over 0.3 s), and
-    /// OldBTW = BTW.
+    /// SBasePawn.AnimateBTW (ANSWERS-anim.md A8): the shimmy set by stance, then the hold loop of the BTW value.
     /// </summary>
     [Uc("SBase.SBasePawn.AnimateBTW", Sha1 = "3a3298860753843298edc55e70b3966c68cff713")]
     [PortOf("uc:SBase.SBasePawn:AnimateBTW", Spec = "spec/native/ANSWERS-anim.md#a8-sbasepawnanimatebtw-script-event")]
@@ -623,7 +610,7 @@ public static class ActionAnimation
     /// <summary>The walk tails' overlay reset: the draw channel off and frozen, the roll channel off.</summary>
     private static void DrawAndRollOff(SBasePawn pawn)
     {
-        // The stopped draw channel will not raise AnimEnd to release its transition flag.
+        // A stopped draw channel never raises AnimEnd, so clear its transition flag here.
         pawn.bWeaponTransit = false;
         PawnAnimation a = pawn.PawnAnim;
         a.SetBlendParams(SBasePawn.DRAWCHANNEL, 0f);

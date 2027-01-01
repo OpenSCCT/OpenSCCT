@@ -16,10 +16,9 @@ public enum PlayerTicketFlags : byte
 }
 
 /// <summary>
-/// A master-signed pass for one join of one server (docs/ONLINE.md, "Accounts"): the signed-in player's account id
-/// and claimed name, the server it is for, and a short expiry. The text form is
-/// <c>base64url(payload) "." base64url(signature)</c>, about 160 characters, small enough for the Hello's login
-/// options. The signature is ECDsa P-256 over the payload bytes (IEEE P1363, 64 bytes).
+/// A master-signed pass for one join of one server (docs/ONLINE.md, "Accounts"). The text form is <c>base64url(payload)
+/// "." base64url(signature)</c>, about 160 characters, small enough for the Hello's login options. The signature is
+/// ECDsa P-256 over the payload bytes (IEEE P1363, 64 bytes).
 /// </summary>
 public sealed record PlayerTicket
 {
@@ -56,8 +55,8 @@ public sealed record PlayerTicket
     public byte[] Unlocks { get; init; } = [];
 
     /// <summary>
-    /// The account's rank, packed without a title (OpenScct.Net.Cosmetics.PlayerRank; 0 from masters before levels).
-    /// A trailing field: written after the unlocks.
+    /// The account's rank, packed without a title (OpenScct.Net.Cosmetics.PlayerRank). 0 from masters before levels. A
+    /// trailing field: written after the unlocks.
     /// </summary>
     public int Rank { get; init; }
 
@@ -78,7 +77,7 @@ public sealed record PlayerTicket
 
     /// <summary>
     /// Reads and checks a ticket: the master's signature, the server it was made for and its expiry. False with a
-    /// reason a log can show when any of them fails.
+    /// reason for the log when one of them fails.
     /// </summary>
     public static bool TryVerify(string? text, ECDsa publicKey, string serverId, DateTimeOffset now, out PlayerTicket? ticket, out string why)
     {
@@ -249,8 +248,8 @@ public sealed record PlayerTicket
         int[] weaponKills = [];
         if (hasUnlocks)
         {
-            // Bytes after the unlocks are fields a newer master added; this reader skips them, so the master can add
-            // fields without breaking servers that are not updated yet (new fields go at the end, never in between).
+            // Skip bytes after the unlocks: fields a newer master added. New fields go at the end, never in between, so
+            // servers that are not updated keep working.
             int unlockLength = data[at++];
             if (at + unlockLength > data.Length)
             {

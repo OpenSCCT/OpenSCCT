@@ -3,9 +3,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// The master's own build, apart from the game's version: MasterVersion in OpenScct.Master.csproj, the build number
-/// (the commit's UTC timestamp, Directory.Build.targets) and the short commit, all stamped into svm-master.dll. The
-/// status answer carries them (masterVersion, masterBuild, masterCommit) and the game shows them under its version.
+/// The master's own version, build number and commit, apart from the game's version. They are stamped into
+/// svm-master.dll (Directory.Build.targets), and the status answer carries them.
 /// </summary>
 public static class MasterBuildInfo
 {

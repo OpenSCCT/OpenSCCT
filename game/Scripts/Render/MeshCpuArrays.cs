@@ -5,9 +5,7 @@ using Godot;
 
 namespace OpenScctGame.Render;
 
-/// <summary>
-/// Keeps the triangles of the map's surfaces on the CPU for the spy's shadow: reading them back stops the frame until the graphics card has answered.
-/// </summary>
+/// <summary>CPU copies of the map's triangles for the spy's shadow. Reading them back would stall.</summary>
 public static class MeshCpuArrays
 {
     private static readonly ConditionalWeakTable<ArrayMesh, Dictionary<int, (Vector3[] Vertices, int[] Indices)>> s_triangles = new();

@@ -8,91 +8,88 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Tuning of the merc bot's close fighting (choices of the bots, not game values; docs/AI.md).</summary>
+/// <summary>Tuning of a merc bot's close fighting. These are bot choices, not game values (docs/AI.md).</summary>
 public static class MercAiK
 {
-    /// <summary>The torch stays lit this long after he last had a use for it, and the laser this long.</summary>
+    /// <summary>How long the torch and the laser stay on after their last use (s).</summary>
     public const float TorchKeepSeconds = 8f, LaserKeepSeconds = 2f;
 
-    /// <summary>Hit by somebody unseen he keeps looking to where it came from this long before he looks round.</summary>
+    /// <summary>How long a merc hit from an unseen source looks that way before looking around (s).</summary>
     public const float HurtLookSeconds = 2.5f;
 
-    /// <summary>A hack counts as nearly through from this percent on, up to this much later: each time he notices it a little sooner or later.</summary>
+    /// <summary>Percentage from which a hack counts as nearly done, and the random delay added to it.</summary>
     public const int LateHackFrom = 80, LateHackSpread = 10;
 
-    /// <summary>How often he notices that a hack is nearly through, at the middle of the trait, and what the trait changes.</summary>
+    /// <summary>Chance of noticing that, at the middle of the trait, and how much the trait changes it.</summary>
     public const float LateHackChance = 0.65f, LateHackTrait = 0.35f;
 
-    /// <summary>Its score (over a fight, a body and a throw), how much nearer such a terminal counts (uu), and a spy this near it is the one to fight (uu).</summary>
+    /// <summary>Score of a late hack, how much closer it counts, and how close a spy there is fought (uu).</summary>
     public const float LateHackScore = 2.6f, LateHackNearer = 1500f, LateHackSpyNear = 600f;
 
-    /// <summary>A hack that stopped while he was on his way: the longest walk that is left, the search there, and the watch of the one on the way out.</summary>
+    /// <summary>After a hack stops: limits for the walk, the search and the watch on the way out (s).</summary>
     public const float LeftHackWalkSeconds = 20f, LeftHackSearchSeconds = 18f, LeftHackCoverSeconds = 7f;
 
-    /// <summary>A downed spy is finished from this far (path start distance, uu).</summary>
+    /// <summary>Farthest downed spy the merc walks up to (path start distance, uu).</summary>
     public const float FinishRange = 1500f;
 
-    /// <summary>A downed spy out of sight is still taken as down this long after he was last seen lying (a charge or spin KO lasts 3 s).</summary>
+    /// <summary>How long a downed spy out of sight counts as down (s). A charge knockout lasts 3 s.</summary>
     public const float FinishMemorySeconds = 7f;
 
-    /// <summary>A spy he had in sight this recently went down in front of him, even where the floor is too dark to make him out.</summary>
+    /// <summary>A spy seen this recently is known to have fallen, even in the dark (s).</summary>
     public const float FallSeenSeconds = 2f;
 
-    /// <summary>How far off such a fall is placed.</summary>
+    /// <summary>Farthest distance at which such a fall is noticed (uu).</summary>
     public const float FallSeenRange = 700f;
 
-    /// <summary>One EMF look, and how long it goes on after the last sight of somebody.</summary>
+    /// <summary>Length of one EMF look, and how long it continues after last seeing somebody (s).</summary>
     public const float EmfSweepSeconds = 2.2f, EmfLoseSeconds = 1f;
 
-    /// <summary>A spy confirmed this recently, this near, whose place is in open view without him in it, has vanished.</summary>
+    /// <summary>A spy confirmed this recently (s) and this close (uu) in an empty view has vanished.</summary>
     public const float VanishSeconds = 4f, VanishRange = 1800f;
 
-    /// <summary>He walks this close to a body he cannot make out.</summary>
+    /// <summary>How close the merc walks to a body it cannot make out (uu).</summary>
     public const float FinishWalkBlind = 60f;
 
-    /// <summary>The merc walks up to a downed spy until this close (horizontal), then turns to him and presses Use.</summary>
+    /// <summary>Distance at which the merc stops before a downed spy and presses Use (uu).</summary>
     public const float FinishWalkUntil = 140f;
 
-    /// <summary>The Use press for the finishing move only this far inside the game's 250 uu search (the press acts a tick later).</summary>
+    /// <summary>Use is pressed this far inside the game's 250 uu search, because it acts a tick later (uu).</summary>
     public const float ReachMargin = 25f;
 
-    /// <summary>The finishing press wants the body facing the downed spy at least this much (the game takes over -0.5).</summary>
+    /// <summary>How directly to face a downed spy before pressing. The game accepts over -0.5.</summary>
     public const float TerminateFacingDot = 0.3f;
 
-    /// <summary>A finishing press that has not moved him by this long afterwards was refused.</summary>
+    /// <summary>A finishing press without effect after this long was refused (s).</summary>
     public const float FinishRetrySeconds = 0.6f;
 
-    /// <summary>How long after a first press a refused body is shot instead: longer than any lying time (7 s).</summary>
+    /// <summary>How long a body that refused the press is shot instead (s). Longer than any knockout (7 s).</summary>
     public const float FinishRefusedSeconds = 9f;
 
-    /// <summary>
-    /// The aim at a lying spy, as a share of his collision height below his centre: the middle of his
-    /// trunk as he lies on the floor. At 0.6 the point was in the air just over him, which only a spraying gun hid.
-    /// </summary>
+    /// <summary>Aim point on a lying spy, as a share of the collision height below its centre.</summary>
     public const float LyingAimDrop = 0.8f;
 
-    /// <summary>A spy this close (horizontal) is at point blank: the rifle may be blocked by his body.</summary>
+    /// <summary>Distance at which the spy's body may block the rifle (uu).</summary>
     public const float PointBlank = 110f;
 
-    /// <summary>A merc whose walk is stopped by a spy's body within this slack (uu, beyond the radii) feels him.</summary>
+    /// <summary>Gap to a spy's body within which a stopped walk means the merc feels it (uu).</summary>
     public const float TouchSlack = 6f;
 
-    /// <summary>The walk counts as stopped below this speed along the pushed direction (uu/s).</summary>
+    /// <summary>Speed along the pushed direction below which the walk counts as stopped (uu/s).</summary>
     public const float BlockedSpeed = 40f;
 
-    /// <summary>After feeling a spy the merc stops and looks at the spot this long.</summary>
+    /// <summary>How long the merc stops and looks at a felt spot (s).</summary>
     public const float FeltLookSeconds = 2f;
 
-    /// <summary>A second touch this soon, this near the first, tells him that the way is blocked for good.</summary>
+    /// <summary>A second touch this soon (s) and this close to the first (uu) means the way is blocked.</summary>
     public const float FeltAgainSeconds = 8f, FeltAgainRadius = 120f;
 
-    /// <summary>A spot he gave up is kept away from this long, with posts this far from it preferred.</summary>
+    /// <summary>How long a given-up spot is avoided (s), and how far from it posts are preferred (uu).</summary>
     public const float FeltAvoidSeconds = 20f, FeltAvoidRadius = 400f;
 
-    /// <summary>A charge is not started with a team mate this close to its line or to the spy (the charge knocks mates down too).</summary>
+    /// <summary>No charge with a teammate this close to its line (uu). It knocks them down too.</summary>
     public const float ChargeMateClearance = 120f;
 
-    /// <summary>The height a charge goes over without stopping (the pawn's step up).</summary>
+    /// <summary>Height a charge passes over without stopping: the pawn's step up (uu).</summary>
     public const float ChargeStep = 34f;
 }
 
@@ -162,7 +159,7 @@ public sealed partial class MercAi : AiBrain
     private SBasePawn? _downed;
     private float _downedSeenAt = -100f;
 
-    /// <summary>The body the finishing press was tried on (and since when), and the one it was refused on (until when).</summary>
+    /// <summary>The body a finishing press was tried on and since when, and the one that refused it.</summary>
     private Pawn? _finishTried, _finishRefused;
     private float _finishAt = -100f, _finishRefusedUntil = -100f;
     private float _feltAt = -100f;
@@ -178,7 +175,7 @@ public sealed partial class MercAi : AiBrain
     private static readonly Name NameFireGrenade = new("s_FireGrenade");
     private static readonly Name NameFiring = new("s_Firing");
 
-    /// <summary>The controller states of a charge or a spin, where the move and the view are the state's own.</summary>
+    /// <summary>Controller states of a charge or a spin, which control the movement and the view themselves.</summary>
     private static readonly Name[] MeleeStates =
     [
         NameCharging, new("s_PlayerCharging_Hit"), new("s_PlayerCharging_HitEnemy"), new("s_PlayerCharging_HitFriend"),
@@ -202,16 +199,16 @@ public sealed partial class MercAi : AiBrain
 
     public int FragsThrown { get; private set; }
 
-    /// <summary>Charges started (the Use key pressed with forward held and the charge allowed).</summary>
+    /// <summary>Charges started.</summary>
     public int Charges { get; private set; }
 
-    /// <summary>Use presses at elbow reach (the berserk spin when it is ready, else the elbow).</summary>
+    /// <summary>Use presses at elbow reach: the berserk spin when ready, else the elbow.</summary>
     public int CloseStrikes { get; private set; }
 
     /// <summary>Use presses for the finishing move on a downed spy.</summary>
     public int Terminates { get; private set; }
 
-    /// <summary>Times a spy was felt (the merc's walk stopped against him).</summary>
+    /// <summary>Times the merc's walk was stopped by a spy's body.</summary>
     public int Touches { get; private set; }
 
     public override string Status => string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -282,11 +279,11 @@ public sealed partial class MercAi : AiBrain
     protected override int Choose(float now)
     {
         _bomb = ArmedBomb();
-        // The shots counted at a charge are for that charge: the next one planted there starts afresh.
+        // The shot count belongs to one charge. The next one planted there starts at zero.
         if (_bombShotAt is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombShotAt = null;
         if (_standFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _standFor = null;
         if (_bombAimFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombAimFor = null;
-        // A ticking charge that is his comes before everything else, a spy in front of him included.
+        // A charge that is this merc's to handle comes before everything, even a visible spy.
         if (_bomb is not null && BombIsMine(_bomb)) return GDefuse;
         if (Goal == GFrag && _fragPhase is > 0 and < 4 && now - _fragPhaseAt < 2.5f)
         {
@@ -297,7 +294,7 @@ public sealed partial class MercAi : AiBrain
 
         Span<AiOption> options = stackalloc AiOption[16];
         int n = 0;
-        // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
+        // Mines first: until the sector is trapped only a visible spy, a hack or a hit interrupts.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding + .15f * Traits.Lean(AiTrait.Holding));
         _target = null;
         _investigating = null;
@@ -309,7 +306,7 @@ public sealed partial class MercAi : AiBrain
                 SmokeShot(c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
                 (c.Position - Pawn.Location).Size() < EngageRange)
             {
-                // The nearest, one on his feet before one on the floor. In Disk Hunt one with more disks counts as nearer.
+                // Nearest first, standing before downed. In Disk Hunt more disks count as closer.
                 if (_target is null || (Standing(c) != Standing(_target) ? Standing(c)
                     : TargetDistance(c) < TargetDistance(_target)))
                 {
@@ -330,8 +327,8 @@ public sealed partial class MercAi : AiBrain
             AlarmFound();
         }
 
-        // A spy it saw go down: finish him (the finishing move, or the rifle) before he gets up. One on his feet in sight
-        // can shock, grab or wake him meanwhile: he comes first, by more than the bonus for a goal just taken.
+        // Finish a downed spy before it gets up. A standing spy in sight comes first, by more than the new goal bonus,
+        // because it can shock, grab or wake the other.
         if (DownedSpy(now) is { } downed)
         {
             _downed = downed;
@@ -352,7 +349,7 @@ public sealed partial class MercAi : AiBrain
             }
         }
 
-        // Nearly through: that terminal goes before the spy in front of him, for those who keep an eye on it.
+        // A nearly finished hack comes before a visible spy, if the merc noticed it.
         if (_alert is { } late && LateHack(late))
         {
             if (!hacked) (_responseCover, _responseApproach) = (false, default);
@@ -360,7 +357,7 @@ public sealed partial class MercAi : AiBrain
             hacked = true;
         }
 
-        // An alarm of the map, unless he has something surer to do. It takes him off mines and errands.
+        // A map alarm interrupts mines and errands, but not surer targets.
         if (_target is null && !hacked && _bomb is null && AlarmOption(now) is > 0f and var answer)
         {
             options[n++] = new AiOption(GAlarm, answer);
@@ -370,26 +367,26 @@ public sealed partial class MercAi : AiBrain
         if (_target is null && !hacked && _bomb is null && VialOption(now) is > 0f and var vial) options[n++] = new AiOption(GVial, vial);
         if (_leftHack is not null) options[n++] = new AiOption(GRespond, LeftHackScore(now));
 
-        // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
+        // A teammate is chasing: cut off the likely way out instead of following too.
         if (_target is null && CutOff(now) is { } runner)
         {
             if (ReferenceEquals(lost, runner)) lost = null;
             options[n++] = new AiOption(GCutOff, 1.05f);
         }
 
-        // Hit from quite another side than the one he looks for: this is somebody else.
+        // A hit from a very different direction means another enemy.
         if (_target is null && now - Bot.HurtAt < 3f && lost is { Visible: false } && lost.Time < Bot.HurtAt - 0.3f && !Pc.HitFrom.IsZero() &&
             NavFollower.YawError(Pc.HitFrom.Rotation().Yaw & 0xFFFF, NavFollower.YawTo(Pawn.Location, lost.Position) & 0xFFFF) > 14000)
         {
             lost = null;
         }
 
-        // Hurt by someone it cannot see: turn to where the hit came from.
+        // Hurt by somebody unseen: turn to where the hit came from.
         if (_target is null && now - Bot.HurtAt < 3f && lost is null)
         {
             if (_hurtFaced != Bot.HurtAt)
             {
-                // The push of the hit says where it came from: that way first, whatever he was looking at.
+                // The push of the hit gives its direction. Face that first.
                 _hurtFaced = Bot.HurtAt;
                 FVector from = new FVector(Pc.HitFrom.X, Pc.HitFrom.Y, 0f).SafeNormal();
                 if (from.IsZero()) from = Pawn.Rotation.Vector() * -1f;
@@ -402,7 +399,7 @@ public sealed partial class MercAi : AiBrain
             options[n++] = new AiOption(GInvestigate, OffThePost(1.3f));
         }
 
-        // A team mate firing or going down within reach, and nothing of its own to go on: have a look there.
+        // A teammate fired or went down nearby, and there is nothing else to go on: look there.
         if (_target is null && lost is null && now - Bot.MateAlertAt < 4f)
         {
             float away = (Bot.MateAlertPosition - Pawn.Location).Size();
@@ -418,7 +415,7 @@ public sealed partial class MercAi : AiBrain
             }
         }
 
-        // A mine of the team went off within earshot, and nothing better to go on: somebody walked into it or shot it.
+        // A team mine went off nearby, and there is nothing better to go on.
         if (_target is null && lost is null && MineToLookAt(now) is { } blown)
         {
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - blown) > 100f)
@@ -443,10 +440,8 @@ public sealed partial class MercAi : AiBrain
             }
         }
 
-        // One roll per contact per 4 s (rolled at every decision, an Easy merc threw nearly as often as an Expert),
-        // and before the arc is traced.
-        // A spy gone from open view may be cloaked: the goggles come before a grenade at an empty floor, unless he is
-        // somewhere the merc cannot simply go and feel for him.
+        // Roll once per contact every 4 s. Rolling at every decision would make an Easy merc throw as often as an
+        // Expert. A vanished spy may be cloaked, so try the goggles first.
         AiContact? fragAt = _target ?? (lost is not null && EmfAllowed && Vanished(lost, now) && InReach(lost.Position) ? null : lost);
         if (fragAt is not null && (!ReferenceEquals(fragAt, _fragRolledFor) || now >= _fragRollUntil))
         {
@@ -457,8 +452,8 @@ public sealed partial class MercAi : AiBrain
 
         if (fragAt is not null && _fragRollOk && GrenadeOpportunity(fragAt, now, out FVector grenadeTarget))
         {
-            // An accepted tactical throw must beat routine investigation (including its keep-goal bonus).
-            // Visible, stationary targets at range are also opportunities; rifle fire is not the only combat option.
+            // An accepted throw must beat investigating, including its bonus as the current goal. Visible spies who
+            // stand still at range are targets too.
             options[n++] = new AiOption(GFrag, (_target is not null ? 2.35f : 1.45f) + (FragsChosen ? AiK.FragOnlyBonus : 0f));
             _fragTarget = grenadeTarget;
             _fragObjective = null;
@@ -479,22 +474,19 @@ public sealed partial class MercAi : AiBrain
         return Pick(options[..n]);
     }
 
-    /// <summary>A hit or a mine going off takes a guard away even as he starts on his mines (the bonus for a new goal and all).</summary>
+    /// <summary>Raises the score of a hit or a blown mine enough to interrupt a new guard goal.</summary>
     private float OffThePost(float score) => Goal == GGuard ? 1.9f : score;
 
-    /// <summary>A tracker that has just caught a spy is an alarm: mines and errands wait. Not again right after a search there for nothing.</summary>
+    /// <summary>Score of a tracker that just caught a spy. Lower right after an empty search there.</summary>
     private float TrackerScore(AiContact lost, float now) =>
         lost.Source is AiContactSource.Alert or AiContactSource.Sensed && !lost.Visible && now - lost.Time < AlarmK.TrackerFresh &&
         !(now - Search.FinishedAt < AlarmK.TrackerQuiet && (Search.Origin - lost.Position).Size() < 400f)
             ? (Goal is GGuard or GErrand ? 1.9f : 1.3f) + (.2f * Traits.Lean(AiTrait.Objective)) : 0f;
 
-    /// <summary>In sight now and, as far as the merc can tell, on his feet.</summary>
+    /// <summary>True for a visible spy who is standing, as far as the merc can tell.</summary>
     private static bool Standing(AiContact c) => c.Visible && c.Confirmed && c.Pose is not { Downed: true } and not { Alive: false };
 
-    /// <summary>
-    /// The nearest spy the merc saw lying on the ground (a body on the floor, as the screen shows it): in sight now, or
-    /// seen lying within <see cref="MercAiK.FinishMemorySeconds"/>.
-    /// </summary>
+    /// <summary>The nearest spy on the ground, in sight or remembered.</summary>
     private SBasePawn? DownedSpy(float now)
     {
         SBasePawn? best = null;
@@ -507,7 +499,7 @@ public sealed partial class MercAi : AiBrain
                 AiSight.InView(fell.Location - AiSight.Eye(Pawn), Pc.Rotation, Pc.FovAngle) &&
                 World.LineOpen(AiSight.Eye(Pawn), fell.Location) && !World.SmokeBetween(AiSight.Eye(Pawn), fell.Location))
             {
-                // He watched him a moment ago and the fall was on his screen: he goes where the shape dropped, with the torch.
+                // The merc was just watching this spy and saw the fall. Go there with the torch.
                 c.Pose = AiObservedPose.Capture(fell);
                 c.PoseTime = now;
                 c.Position = fell.Location;
@@ -529,7 +521,7 @@ public sealed partial class MercAi : AiBrain
             return best;
         }
 
-        // A body made out for a moment and lost in the dark stays where it lay.
+        // A body seen for a moment and lost in the dark stays where it was.
         foreach (AiContact c in Bot.Memory.Contacts)
         {
             if (_downed is null && !c.Visible && c.Pose is { Alive: true, Downed: true } && c.Pawn is SBasePawn spy && c.Confidence > 0f &&
@@ -540,14 +532,14 @@ public sealed partial class MercAi : AiBrain
             }
         }
 
-        // Out of sight now: still taken as down for a moment where he fell (a spy seen standing again is not).
+        // Out of sight, but still counts as down for a while. A spy seen standing again does not.
         return _downed is { } last && Bot.Memory.Find(last) is { BodyVisible: false, Pose: { Alive: true, Downed: true } } &&
             now - _downedSeenAt < MercAiK.FinishMemorySeconds
             ? last
             : null;
     }
 
-    /// <summary>A terminal being hacked, as the merc HUD's objective radar shows it (the trigger's replicated state).</summary>
+    /// <summary>A terminal being hacked, from the trigger's replicated state that the HUD's radar shows.</summary>
     private SComputerObjectiveTrigger? HackAlert()
     {
         if (World.FreeForAll) return null;
@@ -557,8 +549,8 @@ public sealed partial class MercAi : AiBrain
         {
             if (t.bTriggering && !World.IsTaken(t))
             {
-                // With several alarms each merc takes the one it is nearest to compared with its mates, so two
-                // hacks at once split the team instead of drawing both to the same terminal.
+                // With several alarms each merc takes the one it is nearest to compared with its teammates, so the team
+                // splits up.
                 float d = (t.Location - Pawn.Location).Size();
                 if (!Bot.PlaysAlone(World.Now))
                 {
@@ -575,7 +567,7 @@ public sealed partial class MercAi : AiBrain
                     if (mate < float.MaxValue) d -= mate;
                 }
 
-                // A person of the team is on his way to that one.
+                // A person of the team is heading for that one.
                 if (World.IsHumanTarget(t, 1)) d += 3000f;
                 if (t.GetHackPercent() >= MercAiK.LateHackFrom) d -= MercAiK.LateHackNearer;
                 if (d < bestD)
@@ -642,7 +634,7 @@ public sealed partial class MercAi : AiBrain
         AdvanceObjectiveArcs(now);
         plan.Crouched = false;
 
-        // A charge or a spin steers and turns the pawn itself (rules 16 and 26): no keys, the view left as it is.
+        // A charge or a spin moves and turns the pawn itself (rules 16 and 26). Press nothing and leave the view.
         Name state = Pc.GetStateName();
         bool charging = state == NameCharging;
         if (charging && !_wasCharging)
@@ -657,8 +649,8 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // The finishing move holds the merc (knockout-and-terminate.md rules 38 to 40): no keys, except a fresh Use
-        // press while holding the spy, which kills him at once (else the 10 s timer does).
+        // The finishing move holds the merc (knockout-and-terminate.md rules 38 to 40). Only press Use again, which
+        // kills the spy at once instead of after 10 s.
         string stateName = state.ToString();
         if (stateName.StartsWith("s_TerminatePawn", StringComparison.Ordinal))
         {
@@ -674,8 +666,8 @@ public sealed partial class MercAi : AiBrain
 
         if (stateName.StartsWith("s_PutMineOnWall", StringComparison.Ordinal))
         {
-            // The placement clip holds the merc; the stance it was started in is kept until it ends (a crouch key
-            // pressed now would only flip the latch for afterwards).
+            // The placement clip holds the merc. Keep the stance: a crouch press now would flip the latch for
+            // afterwards.
             plan.Crouched = null;
             return;
         }
@@ -765,7 +757,7 @@ public sealed partial class MercAi : AiBrain
         KeepOffBlast(ref plan);
         if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag or GDefuse) && now - _feltAt < MercAiK.FeltLookSeconds)
         {
-            // Something stopped the walk: stand and look at it (down at the feet for a crouched spy).
+            // Something stopped the walk: stand and look at it, down at the feet for a crouched spy.
             plan.Keys.BT_Up = 0;
             plan.Keys.BT_Down = 0;
             plan.Keys.BT_Left = 0;
@@ -775,7 +767,7 @@ public sealed partial class MercAi : AiBrain
         }
         else if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag or GDefuse) && now - Bot.SignAt < SignK.LookSeconds)
         {
-            // Dust from the ceiling: his eyes go there and stay on it while he walks on.
+            // Keep looking at ceiling dust while walking on.
             LookAt(Bot.SignPosition, ref plan);
         }
 
@@ -784,10 +776,7 @@ public sealed partial class MercAi : AiBrain
         Lights(now, ref plan);
     }
 
-    /// <summary>
-    /// A terminal is being hacked: run to a spot 200 to 600 uu from its use spot with a clear line to it, and watch the
-    /// spot (where the hacker stands) on the way and there, torch on in the dark.
-    /// </summary>
+    /// <summary>Responds to a hack from a spot 200 to 600 uu away with a clear line to the hacker.</summary>
     private void Respond(float now, ref AiPlan plan)
     {
         if (Answered is not { } terminal || !UseSpot(terminal, out FVector spot, out _))
@@ -803,7 +792,7 @@ public sealed partial class MercAi : AiBrain
 
         if (!ReferenceEquals(terminal, _respondTo) || _responseCover != _respondingAsCover)
         {
-            // The vantage is chosen when the sweep it reads has ended (a few ticks).
+            // Choose the vantage once the sweep has ended, a few ticks later.
             if (Vantage(spot, _responseCover) is not { } vantage)
             {
                 return;
@@ -823,8 +812,8 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // The alarm still on a couple of seconds after the first merc reached his vantage, and no spy in sight (he
-        // hacks in the dark): onto the use spot, where bumping into him finds him.
+        // The alarm is still on after a while at the vantage and no spy is visible, perhaps because of the dark. Walk
+        // onto the use spot to bump into them.
         if (!_responseCover && _respondArrivedAt >= 0f && now - _respondArrivedAt > AiK.RespondCloseSeconds)
         {
             MoveTo(spot, now, ref plan, sneak: false);
@@ -899,7 +888,7 @@ public sealed partial class MercAi : AiBrain
 
         if (c.BodyVisible && c.Pose is { Downed: true } && c.Pawn is SBasePawn down)
         {
-            // He went down in front of the merc (an elbow, a charge, a spin): finish him.
+            // Went down in front of the merc: finish them.
             _downed = down;
             _downedSeenAt = now;
             Finish(now, ref plan);
@@ -913,9 +902,8 @@ public sealed partial class MercAi : AiBrain
 
         KeepsAim(c, now);
         FVector aimPoint = c.Position - new FVector(0f, 0f, c.Pose is { Downed: true } p ? p.CollisionHeight * MercAiK.LyingAimDrop : Bot.Personality.AimHeight);
-        // Seen is not shootable: glass and grates show a spy and stop the bullet, and a shoulder past a crate shows him
-        // with the rest behind it. The chest is tried first, then what else is in the open; with all of it covered, or
-        // with bursts that keep missing him, the merc walks to a spot with a clear shot.
+        // A visible spy may still be covered from bullets. Aim at the chest, then at whatever is open, or walk to a
+        // clear shot.
         bool open = OpenAim(c, aimPoint, out aimPoint, out bool covered);
         if (open && Fruitless(c, covered, now))
         {
@@ -931,17 +919,17 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // Lead by skill alone (it used to shrink with the reaction time, so Expert led less than Normal).
+        // Lead depends on skill only, not on reaction time.
         aimPoint += c.Velocity * (AiK.LeadSeconds * Difficulty.LeadFactor);
 
-        // A spy far off is taken through the scope: no spread, no falloff, one shot at a time.
+        // Far spies are shot through the scope: no spread and no falloff, one shot at a time.
         bool scope = ScopeWanted(c, now);
         bool scoped = Scoped;
         float spread = Spread(now, scope && scoped ? AiK.ScopeSpreadFactor : 1f);
         Aim(aimPoint, ref plan);
         if (scope)
         {
-            // Standing still while the scope comes up and through every shot.
+            // Stand still while the scope is up.
             _scopeWantAt = now;
             _burstStart = -1f;
             if (scoped && c.BodyVisible && c.VisibleSince >= 0f && now - c.VisibleSince >= Bot.ReactionTime)
@@ -952,8 +940,8 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // Movement. Too far for this merc's spread to hit a body: walk in while firing. A spy coming in close: back
-        // away from the grab. Otherwise Normal and better side-step between bursts at range (Normal more slowly).
+        // Movement: walk in when the spread is too wide for the range, back away from a close spy to avoid a grab, else
+        // side-step from Normal up.
         float range = (c.Position - Pawn.Location).Size();
         float miss = range * SvmMath.Sin(MathF.Min(spread, 45f) * (MathF.PI / 180f));
         if (miss > AiK.EngageMissWidth && range > AiK.EngageCloseMin)
@@ -962,7 +950,7 @@ public sealed partial class MercAi : AiBrain
         }
         else if (Presses(c, range, ref plan))
         {
-            // His nature decides the distance.
+            // Presses has chosen the step.
         }
         else if (range < (LastLife ? LastLifeBackOff : AiK.EngageBackOff) * (1f + (.4f * Traits.Lean(AiTrait.Caution))) && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
         {
@@ -973,15 +961,15 @@ public sealed partial class MercAi : AiBrain
             Strafe(now, ref plan);
         }
 
-        // A mate in the line: to where it is clear, rather than to stand and wait for him to move.
+        // A teammate is in the line: move to a clear one.
         if (ClearLane(aimPoint, now, ref plan))
         {
             _burstStart = -1f;
             return;
         }
 
-        // At point blank the spy's body can block the muzzle (CheckIfCanFire, merc-rifle.md rule 3): the rifle does not
-        // fire, as a player sees; the elbow or the spin then, else a step back to shoot.
+        // At point blank the spy's body can block the muzzle (CheckIfCanFire, merc-rifle.md rule 3). Use the elbow or
+        // spin, or else step back to shoot.
         bool pointBlank = NavFollower.Horizontal(c.Position - Pawn.Location) < MercAiK.PointBlank;
         bool muzzleBlocked = pointBlank && !Pc.CheckIfCanFire();
         bool reacted = c.VisibleSince >= 0f && now - c.VisibleSince >= Bot.ReactionTime;
@@ -1011,7 +999,7 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // No strike to be had at arm's length: a step back while firing, instead of aiming down at the spy's head.
+        // No strike possible: step back while firing.
         if (pointBlank)
         {
             plan.Keys.BT_Down = 1;
@@ -1021,13 +1009,13 @@ public sealed partial class MercAi : AiBrain
         Shoot(now, aimPoint, spread, ref plan, reaches: true);
     }
 
-    /// <summary>The aim error: a fresh draw every 0.25 s, from the first-shot spread to the settled one while tracking.</summary>
+    /// <summary>The aim error, drawn every 0.25 s. Shrinks while tracking.</summary>
     private float Spread(float now, float multiplier = 1f)
     {
         float tracked = _trackSince < 0f ? 0f : now - _trackSince;
         float spread = SvmMath.Lerp(Difficulty.AimErrorDegrees, Difficulty.AimSettledDegrees,
             SvmMath.Clamp(tracked / SvmMath.Max(0.05f, Difficulty.AimSettleSeconds), 0f, 1f));
-        // Side-stepping costs aim: what he holds on to has to be brought back at every change of direction.
+        // Side-stepping makes the aim worse.
         if (_strafeSide != 0 && now < _strafeUntil && Goal == GEngage) spread *= StrafeSpread;
         if (now - Bot.HurtAt < ComposureSeconds) spread *= UnderFireSpread;
         if (Goal == GEngage && _target is { Shimmers: true }) spread *= ProbeK.ShimmerSpread;
@@ -1043,18 +1031,18 @@ public sealed partial class MercAi : AiBrain
         return spread;
     }
 
-    /// <summary>The view on <paramref name="point"/> with the current aim error.</summary>
+    /// <summary>Turns the view to <paramref name="point"/> with the current aim error.</summary>
     private void Aim(FVector point, ref AiPlan plan)
     {
         FRotator aim = (point - AiSight.Eye(Pawn)).Rotation();
         const float unitsPerDegree = 65536f / 360f;
         if (plan.Keys.BT_Up != 0 && plan.Yaw is { } moving && plan.MoveYaw is null)
         {
-            // A walk already planned goes on in its own direction (camera-relative keys).
+            // A planned walk keeps its own direction.
             plan.MoveYaw = moving;
         }
 
-        // The bot's own aiming habit (a constant offset) shrinks through the scope as its spread does.
+        // The bot's constant aim offset shrinks through the scope, like its spread.
         int habit = Bot.Personality.AimYaw / 8;
         if (Scoped) habit = (int)(habit * AiK.ScopeSpreadFactor);
         plan.Yaw = (aim.Yaw + (int)(_errorYaw * unitsPerDegree) + habit) & 0xFFFF;
@@ -1062,12 +1050,12 @@ public sealed partial class MercAi : AiBrain
         plan.Tolerance = 65536;
     }
 
-    /// <summary>Short bursts at <paramref name="target"/> while the view is on it, not through a team mate, with a loaded clip.</summary>
+    /// <summary>Fires short bursts at <paramref name="target"/> while the line is clear of teammates.</summary>
     private void Shoot(float now, FVector target, float spread, ref AiPlan plan, bool reaches = false)
     {
         float error = AimErrorTo(target);
         bool onTarget = error < spread + 3f;
-        // No burst into cover: the remembered spot of a blind shot through smoke can lie behind a wall or glass too.
+        // No burst into cover. A remembered spot behind smoke can also lie behind a wall.
         if (!onTarget || TeammateInTheWay(target) || Pawn.MyWeapon is not SWeaponDefense w || w.ClipAmmo <= 0 || !reaches && ShotBlocked(target))
         {
             _burstStart = -1f;
@@ -1099,9 +1087,8 @@ public sealed partial class MercAi : AiBrain
     }
 
     /// <summary>
-    /// A spy lies on the ground: walk up to him, turn to him and press Use when the game's finishing search would
-    /// take him (FindPawnToReanimateOrTerminate, knockout-and-terminate.md rule 36); shoot him (low) while he is in
-    /// sight and the press is not there yet.
+    /// Finishes a downed spy with Use once the game's search would accept it (FindPawnToReanimateOrTerminate,
+    /// knockout-and-terminate.md rule 36). Shoots it while that is not possible yet.
     /// </summary>
     private void Finish(float now, ref AiPlan plan)
     {
@@ -1121,8 +1108,7 @@ public sealed partial class MercAi : AiBrain
         if (_finishTried is not null && ReferenceEquals(_finishTried, spy) && now - _finishAt > MercAiK.FinishRetrySeconds &&
             now < _finishRefusedUntil)
         {
-            // He is back on his feet with the spy still down: the move was refused or broken off. Bullets then, rather
-            // than standing over him with the hand on Use.
+            // The merc is free again with the spy still down, so the move was refused or broken off. Shoot instead.
             _finishTried = null;
             _finishRefused = spy;
         }
@@ -1133,7 +1119,7 @@ public sealed partial class MercAi : AiBrain
 
         if (!ReferenceEquals(_finishRefused, spy) && TerminateReady(pose))
         {
-            // No stick on the press: Use with forward is the charge.
+            // No movement with the press: Use with forward is the charge.
             LookAt(pose.Body, ref plan);
             plan.Keys = default;
             plan.MoveYaw = null;
@@ -1156,7 +1142,7 @@ public sealed partial class MercAi : AiBrain
 
         FVector feet = pose.Feet;
         FVector away = new FVector(Pawn.Location.X - at.X, Pawn.Location.Y - at.Y, 0f).SafeNormal();
-        // With a clear shot he stands and shoots. The run over there is for a body he cannot hit from here, or one a step away.
+        // Stand and shoot with a clear shot. Only walk to a body that cannot be hit from here or is a step away.
         if (seen && FinishesByGun(pose))
         {
             GunFinishes++;
@@ -1175,8 +1161,8 @@ public sealed partial class MercAi : AiBrain
             if (OpeningWay) return;
         }
 
-        // Keep the camera on the fallen body while approaching it, including when the last sight was a moment ago.
-        // Looking at the cylinder centre/horizon made the prone body fall outside the view at close range.
+        // Keep looking at the body during the approach. Looking at the cylinder's centre would lose a prone body at
+        // close range.
         LookAt(pose.Body, ref plan);
         if (!seen)
         {
@@ -1192,27 +1178,25 @@ public sealed partial class MercAi : AiBrain
         Aim(pose.Body, ref plan);
         if (NavFollower.Horizontal(at - Pawn.Location) < MercAiK.PointBlank && !Pc.CheckIfCanFire())
         {
-            // The body under the muzzle (the finishing search refused here: a step, a wall): a step back to shoot.
+            // The body is under the muzzle and the finishing search refused it: step back to shoot.
             plan.Keys.BT_Down = 1;
             plan.Keys.BT_Up = 0;
             plan.MoveYaw = null;
             return;
         }
 
-        // Something small beside the body (a dropped disk) stops the bullets and the finishing move: round it.
+        // A small object beside the body (a dropped disk) blocks bullets and the finishing move: step around it.
         if (NavFollower.Horizontal(at - Pawn.Location) < MercAiK.FinishWalkUntil + 60f && ShotBlocked(pose.Body)) StepRound(now, ref plan);
         Shoot(now, pose.Body, spread, ref plan);
     }
 
     /// <summary>
-    /// The finishing search's own test for <paramref name="spy"/> (FindPawnToReanimateOrTerminate, rule 36), with a
-    /// margin: in a walking state that acts on the Use press, no menu entry to open first, the spy alive and
-    /// finishable, within 250 uu and in front of the body, the feet within 10 uu in height and the clearance box free
-    /// from the merc to the spot 110 uu behind the spy.
+    /// The finishing search's own test (FindPawnToReanimateOrTerminate, rule 36) with a margin: within 250 uu in front,
+    /// feet within 10 uu in height, and the clearance box free to 110 uu behind the spy.
     /// </summary>
     private bool TerminateReady(AiObservedPose spy)
     {
-        // Use on a sleeping rival in a deathmatch would revive him: he is shot.
+        // In a deathmatch Use would revive a sleeping rival, so shoot.
         if (World.FreeForAll || Pawn is not SPAWNDEFENSE me || !spy.Finishable || !spy.Alive || me.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) ||
             (Pc.IManager?.HasUsableInteractions() ?? false) || me.bStickyShocking)
@@ -1243,11 +1227,7 @@ public sealed partial class MercAi : AiBrain
             ETraceFlags.TRACE_AllColliding);
     }
 
-    /// <summary>
-    /// The merc's walk stopped against a spy's body (a player sees his walk blocked by something): the spot is noted
-    /// as a sure contact and the merc stops and looks there. A spy who keeps still beside a merc that stands still
-    /// gives no cue.
-    /// </summary>
+    /// <summary>Notices a walk stopped by a spy's body, which becomes a sure contact.</summary>
     private void Feel(float now)
     {
         if (Pawn.Physics != EPhysics.PHYS_Walking)
@@ -1284,7 +1264,7 @@ public sealed partial class MercAi : AiBrain
                 continue;
             }
 
-            // Given up a moment ago: no new stop, he is on his way elsewhere.
+            // Just given up: do not stop here again.
             if (now < _feltAvoidUntil && NavFollower.Horizontal(spy.Location - _feltAvoid) < MercAiK.FeltAgainRadius)
             {
                 return;
@@ -1308,10 +1288,7 @@ public sealed partial class MercAi : AiBrain
         }
     }
 
-    /// <summary>
-    /// He felt something, looked for it, saw nobody and walks into it again: he takes the way for blocked and goes
-    /// elsewhere. Without this a merc whose post was where a cloaked spy sat pushed against him for half a minute.
-    /// </summary>
+    /// <summary>Avoids a spot after a second bump with nobody seen, or the merc would keep pushing.</summary>
     private void GiveUpFeltSpot(Pawn spy, float now)
     {
         if (Bot.Memory.Find(spy) is not { Visible: false } contact)
@@ -1330,19 +1307,15 @@ public sealed partial class MercAi : AiBrain
     }
 
     /// <summary>
-    /// The Use key at close quarters (melee-elbow-charge-berserk.md rule 1), pressed only when the controller would
-    /// take it: a charge (forward held) needs the spy 140 to 550 uu ahead in the view and the charge cone, a clear
-    /// line, the charge and spin cooldowns and no reload; Use alone needs the spy within elbow reach in front, out of
-    /// his wake protection, and no team mate near (the spin and the elbow hit team mates too). Each chance is taken by
-    /// the difficulty's melee use, looked at once a second; the better mercs never charge or strike a spy holding
-    /// his shocker on them (rule 19: the merc would shock himself). True when Use is pressed this tick.
+    /// Charges, spins or elbows when the controller would accept Use (melee-elbow-charge-berserk.md rule 1). Better
+    /// mercs never touch a spy aiming a shocker, which would shock them (rule 19). True when Use is pressed.
     /// </summary>
     private bool Melee(float now, SBasePawn spy, bool forced, ref AiPlan plan)
     {
         if (Difficulty.MeleeUse <= 0f || Pawn is not SPAWNDEFENSE merc || merc.bIsCrouched || merc.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) ||
             (Pc.IManager?.HasUsableInteractions() ?? false) || (spy.bStickyShocking && Difficulty.Skill >= AiSkill.Hard) ||
-            // The charge and the elbow go over a spy on the floor.
+            // A charge or an elbow passes over a spy on the floor.
             spy.bLyingOnGround)
         {
             return false;
@@ -1351,7 +1324,7 @@ public sealed partial class MercAi : AiBrain
         FVector to = spy.Location - merc.Location;
         float dist = to.Size();
         GameReplicationInfo? gri = Pc.GameReplicationInfo;
-        // A charge into the open is no risk for a last life.
+        // No charge into the open on the last life.
         bool charge = !LastLife && Traits.Lean(AiTrait.Caution) < NoChargeCaution && dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
             AimErrorTo(spy.Location) < AiK.MercChargeAimDegrees && World.LineOpen(merc.Location, spy.Location) &&
             World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
@@ -1369,8 +1342,8 @@ public sealed partial class MercAi : AiBrain
             _meleeWanted = Bot.Random.FRand() < Difficulty.MeleeUse * FightMelee;
         }
 
-        // Use needs a fresh press (the edge of BT_UseJusteAppuye): released for a moment between two. A strike whose
-        // rifle is blocked by the spy's body is not left to the roll (a player has nothing else at that range).
+        // Use needs a fresh press (BT_UseJusteAppuye), so release it for a moment. A strike with the rifle blocked
+        // skips the roll, because nothing else works at that range.
         if (!(_meleeWanted || (forced && strike)) || now - _useAt < 0.25f)
         {
             return false;
@@ -1383,7 +1356,7 @@ public sealed partial class MercAi : AiBrain
         plan.MoveYaw = null;
         if (charge)
         {
-            // The charge needs the stick pushed past fPadXMaxLu * fChargeSeuilPad (250): the forward key gives 6000.
+            // The charge needs the stick past fPadXMaxLu * fChargeSeuilPad (250). The forward key gives 6000.
             plan.Keys.BT_Up = 1;
         }
         else
@@ -1394,10 +1367,7 @@ public sealed partial class MercAi : AiBrain
         return true;
     }
 
-    /// <summary>
-    /// Room for the charging merc's body up to the spy's: he sees over a crate or past its corner and still runs into it.
-    /// The sight line does not show props at all.
-    /// </summary>
+    /// <summary>True when the charging body fits all the way to the spy. Sight passes over crates.</summary>
     private bool ChargeRoom(SPAWNDEFENSE merc, SBasePawn spy) => ChargeRoom(merc, spy.Location, spy.CollisionRadius);
 
     private bool ChargeRoom(SPAWNDEFENSE merc, FVector place, float radius)
@@ -1406,7 +1376,7 @@ public sealed partial class MercAi : AiBrain
         FVector to = place - merc.Location;
         float run = NavFollower.Horizontal(to) - merc.CollisionRadius - radius;
         if (run <= 0f) return true;
-        // Raised over what he steps up, at his full width: brushing a corner turns the charge past the spy.
+        // Raised over what the merc steps up, at full width: brushing a corner turns the charge past the spy.
         float raise = MercAiK.ChargeStep * 0.5f;
         var extent = new FVector(merc.CollisionRadius, merc.CollisionRadius, merc.CollisionHeight - raise);
         FVector from = merc.Location + new FVector(0f, 0f, raise + 1f);
@@ -1415,7 +1385,7 @@ public sealed partial class MercAi : AiBrain
             ETraceFlags.TRACE_World | ETraceFlags.TRACE_Others | ETraceFlags.TRACE_Blocking);
     }
 
-    /// <summary>The charge test of the Use edge (rule 1) as the controller makes it; the target lock is the view's line up.</summary>
+    /// <summary>The controller's own charge test (rule 1). The view stands in for the target lock.</summary>
     private bool ChargeAllowed(float now, SPAWNDEFENSE merc, GameReplicationInfo? gri)
     {
         float since = now - Pc.fLastChargingTime;
@@ -1424,15 +1394,12 @@ public sealed partial class MercAi : AiBrain
             (since > Pc.iSecondBetweenTwoChargesWithoutEnnemy || since > Pc.iSecondBetweenTwoChargesWithEnnemy);
     }
 
-    /// <summary>
-    /// The elbow's own hit test (melee-elbow-charge-berserk.md rule 5): a body-wide box to the spy. A wall or a crate
-    /// beside him stops it with the spy in plain sight, and the merc struck the air over him again and again.
-    /// </summary>
+    /// <summary>The elbow's own hit test (melee-elbow-charge-berserk.md rule 5): a body-wide box.</summary>
     private bool ElbowReaches(SPAWNDEFENSE merc, SBasePawn spy) =>
         !World.Collision.LineCheck(out FCheckResult hit, merc, spy.Location, merc.Location, Combat.K.ElbowBox, ETraceFlags.TRACE_AllColliding) ||
         ReferenceEquals(hit.Actor, spy);
 
-    /// <summary>The spin's weapon test, else the elbow's (rules 1 and 4): either answers the Use key without a whiff.</summary>
+    /// <summary>True when the spin's or the elbow's weapon test passes (rules 1 and 4).</summary>
     private bool StrikeAllowed(float now, SPAWNDEFENSE merc, SBasePawn spy, GameReplicationInfo? gri)
     {
         if (merc.MyWeapon is not { } rifle)
@@ -1452,7 +1419,7 @@ public sealed partial class MercAi : AiBrain
     private bool ElbowReady(SWeapon rifle, GameReplicationInfo? gri) =>
         (gri is null || gri.bAvlb_MERC_Elbow) && !rifle.IsInState(NameReloading) && !rifle.IsInState(NameFiring);
 
-    /// <summary>A living team mate within <paramref name="clearance"/> of the segment, or of its end (the charge's path and its victim).</summary>
+    /// <summary>True when a living teammate is within <paramref name="clearance"/> of the segment or its end.</summary>
     private bool MateNearLine(FVector from, FVector to, float clearance)
     {
         if (World.FreeForAll) return false;
@@ -1475,7 +1442,7 @@ public sealed partial class MercAi : AiBrain
         return false;
     }
 
-    /// <summary>A living team mate within the spin's clearance.</summary>
+    /// <summary>True when a living teammate is within the spin's clearance.</summary>
     private bool MateNear(SPAWNDEFENSE merc)
     {
         if (World.FreeForAll) return false;
@@ -1537,16 +1504,14 @@ public sealed partial class MercAi : AiBrain
 
         if (_investigating is { Visible: true } shape)
         {
-            // Inspect a shape before committing to an attack. Walking through it while waiting to identify it
-            // let close spies pass behind the camera and made the merc miss its melee opportunity.
+            // Look at an unclear shape before attacking. Walking on would let a close spy slip past the view.
             if (!ReferenceEquals(shape, _shape))
             {
                 _shape = shape;
                 _shapeSince = now;
             }
 
-            // Still not made out after a moment (a spy sitting in dim light held a merc staring for good): walk
-            // up to it, the eyes on it, until it is close enough to tell.
+            // Still unclear after a moment, such as a spy in dim light: walk closer while watching it.
             if (now - _shapeSince > AiK.ShapeStareSeconds && (shape.Position - Pawn.Location).Size() > 250f &&
                 Follower.Graph.NearestNode(shape.Position, 0f, 300f) is >= 0 and var shapeNode)
             {
@@ -1589,7 +1554,7 @@ public sealed partial class MercAi : AiBrain
                 _investigateArrived = now;
             }
 
-            // Look where the noise was while closing in, once there is a line to it.
+            // Watch the place of the noise while closing in, once there is a line to it.
             if (World.LineOpen(AiSight.Eye(Pawn), _investigate + new FVector(0f, 0f, 40f)) && (Pawn.Location - _investigate).Size() < 900f)
             {
                 LookAtPlace(_investigate, ref plan);
@@ -1601,7 +1566,7 @@ public sealed partial class MercAi : AiBrain
         LookRound(now, ref plan, _investigate);
     }
 
-    /// <summary>One tick of a search round <paramref name="contact"/>; false when there is nothing left to look at.</summary>
+    /// <summary>One tick of a search around <paramref name="contact"/>. False when it is over.</summary>
     private bool SearchRound(AiSearch search, AiContact contact, float now, ref AiPlan plan)
     {
         if (!search.Next(contact, Pawn, Pc, Difficulty, now, out FVector searchFloor))
@@ -1625,7 +1590,7 @@ public sealed partial class MercAi : AiBrain
                 return true;
             }
 
-            // Door handling owns the view as well as Use; watching the search spot prevents facing its button.
+            // Door handling needs the view to face its button.
             if (OpeningWay) return true;
 
             if (Follower.Arrived || (Feet - searchFloor).Size() < 80f)
@@ -1647,7 +1612,7 @@ public sealed partial class MercAi : AiBrain
         return true;
     }
 
-    /// <summary>Looks round a point of interest: a new direction every 1.5 to 3 s, biased toward <paramref name="focus"/>.</summary>
+    /// <summary>Looks around a place, in a new direction every 1.5 to 3 s.</summary>
     private void LookRound(float now, ref AiPlan plan, FVector focus)
     {
         if (now >= _lookAt)
@@ -1671,7 +1636,7 @@ public sealed partial class MercAi : AiBrain
             bool safe = _fragObjective is { } objective
                 ? objective.bTriggering && !World.IsTaken(objective) &&
                   SolveFragAim(_fragTarget, _fragLauncher?.ProjectileDefaults, out aim, out _, out _, out _)
-                // The spy died while the launcher was coming up: keep the grenade.
+                // The spy died while the launcher came up: keep the grenade.
                 : _fragPawn is not null && !AiMemory.IsDead(_fragPawn) && GrenadeAim(_fragTarget, out aim) && GrenadeBlastClear(_fragTarget);
             if (!safe)
             {
@@ -1683,8 +1648,8 @@ public sealed partial class MercAi : AiBrain
             _fragAim = aim;
         }
 
-        // Once AltFire is accepted, release and observe the actual use even if a teammate or door moves.
-        // Retargeting/aborting now cannot recall the grenade and must not bypass its count or cooldown.
+        // Once AltFire is accepted the grenade cannot be recalled. Follow it through, so its count and cooldown are
+        // kept.
         plan.Yaw = aim.Yaw;
         plan.Pitch = aim.Pitch;
         plan.Tolerance = 65536;
@@ -1741,7 +1706,7 @@ public sealed partial class MercAi : AiBrain
                 _fragPhaseAt = now;
                 return;
             case 2:
-                // Release within 0.25 s: a full-strength throw.
+                // Release within 0.25 s for a full-strength throw.
                 if (now - _fragPhaseAt < 0.1f)
                 {
                     plan.Keys.bAltFire = 1;
@@ -1770,7 +1735,7 @@ public sealed partial class MercAi : AiBrain
         }
     }
 
-    /// <summary>The torch in the dark and motion tracking while searching, by the difficulty's gadget use.</summary>
+    /// <summary>Chooses the torch in the dark and motion tracking while searching.</summary>
     private void Lights(float now, ref AiPlan plan)
     {
         // The scope state ignores the torch and laser keys.
@@ -1793,25 +1758,23 @@ public sealed partial class MercAi : AiBrain
             }
         }
         int mode = AiSight.RendMapOf(Pc);
-        // A sweep in EMF ends whatever he does next: he sees no uncloaked spy in it.
+        // End an EMF look whatever comes next: it does not show uncloaked spies.
         if (mode == SGoggle.REN_EMFVision && EmfSweep(now, mode, ref plan)) return;
         if (smokeShot || _trapApproach) return;
         if (Refill(now, ref plan)) return;
 
         bool searching = Goal is GInvestigate or GRespond or GFinish or GAlarm;
         if (EmfSweep(now, mode, ref plan)) return;
-        // A fight is no place for motion tracking, except for a spy whose body only the tracker shows, out of the torch's reach.
+        // No motion tracking in a fight, except for a spy that only the tracker shows, beyond the torch's reach.
         bool fighting = Goal == GEngage;
         bool byTracker = fighting && _target is { BodyVisible: false } only && (only.Position - Pawn.Location).Size() > AiK.TorchReach;
         if ((now - _visionAt > 4f || (fighting || Goal == GFinish) && now - _visionAt > 0.75f) && !byTracker)
         {
-            // Motion tracking for a noise (something moved there) and on some dark posts; the torch (normal view)
-            // for a terminal alert, since a hacker stands still and motion tracking does not show it.
-            // On the way to a noise only: once there (or with a shape in view) the search is by torch, since motion
-            // tracking halves what the eye makes out and shows nothing of a spy who sits still.
+            // Motion tracking on the way to a noise and at some dark posts. Otherwise the torch, because the tracker
+            // does not show a spy who stands still, such as a hacker, and halves what the eye sees.
             bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true } ||
                 Goal == GAlarm && _alarmStage == AlarmStage.Run;
-            // With the torch forbidden it is all he has in the dark.
+            // With the torch forbidden the tracker is all there is in the dark.
             bool wantMotion = MotionAllowed && LikesVision && !fighting && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
                 _investigating is not { Visible: true }) &&
                 World.LightAround(Feet) < 0.2f * Traits.Factor(AiTrait.Vision);
@@ -1828,9 +1791,8 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        // On below 0.15, off only above 0.35, so the torch does not flicker at the edge of a light.
-        // Dark where the merc stands or where it is looking (within the torch's reach): a merc in a lit corridor
-        // lights the dark room it searches.
+        // On below 0.15 and off only above 0.35, so the torch does not flicker at the edge of a light. Also checks
+        // where the merc is looking, to light a dark room from a lit corridor.
         float light = World.LightAround(Feet);
         FVector focus = Goal == GInvestigate ? (_investigating is not null ? _searchFloor : _investigate)
             : Goal == GRespond && Answered is { } terminal ? _leftHackSearchAt >= 0f && !_respondingAsCover ? _searchFloor : terminal.Location
@@ -1844,7 +1806,7 @@ public sealed partial class MercAi : AiBrain
         bool dark = light < (torch.bInUse ? 0.35f : 0.15f);
         bool wantTorch = TorchAllowed && dark && (searching || Goal == GEngage || _guardTorch);
         if (wantTorch) _torchWantedAt = now;
-        // Kept lit for a while after its last use: switching it again and again gives him away.
+        // Keep it on for a while. Frequent switching gives the merc away.
         if (wantTorch ? !torch.bInUse : torch.bInUse && now - _torchWantedAt > MercAiK.TorchKeepSeconds)
         {
             plan.Keys.Press(AiCommand.GadTorcheSwitch);
@@ -1852,7 +1814,7 @@ public sealed partial class MercAi : AiBrain
         }
     }
 
-    /// <summary>The place a spy was at a moment ago is in open view, and he is not to be seen there.</summary>
+    /// <summary>True when a spy's recent place is in open view and empty.</summary>
     private bool Vanished(AiContact c, float now)
     {
         FVector eye = AiSight.Eye(Pawn);
@@ -1864,15 +1826,10 @@ public sealed partial class MercAi : AiBrain
 
     private float _emfUntil = -100f, _emfNext;
 
-    /// <summary>EMF sweeps begun (diagnostics).</summary>
+    /// <summary>EMF looks started (diagnostics).</summary>
     public int EmfSweeps { get; private set; }
 
-    /// <summary>
-    /// A short look through EMF, the one way to see a camo suit: where a spy in plain view was gone from one moment to
-    /// the next, at a place behind something it sees through (<see cref="EmfWouldShow"/>), and now and then at the end
-    /// of a search that shows nothing. EMF shows no spy whose electronics are
-    /// off, so the look is short and the normal view comes back. True while it has the goggles.
-    /// </summary>
+    /// <summary>A short look through EMF, the only mode that shows a camo suit. True while it lasts.</summary>
     private bool EmfSweep(float now, int mode, ref AiPlan plan)
     {
         if (mode == SGoggle.REN_EMFVision)

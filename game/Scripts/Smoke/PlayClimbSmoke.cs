@@ -8,9 +8,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-climb --svm-play=&lt;map&gt; --start-at=x,y,z,yaw</c>: a spy placed before a pipe holds forward,
-/// climbs it and goes on over its end. It passes when he leaves the pipe for a ledge or a floor. With SVM_PLAY_SHOTS it
-/// saves the window on the way.
+/// <c>--svm-smoke=play-climb --svm-play=&lt;map&gt; --start-at=x,y,z,yaw</c>: a spy placed before a pipe climbs it with
+/// forward held. Passes when they leave it for a ledge or a floor. SVM_PLAY_SHOTS saves the window.
 /// </summary>
 public sealed class PlayClimbSmoke : PlaySmoke
 {

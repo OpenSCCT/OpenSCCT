@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 namespace OpenScct.Master.Player;
 
 /// <summary>
-/// Serves one immutable report per page. The report comes from the decomp repository's main branch when a feed is
-/// configured, then from the sidecar file (which each fetch refreshes), then from the copy embedded at build time.
+/// Serves the decomp progress report: from the feed if one is set, then the sidecar file that each fetch refreshes,
+/// then the embedded copy.
 /// </summary>
 internal sealed class ProjectProgressReport : IDisposable
 {
@@ -34,7 +34,7 @@ internal sealed class ProjectProgressReport : IDisposable
     private bool _disposed;
 
     /// <param name="path">The sidecar file.</param>
-    /// <param name="feed">The report URL to poll, or null or empty to serve only the sidecar and the embedded copy.</param>
+    /// <param name="feed">The report URL to poll. Null or empty serves only the sidecar and the embedded copy.</param>
     internal ProjectProgressReport(string path, string? feed = null, HttpClient? client = null, TimeProvider? time = null)
     {
         _path = path;
@@ -58,8 +58,8 @@ internal sealed class ProjectProgressReport : IDisposable
     }
 
     /// <summary>
-    /// Polls the feed from now on, whether or not anyone opens a page: a refresh started by a visit would show that
-    /// visitor the old report. Does nothing without a feed.
+    /// Starts polling the feed. A refresh started by a visit would show that visitor the old report. Does nothing
+    /// without a feed.
     /// </summary>
     internal void Start()
     {

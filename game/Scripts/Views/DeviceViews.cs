@@ -17,10 +17,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// Draws the client world's devices over the built map: every gameplay mesh node of <see cref="RenderMap.Gameplay"/>
-/// follows its simulated actor (movers move, swimming fish swim, hidden actors hide, a changed StaticMesh swaps the
-/// node's mesh), and every SAnimatedMesh and skeletal fish is a skeletal model that shows and hides with the actor
-/// and plays its animation channel. Reads the simulation and never writes it.
+/// Draws the client world's devices over the built map. Gameplay mesh nodes (<see cref="RenderMap.Gameplay"/>) follow
+/// their actors. SAnimatedMesh actors and skeletal fish are skeletal models. Only reads the simulation.
 /// </summary>
 public sealed class DeviceViews
 {
@@ -176,10 +174,7 @@ public sealed class DeviceViews
     /// <summary>The map's emitters and lights that ride a mover or hang on a bone.</summary>
     public AttachedEffects Attached { get; }
 
-    /// <summary>
-    /// The skeletal mesh actors drawn as models: every SAnimatedMesh (the map props of the anim packages) and the fish
-    /// drawn with a mesh (DT_Mesh: sharks, mantas, dolphins). Fish drawn with a static mesh are gameplay nodes.
-    /// </summary>
+    /// <summary>Drawn as skeletal models: SAnimatedMesh and fish with a DT_Mesh. Static-mesh fish are nodes.</summary>
     private static bool IsSkeletal(Actor actor) =>
         !actor.Mesh.IsNone &&
         (actor is SAnimatedMesh ||
@@ -219,10 +214,7 @@ public sealed class DeviceViews
         return $"devices={_meshes.Count} movers={movers} moved={moved} swapped={swapped} skeletal={_animated.Count} started={playing}";
     }
 
-    /// <summary>
-    /// Takes the actors' state after a simulation tick. With the client world's <paramref name="level"/>, a node whose
-    /// map actor the client destroyed at load follows the server's copy once it arrives (<see cref="Rebind"/>).
-    /// </summary>
+    /// <summary>Takes the actors' state after a tick. With <paramref name="level"/>, orphaned nodes rebind.</summary>
     public void OnTick(Level? level = null)
     {
         if (level is not null)
@@ -278,11 +270,9 @@ public sealed class DeviceViews
     }
 
     /// <summary>
-    /// UE2 client map setup destroys every map actor that is neither bStatic nor bNoDelete (SLaserTrigger,
-    /// SVolumetricSensor) and the server sends its own copy while it is relevant (spec/net/model.md rule 14,
-    /// spec/devices/laser-trigger.md rule 11). The map's node was bound to the destroyed copy and hid with it, so only
-    /// the beam (drawn from the live actors) showed. A node whose actor is gone follows the live, unbound actor of the
-    /// same class at its map placement; when that copy goes too (out of relevancy) the node hides until the next one.
+    /// Points a node at the server's copy of its actor. A client destroys map actors that are neither bStatic nor
+    /// bNoDelete at load, and the server sends its own (spec/net/model.md rule 14, spec/devices/laser-trigger.md rule
+    /// 11). Matched by class and map placement. The node hides while there is no copy.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "NetDriver.PrepareClientMap destroys non-bNoDelete map actors; the server's copy keeps Location and Rotation (bNetInitialRotation)")]
     private void Rebind(Level level)
@@ -443,9 +433,8 @@ public sealed class MeshFollower
     private Vector4 _vision;
 
     /// <summary>
-    /// Follows <paramref name="actor"/> from its node. <paramref name="mapPlace"/> is the map's Location and Rotation
-    /// the node was built at: an actor its own BeginPlay already moved (a camera set 24 uu off its wall,
-    /// spec/devices/security-camera.md rule 1) is drawn where it is, not where the map put it.
+    /// Follows <paramref name="actor"/> from its node. <paramref name="mapPlace"/> is where the map put it, because its
+    /// BeginPlay may already have moved it (spec/devices/security-camera.md rule 1).
     /// </summary>
     internal MeshFollower(Actor actor, GameplayMesh entry, bool mapHidden, (FVector Location, FRotator Rotation)? mapPlace = null)
     {
@@ -506,10 +495,7 @@ public sealed class MeshFollower
     /// <summary>True once the actor left its map location or rotation.</summary>
     public bool Moved { get; private set; }
 
-    /// <summary>
-    /// True when the actor's StaticMesh is not what the node shows, a change to None included (a broken pane hides;
-    /// only a change to another mesh used to count, so broken glass stayed drawn).
-    /// </summary>
+    /// <summary>True when the node must show another mesh, None included: a broken pane must hide.</summary>
     internal bool WantsMeshChange => MeshSwap.Changed(Actor.StaticMesh.Path, ShownAsset);
 
     internal void OnTick()
@@ -525,10 +511,7 @@ public sealed class MeshFollower
         }
     }
 
-    /// <summary>
-    /// True when the actor is away from its map placement by more than what replication rounds (locations to whole
-    /// units, rotations to 256-unit steps): a replicated static prop keeps the map's exact transform.
-    /// </summary>
+    /// <summary>True when the actor left its map placement by more than replication rounding.</summary>
     private bool LeftPlacement() => Away(_location - _location0, _rotation, _rotation0);
 
     private static bool Away(FVector d, FRotator rotation, FRotator rotation0) =>
@@ -561,10 +544,9 @@ public sealed class MeshFollower
     }
 
     /// <summary>
-    /// The actor's Skins over the mesh (UE2 Actor.GetSkin: Skins[i], when set, replaces section i's material). The
-    /// bomb spot's ghost (<see cref="GameplaySkins.For"/>) covers every surface, as the native tick sets it in every
-    /// slot; the pack's run-time skins (the camera and sensor LED in slot 1) replace their own surface. A skin the
-    /// render does not have keeps the mesh's own material.
+    /// Draws the actor's Skins (UE2 Actor.GetSkin: Skins[i] replaces section i's material). The bomb spot's ghost
+    /// (<see cref="GameplaySkins.For"/>) covers every surface. A skin the render does not have keeps the mesh's
+    /// material.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "ASBombTargetObjectiveTrigger::Tick: Skins[0..2] = AbsentSkin unarmed, None armed (one skin for every slot)")]
     [Provenance(ProvenanceKind.Decoded, "ASCamera::Tick / SVolumetricSensor.LightStateChange: the LED is Skins[1] (security-camera.md rule 9, volumetric-sensor.md rule 7)")]
@@ -641,7 +623,7 @@ public sealed class MeshFollower
 
     /// <summary>
     /// True once the carrier's drop clip has laid the Story hard drive in the case. The simulation keeps it on the hand
-    /// until the clip ends (damage before that cancels the delivery), so the hand used to come out with it again.
+    /// until the clip ends, so it must be held in place here.
     /// </summary>
     private bool LeftInCase(SBasePawn carrier)
     {
@@ -740,10 +722,8 @@ public sealed class MeshFollower
 
 
 /// <summary>
-/// A skeletal mesh actor drawn as its skeletal model, shown while the actor is not hidden. An SAnimatedMesh shows its
-/// animation channel (the client's proxy plays what the server's SimAnim says, backwards and looping included), drawn
-/// ahead from the last tick at the channel's rate; a skeletal fish loops the sequence its script last chose
-/// (AnimsFish) and is drawn between its last two ticks as it swims.
+/// A skeletal mesh actor drawn as its model. An SAnimatedMesh shows its animation channel, advanced from the last tick.
+/// A skeletal fish loops its script's sequence (AnimsFish) and is drawn between its last two ticks.
 /// </summary>
 public sealed class AnimatedMeshView
 {
@@ -911,8 +891,7 @@ public sealed class AnimatedMeshView
     }
 
     /// <summary>
-    /// The channel's frame (normalised over the sequence's N frames, ending at (N - 1) / N) carried on from the last
-    /// tick, as the sampler's frame (normalised over the clip, which ends at the last frame). Posed only when it moved.
+    /// Poses the channel's frame. A channel ends at (N - 1) / N of N frames, the clip at its last frame.
     /// </summary>
     private void DrawChannel(float dt)
     {

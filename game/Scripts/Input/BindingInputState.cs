@@ -7,8 +7,8 @@ namespace OpenScctGame.Controls;
 public readonly record struct BindingInputEvent(string Key, bool Pressed);
 
 /// <summary>
-/// Physical press ownership, independent of Godot and UI routing. A chord never turns into its plain key. A double
-/// tap (<c>Double+H</c>) is extra: the second quick press of an input raises it after the input's ordinary binding.
+/// Which physical inputs are down, independent of Godot and the UI. A chord never turns into its plain key. A double
+/// tap (<c>Double+H</c>) fires on the second quick press, after the ordinary binding.
 /// </summary>
 public sealed class BindingInputState
 {

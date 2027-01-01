@@ -7,54 +7,54 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>How the merc bots answer the map's alarms (play choices).</summary>
+/// <summary>How merc bots answer the map's alarms. These are bot choices, not game values.</summary>
 [Provenance(ProvenanceKind.Estimated, "Bot play choice: OpenSCCT's own numbers for answering an alarm")]
 public static class AlarmK
 {
-    /// <summary>The alarms of the map are looked up again this often (s): they are placed with it.</summary>
+    /// <summary>How often the map's alarms are looked up again (s).</summary>
     public const float GatherSeconds = 2f;
 
-    /// <summary>An answer ends this long after the last call, and this long after the first whatever is still called (s).</summary>
+    /// <summary>An answer ends this long after the last call, and this long after the first in any case (s).</summary>
     public const float LastsSeconds = 45f, LongestSeconds = 75f;
 
-    /// <summary>Nothing found: further calls from the same place are left alone this long a time, and at most this long (s).</summary>
+    /// <summary>How long calls from a place are ignored after an empty search, at first and at most (s).</summary>
     public const float QuietSeconds = 20f, QuietMost = 80f;
 
-    /// <summary>A call this far from the place that was searched for nothing is news (uu).</summary>
+    /// <summary>A call this far from the last empty search counts as new (uu).</summary>
     public const float NewPlace = 700f;
 
-    /// <summary>With no call this long the empty answers are forgotten (s).</summary>
+    /// <summary>Empty answers are forgotten after this long without a call (s).</summary>
     public const float ForgetSeconds = 120f;
 
-    /// <summary>A second merc goes along from no farther off than this (uu), and only where one more stays behind.</summary>
+    /// <summary>Farthest a second merc comes along from (uu). Only with another merc staying behind.</summary>
     public const float SecondRange = 4000f;
 
-    /// <summary>A person of the team this near the place sees to it (uu).</summary>
+    /// <summary>A person of the team this close to the place handles it (uu).</summary>
     public const float PersonNear = 900f;
 
-    /// <summary>The time to take the call in and set off beside the reaction time, at the middle of the trait (s).</summary>
+    /// <summary>Time to react and set off on top of the reaction time, at the middle of the trait (s).</summary>
     public const float SetOffSeconds = 0.8f;
 
-    /// <summary>How long a merc with no mind for the objectives lets a hack ring before he goes (s).</summary>
+    /// <summary>How long a merc with no interest in objectives lets a hack alarm ring (s).</summary>
     public const float SlowHackSeconds = 4f;
 
-    /// <summary>The answer's score, and the score that takes a guard off his mines and anybody off an errand.</summary>
+    /// <summary>Score of the answer, and the score that interrupts mine laying or an errand.</summary>
     public const float Score = 1.5f, Interrupts = 1.95f;
 
-    /// <summary>A tracker that has caught a spy, within this many seconds, and the pause after a search there for nothing (s).</summary>
+    /// <summary>How recent a tracker's catch must be to act on, and the pause after an empty search (s).</summary>
     public const float TrackerFresh = 6f, TrackerQuiet = 25f;
 
-    /// <summary>Locked terminals looked at after the search, no farther from the place than this (uu), and for how long each (s).</summary>
+    /// <summary>Locked terminals checked after the search, their distance (uu) and the time at each (s).</summary>
     public const int LocksLookedAt = 2;
 
     public const float LockReach = 3500f, LockSeconds = 2.5f;
 }
 
-// The map's alarms (laser beams, cameras, sensors) as every merc's HUD shows them: a line when one goes off, and a mark
-// on the device that set it off (docs/AI.md, "Alarms"). Who goes is settled for the team, as for a hack.
+// The map's alarms (beams, cameras, sensors) as every merc's HUD shows them: a message and a mark on the device
+// (docs/AI.md, "Alarms"). The team settles who goes, as for a hack.
 public sealed partial class AiWorld
 {
-    /// <summary>One source of calls and what the team makes of it.</summary>
+    /// <summary>One source of alarms and the team's answer to it.</summary>
     internal sealed class AlarmCall(Actor source)
     {
         public Actor Source { get; } = source;
@@ -62,20 +62,20 @@ public sealed partial class AiWorld
         /// <summary>The marked place.</summary>
         public FVector Place;
 
-        /// <summary>Somebody should see to it. A new answer has another <see cref="Round"/>.</summary>
+        /// <summary>True while somebody should handle it. A new answer has a new <see cref="Round"/>.</summary>
         public bool Open;
 
         public int Round;
         public float RaisedAt = -100f, ToldAt = -100f;
         public AiController? First, Second;
 
-        /// <summary>The second one has looked at the terminals: nobody else goes along.</summary>
+        /// <summary>The second merc has checked the terminals, so nobody else comes along.</summary>
         public bool PairDone;
 
         /// <summary>Answers in a row that found nobody.</summary>
         public int Vain;
 
-        /// <summary>The disks the spy it is about carries (Disk Hunt).</summary>
+        /// <summary>Disks carried by the spy this is about (Disk Hunt).</summary>
         public int Weight;
 
         public float QuietUntil = -100f;
@@ -90,11 +90,7 @@ public sealed partial class AiWorld
 
     internal IReadOnlyList<AlarmCall> AlarmCalls => _calls;
 
-    /// <summary>
-    /// Reads the alarms once a tick. An alarm tells the mercs when it goes off and starts its countdown again each time it
-    /// tells them once more, so both show in the replicated state the HUD reads. Its mark is the device that set it off;
-    /// without one the terminals it locks say where to look. A decoy that fools the alarm fools the bots too.
-    /// </summary>
+    /// <summary>Reads the alarms from the state the HUD uses. A decoy that fools the alarm fools the bots.</summary>
     private void HearAlarms()
     {
         if (FreeForAll) return;
@@ -146,7 +142,7 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>The HUD tells the mercs that something is going on at <paramref name="place"/>.</summary>
+    /// <summary>Reports something at <paramref name="place"/> to the mercs, as the HUD does.</summary>
     internal void RaiseAlarm(Actor source, FVector place)
     {
         if (FreeForAll) return;
@@ -161,7 +157,7 @@ public sealed partial class AiWorld
         call.ToldAt = now;
         if (!call.Open)
         {
-            // The same beam again right after a search that found nobody: not the whole way back at every call.
+            // The same beam again soon after an empty search is ignored.
             if (now < call.QuietUntil && (place - call.QuietAt).Size() < AlarmK.NewPlace) return;
             call.Open = true;
             call.Round++;
@@ -173,7 +169,7 @@ public sealed partial class AiWorld
         call.Place = place;
     }
 
-    /// <summary>The place has been looked at, or a spy turned up there.</summary>
+    /// <summary>Ends the answer: the place was searched, or a spy turned up there.</summary>
     internal void CloseAlarm(AlarmCall call, bool found)
     {
         if (!call.Open) return;
@@ -184,11 +180,7 @@ public sealed partial class AiWorld
         call.QuietUntil = found ? Now : Now + MathF.Min(AlarmK.QuietMost, AlarmK.QuietSeconds * call.Vain);
     }
 
-    /// <summary>
-    /// The alarm <paramref name="bot"/> sees to, or null. The nearest free merc goes; a second one goes along where a
-    /// third stays behind. One merc of two holds what is left, however many alarms ring. A bot that plays for itself goes
-    /// whoever else does, until a search has found nobody.
-    /// </summary>
+    /// <summary>The alarm this merc should answer, or null. Nearest first, and one merc stays behind.</summary>
     internal AlarmCall? AlarmFor(AiController bot, float now, out bool second)
     {
         second = false;
@@ -250,7 +242,7 @@ public sealed partial class AiWorld
         {
             if (!FreeForMapAlarm(mate) || mate.PlaysAlone(now) || Answers(mate)) continue;
             FVector way = mate.Pawn!.Location - call.Place;
-            // One whose mind is on the objectives goes from farther off, one with none leaves it to the others.
+            // A merc focused on objectives comes from farther away. One who is not leaves it to the others.
             float score = (NavFollower.Horizontal(way) + (2f * MathF.Abs(way.Z))) /
                 (mate.Personality.Aggression * (1f + (.5f * mate.Traits.Lean(AiTrait.Objective))));
             if (score >= bestScore) continue;

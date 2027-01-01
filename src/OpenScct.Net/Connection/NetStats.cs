@@ -54,8 +54,8 @@ public sealed class NetStats
     public long LastRttMicros { get; private set; }
 
     /// <summary>
-    /// Lowest round trip of the last <see cref="MinimumWindowSeconds"/> seconds. It is windowed so a route that got
-    /// longer becomes the new normal, instead of looking like a queue for the rest of the connection.
+    /// Lowest round trip of the last <see cref="MinimumWindowSeconds"/> seconds. Windowed so a route that got longer
+    /// becomes the new normal instead of looking like a queue.
     /// </summary>
     public long MinimumRttMicros { get; private set; }
 

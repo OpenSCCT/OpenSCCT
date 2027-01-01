@@ -18,10 +18,10 @@ public enum Ps2ModemStep : byte
     /// <summary>The wall in front is right: the gadget button places it.</summary>
     Place,
 
-    /// <summary>It is selected. There is no wall of the target in front.</summary>
+    /// <summary>It is selected, but no wall of the target is in front.</summary>
     FaceWall,
 
-    /// <summary>His modem is used up: an ammo crate has another.</summary>
+    /// <summary>The spy's modem is used up. An ammo crate has another.</summary>
     Fetch,
 }
 
@@ -47,13 +47,10 @@ public static class Ps2ModemRules
         return null;
     }
 
-    /// <summary>He carries the modem's gadget and has put the modem on a wall or lost it: an ammo crate has another.</summary>
+    /// <summary>The spy has placed or lost the modem and can take another from an ammo crate.</summary>
     public static bool IsSpent(SBasePawn? pawn) => pawn is SPawnAttaque { Health: > 0 } spy && Carried(spy) is { Charge: < 1 };
 
-    /// <summary>
-    /// The next step for a living spy with a modem at a target that can take one. Changes nothing, so the HUD
-    /// may ask in every frame.
-    /// </summary>
+    /// <summary>The next step for a spy near a target that can take a modem. The HUD may ask every frame.</summary>
     public static Ps2ModemStep NextStep(SPawnAttaque spy)
     {
         if (spy is { bDeleteMe: false } && IsSpent(spy)) return HasCrate(spy.XLevel) && IsNearOpenTarget(spy) ? Ps2ModemStep.Fetch : Ps2ModemStep.None;
@@ -64,7 +61,7 @@ public static class Ps2ModemRules
         {
             < 0 => Ps2ModemStep.Place,
             1 or 2 or 3 => Ps2ModemStep.FaceWall,
-            // Another target's wall, a roll, or the pause after the last one: nothing to say.
+            // Another target's wall, a roll, or the pause after the last one: no hint.
             _ => Ps2ModemStep.None,
         };
     }
@@ -90,7 +87,7 @@ public static class Ps2ModemRules
         return false;
     }
 
-    // A client's copy of a modem does not name its target: it is known by where it hangs.
+    // A client's copy of a modem does not name its target, so go by where it hangs.
     private static bool HasModem(SBombTargetObjectiveTrigger target)
     {
         foreach (Ps2Modem modem in target.XLevel.AllActors<Ps2Modem>())
@@ -98,7 +95,7 @@ public static class Ps2ModemRules
         return false;
     }
 
-    /// <summary>-1 when the modem can be placed, else why not (SGadget.WhyCantUse), with the target the wall belongs to.</summary>
+    /// <summary>-1 when the modem can be placed, else why not (SGadget.WhyCantUse), with the wall's target.</summary>
     private static int Check(SGadBomb gadget, out Placement placement, out SBombTargetObjectiveTrigger? at)
     {
         placement = default;
@@ -109,8 +106,7 @@ public static class Ps2ModemRules
         if (gadget.Charge < 1 || gadget.Level.TimeSeconds - gadget.LastUsed < gadget.RefireRate)
             return 0;
 
-        // The original uses the owner's view axes. OpenSCCT keeps the camera
-        // pitch on the controller, whereas the upright pawn keeps its body yaw.
+        // The original uses the owner's view axes. Here only the controller has the view pitch.
         FRotator view = pawn.Controller?.Rotation ?? pawn.Rotation;
         if (!Surface(pawn, pawn.Location, pawn.EyeHeight, view, out FCheckResult hit)) return 1;
 
@@ -133,14 +129,13 @@ public static class Ps2ModemRules
     /// <summary>The length of the placement trace (uu). A spy this far outside a target can still reach it.</summary>
     internal const float Reach = 100f;
 
-    /// <summary>The start of the placement trace of a pawn at <paramref name="at"/>.</summary>
     internal static FVector TraceStart(FVector at, float eyeHeight, FRotator view)
     {
         view.GetAxes(out _, out _, out FVector z);
         return at + z * (eyeHeight * .5f);
     }
 
-    /// <summary>The world surface a modem goes on, seen along <paramref name="view"/> by a pawn that stands at <paramref name="at"/>.</summary>
+    /// <summary>The world surface a pawn at <paramref name="at"/> would put a modem on.</summary>
     internal static bool Surface(SBasePawn pawn, FVector at, float eyeHeight, FRotator view, out FCheckResult hit)
     {
         FVector start = TraceStart(at, eyeHeight, view);

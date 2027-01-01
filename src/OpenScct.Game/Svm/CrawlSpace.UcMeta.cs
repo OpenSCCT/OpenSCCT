@@ -7,7 +7,7 @@ public sealed partial class CrawlSpace
 {
     public override UcClassInfo GetUcClass() => UcMeta.Class;
 
-    /// <summary>Metadata of Svm.CrawlSpace, written by hand as Svm.Conveyor's is: the class is OpenSCCT's own.</summary>
+    /// <summary>Metadata of Svm.CrawlSpace, written by hand because the class is OpenSCCT's own.</summary>
     public static new class UcMeta
     {
         private const UcPropertyFlags Edit = (UcPropertyFlags)0x00000001u;

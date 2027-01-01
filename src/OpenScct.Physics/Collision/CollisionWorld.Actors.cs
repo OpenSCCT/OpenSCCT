@@ -18,9 +18,8 @@ public sealed partial class CollisionWorld
     private bool _cylinderDirty = true;
 
     /// <summary>
-    /// An actor's collision cylinder and flags. Actors placed by the map keep the CYLS values while their own
-    /// fields still hold what they had when the level was bound (class defaults are not decoded for every class);
-    /// once script changes them, the live fields apply.
+    /// An actor's collision cylinder and flags. An actor placed by the map uses its CYLS values until script changes
+    /// its fields, because class defaults are not decoded for every class.
     /// </summary>
     public void GetCylinder(Actor a, out float radius, out float height, out bool collideActors, out bool blockActors, out bool blockPlayers)
     {
@@ -35,8 +34,8 @@ public sealed partial class CollisionWorld
             {
                 radius = s.Radius;
                 height = s.Height;
-                // SetCollision changes flags only. Keep authored dimensions for an undecoded class,
-                // while retaining explicit live flags even when the call preceded BindLevel.
+                // SetCollision changes only the flags. Keep the authored size, and use the live flags even when the
+                // call came before BindLevel.
                 collideActors = a.CollisionFlagsOverridden ? a.bCollideActors : (s.CylinderFlags & ColliderFlags.CollideActors) != 0;
                 blockActors = a.CollisionFlagsOverridden ? a.bBlockActors : (s.CylinderFlags & ColliderFlags.BlockActors) != 0;
                 blockPlayers = a.CollisionFlagsOverridden ? a.bBlockPlayers : (s.CylinderFlags & ColliderFlags.BlockPlayers) != 0;
@@ -52,8 +51,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// The trace flags of an actor's cylinder (collide, block, which extents it blocks, camera): the CYLS record's
-    /// while the actor keeps the values it had when the level was bound, else its live fields.
+    /// The trace flags of an actor's cylinder: the CYLS record's until script changes the actor's fields, then the live
+    /// ones.
     /// </summary>
     public ColliderFlags GetCylinderFlags(Actor a)
     {
@@ -108,8 +107,7 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// True when <paramref name="other"/> blocks <paramref name="source"/> (UE2 IsBlockedBy for two actors): both
-    /// must block, players by bBlockPlayers and everything else by bBlockActors.
+    /// UE2 IsBlockedBy for two actors: both must block, players by bBlockPlayers and everything else by bBlockActors.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 AActor::IsBlockedBy for actor pairs; SCCT keeps bBlockPlayers")]
     public static bool ActorBlocks(Actor? source, Actor other, bool otherBlockActors, bool otherBlockPlayers)
@@ -125,8 +123,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// True when two actors overlap for Touch: cylinder against cylinder, or an actor's box against the colliders
-    /// of a mesh or brush actor.
+    /// Whether two actors overlap for Touch: cylinder against cylinder, or an actor's box against a mesh or brush
+    /// actor.
     /// </summary>
     [UcNative("AActor::IsOverlapping")]
     [Provenance(ProvenanceKind.Decoded, "Cylinder overlap is UPrimitive::PointCheck: |dz| < H1 + H2 and |dxy|^2 < (R1 + R2)^2 (spec/native/collision-primitives.md)")]
@@ -190,8 +188,8 @@ public sealed partial class CollisionWorld
             return false;
         }
 
-        // Rotating movers test every blocking cylinder for encroachment. Reject distant boxes using the
-        // conservative current-pose bounds before rebuilding the mover's triangles and BVH.
+        // Rotating movers test every blocking cylinder. Reject distant boxes before rebuilding the mover's triangles
+        // and BVH.
         if (c.IsDynamic && !SyncColliderForQuery(c, location, location, extent))
         {
             return false;
@@ -252,9 +250,8 @@ public sealed partial class CollisionWorld
     }
 
     /// <summary>
-    /// The actor cylinders of a sweep (FCollisionHash::ActorLineCheck): candidates that block this extent and pass
-    /// ShouldTrace (pawns by TRACE_Pawns, other actors by TRACE_Others with OnlyProjActor and Blocking, the actor
-    /// gates), tested as cylinders widened by the box (UPrimitive::LineCheck).
+    /// The actor cylinders of a sweep (FCollisionHash::ActorLineCheck): those that block this extent and pass
+    /// ShouldTrace, widened by the box (UPrimitive::LineCheck).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "FCollisionHash::ActorLineCheck 0x1115f5a0, AActor / APawn ShouldTrace (spec/native/collision-traces.md)")]
     private void SweepActors(ref Query q)
@@ -272,8 +269,8 @@ public sealed partial class CollisionWorld
             }
 
             GetCylinder(a, out float r, out float h, out bool collide, out bool blockActors, out bool blockPlayers);
-            // A mine's 2 uu cylinder is for placement. The original zero-extent shot uses its static mesh hull.
-            // Keep this ahead of the cylinder broad phase, which would reject valid hits on the hull's edges.
+            // A mine's 2 uu cylinder is only for placement: a zero-extent shot uses its mesh hull. This must come
+            // before the cylinder broad phase, which would reject hits on the hull's edges.
             if (q.Zero && (q.Flags & ETraceFlags.TRACE_ShadowCast) == 0 &&
                 GadgetMeshes is { } meshes && meshes.TryGet(a, out GadgetCollision.Mesh? mesh))
             {
@@ -287,8 +284,8 @@ public sealed partial class CollisionWorld
             }
             var half = new FVector(r + q.E.X, r + q.E.Y, h + q.E.Z);
             FVector c = a.Location;
-            // Reject distant cylinders before their owner chain and detailed trace flags. Read the live shape
-            // here: a crouch, teleport, root-motion probe or rewind can change it between queries in one tick.
+            // Reject distant cylinders before the owner chain and detailed flags. Read the live shape: a crouch,
+            // teleport, root-motion probe or rewind can change it between two queries in one tick.
             if (!CollisionMath.BoxesTouch(c - half, c + half, smin, smax) ||
                 IsSourceOrOwnerOf(a, q.Source) || !ActorPasses(a, ref q, collide, blockActors, blockPlayers))
             {

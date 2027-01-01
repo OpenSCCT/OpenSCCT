@@ -7,23 +7,20 @@ using OpenScct.Core.Uc;
 
 namespace OpenScct.Net;
 
-/// <summary>
-/// A hand-written replicated property of a class that is not an original one (test pawns and other runtime-only
-/// actors): a member path, a leaf kind and the condition it is sent under. Sent after the generated members.
-/// </summary>
+/// <summary>A hand-written replicated property of a runtime-only class. Sent after the generated members.</summary>
 public sealed record RepExtensionProperty(string Name, string Member, RepLeafKind Kind, RepCondition? Condition = null);
 
 /// <summary>
 /// A hand-written replicated function with its own wire format: the caller writes the arguments after
-/// <see cref="ActorChannel.BeginFunction(RepFunction, bool)"/>, <see cref="Receive"/> reads and runs them.
-/// Client-to-server extension functions are accepted only from the connection that owns the actor.
+/// <see cref="ActorChannel.BeginFunction(RepFunction, bool)"/>, and <see cref="Receive"/> reads and runs them.
+/// Client-to-server ones are accepted only from the connection that owns the actor.
 /// </summary>
 public sealed record RepExtensionFunction(string Name, bool Reliable, bool ClientToServer, string Signature,
     Action<Actor, FBitReader, NetConnection> Receive)
 {
     /// <summary>
-    /// The payload validates its own lifetime and sequence and is safe to receive from a recently reordered
-    /// packet. Ordinary calls and properties never opt in. Ownership checks still apply.
+    /// The payload checks its own lifetime and sequence, so it is safe to receive from a recently reordered packet.
+    /// Ordinary calls and properties never set this. Ownership checks still apply.
     /// </summary>
     public bool AcceptReordered { get; init; }
 }
@@ -38,8 +35,10 @@ public sealed class RepExtension
     /// <summary>Clients interpolate the class's Location, Rotation and Velocity (<see cref="ProxyMotion"/>).</summary>
     public bool InterpolateMovement { get; set; }
 
-    /// <summary>Keep an actor channel for authored bNetTemporary actors: reliable spawn/destruction and normal updates.
-    /// Gameplay projectiles need this; disposable cosmetic effects retain their original one-shot delivery.</summary>
+    /// <summary>
+    /// Keep an actor channel for authored bNetTemporary actors: reliable spawn and destruction, and normal updates.
+    /// Gameplay projectiles need this. Cosmetic effects keep their one-shot delivery.
+    /// </summary>
     public bool PersistentActorChannel { get; set; }
 }
 
@@ -54,8 +53,8 @@ public enum RepConditionSource : byte
 }
 
 /// <summary>
-/// Builds a <see cref="RepLayout"/> from the generated metadata of a class (<see cref="UcClassInfo.Replication"/>
-/// of the class and every ancestor), binding each condition to the class.
+/// Builds a <see cref="RepLayout"/> from the generated metadata of a class and its ancestors
+/// (<see cref="UcClassInfo.Replication"/>).
 /// </summary>
 internal sealed class RepLayoutBuilder
 {
@@ -340,11 +339,7 @@ internal sealed class RepLayoutBuilder
     }
 }
 
-/// <summary>
-/// Resolves the UnrealScript type text of function parameters to C# types and leaf kinds: the built-in types,
-/// Vector, Rotator, Plane and CompressedPosition, generated enums and structs (sent member by member),
-/// <c>class&lt;T&gt;</c> and object classes.
-/// </summary>
+/// <summary>Resolves the UnrealScript type text of function parameters to C# types and leaf kinds.</summary>
 public sealed class NetTypeMap
 {
     private readonly Dictionary<string, List<Type>> _byName = new(StringComparer.OrdinalIgnoreCase);

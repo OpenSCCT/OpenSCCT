@@ -4,11 +4,8 @@ using Godot;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// The arguments of a native audio effect's <c>configure(PackedFloat32Array)</c>, kept from call to call. Every voice
-/// near the player sends its filters new levels each frame. Passing a <c>float[]</c> made a packed array, a method name
-/// and their tracking entries for each call, all left to the finalizer: tens of thousands of them made every garbage
-/// collection stop the game for 12 to 30 ms. A Godot array of plain numbers is written in place and converted by the
-/// engine to the same packed floats. Main thread only, like the sound system.
+/// The arguments of a native effect's <c>configure(PackedFloat32Array)</c>, reused between calls. Passing a
+/// <c>float[]</c> leaves finalizer garbage on every call, which caused 12 to 30 ms collection pauses. Main thread only.
 /// </summary>
 internal sealed class EffectSettings
 {

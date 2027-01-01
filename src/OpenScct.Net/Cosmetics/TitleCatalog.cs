@@ -18,8 +18,8 @@ public enum TitleSource
 }
 
 /// <summary>
-/// A title shown under a player's name: its id (kept in settings, never renamed), its bit (append only, like the
-/// cosmetic bits), its text and how it is unlocked.
+/// A title shown under a player's name. Its id is kept in settings and never renamed. Its bit is append only, like the
+/// cosmetic bits.
 /// </summary>
 public sealed record TitleItem(string Id, int Bit, string Text, TitleSource Source, int Value = 0, string? Achievement = null)
 {

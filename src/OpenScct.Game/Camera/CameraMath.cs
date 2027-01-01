@@ -3,10 +3,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Camera;
 
-/// <summary>The small maths the camera natives share: approach at a speed, rotate into an actor's axes, the pitch curve bias.</summary>
+/// <summary>The small maths the camera natives share.</summary>
 public static class CameraMath
 {
-    /// <summary>Moves <paramref name="from"/> toward <paramref name="to"/> by at most <paramref name="step"/>.</summary>
+    /// <summary>Moves a value toward another by at most <paramref name="step"/>.</summary>
     public static float Approach(float from, float to, float step)
     {
         if (!(step > 0f))
@@ -18,7 +18,7 @@ public static class CameraMath
         return d > step ? from + step : d < -step ? from - step : to;
     }
 
-    /// <summary>Moves <paramref name="from"/> toward <paramref name="to"/> along the line by at most <paramref name="step"/>.</summary>
+    /// <summary>Moves a point along the line to another by at most <paramref name="step"/>.</summary>
     public static FVector Approach(FVector from, FVector to, float step)
     {
         if (!(step > 0f))
@@ -32,9 +32,8 @@ public static class CameraMath
     }
 
     /// <summary>
-    /// An integer effect value moved toward its target: from + (to - from) clamped to the step, truncated toward zero
-    /// (MoveTowardScalar then ftol, as UpdateView does). A sub-unit step still moves a value toward zero by one unit and
-    /// leaves a value moving away from zero where it is.
+    /// Moves an integer effect toward its target and truncates toward zero, as UpdateView does. A step below 1 still
+    /// moves a value toward zero by one unit, but not away from it.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UpdateView game 0x10a96280: MoveTowardScalar 0x109532c0 (step = speed x Level.m_dT) then ftol 0x10b83aa0")]
     public static int ApproachInt(int from, int to, float step)
@@ -46,8 +45,7 @@ public static class CameraMath
     }
 
     /// <summary>
-    /// The first-person yaw smoothing (game 0x10a98720): both yaws as 16 bit angles, <paramref name="from"/> turned the
-    /// short way toward <paramref name="to"/> by the step truncated toward zero (never past it); the result in [0, 65535].
+    /// The first-person yaw smoothing (game 0x10a98720), the short way round. Yaws are 16-bit angles in [0, 65535].
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10a98720: 16 bit yaws, short way, min(gap, step) truncated, result masked to 0xffff")]
     public static int ApproachYaw16(int from, int to, float step)

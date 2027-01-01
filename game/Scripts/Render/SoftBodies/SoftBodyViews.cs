@@ -15,11 +15,9 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.SoftBodies;
 
 /// <summary>
-/// The map's soft bodies (ESBPatchActor cloth and ESBStripDoorActor strip curtains): each one a mesh whose vertices
-/// follow its <see cref="SoftBodySim"/>, stepped on this machine only. Pawns push them aside (collActor), rifle
-/// tracers and this machine's own merc shots through them push the hit cell, and they play their collSound and
-/// shotSound. Lit as actors (the soft body render, game 0x10999f90: the FDynamicActor's lights and ambient, no baked
-/// light), bUnlit ones fullbright. docs/RENDERING.md "Soft bodies".
+/// The map's soft bodies (ESBPatchActor cloth and ESBStripDoorActor strip curtains): meshes that follow a
+/// <see cref="SoftBodySim"/> stepped on this machine only. Pawns, rifle tracers and shots push them, which plays
+/// collSound or shotSound. Lit as actors (game 0x10999f90), or fullbright when bUnlit. docs/RENDERING.md "Soft bodies".
 /// </summary>
 public sealed class SoftBodyViews
 {
@@ -42,18 +40,15 @@ public sealed class SoftBodyViews
         parent.AddChild(_root);
     }
 
-    /// <summary>Soft bodies drawn.</summary>
     public int Count => _bodies.Count;
 
     /// <summary>Steps run so far (all bodies together).</summary>
     public long Steps { get; private set; }
 
     /// <summary>
-    /// Adds the soft body of a placed instance: <paramref name="prim"/> is its library mesh, the body at rest with
-    /// vertex i (and i + N for the back face) on particle i. False when the block or the mesh does not match, and
-    /// the instance is then drawn as a plain mesh. <paramref name="light"/> is <see cref="LightSource.Actor"/> (lit with
-    /// <paramref name="ambientGlow"/> and the Echelon code <paramref name="echelon"/>, see <see cref="Relight"/>) or
-    /// <see cref="LightSource.None"/> for a bUnlit body.
+    /// Adds a placed instance's soft body. <paramref name="prims"/> is its library mesh at rest, with vertex i (and i +
+    /// N for the back face) on particle i. False when that does not match, and the instance is then drawn as a plain
+    /// mesh. <paramref name="light"/> is <see cref="LightSource.None"/> for a bUnlit body.
     /// </summary>
     internal bool Add(string actor, JsonElement softBody, in Transform3D transform, FVector location, MeshPrimitive[] prims,
         MaterialCompiler compiler, Vector4 vision, LightSource light = LightSource.None, int ambientGlow = 0, int echelon = 0)
@@ -89,9 +84,8 @@ public sealed class SoftBodyViews
     }
 
     /// <summary>
-    /// Lights every actor-lit body as an actor (UESoftBody render, game 0x10999f90: EnableLighting with dynamic lights
-    /// only, the FDynamicActor's light list through SetLight and its AmbientColor through SetAmbientLight), from its
-    /// rest bounding sphere. The map calls this when it builds and whenever the gameplay meshes are relit.
+    /// Lights every actor-lit body from its rest bounding sphere, with dynamic lights and the actor's ambient
+    /// (UESoftBody render, game 0x10999f90). Call it again whenever the gameplay meshes are relit.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "0x10999f90: mode->EnableLighting(RI, 1, 0, 0, NULL, FDynamicActor sphere), SetLight per light of the actor's list, SetAmbientLight(FDynamicActor+0xb8); no static (vertex colour) light")]
     [Provenance(ProvenanceKind.Estimated, "The light set is chosen once from the rest bounds, not each frame from the moving body")]
@@ -108,9 +102,8 @@ public sealed class SoftBodyViews
     }
 
     /// <summary>
-    /// Each frame: banks <paramref name="dt"/> and, once a fixed step's worth (1/60 s) is in, steps every body drawn in the
-    /// last 5 s with whole fixed steps against the pawns of <paramref name="level"/>. Tracers, and the shots of
-    /// <paramref name="localPawn"/>'s merc gun, that cross a body push it.
+    /// Steps every body drawn in the last 5 s against the level's pawns, in whole steps of 1/60 s. Tracers and shots
+    /// that cross a body push it.
     /// </summary>
     public void Update(float dt, Level? level, SoundSystem? sound, SBasePawn? localPawn = null)
     {
@@ -137,7 +130,7 @@ public sealed class SoftBodyViews
         _bank = MathF.Max(0f, _bank - (steps * SoftBodyK.StepInterval));
         foreach (Body body in _bodies)
         {
-            // The own frame draws nothing through Godot's 3D view, so its notifier never fires there.
+            // The own frame bypasses Godot's 3D view, so its notifier never fires there.
             if (body.Notifier.IsOnScreen() || Rd.RdObjects.InView(body.Mesh))
             {
                 body.LastSeen = now;
@@ -199,8 +192,8 @@ public sealed class SoftBodyViews
     }
 
     /// <summary>
-    /// SBBulletHit / BulletWentTru for the rifle tracers this machine draws: a tracer's line from the muzzle to its
-    /// impact that crosses a body pushes the cell it crosses and plays shotSound.
+    /// SBBulletHit and BulletWentTru for the tracers this machine draws: a line from muzzle to impact pushes the cell
+    /// it crosses and plays shotSound.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Shots are seen through their SFireTrace tracers only (a share of the rifle's rounds); the push takes the shot's direction at full BulletHitFactor length, as the original sets the momentum's length to it")]
     private void TrackTracers(Level level, SoundSystem? sound, SBasePawn? localPawn)
@@ -232,10 +225,9 @@ public sealed class SoftBodyViews
     }
 
     /// <summary>
-    /// The local merc's own rounds (each one leaving the clip), with a tracer or not: the line from the gun's fire start
-    /// along his aim to the first world hit within ShootingRange pushes the bodies it crosses. In the original the
-    /// server's trace through a body sends SBBulletHitClient, and the shooter's machine pushes the cell its own last
-    /// line check through the body stored, which is the one under his aim.
+    /// The local merc's own rounds, one per round leaving the clip: a line along their aim to the first world hit
+    /// within ShootingRange. In the original the server sends SBBulletHitClient, and the shooter's machine pushes the
+    /// cell its own last line check found, which is the one they aim at.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Soft bodies are not in the simulation, so the server's pass-through trace is stood in for by this machine's aim line (no spread); which of the client's own traces stores the cell in the original was not identified; other players' shots without a tracer do not push")]
     private void TrackOwnShots(SBasePawn? localPawn, SoundSystem? sound)
@@ -266,10 +258,9 @@ public sealed class SoftBodyViews
     }
 
     /// <summary>
-    /// The other players' rifle rounds and every spy's pistol shots (the local spy's too): each step of the replicated
-    /// muzzle count every machine gets (SWeaponDefenseDummy and SWeaponAttaque MuzzleCount, one per shot) is a line
-    /// from the shooter's eye along his replicated aim (the merc's iDesiredYawPitch, the spy's iYawPitchFromView; the
-    /// local spy's own view) to the first world hit within the gun's ShootingRange, pushing the bodies it crosses.
+    /// Other players' rifle rounds and every spy's pistol shots: one line per step of the replicated MuzzleCount, from
+    /// the eye along the replicated aim (the merc's iDesiredYawPitch, the spy's iYawPitchFromView, the local spy's own
+    /// view) to the first world hit within ShootingRange.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Stands in for the server's pass-through trace and SBBulletHitClient as TrackOwnShots does: one line per muzzle count step at the replicated aim, without spread; the eye point as the start (SWeapon.GetFireStart without the merc's laser case)")]
     private void TrackMuzzleShots(Level level, SBasePawn? localPawn, SoundSystem? sound)
@@ -290,7 +281,7 @@ public sealed class SoftBodyViews
 
         foreach (SWeaponDefenseDummy dummy in level.AllActors<SWeaponDefenseDummy>())
         {
-            // The local merc's own rounds come from his clip (TrackOwnShots).
+            // The local merc's rounds come from their clip (TrackOwnShots).
             bool own = localPawn is not null && ReferenceEquals(dummy.Instigator, localPawn);
             MuzzleShots(dummy, dummy.MuzzleCount, own ? null : dummy.Instigator as SBasePawn, localPawn,
                 SoftBodyK.MercShootingRange, sound);
@@ -461,9 +452,8 @@ public sealed class SoftBodyViews
         public FVector DirectionToLocal(FVector world) => UeSpace.DirectionToUe(_toLocal.Basis * UeSpace.DirectionToGodot(world));
 
         /// <summary>
-        /// Writes the particles into the mesh (both faces) with normals from the front triangles. The back face keeps
-        /// the front normal: the original draws one face with culling off under D3D vertex lighting, which lights both
-        /// sides by the same normal (the patch's normals, 0x10afef20, are its grid's du x dv, as here).
+        /// Writes the particles into both faces of the mesh. The back face keeps the front normal, because the original
+        /// draws one face with culling off and lights both sides by the same normal (0x10afef20).
         /// </summary>
         public void Rebuild()
         {
@@ -499,8 +489,7 @@ public sealed class SoftBodyViews
 
             if (_vertexData is not null)
             {
-                // Fixed topology: keep indices, UVs and material on the GPU. Only positions and packed normals
-                // change. The layout guard below leaves unfamiliar formats on the original rebuild path.
+                // Only positions and packed normals change. The layout guard below rebuilds unfamiliar formats instead.
                 Span<byte> data = _vertexData;
                 Vector3 min = _verts[0], max = min;
                 for (int i = 0; i < _verts.Length; i++)

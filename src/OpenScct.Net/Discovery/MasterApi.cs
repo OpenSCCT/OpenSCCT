@@ -8,10 +8,10 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Net.Discovery;
 
 /// <summary>
-/// How a listed host can be reached, as the master's probes found it (docs/ONLINE.md, "Reachability"):
-/// a probe from an unrelated port got through (<see cref="Direct"/>: port forwarded, UPnP or a public address), the
-/// host's NAT maps one port for every destination so a NAT punch should work (<see cref="NeedsIntro"/>), or it maps a
-/// new port per destination (or offers no punch) and only the relay reaches it (<see cref="RelayOnly"/>).
+/// How a listed host can be reached, as the master's probes found it (docs/ONLINE.md, "Reachability").
+/// <see cref="Direct"/>: a probe from an unrelated port got through. <see cref="NeedsIntro"/>: the host's NAT maps one
+/// port for every destination, so a NAT punch should work. <see cref="RelayOnly"/>: it maps a new port per destination
+/// or offers no punch.
 /// </summary>
 public enum Reachability
 {
@@ -83,8 +83,8 @@ public static class MasterApi
     public static string DemoDownloadPath(long demoId) => DemosPath + "/" + demoId.ToString(CultureInfo.InvariantCulture) + "/download";
 
     /// <summary>
-    /// Demos of player-hosted rounds, by the round's own id: the host's game POSTs a <see cref="DemoUploadRequest"/> here
-    /// for its upload link. Only who has played the round knows its id.
+    /// Demos of player-hosted rounds, by the round's own id: the host's game POSTs a <see cref="DemoUploadRequest"/>
+    /// here for its upload link. Only players of the round know its id.
     /// </summary>
     public const string RoundDemosPath = DemosPath + "/rounds";
 
@@ -189,8 +189,8 @@ public sealed record HeartbeatRequest
     public bool Listed { get; init; } = true;
 
     /// <summary>
-    /// The master gives nobody outside the host's own network its address: players come through the relay only. A master
-    /// from before this ignores it.
+    /// The master gives nobody outside the host's own network its address, so players come through the relay only.
+    /// Older masters ignore it.
     /// </summary>
     public bool HideAddress { get; init; }
 
@@ -234,8 +234,8 @@ public sealed record HeartbeatRequest
     public IReadOnlyList<MasterCommandResult> CommandResults { get; init; } = [];
 
     /// <summary>
-    /// Signed-in players who dropped out of the round being played and may rejoin it (the master offers them the
-    /// rejoin when their game asks for the account; older hosts send none).
+    /// Signed-in players who dropped out of the current round and may rejoin it. The master offers them the rejoin when
+    /// their game asks for the account. Older hosts send none.
     /// </summary>
     public IReadOnlyList<long> RejoinAccounts { get; init; } = [];
 }
@@ -403,8 +403,8 @@ public sealed record ServerListResponse
 }
 
 /// <summary>
-/// How to join one server: its direct address, a NAT punch token for the introducer, and a relay token, each when the
-/// master offers it; the client tries them at the same time.
+/// How to join one server: its direct address, a NAT punch token and a relay token, each when the master offers it. The
+/// client tries them at the same time.
 /// </summary>
 public sealed record JoinResponse
 {
@@ -492,8 +492,8 @@ public sealed record MasterStatus
     public string Version { get; init; } = BuildInfo.Version;
 
     /// <summary>
-    /// The master's own version ("1.0.0", MasterVersion in OpenScct.Master.csproj), apart from the game's release
-    /// numbers; null from a master older than this field.
+    /// The master's own version (MasterVersion in OpenScct.Master.csproj), apart from the game's release numbers. Null
+    /// from a master without this field.
     /// </summary>
     public string? MasterVersion { get; init; }
 
@@ -609,7 +609,9 @@ public sealed record AccountInfo
     public RejoinOffer? Rejoin { get; init; }
 }
 
-/// <summary>A round in progress the player left (a crash, a lost connection, a quit) and may rejoin on his side.</summary>
+/// <summary>
+/// A round in progress the player left (a crash, a lost connection, a quit) and may rejoin on their side.
+/// </summary>
 public sealed record RejoinOffer
 {
     /// <summary>The server's master id (join it as a listed server, through <see cref="MasterApi.JoinPath"/>).</summary>
@@ -749,8 +751,8 @@ public sealed record NameRequest
 }
 
 /// <summary>
-/// The player's settings that follow the account between PCs: <see cref="Data"/> is the game's own JSON (opaque to
-/// the master), at most <see cref="MasterApi.MaxProfileBytes"/> bytes.
+/// The player's settings that follow the account between PCs. <see cref="Data"/> is the game's own JSON, opaque to the
+/// master, at most <see cref="MasterApi.MaxProfileBytes"/> bytes.
 /// </summary>
 public sealed record ProfileData
 {
@@ -819,11 +821,9 @@ public sealed record ResultsReportRow
     public IReadOnlyDictionary<string, int> Feats { get; init; } = new Dictionary<string, int>();
 }
 
-/// <summary>
-/// The master's answer to a round report. Masters before demos answered with an empty body, so read it as optional.
-/// </summary>
 public sealed record EquipmentAccountState(int Rank, byte[] Unlocks);
 
+/// <summary>The master's answer to a round report. Optional: older masters answer with an empty body.</summary>
 public sealed record ResultsResponse
 {
     public IReadOnlyDictionary<long, EquipmentAccountState> Equipment { get; init; } = new Dictionary<long, EquipmentAccountState>();

@@ -4,9 +4,9 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Net;
 
 /// <summary>
-/// One buffered state of a replicated actor. <see cref="Aim"/> and <see cref="View"/> are optional packed angle words
-/// (yaw in the low 16 bits, pitch in the high 16, as a pawn's iDesiredYawPitch and iYawPitchFromView); each half is
-/// interpolated the shorter way. Actors without them leave them 0.
+/// One buffered state of a replicated actor. <see cref="Aim"/> and <see cref="View"/> are packed angles (yaw in the low
+/// 16 bits, pitch in the high 16, as a pawn's iDesiredYawPitch and iYawPitchFromView), or 0. Each half is interpolated
+/// the shorter way.
 /// </summary>
 public struct ProxyState
 {
@@ -18,12 +18,10 @@ public struct ProxyState
 }
 
 /// <summary>
-/// Client-side smoothing for a replicated actor: keeps the replicated states it received, stamped with the
-/// server tick, and shows the actor where it was at a render time a little in the past, interpolating between
-/// the two states around it. Past the newest state it extrapolates with the replicated velocity for a few ticks,
-/// then holds. The latest replicated values live here, apart from the displayed ones on the actor.
-/// <para>A <c>net.proxy=ue2</c> mode (apply replicated values directly, UE2 simulated proxy extrapolation) will
-/// sit beside this one.</para>
+/// Client-side smoothing for a replicated actor: keeps the received states with their server ticks and shows the actor
+/// a little in the past, between the two states around the render time. Past the newest state it extrapolates with the
+/// velocity for a few ticks, then holds. The latest replicated values live here, apart from the displayed ones on the
+/// actor.
 /// </summary>
 public sealed class ProxyMotion
 {
@@ -108,9 +106,8 @@ public sealed class ProxyMotion
     }
 
     /// <summary>
-    /// Adds <paramref name="state"/> as the state at server tick <paramref name="tick"/> (a state at the newest tick
-    /// replaces it; an older one is dropped). For callers that buffer states themselves (pawn proxies, whose positions
-    /// arrive as calls, not properties).
+    /// Adds <paramref name="state"/> at server tick <paramref name="tick"/>. A state at the newest tick replaces it,
+    /// and an older one is dropped. For pawn proxies, whose positions arrive as calls, not properties.
     /// </summary>
     public void Push(long tick, in ProxyState state)
     {
@@ -196,8 +193,8 @@ public sealed class ProxyMotion
     }
 
     /// <summary>
-    /// The state at <paramref name="renderTimeFixed"/> (server ticks times <see cref="NetTimeline.Fraction"/>).
-    /// False when nothing has been received.
+    /// The state at <paramref name="renderTimeFixed"/> (server ticks times <see cref="NetTimeline.Fraction"/>). False
+    /// when nothing has been received.
     /// </summary>
     public bool Sample(long renderTimeFixed, int maxExtrapolationTicks, out FVector location, out FRotator rotation,
         out FVector velocity)
@@ -210,9 +207,9 @@ public sealed class ProxyMotion
     }
 
     /// <summary>
-    /// The whole state at <paramref name="renderTimeFixed"/>: interpolated between the two buffered states around it,
-    /// the oldest before the buffer, and past the newest extrapolated by its velocity for at most
-    /// <paramref name="maxExtrapolationTicks"/> ticks (rotation and aim held). False when nothing has been received.
+    /// The whole state at <paramref name="renderTimeFixed"/>. Extrapolates past the newest one for at most
+    /// <paramref name="maxExtrapolationTicks"/> ticks, with rotation and aim held. False when nothing has been
+    /// received.
     /// </summary>
     public bool Sample(long renderTimeFixed, int maxExtrapolationTicks, out ProxyState state)
     {

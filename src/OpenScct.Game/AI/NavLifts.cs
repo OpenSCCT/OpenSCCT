@@ -7,27 +7,25 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A lift link of a side's graph: the lift and the floors it goes from and to.</summary>
+/// <summary>A lift link of a side's graph: the lift and the two floors.</summary>
 public sealed record NavLiftRide(int Link, NavLift Lift, int From, int To);
 
 /// <summary>
-/// Adds the rides of a level's lifts to a side's graph in memory (the stored graph is left as it is). A ride goes from
-/// a landing the side can call the cabin to, to a floor one of the side's switches in the cabin sends it to. Its cost
-/// is the time a rider can expect it to take, in uu of a run: the walk to the switch, half the chance that the cabin
-/// is away, the doors and the ride. So a bot takes a lift where it is the quicker way or the only one.
+/// Adds the rides of a level's lifts to a side's graph in memory (docs/AI.md, "Lifts"). A ride costs its expected time
+/// as running distance (uu), with half the chance that the cabin is away.
 /// </summary>
 public static class NavLifts
 {
-    /// <summary>What working a switch, stepping in and stepping out take (s).</summary>
+    /// <summary>Time to press a switch, and to step in or out (s).</summary>
     private const float PressSeconds = 1.8f, StepSeconds = 1f;
 
-    /// <summary>What the doors of a lift take to shut or to open: its check runs every half second (s).</summary>
+    /// <summary>Time for a lift's doors to shut or open, including its half-second check (s).</summary>
     private const float DoorSeconds = 1.5f;
 
-    /// <summary>The graphs with rides added, by the graph they came from: the matches of one map share them.</summary>
+    /// <summary>Graphs with rides added, by their original. Matches on one map share them.</summary>
     private static readonly ConditionalWeakTable<NavGraph, NavGraph> Widened = new();
 
-    /// <summary>The side's graph with the rides of <paramref name="level"/>'s lifts, or <paramref name="graph"/> itself when there are none.</summary>
+    /// <summary>The side's graph with the level's lift rides, or the graph itself without any.</summary>
     public static NavGraph Add(NavGraph graph, Level level, ICollisionWorld collision, bool spy, List<NavLiftRide> rides)
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -66,11 +64,7 @@ public static class NavLifts
         }
     }
 
-    /// <summary>
-    /// The edges into the lifts' shafts. The graph is baked without the cabins, so it walks through their pits and
-    /// drops down their shafts. Nobody goes in there: the cabin is in the way, or it comes down on him. The edges that
-    /// lead out are not among them.
-    /// </summary>
+    /// <summary>The edges into lift shafts. The graph is built without the cabins and would walk in.</summary>
     public static List<int> ShaftEdges(NavGraph graph, IReadOnlyList<NavLift> lifts)
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -95,7 +89,7 @@ public static class NavLifts
         return edges;
     }
 
-    /// <summary>The time a ride takes on average, from the landing to the other landing (s).</summary>
+    /// <summary>Average time of a ride from landing to landing (s).</summary>
     public static float Seconds(NavLift lift, int from, int to)
     {
         ArgumentNullException.ThrowIfNull(lift);

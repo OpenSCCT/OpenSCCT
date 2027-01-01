@@ -92,8 +92,8 @@ public sealed partial class OnlineServer
         ulong content = Maps.FindMap(Setup.Map)?.ContentHash ?? 0;
         Send(to, SessionProtocol.Line("setup", MasterApi.Hex(content), Setup.ToOptions()));
 
-        // Right after the setup (which clears it on the client): where a downloaded map can be fetched. Clients from
-        // before this line ignore it. The id is last, so it keeps its spaces.
+        // Right after the setup, which clears it on the client: where a downloaded map can be fetched. Older clients
+        // ignore it. The id is last, so it keeps its spaces.
         if (MapSourceOf(Setup.Map) is { } source)
         {
             Send(to, SessionProtocol.Line("mapsource", Setup.Map, source.Fingerprint, source.Commit, source.Id));
@@ -174,8 +174,8 @@ public sealed partial class OnlineServer
                 BroadcastPlayer(p);
                 break;
             case "look" when !p.IsBot:
-                // OpenSCCT's own: a look changed in the Armoury over the lobby. Kept to what the player unlocks; it is
-                // worn from the next match login (MatchLoginOptions), not on a pawn already in a round.
+                // OpenSCCT: a look changed in the Armoury over the lobby, kept to what the player unlocks. Worn from
+                // the next match login (MatchLoginOptions), not on a pawn already in a round.
                 p.SpyLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 0)).Validate(CosmeticSide.Spy, p.Unlocks);
                 p.MercLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 1)).Validate(CosmeticSide.Merc, p.Unlocks);
                 break;
@@ -375,10 +375,10 @@ public sealed partial class OnlineServer
     }
 
     /// <summary>
-    /// Takes a new setup. Any change un-readies the players (the host need not be ready): a ready client un-readies
-    /// itself when a value it was shown changes (Lobby_Create.Tick, spec/game/lobby-and-match-creation.md rule 12). A
-    /// change of map or mode also clears the map checks; Merc Deathmatch moves everyone to the mercenaries
-    /// (ApplyMatchRules, MoveEveryoneToMercs). The running map's replication info takes the voice values at once.
+    /// Takes a new setup. Any change un-readies the players, as a ready client does itself when a value it was shown
+    /// changes (Lobby_Create.Tick, spec/game/lobby-and-match-creation.md rule 12). A change of map or mode also clears
+    /// the map checks. Merc Deathmatch moves everyone to the mercenaries (ApplyMatchRules, MoveEveryoneToMercs). The
+    /// running map's replication info takes the voice values at once.
     /// </summary>
     private void ApplySetup(LobbySetup next, bool announce)
     {
@@ -488,14 +488,14 @@ public sealed partial class OnlineServer
             return;
         }
 
-        // A signed-in player is banned by his account (with install id and address); his name is only the ban's label.
+        // A signed-in player is banned by account, install id and address. The name is only the ban's label.
         Settings.Bans?.Add(p.InstallId, p.Address, p.Name, reason, minutes, p.Verified ? p.AccountId : null, p.PublicKey);
         Kick(p, reason);
     }
 
     /// <summary>
-    /// Bans a player from voice, or lifts it (SPlayerController.SetVoiceBanned): the relay sends nobody his voice and
-    /// him nobody's, in the lobby and in every round of the visit, until it is lifted or he leaves.
+    /// Bans a player from voice, or lifts it (SPlayerController.SetVoiceBanned): nobody hears them and they hear
+    /// nobody, in the lobby and in every round, until it is lifted or they leave.
     /// </summary>
     public void SetVoiceBanned(SessionPlayer p, bool banned, string? by = null)
     {
@@ -726,8 +726,8 @@ public sealed partial class OnlineServer
 
     /// <summary>
     /// Lag compensation (rl:net.lagcomp, docs/NETCODE.md): <c>on</c>, <c>off</c>, <c>reset</c> (the default ceiling) or
-    /// a ceiling in ms (which turns it on); nothing only reports. Changes the running round at once and every later
-    /// round, and tells everyone. Returns the setting's line, or null for a bad argument.
+    /// a ceiling in ms (which turns it on). Nothing only reports. Applies to the running and every later round, and
+    /// tells everyone. Returns the setting's line, or null for a bad argument.
     /// </summary>
     private string? LagCompensationCommand(string argument)
     {
@@ -808,8 +808,8 @@ public sealed partial class OnlineServer
     ];
 
     /// <summary>
-    /// <c>set alternate &lt;item&gt; &lt;value&gt;</c>. Returns null for an unknown item or a bad value, and when it would
-    /// switch off the last merc gun.
+    /// <c>set alternate &lt;item&gt; &lt;value&gt;</c>. Returns null for an unknown item or a bad value, and when it
+    /// would switch off the last merc gun.
     /// </summary>
     private static LobbySetup? SetAlternate(LobbySetup s, string value, ref string? reason)
     {
@@ -891,13 +891,12 @@ public sealed partial class OnlineServer
     // ---- chat commands --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Chat commands (FEATURES rl:qol.chatcmds): <c>!map</c>, <c>!next</c>, <c>!prev</c> (<c>!back</c>), <c>!pings</c>,
-    /// <c>!resign</c>, <c>!unstuck</c> (or <c>!kms</c>), <c>!login</c>, <c>!help</c>, for the host and admins <c>!voiceban</c> and <c>!unvoiceban</c>, and on
-    /// a practice server <c>!heal</c>, <c>!regen</c>, <c>!tank</c>, <c>!kill</c> (rl:net.practice). Map commands are open
-    /// to everyone on a dedicated server without an admin password, to the host and admins otherwise; the others act on
-    /// the sender only. In dedicated lobbies, both <c>!map &lt;map code&gt; [mode]</c> and <c>!&lt;map code&gt;</c> select
-    /// the pending map; with open map commands enabled these are available to ordinary players even when an admin password is configured.
-    /// Every other line is chat.
+    /// Chat commands (FEATURES rl:qol.chatcmds). Every other line is chat. On a practice server also <c>!heal</c>,
+    /// <c>!regen</c>, <c>!tank</c> and <c>!kill</c> (rl:net.practice). Map commands are open to everyone on a dedicated
+    /// server without an admin password, otherwise to the host and admins. <c>!voiceban</c> and <c>!unvoiceban</c> are
+    /// for the host and admins. The others act on the sender only. In a dedicated lobby <c>!map &lt;map code&gt;
+    /// [mode]</c> and <c>!&lt;map code&gt;</c> pick the next map, for ordinary players too when open map commands are
+    /// on.
     /// </summary>
     private bool OnChatCommand(PlayerSlot slot, string text)
     {
@@ -1014,8 +1013,8 @@ public sealed partial class OnlineServer
     }
 
     /// <summary>
-    /// A dedicated lobby's exact map-code commands change only its pending setup. The admin password protects the
-    /// wider server controls; OpenMapCommands is the operator's opt-out for ordinary players choosing the next map.
+    /// A dedicated lobby's map-code commands change only its pending setup. The admin password protects the wider
+    /// server controls. OpenMapCommands lets ordinary players choose the next map despite it.
     /// </summary>
     private bool OnLobbyMapSelection(SessionPlayer player, string code, string? modeName = null)
     {

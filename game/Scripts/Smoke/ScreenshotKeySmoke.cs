@@ -7,8 +7,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=screenshot-key</c> (needs a window): Print Screen saves one picture of the window, both as Windows
-/// reports it (a release alone) and as a full press; another key saves none, and the saved line is not in the next picture.
+/// <c>--svm-smoke=screenshot-key</c> (needs a window): Print Screen saves one picture, as a release alone (how Windows
+/// reports it) and as a full press. Other keys save none, and the "saved" line is not in the next picture.
 /// </summary>
 public sealed class ScreenshotKeySmoke : SmokeTest
 {

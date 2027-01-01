@@ -5,7 +5,7 @@ namespace OpenScct.Game.Equipment;
 // Constants of the spy's flash-bang (spec/equipment/flash-bang.md) and of the pawn-touch pop the smoke grenade shares.
 public static partial class K
 {
-    /// <summary>The flash's sight line from the grenade to each merc's location: level, movers, world geometry, backdrop skip.</summary>
+    /// <summary>The flash's sight line to each merc: level, movers, world geometry, backdrop skip.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASProjFlashBang::Explode game 0x10ab8610: PUSH 0x80086 into SingleLineCheck")]
     public const int FlashSightFlags = 0x80086;
 
@@ -21,7 +21,7 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "ASProjFlashBang::Explode game 0x10ab8688: radius 100.0")]
     public const float FlashSoundRadius = 100f;
 
-    /// <summary>Volume of the whistle the flashed player hears (Snd_FlashBangSiffle, his own machine only).</summary>
+    /// <summary>Volume of the whistle the flashed player hears (Snd_FlashBangSiffle, on their machine only).</summary>
     [Provenance(ProvenanceKind.Decoded, "ClientDamageHudEffect game 0x10ab0a57: audio PlaySound(pc, 1, Snd_FlashBangSiffle, pc.Location, 1.0, 100.0, 1.0)")]
     public const float FlashWhistleVolume = 1f;
 

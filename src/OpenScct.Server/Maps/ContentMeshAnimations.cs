@@ -10,9 +10,8 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// The animation sequences of a map's skeletal mesh actors (SVMap 1.1 <c>animations</c>) as the devices read them:
-/// frame counts, rates and the notify objects (AnimNotify_Trigger fires events, AnimNotify_Sound plays a sound,
-/// AnimNotify_StopSound stops one), so
-/// SteeE's crane fires <c>tueletube</c> and <c>blast01</c> on time on every machine that loads the map.
+/// frame counts, rates and notifies. They make SteeE's crane fire <c>tueletube</c> and <c>blast01</c> on time on every
+/// machine.
 /// </summary>
 public sealed class ContentMeshAnimations : IMeshAnimations
 {

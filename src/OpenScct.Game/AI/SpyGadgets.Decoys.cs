@@ -12,19 +12,7 @@ using EK = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The gadgets that mislead, mark or turn round:
-/// <list type="bullet">
-/// <item><b>Alarm snare</b>: shot onto a wall away from the terminal the spy wants and within a guard's hearing. Its
-/// steps and breaths draw him there; near a camera or a beam it also sets off the alarm.</item>
-/// <item><b>Spy bullet</b>: at a merc who looks elsewhere, or at the wall by the terminal when a merc is believed
-/// there. A marked merc shows on every spy's radar (AiController.ReadMarks).</item>
-/// <item><b>Clone</b>: sent off across the view of a merc who has the spy, or past a guard, never the way the spy goes
-/// himself. Mercs take it for him.</item>
-/// <item><b>Mine hack</b>: a mine beside the way is walked up to, past its beam and at a creep, and turned on the
-/// mercs.</item>
-/// </list>
-/// </summary>
+/// <summary>Gadgets that mislead or mark mercs, or turn their mines (docs/AI.md, "Spy gadgets").</summary>
 public sealed partial class SpyGadgets
 {
     private readonly List<int> _hackNodes = new();
@@ -43,7 +31,7 @@ public sealed partial class SpyGadgets
 
     public int Snares { get; private set; }
 
-    /// <summary>When this spy last set a snare.</summary>
+    /// <summary>When this spy last set a snare (s).</summary>
     public float SnareSetAt { get; private set; } = -100f;
 
     public int Bullets { get; private set; }
@@ -82,7 +70,7 @@ public sealed partial class SpyGadgets
         }
     }
 
-    /// <summary>One look's chance of going for a decoy: every skill does, the practised sooner.</summary>
+    /// <summary>Chance per look of using a decoy. Every skill does, practised bots more often.</summary>
     private bool DecoyRoll() => Roll(SpyGadgetK.DecoyBaseChance + SpyGadgetK.DecoySkillChance * _bot.Utility);
 
     // ---- the alarm snare ---------------------------------------------------------------------------------------
@@ -96,7 +84,7 @@ public sealed partial class SpyGadgets
             return false;
         }
 
-        // Close enough to hack already: there is nothing to draw him from any more.
+        // Close enough to hack. Nothing to draw the guard away from.
         if ((terminal.Location - spy.Location).Size() < SpyGadgetK.SnareHackRange) return false;
         foreach (SNoiseEmitter live in _bot.World.Snares)
         {
@@ -117,10 +105,7 @@ public sealed partial class SpyGadgets
         return true;
     }
 
-    /// <summary>
-    /// A wall the launcher reaches from here, within the guard's earshot and well away from the terminal, the spy and
-    /// his way in; best beside a camera or a beam, whose alarm the snare then sets off.
-    /// </summary>
+    /// <summary>A wall within the guard's hearing and away from the terminal, best beside an alarm.</summary>
     private bool SnareWall(SBasePawn spy, SpyAi brain, FVector terminal, FVector guard, out FVector wall)
     {
         wall = default;
@@ -170,7 +155,7 @@ public sealed partial class SpyGadgets
         float bestD = SpyGadgetK.BulletMax;
         foreach (AiContact c in _bot.Memory.Contacts)
         {
-            // Seen now, or a moment ago: he may walk with his eyes on the way.
+            // Seen now or a moment ago, because the view may be on the way ahead.
             if (c.Source != AiContactSource.Seen || now - c.LastConfirmedAt > SpyGadgetK.BulletFreshSeconds ||
                 c.Pawn is not SPAWNDEFENSE { bSpyBulletOn: false }) continue;
             float d = (c.Position - spy.Location).Size();
@@ -189,7 +174,7 @@ public sealed partial class SpyGadgets
             return true;
         }
 
-        // Nobody in sight, one believed about the terminal: the marker on the wall there shows him.
+        // Nobody in sight but one believed near the terminal: a marker on the wall there shows them.
         if (merc is not null || brain.Wanted is not { } terminal || ReferenceEquals(terminal, _markedTerminal) ||
             !MercKnownWithin(terminal.Location, SpyGadgetK.MarkerMercRange, 0.3f)) return false;
         FVector eye = AiSight.Eye(spy);
@@ -203,10 +188,10 @@ public sealed partial class SpyGadgets
         return true;
     }
 
-    /// <summary>He walks up to the spy and is here before the shot is made: no moment to stand and aim.</summary>
+    /// <summary>True when the merc is walking up to the spy and would arrive before the shot.</summary>
     private static bool ComesNear(Pawn merc, SBasePawn spy, float dist) => dist < SpyGadgetK.BulletWalkUpRange && Closing(merc, spy);
 
-    /// <summary>The view that puts the launcher's shot on a point: the drawn gun follows part of the view's pitch.</summary>
+    /// <summary>The view that puts the shot on a point. The gun follows only part of the pitch.</summary>
     private FRotator ShotView(SBasePawn spy, FVector point)
     {
         float offset = spy.bIsCrouched ? CombatNatives.SpyPistolCrouchedPitchOffset : CombatNatives.SpyPistolStandingPitchOffset;
@@ -224,7 +209,7 @@ public sealed partial class SpyGadgets
         ? hand.Origin + hand.XAxis * EK.SpyBulletHandForward + hand.YAxis * EK.SpyBulletHandRight + hand.ZAxis * EK.SpyBulletHandUp
         : hand.Origin;
 
-    /// <summary>A straight shot at a wall or a merc: it goes once the gun is on the point.</summary>
+    /// <summary>Aims a straight shot at a wall or a merc, and fires when the gun is on the point.</summary>
     private void AimShot(SBasePawn spy, float now, ref AiPlan plan)
     {
         bool seen = true;
@@ -273,7 +258,7 @@ public sealed partial class SpyGadgets
     {
         if (now < _nextClone || Slot(spy, out CloneGadget? gadget) is not (>= 0 and var slot) || !Ready(gadget!, now)) return false;
 
-        // A merc who has the spy, or a guard at the terminal who has not.
+        // A merc who has seen the spy, or a guard at the terminal who has not.
         AiContact? watcher = null;
         bool caught = hurt || merc is not null && facing && dist < SpyGadgetK.CloneFacedRange;
         foreach (AiContact c in _bot.Memory.Contacts)
@@ -292,10 +277,7 @@ public sealed partial class SpyGadgets
         return true;
     }
 
-    /// <summary>
-    /// The way the clone runs: far, open and across the watcher's view, neither at him nor where the spy goes
-    /// himself.
-    /// </summary>
+    /// <summary>Direction for the clone: far, open and across the watcher's view.</summary>
     private bool CloneWay(SBasePawn spy, FVector watcher, FVector? goal, out int yaw)
     {
         yaw = 0;
@@ -306,7 +288,7 @@ public sealed partial class SpyGadgets
         for (int i = 0; i < 16; i++)
         {
             FVector way = new FRotator(0, i * 4096, 0).Vector();
-            // On the run his own way is taken, which left the clone running straight at the merc.
+            // Not straight at the merc either.
             if (MathF.Abs(way | toWatcher) > SpyGadgetK.CloneAcross) continue;
             float open = 0f;
             for (int step = 1; step <= 4 && _bot.World.LineOpen(from, from + way * (step * 250f)); step++) open = step * 250f;
@@ -338,7 +320,7 @@ public sealed partial class SpyGadgets
             if (device is not SMines { CanBeHacked: true } mine || (mine.Location - spy.Location).Size() > SpyGadgetK.HackRange ||
                 _hackSkip.TryGetValue(mine, out float until) && now < until) continue;
             if (!HackSpot(spy, brain, mine, out _hackFloor, out _hackCrouched)) continue;
-            // One try, then the way goes on; a mine that would not be hacked is left for a while.
+            // One try, then go on. Leave a mine that could not be hacked alone for a while.
             _hackSkip[mine] = now + SpyGadgetK.HackAgain;
             _mine = mine;
             Begin(SpyGadgetAct.MineHack, Step.Select, slot, tool!, null, now);
@@ -348,7 +330,7 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>The nearest floor within the tool's reach of the mine, clear of every beam, with a straight walk to it.</summary>
+    /// <summary>The nearest floor within reach of the mine, clear of every beam, with a straight walk to it.</summary>
     private bool HackSpot(SBasePawn spy, SpyAi brain, SMines mine, out FVector floor, out bool crouched)
     {
         floor = default;
@@ -393,7 +375,7 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>Creeps up to the mine, looks at it and holds Use Gadget until it is turned.</summary>
+    /// <summary>Creeps up to the mine, looks at it and holds alternate fire until it is turned.</summary>
     private void HackMine(SBasePawn spy, float now, ref AiPlan plan)
     {
         StandStill(ref plan);
@@ -436,7 +418,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        // The key stays down for the three seconds; let go and pressed again when the hack did not take.
+        // The key stays down for three seconds. Release it and press again when the hack did not start.
         if (now - _hackPressAt > 0.4f && _gadget is MineHackGadget { HeldHackPercent: 0 })
         {
             _pressed = false;

@@ -1,8 +1,8 @@
 namespace OpenScct.Net;
 
 /// <summary>
-/// Channel 0 of every connection (UE2 UControlChannel): the handshake and other connection-level messages,
-/// one message per reliable bunch. Closing it closes the connection.
+/// Channel 0 of every connection (UE2 UControlChannel): connection-level messages, one per reliable bunch. Closing it
+/// closes the connection.
 /// </summary>
 public sealed class ControlChannel : Channel
 {

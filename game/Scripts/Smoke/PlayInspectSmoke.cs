@@ -10,11 +10,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-inspect</c>: the map selected with <c>--svm-play</c> (SteeE by default) as the spy with three bots, set up as the launcher does (Play Level rules,
-/// host thread, wall clock, HUD). Once the spy is drawn, <see cref="KeyPilot"/> plays about 40 s at the keys (walk,
-/// look around, run, back and sideways, crouch and crouched walk, stand, jumps, Escape) with every
-/// <see cref="PlayInspector"/> check on. Passes only when nothing was found; otherwise every issue is printed on its own
-/// <c>SVM_INSPECT</c> line and the test fails with the list. See docs/TESTING-PLAY.md.
+/// <c>--svm-smoke=play-inspect</c>: <see cref="KeyPilot"/> plays about 40 s as the spy with every
+/// <see cref="PlayInspector"/> check on. <c>--svm-play</c> picks the map (SteeE). Each issue is printed on its own
+/// <c>SVM_INSPECT</c> line. See docs/TESTING-PLAY.md.
 /// </summary>
 public sealed class PlayInspectSmoke : SmokeTest
 {
@@ -50,10 +48,7 @@ public sealed class PlayInspectSmoke : SmokeTest
 
     public override string Name => TestName;
 
-    /// <summary>
-    /// A play scene on SteeE as the spy, the way <c>--svm-play=SteeE --side=spy --rules=playlevel --bots=N
-    /// --difficulty=normal</c> starts one (host thread, wall clock, HUD), added to the tree.
-    /// </summary>
+    /// <summary>Adds a play scene as the spy, set up as the launcher does (host thread, wall clock, HUD).</summary>
     public static PlayRoot StartPlay(SmokeContext context, int bots = BotCount, string difficulty = "normal",
         OpenScct.Net.SimLinkProfile? link = null, OpenScct.Net.NetProfile? profile = null, string map = "SteeE")
     {

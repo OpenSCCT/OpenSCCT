@@ -9,9 +9,8 @@ namespace OpenScct.Server.Online;
 public sealed record ScoreboardRow(string Name, byte Team, int Score, int Kills, int Deaths, int Lives, int PingMs, bool IsLocal);
 
 /// <summary>
-/// The in-match scoreboard (FEATURES rl:qol.scoreboard): every player's PRI from the client's world (score, kills,
-/// deaths, lives), with the ping the session reports, sides in order and best score first. The HUD draws it; this
-/// gathers it.
+/// The in-match scoreboard (FEATURES rl:qol.scoreboard) for the HUD: every player's PRI from the client's world with
+/// the ping the session reports, sides in order and best score first.
 /// </summary>
 public static class Scoreboard
 {

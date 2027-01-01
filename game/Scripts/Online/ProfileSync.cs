@@ -8,12 +8,10 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The settings record that follows a signed-in player between PCs (the master keeps it as opaque text): JSON
-/// <c>{"version":1, "settings": {...}, "keys_spy": "...", "keys_merc": "..."}</c>, where <c>settings</c> is
-/// <c>user://settings.json</c> without the fields that belong to one PC (<see cref="LocalKeys"/>: display, frame caps,
-/// the microphone, the own menu music file) and the two key fields are the text of <c>user://svm_keys_spy.ini</c> and
-/// <c>user://svm_keys_merc.ini</c> (null when the file is missing). <see cref="AccountService"/> decides when to send
-/// and when to take it; this class only builds and applies it (on the main thread).
+/// The settings record that follows a signed-in player between PCs: <c>{"version":1, "settings": {...}, "keys_spy":
+/// "...", "keys_merc": "..."}</c>. Fields that belong to one PC are left out (<see cref="LocalKeys"/>). The key fields
+/// are the texts of the key files, or null.
+/// <see cref="AccountService"/> decides when to send and take it. Main thread only.
 /// </summary>
 public static class ProfileSync
 {
@@ -55,9 +53,8 @@ public static class ProfileSync
     }
 
     /// <summary>
-    /// Takes a record from the master: its settings over the current ones (this PC's own fields kept), saved through
-    /// <see cref="SettingsStore"/> and put into effect, and its key layouts written (a missing one leaves this PC's
-    /// file as it is). False when the record cannot be read. The play scene reads the key files at each round's start.
+    /// Applies and saves a record from the master, keeping this PC's own fields. A missing key layout leaves this PC's
+    /// file as it is. False when the record cannot be read.
     /// </summary>
     public static bool Apply(string data, bool separateAppearance = false)
     {

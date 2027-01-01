@@ -3,9 +3,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.Emitter: a map particle system. A Trigger fires every sub-emitter (ParticleEmitter.Trigger) on every
-/// machine (spec/devices/events.md, Network; spec/native/emitters.md). The particles are drawn by the views, so the
-/// simulation raises <see cref="NAME_ReplicateTrigger"/> as a notify of this actor and the views fire the drawn copy.
+/// Engine.Emitter: a map particle system (spec/devices/events.md, Network; spec/native/emitters.md). The views hold the
+/// particles, so the simulation raises <see cref="NAME_ReplicateTrigger"/> and the views fire the drawn copy.
 /// </summary>
 public partial class Emitter
 {
@@ -13,8 +12,8 @@ public partial class Emitter
     public static readonly Name NAME_ReplicateTrigger = new("ReplicateTrigger");
 
     /// <summary>
-    /// Emitter.Trigger: <c>ReplicateTrigger()</c>. Trigger is not simulated, so a client's copy (Role below
-    /// AutonomousProxy) absorbs the call (events.md rule 7); the client fires its particles from the relayed notify.
+    /// Emitter.Trigger. Not simulated, so a client's copy absorbs the call (events.md rule 7) and fires from the
+    /// relayed notify.
     /// </summary>
     [Uc("Engine.Emitter.Trigger")]
     [PortOf("uc:Engine.Emitter:Trigger", Spec = "spec/devices/events.md#network")]
@@ -29,9 +28,8 @@ public partial class Emitter
     }
 
     /// <summary>
-    /// Emitter.ReplicateTrigger (simulated, sent from the authority to the clients): every sub-emitter's Trigger.
-    /// The sub-emitters live in the views, so this raises the notify they act on; the device-event relay carries it
-    /// to the clients.
+    /// Emitter.ReplicateTrigger (simulated, authority to clients): every sub-emitter's Trigger. Raises the notify the
+    /// views act on, which the device-event relay carries to the clients.
     /// </summary>
     [Uc("Engine.Emitter.ReplicateTrigger")]
     [PortOf("uc:Engine.Emitter:ReplicateTrigger", Spec = "spec/devices/events.md#network")]
@@ -43,9 +41,8 @@ public partial class Emitter
     public bool Killed { get; private set; }
 
     /// <summary>
-    /// Emitter.Kill (native 1155): no more particles spawn and the actor goes once the live ones are dead
-    /// (spec/native/emitters.md rule 4). The particles live in the views, so the simulation marks the actor and
-    /// destroys it now; a view drawing it stops spawning and keeps the particles until they die.
+    /// Emitter.Kill (native 1155): stops spawning particles (spec/native/emitters.md rule 4). The simulation destroys
+    /// the actor at once. A view keeps drawing the live particles until they die.
     /// </summary>
     [UcNative("AEmitter::execKill")]
     [PortOf("nat:Engine.Emitter.Kill", Spec = "spec/native/emitters.md#rules")]

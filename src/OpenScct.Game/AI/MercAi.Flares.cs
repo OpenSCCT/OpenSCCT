@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// The flare launcher: a dark place the merc has to look at (a search, a hacked terminal, a way in to his post) gets a
-/// flare. It burns for 20 s and lights 650 uu round it (<see cref="AiLightField.Flares"/>), so a spy there shows to
-/// every merc, and it lights nobody but whoever is there, unlike the torch, which gives the merc away.
+/// Throws a flare at a dark place the merc has to look at. It burns 20 s, lights 650 uu and does not reveal the merc as
+/// the torch does.
 /// </summary>
 public sealed partial class MercAi
 {
@@ -25,10 +24,7 @@ public sealed partial class MercAi
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the least chance of a throw at a dark place he is searching")]
     private const float FlareLeastChance = 0.6f;
 
-    /// <summary>
-    /// The chance that he throws at a dark place he could throw at: never below <see cref="FlareLeastChance"/> by skill
-    /// alone. Gadget use set by hand runs from hardly ever over the usual to always.
-    /// </summary>
+    /// <summary>Chance of a throw at a suitable dark place. A gadget use set by the host overrules skill.</summary>
     internal float FlareChance => Traits[AiTrait.Gadgets] is { } set
         ? set < AiTraits.Middle ? SvmMath.Lerp(.02f, FlareLeastChance, set / (float)AiTraits.Middle)
             : SvmMath.Lerp(FlareLeastChance, 1f, (set - AiTraits.Middle) / (float)AiTraits.Middle)
@@ -41,12 +37,12 @@ public sealed partial class MercAi
     private SGadFlareLauncher? _flareLauncher;
     private int _flareCharge;
 
-    /// <summary>Flares thrown, and where the last one was meant to land (diagnostics).</summary>
+    /// <summary>Flares thrown, and where the last one was aimed (diagnostics).</summary>
     public int FlaresThrown { get; private set; }
 
     internal FVector FlareSpot => _flareSpot;
 
-    /// <summary>True while the throw has this tick's keys.</summary>
+    /// <summary>True while the throw owns this tick's keys.</summary>
     private bool Flare(float now, ref AiPlan plan)
     {
         if (_flarePhase == 0)
@@ -57,7 +53,7 @@ public sealed partial class MercAi
             int slot = GadgetSlot<SGadFlareLauncher>(out SGadFlareLauncher? launcher);
             if (slot < 0 || launcher is not { Charge: not 0 } || now - launcher.LastUsed < launcher.RefireRate || !GrenadeWeaponReady() ||
                 !DarkPlace(now, out FVector spot) || !FlareAim(spot, launcher, out _)) return false;
-            // Only a place he can throw at counts for the pause between two looks from a post.
+            // Only a place in throwing range restarts the pause between looks from a post.
             if (Goal == GGuard) _flareGuardNext = now + FlareGuardSeconds * Bot.Personality.Tempo;
             if (Bot.Random.FRand() >= FlareChance * GadgetShare)
             {
@@ -81,7 +77,7 @@ public sealed partial class MercAi
             return false;
         }
 
-        // He stands for the throw, the view on the arc.
+        // Stand still for the throw.
         plan.Keys.BT_Up = plan.Keys.BT_Down = plan.Keys.BT_Left = plan.Keys.BT_Right = 0;
         plan.MoveYaw = null;
         plan.Yaw = _flareAim.Yaw;
@@ -100,7 +96,7 @@ public sealed partial class MercAi
                 _flarePhaseAt = now;
                 return true;
             case 2:
-                // Released within 0.25 s, as a frag: a full-strength throw.
+                // Released within 0.25 s, as with a frag: a full-strength throw.
                 if (now - _flarePhaseAt < 0.1f)
                 {
                     plan.Keys.bAltFire = 1;
@@ -125,7 +121,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>The dark floor he is about to look at, with an open line to it and no flare on the way there.</summary>
+    /// <summary>A dark floor the merc is about to look at, with an open line and no flare on its way there.</summary>
     private bool DarkPlace(float now, out FVector spot)
     {
         spot = default;
@@ -138,7 +134,7 @@ public sealed partial class MercAi
                 spot = _alarmStage == AlarmStage.Search ? _searchFloor : _alarmFloor;
                 break;
             case GInvestigate:
-                // A shape in view is being looked at already: light on it makes out who it is.
+                // The merc is already looking at a shape in view. Light shows who it is.
                 spot = _investigating is { Visible: true } shape ? shape.Position : _investigating is not null ? _searchFloor : _investigate;
                 break;
             default:

@@ -12,9 +12,8 @@ using OpenScct.Net.Cosmetics;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// What the host chose for one bot, by its side (0 spies, 1 mercs) and its number on that side from 1. Every value may
-/// be left out: the bot then has its usual name, the session's skill, a style of the game's choosing, traits that follow
-/// both, the retail look and the usual kit. <see cref="Checked"/> makes anything that came from a client or a file safe to use.
+/// What the host chose for one bot, by its side (0 spies, 1 mercs) and its number on that side from 1. A value left out
+/// follows the session or the game. <see cref="Checked"/> makes anything that came from a client or a file safe to use.
 /// </summary>
 public sealed record BotProfile(byte Team, int Number)
 {
@@ -70,7 +69,7 @@ public sealed record BotProfile(byte Team, int Number)
 
     /// <summary>
     /// A name of letters, digits, spaces and _ - . ' only, at most <see cref="MaxNameLength"/> characters. Login
-    /// options are cut at '?' and '=', and '#' marks a guest's tag, so none of them can be in a name.
+    /// options are cut at '?' and '=', and '#' marks a guest's tag.
     /// </summary>
     public static string CleanName(string? name) => CleanName(name, MaxNameLength);
 
@@ -120,8 +119,8 @@ public sealed record BotProfile(byte Team, int Number)
     }
 
     /// <summary>
-    /// One word (no spaces), for the lobby line and the settings file. The traits come last and only where there are any:
-    /// versions before them read the first eight fields and pass over the rest.
+    /// One word (no spaces), for the lobby line and the settings file. The traits come last and only when there are
+    /// any: older versions read the first eight fields and ignore the rest.
     /// </summary>
     public string ToText() => string.Join(',',
         Team.ToString(CultureInfo.InvariantCulture), Number.ToString(CultureInfo.InvariantCulture),

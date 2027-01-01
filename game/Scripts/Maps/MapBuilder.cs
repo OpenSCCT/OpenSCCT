@@ -59,9 +59,8 @@ public sealed class MapView
 }
 
 /// <summary>
-/// Builds the Godot nodes of an SVMap: the world from <c>render/world.glb</c> (or from the collision triangles
-/// when a map has no render files), static mesh instances for actors that name a library mesh, and markers for
-/// the player starts. Everything is placed through <see cref="UeSpace"/>.
+/// Builds the Godot nodes of an SVMap: the world from <c>render/world.glb</c> (or the collision triangles without one),
+/// placed static meshes, and markers for the player starts.
 /// </summary>
 public static class MapBuilder
 {
@@ -109,8 +108,8 @@ public static class MapBuilder
     }
 
     /// <summary>
-    /// Loads the glTF world. The spec gives it two root nodes, <c>World</c> and <c>Library</c>; library meshes are
-    /// kept by their glTF names (asset paths) and the <c>Library</c> node is removed, since it is never drawn.
+    /// Loads the glTF world. Its root nodes are <c>World</c> and <c>Library</c>. Library meshes are kept by asset path
+    /// and the <c>Library</c> node is removed, because it is never drawn.
     /// </summary>
     private static Node3D? LoadRenderWorld(string path, Dictionary<string, Mesh> library, List<string> warnings,
         out MeshInstance3D? world)
@@ -182,8 +181,7 @@ public static class MapBuilder
     }
 
     /// <summary>
-    /// The generated node of a glTF node, found by its scene path. GltfState.GetSceneNode is not used: after
-    /// GenerateScene it can still point at the importer node that a mesh instance replaced.
+    /// The node of a glTF node, by scene path. GltfState.GetSceneNode can give a replaced importer node.
     /// </summary>
     private static Node? SceneNode(Node3D scene, GltfState state, GltfNode node)
     {
@@ -279,10 +277,7 @@ public static class MapBuilder
         return gizmo;
     }
 
-    /// <summary>
-    /// The collision triangles as a flat-shaded mesh: floors light, walls mid, ceilings dark. Colliders are placed
-    /// with their initial transforms.
-    /// </summary>
+    /// <summary>The collision triangles as a flat-shaded mesh: light floors, mid walls, dark ceilings.</summary>
     public static MeshInstance3D BuildCollisionWorld(CollisionData collision)
     {
         ArgumentNullException.ThrowIfNull(collision);

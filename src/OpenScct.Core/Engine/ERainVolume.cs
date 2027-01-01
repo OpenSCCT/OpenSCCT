@@ -5,15 +5,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.ERainVolume: a box of rain. The views draw it (render/fx.json); the simulation only asks whether a pawn
-/// stands in it (ASBasePawn::Tick, SBasePawn.Rain.cs). The map's volumes are kept by the level's
-/// <see cref="RainVolumeList"/>, not spawned: they never tick and are never replicated (bNoDelete, render-only class).
+/// Engine.ERainVolume: a box of rain. The views draw it. The simulation only asks whether a pawn stands in it
+/// (ASBasePawn::Tick). The volumes live in <see cref="RainVolumeList"/> and are never spawned or replicated.
 /// </summary>
 public partial class ERainVolume
 {
     /// <summary>
-    /// RebuildRainVolume's box (m_RainVolume): (-X, -Y, 0)..(X, Y, Z) of m_RainSize x DrawScale x DrawScale3D from the
-    /// volume's Location, which is the floor of the box. The volume's small rotations are left out.
+    /// RebuildRainVolume's box (m_RainVolume): (-X, -Y, 0)..(X, Y, Z) of m_RainSize x DrawScale x DrawScale3D from
+    /// Location, which is the floor of the box. Ignores the volume's small rotations.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The box as docs/RENDERING.md#rain-volumes draws it (floor origin read from OrphD's BSP; rotation left out)")]
     public void RebuildRainVolume()
@@ -42,8 +41,8 @@ public partial class ERainVolume
 public abstract partial class Actor
 {
     /// <summary>
-    /// GetRainVolume (native 1789): the rain volume whose box holds <paramref name="_Location"/>, or None. Mines,
-    /// beams and the spy's marker halve their heat when they start in one.
+    /// GetRainVolume (native 1789): the rain volume that holds <paramref name="_Location"/>, or None. Mines, beams and
+    /// the spy's marker halve their heat when they start in one.
     /// </summary>
     [UcNative("AActor::execGetRainVolume", Editor = 0x11189b00)]
     [PortOf("nat:Engine.Actor.GetRainVolume", Spec = "spec/equipment/rain.md#rules")]
@@ -52,8 +51,7 @@ public abstract partial class Actor
 }
 
 /// <summary>
-/// The level's rain volumes (ULevel's rain list that ASBasePawn::Tick walks), in level order. A level service: the map
-/// loader installs it from the map's sim/rain.json (or render/fx.json rain); a level without one has no rain.
+/// The level's rain volumes in level order (ULevel's rain list). The map loader installs it as a level service.
 /// </summary>
 public sealed class RainVolumeList
 {

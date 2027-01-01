@@ -6,12 +6,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.TestBots;
 
 /// <summary>
-/// Walks a pawn to a goal over a <see cref="NavGrid"/>: plans, pulls the path straight, and each frame turns the
-/// view toward the next waypoint and holds forward. A bot that makes no progress for <see cref="BotK.StuckSeconds"/>
-/// plans again from where it stands; after three failed plans the goal counts as unreachable. A bot held up by
-/// another pawn gives way (<see cref="GiveWayAfter"/>): it backs away from the pawn for
-/// <see cref="BotK.GiveWaySeconds"/>, waits a while that differs from bot to bot and from one time to the next, then
-/// plans again from where it stands, so two walkers meeting in a one-lane doorway do not hold each other there.
+/// Walks a pawn to a goal over a <see cref="NavGrid"/>. Fails after three new plans without progress. Waits a random
+/// time when another pawn blocks it, so two walkers do not block each other in a doorway forever.
 /// </summary>
 public sealed class BotNavigator
 {
@@ -30,15 +26,15 @@ public sealed class BotNavigator
     private int _backYaw;
 
     /// <param name="grid">The walk graph.</param>
-    /// <param name="seed">Seeds the waits after giving way (a bot passes its name through <see cref="Seed"/>), so two
-    /// bots that gave way to each other do not come back at the same moment, and a run plays the same way again.</param>
+    /// <param name="seed">Seeds the waits after giving way (see <see cref="Seed"/>). Different seeds keep two bots from
+    /// returning at the same moment, and fixed seeds make a run repeatable.</param>
     public BotNavigator(NavGrid grid, int seed = 0)
     {
         _grid = grid ?? throw new ArgumentNullException(nameof(grid));
         _random = new SimRandom((ulong)(uint)seed, 0, 0);
     }
 
-    /// <summary>A stable seed for <paramref name="name"/> (string hashes differ from one process to the next).</summary>
+    /// <summary>A stable seed for <paramref name="name"/>. String hashes differ between processes.</summary>
     public static int Seed(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -51,25 +47,22 @@ public sealed class BotNavigator
         return (int)h;
     }
 
-    /// <summary>
-    /// Stuck spells blamed on a pawn in a row after which the walker gives way (1: at the first one). A merc gives way
-    /// at once and a spy at the second, so in a doorway the merc backs out first.
-    /// </summary>
+    /// <summary>Times in a row stuck on a pawn before giving way. Mercs use 1 and spies 2.</summary>
     public int GiveWayAfter { get; init; } = 1;
 
     /// <summary>Times the walker gave way to another pawn.</summary>
     public int GiveWays { get; private set; }
 
-    /// <summary>The goal could not be reached (no path, or stuck after replanning).</summary>
+    /// <summary>True when the goal could not be reached: no path, or stuck after several plans.</summary>
     public bool Failed { get; private set; }
 
-    /// <summary>The pawn stands at the goal.</summary>
+    /// <summary>True when the pawn stands at the goal.</summary>
     public bool Arrived { get; private set; }
 
-    /// <summary>The walker made no progress for <see cref="BotK.StuckSeconds"/> with another pawn in its way.</summary>
+    /// <summary>True when another pawn has stopped the walker for <see cref="BotK.StuckSeconds"/>.</summary>
     public bool Blocked { get; private set; }
 
-    /// <summary>Stuck spells blamed on a pawn in a row before the place is avoided instead.</summary>
+    /// <summary>How many times in a row a pawn is blamed for being stuck. After that the place is avoided.</summary>
     public const int MaxBlockedStreak = 3;
 
     private int _blockedStreak;
@@ -86,7 +79,7 @@ public sealed class BotNavigator
     /// <summary>The remaining waypoints.</summary>
     public IReadOnlyList<FVector> Path => _path;
 
-    /// <summary>Sets a new goal (a floor point); the path is planned on the next <see cref="Steer"/>.</summary>
+    /// <summary>Sets a new goal (a floor point). The next <see cref="Steer"/> plans the path.</summary>
     public void SetGoal(FVector goalFloor)
     {
         _goal = goalFloor;
@@ -117,10 +110,7 @@ public sealed class BotNavigator
         _resumeAt = -1f;
     }
 
-    /// <summary>
-    /// The input that walks <paramref name="pawn"/> toward the goal this frame: a view yaw and forward held, or idle
-    /// when there is no goal, it is reached or it failed.
-    /// </summary>
+    /// <summary>The input that walks the pawn toward the goal this frame. Idle when there is none.</summary>
     public BotInput Steer(Pawn pawn, float now)
     {
         ArgumentNullException.ThrowIfNull(pawn);
@@ -149,7 +139,7 @@ public sealed class BotNavigator
                 return BotInput.Idle;
             }
 
-            // Back on the way, planned from here (the old path may now start behind a corner).
+            // Plan from here, because the old path may now start behind a corner.
             _backUntil = -1f;
             _resumeAt = -1f;
             _progressAt = -1f;
@@ -165,8 +155,8 @@ public sealed class BotNavigator
             }
         }
 
-        // Progress is the remaining path getting 24 uu shorter than it ever was: a pawn that the server keeps
-        // pulling back (its corrections undo what the client walks) makes none.
+        // Progress means that the remaining path is 24 uu shorter than ever before. A pawn that the server keeps
+        // pulling back makes none.
         bool pawnAhead = _next < _path.Count && PawnAhead(pawn, _path[_next]);
         float remaining = Remaining(at);
         if (_progressAt < 0f)
@@ -183,9 +173,8 @@ public sealed class BotNavigator
         }
         else if (now - _progressAt > BotK.StuckSeconds && pawnAhead && _blockedStreak < MaxBlockedStreak)
         {
-            // Held up by another pawn (two walkers in a one-lane passage): the place is fine, so nothing is
-            // avoided; the walker keeps pressing and says so (a merc's patrol turns back). After a few of these
-            // the place is treated as the problem after all.
+            // Another pawn is in the way, so the place itself is fine and is not avoided. Keep pressing and report it.
+            // After a few times treat the place as the problem.
             _progressAt = now;
             _bestRemaining = remaining;
             Blocked = true;
@@ -199,7 +188,7 @@ public sealed class BotNavigator
         {
             _progressAt = now;
 
-            // Avoid the place the walker could not get to (a drop or a gap the moves do not take) and plan around it.
+            // Avoid the place the walker could not reach (a drop or gap the moves do not take) and plan around it.
             if (_next < _path.Count)
             {
                 FVector w = _path[_next];
@@ -216,8 +205,8 @@ public sealed class BotNavigator
             _bestRemaining = Remaining(at);
         }
 
-        // A waypoint within reach is passed early only when the next one is in a straight, clear line from here:
-        // cutting the corner at a doorway would walk the pawn into its frame. Standing on it, it is passed anyway.
+        // Pass a waypoint early only when the next one is in a straight, clear line. Cutting a corner would lead into
+        // the door frame.
         FVector feet = new(at.X, at.Y, at.Z - pawn.CollisionHeight);
         while (_next < _path.Count - 1 && Horizontal(_path[_next] - at) is var d && d < BotK.WaypointReach &&
             (d < BotK.WaypointArrive || _grid.Clear(feet, _path[_next + 1])))
@@ -234,11 +223,10 @@ public sealed class BotNavigator
         int yaw = YawTo(at, target);
         var input = new BotInput { BT_Up = 1, View = new FRotator(0, yaw, 0), FastSpeed = true };
 
-        // Two walkers meeting in a passage keep to their right: with a pawn close ahead the walker also strafes
-        // right until it is past.
+        // Keep right when meeting a pawn in a passage: strafe right until it is past.
         if (pawnAhead || PawnAhead(pawn, target))
         {
-            // Only when there is room on the right: pressed into a wall the pawn would wedge itself.
+            // Only with room on the right. Against a wall the pawn would wedge itself.
             FVector heading = target - at;
             float h = Horizontal(heading);
             if (h > 1f)
@@ -254,11 +242,7 @@ public sealed class BotNavigator
         return input;
     }
 
-    /// <summary>
-    /// Starts giving way: the walker backs away from the pawns close around it (the first clear direction among straight
-    /// away from them and up to 90 degrees either side), or only waits when none is clear, then waits
-    /// <see cref="BotK.GiveWayWaitMin"/> to <see cref="BotK.GiveWayWaitMax"/> seconds.
-    /// </summary>
+    /// <summary>Starts giving way: backs away in the first clear direction, then waits.</summary>
     private BotInput GiveWay(Pawn pawn, float now)
     {
         GiveWays++;
@@ -315,10 +299,10 @@ public sealed class BotNavigator
         return BotInput.Idle;
     }
 
-    // Straight away from the pawns first, then 45 and 90 degrees either side (65536 per turn).
+    // Straight away first, then 45 and 90 degrees to either side (65536 per turn).
     private static readonly int[] GiveWayTurns = [0, 8192, -8192, 16384, -16384];
 
-    /// <summary>Another pawn within <see cref="BotK.PassingClearance"/> of touching, in front of the walker (within 60 degrees of its heading).</summary>
+    /// <summary>True when another pawn is close ahead, within 60 degrees of the heading.</summary>
     private static bool PawnAhead(Pawn pawn, FVector target)
     {
         FVector heading = target - pawn.Location;
@@ -337,7 +321,7 @@ public sealed class BotNavigator
 
             FVector d = other.Location - pawn.Location;
             float distance = Horizontal(d);
-            // Feet within a step of each other: a pawn on another floor is not in the way.
+            // A pawn on another floor is not in the way.
             float feetDz = (other.Location.Z - other.CollisionHeight) - (pawn.Location.Z - pawn.CollisionHeight);
             if (distance > pawn.CollisionRadius + other.CollisionRadius + BotK.PassingClearance || distance < 1f ||
                 MathF.Abs(feetDz) > 40f)
@@ -391,7 +375,7 @@ public sealed class BotNavigator
         int to = _grid.NearestNode(_goal + new FVector(0f, 0f, 1f), 0f);
         if (!_grid.FindPath(from, to, _path, _avoid))
         {
-            // The places avoided so far may cut the walker off: forget them and try once more.
+            // The avoided places may cut the walker off. Forget them and try once more.
             _avoid.Clear();
             if (!_grid.FindPath(from, to, _path))
             {
@@ -403,8 +387,8 @@ public sealed class BotNavigator
         _grid.Smooth(from >= 0 ? _grid.Nodes[from] : pawn.Location, _path);
         _path.Add(_goal);
 
-        // The smoothed path starts at the nearest node: walk there first when the pawn, off the node, cannot go
-        // straight to the first waypoint.
+        // The smoothed path starts at the nearest node. Walk there first when the pawn cannot go straight to the first
+        // waypoint.
         var feet = new FVector(pawn.Location.X, pawn.Location.Y, pawn.Location.Z - pawn.CollisionHeight);
         if (from >= 0 && !_grid.Clear(feet, _path[0]))
         {

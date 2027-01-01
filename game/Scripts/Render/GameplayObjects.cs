@@ -13,28 +13,22 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Gameplay actors that draw their class's default static mesh (DrawType DT_StaticMesh with no StaticMesh of their
-/// own in the map: first-aid cabinets, window panes, extinguishers, ammo stocks, camera globes, objective props).
-/// world.glb carries only meshes an actor stores, so these come from the shared render pack's gameplay meshes, placed
-/// from sim/gameplay.json (Location, Rotation, DrawScale x DrawScale3D, PrePivot) and actor-lit. Each is a node of
-/// <see cref="RenderMap.Gameplay"/>, so views can hide, move and relight it. docs/RENDERING.md#gameplay-objects.
+/// Places gameplay actors that draw their class's default static mesh, such as cabinets and window panes. world.glb
+/// lacks those meshes, so they come from the render pack. docs/RENDERING.md#gameplay-objects.
 /// </summary>
 [PortOf("eng:Render.GameplayObjects", Spec = "docs/RENDERING.md#gameplay-objects")]
 public static class GameplayObjects
 {
     private const int DT_StaticMesh = 8;
 
-    /// <summary>
-    /// Classes whose mesh depends on the game mode and gameplay state (Disk Hunt disks, the Story flag and drop zone,
-    /// neutralization terminals): built hidden, for gameplay views to show.
-    /// </summary>
+    /// <summary>Classes whose mesh depends on the game mode. Built hidden, for gameplay views to show.</summary>
     [Provenance(ProvenanceKind.Decoded, "SDisk / SFlag / SFlagDropZone / SComputerObjectiveTrigger setup (spec/objectives)")]
     public static readonly HashSet<string> ModeDependent = new(StringComparer.OrdinalIgnoreCase)
     {
         "SDisk", "SFlag", "SFlagDropZone", "SComputerObjectiveTrigger",
     };
 
-    /// <summary>Builds the class-default meshes of <paramref name="map"/>'s gameplay actors; returns how many were placed.</summary>
+    /// <summary>Builds the class-default meshes of the map's gameplay actors. Returns how many were placed.</summary>
     public static int Build(RenderMap map, GameplayActors actors, RenderPack? pack)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -134,17 +128,15 @@ public static class GameplayObjects
     }
 
     /// <summary>
-    /// Shows the objective props a game mode starts with (the gameplay views take over once the simulation runs):
-    /// Story shows each SFlag as its disk (HardDisk_T) with the rack it spawns at home (Server), and each SFlagDropZone
-    /// as its case with the lid it spawns at Location + (0, 0, 10) - 10 X (spec/objectives/disk-flag.md rules 1 and
-    /// 4); DiskHunt shows the SDisk dog tags. Returns the nodes shown.
+    /// Shows the objective props a game mode starts with, until the gameplay views take over
+    /// (spec/objectives/disk-flag.md rules 1 and 4). Returns how many were shown.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SFlag.PostBeginPlay, SFlagDropZone.PostBeginPlay (spec/objectives/disk-flag.md)")]
     public static int ShowMode(RenderMap map, string mode)
     {
         ArgumentNullException.ThrowIfNull(map);
-        // The Story disk and drop zones are not mode-gated in the original; only Disk Hunt and the deathmatches leave
-        // them out here (the missions that use them are deactivated there).
+        // The original does not gate the Story disk and drop zones by mode. Disk Hunt and the deathmatches deactivate
+        // the missions that use them.
         bool story = mode.ToUpperInvariant() is "STORY" or "EXTRACTION" or "SABOTAGE" or "NEUTRALIZATION";
         bool diskHunt = string.Equals(mode, "DiskHunt", StringComparison.OrdinalIgnoreCase);
         int shown = 0;
@@ -215,7 +207,7 @@ public static class GameplayObjects
         return shown;
     }
 
-    /// <summary>One class-default mesh of the render pack (Package.Group.Name), actor-lit or unlit, or null when the pack lacks it.</summary>
+    /// <summary>A render pack mesh by Package.Group.Name, or null when the pack lacks it.</summary>
     public static ArrayMesh? MeshFor(RenderMap map, string meshPath, bool unlit)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -256,10 +248,7 @@ public static class GameplayObjects
     /// <summary>The template's per-actor vision values (HeatIntensity, HeatOpacity, EMF glow, EMFOpacity).</summary>
     public static readonly StringName VisionActorParameter = "svm_vision_actor";
 
-    /// <summary>
-    /// A live actor's vision values in the <see cref="VisionActorParameter"/> layout: HeatIntensity, HeatOpacity, EMF
-    /// glow (EMFIntensity while bEMFIsOn) and EMFOpacity. HeatIntensity, the EMF values and bEMFIsOn are replicated.
-    /// </summary>
+    /// <summary>HeatIntensity, HeatOpacity, EMF glow and EMFOpacity, as <see cref="VisionActorParameter"/>.</summary>
     public static Vector4 VisionOf(OpenScct.Core.Engine.Actor actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
@@ -324,10 +313,7 @@ public static class GameplayObjects
 
     private const string SectionSurfacePrefix = "section";
 
-    /// <summary>
-    /// The mesh section (glTF primitive, one per drawn StaticMesh section) surface <paramref name="surface"/> of a
-    /// gameplay mesh draws, which is the Skins slot that replaces its material; -1 for a mesh built elsewhere.
-    /// </summary>
+    /// <summary>The Skins slot that replaces a surface's material, or -1 for a mesh built elsewhere.</summary>
     [Provenance(ProvenanceKind.Decoded, "StaticMesh section index exported as scctSection; older content falls back to primitive order")]
     public static int SectionOf(Mesh mesh, int surface)
     {

@@ -24,9 +24,9 @@ public readonly record struct MapStart(FVector Location, FRotator Rotation, byte
 public sealed class MapInfo
 {
     /// <summary>
-    /// A map: its name, the file a version mismatch names, its content hash and sim hash, its sim file digests, its
-    /// player starts, the map actors by SVMap record index (bound to channels), and what the loader and physics made.
-    /// Maps built in code pass their own actors and no loader result.
+    /// A map: its name, the file a version mismatch names, its hashes and sim file digests, its player starts, the map
+    /// actors by SVMap record index, and what the loader and physics made. Maps built in code pass their own actors and
+    /// no loader result.
     /// </summary>
     public MapInfo(string name, string contentFile, ulong contentHash, string simHash, IReadOnlyList<SvMapFileDigest> files,
         MapStart[] playerStarts, IReadOnlyList<Actor?> mapActors, MapLoadResult? loaded = null, PhysicsWorld? physics = null,
@@ -81,8 +81,7 @@ public sealed class MapInfo
     public IReadOnlyList<Actor?> MapActors { get; }
 
     /// <summary>
-    /// The sim files listed as <c>path=sha256</c> pairs separated by <c>;</c>, sent to clients so a mismatch names
-    /// the file.
+    /// The sim files as <c>path=sha256</c> pairs separated by <c>;</c>, sent to clients so a mismatch names the file.
     /// </summary>
     public string FileListing
     {
@@ -131,16 +130,11 @@ public sealed class MapInfo
 }
 
 /// <summary>
-/// The maps a host can load: SVMap folders found under the search roots (the server reads only <c>sim/</c>), maps
-/// built in code (tests), and the built-in TestBox stub when no TestBox folder is installed. A map loads through
-/// OpenScct.Content's <see cref="MapLoader"/> with the ported classes registered and every other generated class
-/// created from its defaults, gets its physics from <see cref="PhysicsWorld.Attach"/>, and is identified by its
-/// manifest sim hash.
-/// <para>
-/// On a client the load follows UE2's client map setup: before the begin-play passes, every map actor that is
-/// bStatic or bNoDelete has its Role and RemoteRole exchanged and every other one is destroyed; the server sends
-/// those back if they matter (spec/net/model.md rule 14).
-/// </para>
+/// The maps a host can load: SVMap folders under the search roots (the server reads only <c>sim/</c>), maps built in
+/// code (tests), and a built-in TestBox stub. A map is identified by its manifest sim hash.
+/// <para>On a client the load follows UE2's client map setup (spec/net/model.md rule 14): before the begin-play passes
+/// every bStatic or bNoDelete map actor has its Role and RemoteRole exchanged and every other one is destroyed. The
+/// server sends those back if they matter.</para>
 /// </summary>
 public sealed partial class MapCatalog
 {
@@ -148,7 +142,7 @@ public sealed partial class MapCatalog
 
     /// <summary>
     /// The lobby "map" of an online session (docs/ONLINE.md): an empty level that only carries the connections while
-    /// players pick sides and the host sets up the match, as the original's Lobby map does.
+    /// players pick sides and the host sets up the match.
     /// </summary>
     public const string Lobby = "Lobby";
 
@@ -187,9 +181,8 @@ public sealed partial class MapCatalog
     public IReadOnlyList<string> Roots => _roots;
 
     /// <summary>
-    /// A catalog with the default roots: <c>maps</c> next to the executable (a release), then, in a checkout, the
-    /// converted maps in <c>.content/svmap</c> and the synthetic ones in <c>fixtures</c>. Share one catalog between
-    /// the server and clients of a process to parse each map once.
+    /// A catalog with the default roots: <c>maps</c> next to the executable, then, in a checkout, <c>.content/svmap</c>
+    /// and <c>fixtures</c>. Share one catalog between the server and clients of a process to parse each map once.
     /// </summary>
     public static MapCatalog CreateDefault()
     {
@@ -246,8 +239,8 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// The pawn animation sets every level of this catalog uses: the converted ones when <see cref="FindCharacterContent"/>
-    /// finds them, else the built-in table. Read once per catalog, so a server and its clients share one.
+    /// The pawn animation sets every level of this catalog uses: the converted ones when
+    /// <see cref="FindCharacterContent"/> finds them, else the built-in table. Read once per catalog.
     /// </summary>
     public OpenScct.Game.Movement.IPawnAnimationSource PawnAnimations
     {
@@ -263,9 +256,9 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Makes the builder of a map found in a folder that has none registered (map id, folder), or returns null for the
-    /// plain load (<see cref="LoadSvMap"/>). Lets a map downloaded after the catalog was made load the same way as the
-    /// maps registered at start. The builder it returns is registered, so it is made once per map.
+    /// Makes the builder of a map (map id, folder) that has none registered, or returns null for the plain load
+    /// (<see cref="LoadSvMap"/>). A map downloaded later then loads like the ones registered at start. The builder is
+    /// registered, so it is made once per map.
     /// </summary>
     public Func<string, string, Func<World, bool, MapInfo>?>? FolderBuilder { get; set; }
 
@@ -303,10 +296,10 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Loads <paramref name="mapName"/> into <paramref name="world"/> (which must not have ticked). A client load
-    /// prepares the map actors for replication (roles exchanged, dynamic actors removed). <paramref name="beforeBeginPlay"/>
-    /// runs after the map's actors are placed and before the begin-play passes (where the engine spawns the game
-    /// info); for a map built in code it runs after that map's own load, still before the first tick.
+    /// Loads <paramref name="mapName"/> into <paramref name="world"/>, which must not have ticked. A client load
+    /// prepares the map actors for replication. <paramref name="beforeBeginPlay"/> runs after the actors are placed and
+    /// before the begin-play passes, where the engine spawns the game info. For a map built in code it runs after that
+    /// map's own load.
     /// </summary>
     public bool TryLoad(World world, string mapName, bool isClient, out MapInfo? map, out string? error,
         Action<Level>? beforeBeginPlay = null)
@@ -399,8 +392,8 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Every playable map of the catalog (SVMap folders under the roots, first root first, and the built-in TestBox
-    /// stub when no TestBox folder exists), by id, with its title and content hash. Reads only the manifests.
+    /// Every playable map of the catalog by id, with its title and content hash, first root first. Reads only the
+    /// manifests.
     /// </summary>
     public IReadOnlyList<MapListEntry> ListMaps()
     {
@@ -556,9 +549,9 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// Loads an SVMap: its actors, client preparation, physics, and the identity the handshake compares. The level
-    /// gets the map's mesh animations first, as a play session's loader gives them, so a dedicated server plays its
-    /// animated props (AquaE's falling crate and breaking amphoras, SteeE's crane) and fires their notify events.
+    /// Loads an SVMap: its actors, client preparation, physics, and the identity the handshake compares. The level gets
+    /// the map's mesh animations first, so a dedicated server plays its animated props (AquaE's falling crate, SteeE's
+    /// crane) and fires their notifies.
     /// </summary>
     public static MapInfo LoadSvMap(World world, SvMap map, bool isClient, ActorClassRegistry? classes = null,
         Action<Level>? beforeBeginPlay = null, string? animationPack = null)
@@ -604,8 +597,8 @@ public sealed partial class MapCatalog
     }
 
     /// <summary>
-    /// The class registry maps load with: every concrete generated actor class of Core, Engine and SBase (so map
-    /// actors are typed and replicate), with the ported device classes registered over them.
+    /// The class registry maps load with: every concrete generated actor class of Core, Engine and SBase, with the
+    /// ported device classes registered over them.
     /// </summary>
     public static ActorClassRegistry CreateMapClasses()
     {

@@ -5,7 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>React to visible gas/cameras or an audible camera, using the carried mask's normal input.</summary>
+/// <summary>Puts the gas mask on, through the normal input, for gas or a gas camera.</summary>
 public sealed class MercGasProtection
 {
     private SBasePawn? _pawn;
@@ -45,7 +45,7 @@ public sealed class MercGasProtection
         {
             float usual = bot.Difficulty.ReactionTime * 1.5f;
             if (_noticed < 0f) (_noticed, _reaction) = (now, usual);
-            // A laser on his screen just now: he half expected a camera.
+            // A laser seen just now makes the merc expect a camera.
             if (camera) _reaction = System.MathF.Min(_reaction, usual * bot.LaserAlert(now));
             _safeAt = now + 2f;
         }
@@ -61,8 +61,8 @@ public sealed class MercGasProtection
             slot++;
         }
         if (mask is null || want && mask.MaskDuration <= 0f) return;
-        // Do not let a frag or trap selection unload a mask while gas is nearby.
-        // The goggles, the torch and the laser do not touch it: their keys go through, after the mask's own.
+        // Do not let another gadget take the mask off while gas is near. Goggles, torch and laser keys do not affect
+        // it, so they are sent after the mask's own.
         (AiCommand first, int firstArg) = (plan.Keys.Command1, plan.Keys.Arg1);
         (AiCommand second, int secondArg) = (plan.Keys.Command2, plan.Keys.Arg2);
         plan.Keys.Command1 = plan.Keys.Command2 = AiCommand.None;

@@ -11,13 +11,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render.Particles;
 
 /// <summary>
-/// The map's UE2 Emitter actors (render/fx.json): one <see cref="ParticleSystemSim"/> per actor over its sub-emitters
-/// (stored values over the shared class defaults), drawn by a <see cref="ParticleSystemView"/> facing the viewport's
-/// camera (spec/native/emitters.md). <see cref="Trigger"/> is Emitter.Trigger for an event of the actor's Tag. The scene
-/// time drives them: <see cref="SetTime"/> steps every simulation at the fixed rate up to Level.TimeSeconds (going back
-/// restarts them) and redraws. An emitter riding a mover or hung on a bone is moved by <see cref="SetPlace"/>. Mesh
-/// emitters draw the map library's copy of their static mesh (the converter adds it), lit as the emitter actor is.
-/// docs/RENDERING.md#emitters, docs/EFFECTS.md.
+/// The map's UE2 Emitter actors (render/fx.json, spec/native/emitters.md): a <see cref="ParticleSystemSim"/> and a
+/// <see cref="ParticleSystemView"/> each. Scene time drives them through <see cref="SetTime"/>. Going back in time
+/// restarts them. docs/RENDERING.md#emitters, docs/EFFECTS.md.
 /// </summary>
 [PortOf("eng:Render.Emitters", Spec = "spec/native/emitters.md#rules")]
 public sealed class Emitters : IParticleAssets
@@ -99,23 +95,20 @@ public sealed class Emitters : IParticleAssets
     public Node3D Root { get; }
 
     /// <summary>
-    /// The sub-emitters the map's gameplay objects insert into an SSpawnableEmitter when damaged (render/fx.json
-    /// spawnParticles), by object path; drawn by the gameplay effects view, with this map's textures and meshes.
+    /// Sub-emitters that damaged gameplay objects insert into an SSpawnableEmitter (render/fx.json spawnParticles), by
+    /// object path. The gameplay effects view draws them.
     /// </summary>
     public IReadOnlyDictionary<string, FxSubEmitter> SpawnParticles { get; }
 
-    /// <summary>Sub-emitters simulated and drawn.</summary>
     public int Count => SubEmitters;
 
     public int SubEmitters { get; }
 
-    /// <summary>Emitter actors.</summary>
     public int Actors => _entries.Count;
 
     /// <summary>Mesh sub-emitters whose mesh the map content does not have (converted before the mesh export).</summary>
     public int Skipped { get; }
 
-    /// <summary>The scene time the emitters are simulated to.</summary>
     public float SimulatedTime => _time;
 
     /// <summary>Particles drawn by the last <see cref="SetTime"/>.</summary>
@@ -130,8 +123,8 @@ public sealed class Emitters : IParticleAssets
     public bool Has(string id) => _byId.ContainsKey(id);
 
     /// <summary>
-    /// Uses the live client collision for authored particle bounces, including moving and destroyed props. Before
-    /// a play world is attached, previews use the map's collision at its initial transforms.
+    /// Uses the live collision for particle bounces, moved and destroyed props included. Without one, the map's initial
+    /// collision.
     /// </summary>
     public void SetCollisionWorld(ICollisionWorld? world)
     {
@@ -167,8 +160,7 @@ public sealed class Emitters : IParticleAssets
     internal ParticleSystemSim? SimulationOf(string id) => _byId.TryGetValue(id, out Entry? e) ? e.Sim : null;
 
     /// <summary>
-    /// Moves the Emitter actor <paramref name="id"/> (ignoring case) to where its simulated actor is now: riding a
-    /// mover (AttachTag) or hung on an SAnimatedMesh bone. The next <see cref="SetTime"/> spawns and draws there.
+    /// Moves an Emitter actor (case ignored) that rides a mover (AttachTag) or hangs on an SAnimatedMesh bone.
     /// </summary>
     public bool SetPlace(string id, FVector location, FRotator rotation)
     {
@@ -221,8 +213,8 @@ public sealed class Emitters : IParticleAssets
         _demoTiming = true;
         foreach (Entry entry in _entries)
         {
-            // For an ongoing emitter, only particles from its recent lifetime can still be visible. Apply
-            // older saved toggles before the warm-up so switched-off or previously enabled devices stay so.
+            // Only particles from an ongoing emitter's last lifetime can still show. Apply older toggles before the
+            // warm-up.
             float remaining = 1f;
             foreach (ParticleEmitterSim sub in entry.Sim.Emitters)
                 remaining = MathF.Max(remaining, sub.Params.LifetimeRange.Larger + sub.Params.InitialDelayRange.Larger);
@@ -251,10 +243,8 @@ public sealed class Emitters : IParticleAssets
     }
 
     /// <summary>
-    /// Simulates every emitter up to scene time <paramref name="seconds"/> and redraws for the current camera. The
-    /// engine updates each emitter once per rendered frame by the frame's time (spec/native/emitters.md): a frame
-    /// shorter than the 60 Hz step is one step of its own length, so the particles move every frame at any frame rate;
-    /// a longer stretch runs in 60 Hz steps and then the rest.
+    /// Simulates up to scene time <paramref name="seconds"/> and redraws. A frame shorter than 1/60 s is one step of
+    /// its own length, as the engine updates once per frame. A longer one runs in 60 Hz steps and the rest.
     /// </summary>
     public void SetTime(float seconds)
     {
@@ -320,9 +310,8 @@ public sealed class Emitters : IParticleAssets
     }
 
     /// <summary>
-    /// The light set of an emitter's mesh particles, one per emitter as UMeshEmitter::RenderParticles sets the owner's
-    /// lights once before its particles. An Emitter is bUnlit by class default: its meshes then draw at full
-    /// brightness; with bUnlit off they take the actor lighting at the emitter.
+    /// Lights an emitter's mesh particles once for all, as UMeshEmitter::RenderParticles does. Emitters are bUnlit by
+    /// default, which draws the meshes at full brightness.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UMeshEmitter::RenderParticles 0x110f3dc0 (editor twin): with UseMeshBlendMode the owner's light list is set once, then every particle drawn")]
     [Provenance(ProvenanceKind.Estimated, "bUnlit owner drawn as white ambient and no lights (the UE2 unlit actor convention, not decoded here)")]

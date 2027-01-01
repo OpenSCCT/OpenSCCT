@@ -4,17 +4,16 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.Lighting;
 
-/// <summary>A conservative influence used only to reject lights before the original scoring rules run.</summary>
+/// <summary>The area a light can reach at most. Only used to skip lights before the original scoring.</summary>
 public readonly record struct LightInfluence(FVector Center, float Radius, bool Unbounded = false);
 
 /// <summary>
-/// Immutable BVH of map-light influence boxes. Queries return source indices; the caller restores source order
-/// before scoring, so the existing light ranking and tie handling are unchanged. Moved and spawned lights can be
-/// evaluated separately without rebuilding the index. Nothing here chooses lights or changes their brightness.
+/// Immutable BVH of the map lights' influence boxes. The caller must restore source order before scoring, or ties
+/// change. Moved and spawned lights are evaluated separately.
 /// </summary>
 public sealed class LightInfluenceIndex
 {
-    // Large/nonfinite inputs retain the full scan: float distance/reach squares can overflow in the original score.
+    // Huge or nonfinite inputs use the full scan, because squared distances can overflow in the original score.
     private const float SafeMagnitude = 1e18f;
     private const int LeafSize = 8;
     private readonly Entry[] _entries;
@@ -48,8 +47,7 @@ public sealed class LightInfluenceIndex
     }
 
     /// <summary>
-    /// Replaces <paramref name="into"/> with a conservative set of candidate indices (not sorted). Expands both
-    /// boxes beyond float rounding error; all accepted candidates still go through the unchanged exact score.
+    /// Replaces <paramref name="into"/> with every index that could matter, unsorted. The exact score still decides.
     /// </summary>
     public void Query(FVector center, float radius, List<int> into)
     {
@@ -115,8 +113,7 @@ public sealed class LightInfluenceIndex
     {
         public static Box Around(FVector center, double radius)
         {
-            // This also covers subtraction/addition/squared-distance rounding at the influence boundary. The
-            // margin only admits extra candidates; it never replaces the original radius, cone or score tests.
+            // This also covers rounding at the influence boundary. The margin only admits extra candidates.
             double magnitude = Math.Max(Math.Abs((double)center.X), Math.Max(Math.Abs((double)center.Y), Math.Abs((double)center.Z)));
             double reach = radius + 1.0 + (magnitude + radius) * 0.00001;
             return new Box(center.X - reach, center.Y - reach, center.Z - reach,

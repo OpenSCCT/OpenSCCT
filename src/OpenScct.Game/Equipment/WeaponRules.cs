@@ -6,15 +6,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The arithmetic of the weapons and gadgets, free of actors: the rifle's distance damage and spread, the burst
-/// decay, the recoil, the shot count of a rate-of-fire mode, the grenade throw strength and the spy energy. Float32
-/// throughout, one operation at a time, <c>int()</c> truncating toward zero.
+/// Weapon and gadget arithmetic in float32, one operation at a time. <c>int()</c> truncates toward zero.
 /// </summary>
 public static class WeaponRules
 {
     /// <summary>
-    /// The distance factor of a merc gun (merc-rifle.md rule 11, hit-zones-and-weapons.md rule 7.10): flat CMax ramp
-    /// to CoefCaC before DistCac, then linear to CoefMed at DistMed and CoefMin at DistLoin, CoefMin beyond.
+    /// The distance factor of a merc gun (merc-rifle.md rule 11): linear between the CaC, Med and Loin distances.
     /// </summary>
     public static float DistanceFactor(float d, float CMax, float CoefCaC, float CoefMed, float CoefMin, float DistCac,
         float DistMed, float DistLoin)
@@ -46,17 +43,12 @@ public static class WeaponRules
         return SvmMath.Trunc(DistanceDamageFloat(Weapon, d));
     }
 
-    /// <summary>
-    /// The factor of one shotgun pellet (merc-guns.md rule 7.6): as <see cref="DistanceFactor"/>, with a flat CMax
-    /// before DistCac.
-    /// </summary>
+    /// <summary>The factor of one shotgun pellet (merc-guns.md rule 7.6), flat at CMax before DistCac.</summary>
     public static float PelletFactor(SWeaponDefense w, float d) => d < w.DistCac
         ? w.CMax
         : DistanceFactor(d, w.CMax, w.CoefCaC, w.CoefMed, w.CoefMin, w.DistCac, w.DistMed, w.DistLoin);
 
-    /// <summary>
-    /// The damage before truncation, by the decoded distance bands.
-    /// </summary>
+    /// <summary>The damage before truncation, by the decoded distance bands.</summary>
     public static float DistanceDamageFloat(SWeaponDefense weapon, float distance) =>
         weapon.BaseDamage * (weapon is SWeaponDefense_Shotgun
             ? PelletFactor(weapon, distance)
@@ -82,11 +74,10 @@ public static class WeaponRules
         _ => ClipAmmo,
     };
 
-    /// <summary>The ROF button cycle: Auto and Single go to Burst, Burst to Auto (Single only through the scope).</summary>
+    /// <summary>The ROF button: Auto and Single go to Burst, Burst to Auto. Only the scope gives Single.</summary>
     public static SRateOfFireMode NextMode(SRateOfFireMode Mode) =>
         Mode == SRateOfFireMode.ROF_Burst ? SRateOfFireMode.ROF_Auto : SRateOfFireMode.ROF_Burst;
 
-    /// <summary>The ROF names of the HUD.</summary>
     public static string ModeName(SRateOfFireMode Mode) => Mode switch
     {
         SRateOfFireMode.ROF_Single => "Single Shot",
@@ -94,10 +85,7 @@ public static class WeaponRules
         _ => "Full Auto",
     };
 
-    /// <summary>
-    /// One recoil pitch kick: <c>int((ValeurReculVer + 5 r) * 33)</c> added, then clamped to +-13000 (merc-rifle.md
-    /// rule 7).
-    /// </summary>
+    /// <summary>One recoil pitch kick (merc-rifle.md rule 7), clamped to +-13000.</summary>
     public static int KickPitch(int Pitch, float ValeurReculVer, float r)
     {
         int p = Pitch + SvmMath.Trunc((ValeurReculVer + K.RecoilRandom * r) * K.RecoilPitchFactor);
@@ -112,10 +100,7 @@ public static class WeaponRules
     public static int AimYawKick(float ValeurReculHor, float r5, float r6) =>
         SvmMath.Trunc((ValeurReculHor + K.RecoilRandom * r5) * K.RecoilAimYawFactor * (2f * r6 - 1f));
 
-    /// <summary>
-    /// The aimed throw value (grenade-throw.md rule 2): full strength within the tap window, else 0 holstered or
-    /// <c>min((e - tap) / ramp, 1)</c>.
-    /// </summary>
+    /// <summary>The aimed throw value (grenade-throw.md rule 2), 0 to 1. A tap gives 1.</summary>
     public static float ThrowValue(float Elapsed, bool bWeaponOut, float TapWindow, float Ramp)
     {
         if (Elapsed < TapWindow)

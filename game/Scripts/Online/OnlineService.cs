@@ -19,11 +19,9 @@ using OnlinePlayer = OpenScct.Server.Online.LobbyPlayer;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The game's online play (docs/ONLINE.md, "The game client"): one node under the scene tree's root that keeps the
-/// player's <see cref="OnlineClient"/> visit (and, when the player hosts, the <see cref="ListenHost"/>) across scene
-/// changes, ticks the visit at 60 Hz, and moves between the front end's screens as the visit goes: connecting, the
-/// lobby, the round (the play scene on the visit's session), the results, and the main menu with the reason when it
-/// ends.
+/// The game's online play (docs/ONLINE.md, "The game client"). Keeps the <see cref="OnlineClient"/> visit, and the
+/// <see cref="ListenHost"/> when hosting, across scene changes. Ticks the visit at 60 Hz and shows the screen that fits
+/// its state.
 /// </summary>
 public partial class OnlineService : Node
 {
@@ -108,10 +106,7 @@ public partial class OnlineService : Node
             OpenScct.Core.Engine.WeaponCareerCounters.FromFeats(info?.Career?.Feats));
     }
 
-    /// <summary>
-    /// The visit's settings: a signed-in player goes by the account's name (the server checks it against the ticket),
-    /// a guest by the options' name.
-    /// </summary>
+    /// <summary>The visit's settings. A signed-in player uses the account's name, which the server checks.</summary>
     private OnlineClientSettings ClientSettings(string? password = null, string? hostKey = null, string? ticket = null) => new()
     {
         PlayerName = AccountSettings.Current.AccountName ?? SettingsStore.Current.PlayerName,
@@ -137,10 +132,9 @@ public partial class OnlineService : Node
     };
 
     /// <summary>
-    /// Joins a server (a browser entry, a LAN answer or a typed address) and shows the connecting screen.
-    /// <paramref name="ticket"/> is the master's ticket for that server when the player is signed in;
-    /// <paramref name="masterId"/> its master id when the target is an address of a listed server.
-    /// <paramref name="team"/> asks for a side (0 spies, 1 mercenaries, 255 to watch); -1 leaves it to the server.
+    /// Joins a server and shows the connecting screen. <paramref name="ticket"/> is the master's ticket for a signed-in
+    /// player, <paramref name="masterId"/> the server's id when it is listed. <paramref name="team"/>: 0 spies, 1
+    /// mercenaries, 255 to watch, -1 the server decides.
     /// </summary>
     public void Join(JoinTarget target, string? password = null, string? ticket = null, string? masterId = null,
         int team = -1)
@@ -360,9 +354,8 @@ public partial class OnlineService : Node
             return;
         }
 
-        // The server's "phase results" line comes before the scoreboard, the rows and the "results" line, and they
-        // can land on later frames. Wait for them rather than marking the state shown with nothing to show: the round
-        // (and its end banner) would stay up for good.
+        // The "phase results" line can land frames before the results themselves. Wait for them, or the round and its
+        // end banner would stay up for good.
         if (state == OnlineClientState.Results && client.Results is null)
         {
             return;
@@ -416,10 +409,7 @@ public partial class OnlineService : Node
         menu.ShowStatus(error);
     }
 
-    /// <summary>
-    /// The visit is on a round's map (after a travel, or joining a running round as a spectator): the play scene shows
-    /// it and ticks it with the local input.
-    /// </summary>
+    /// <summary>The visit is on a round's map: the play scene shows it and ticks it with the local input.</summary>
     private void EnterRound(OnlineClient client, ClientSession session)
     {
         if (client.CurrentMap is not { } map || MapCatalog.IsMenuMap(map) || !Catalog.CanRender(map) || _roundRefused == session)
@@ -459,8 +449,8 @@ public partial class OnlineService : Node
         {
             Settings = settings,
             GameRoot = App.From(this).Options.GameRoot,
-            // The play scene ticks the connection on this service's clock, the one it was ticked on so far: a fresh
-            // clock would start behind it, and the driver would see time go backwards.
+            // Keep this service's clock for the play scene. A fresh clock would start behind it, and the driver would
+            // see time go backwards.
             CreateSession = _ => new PlaySession(settings, _clock, session, Catalog.Maps, folder, loader),
         };
         client.SessionTickedElsewhere = true;

@@ -9,11 +9,9 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// PHYS_MovingBrush for an <see cref="IMovingBrush"/> mover: while bInterpolating, PhysAlpha advances by
-    /// dt x PhysRate (clamped to 1, the rest of the time carried into the next leg), the eased alpha (3a^2 - 2a^3
-    /// for MV_GlideByTime) places the mover between OldPos/OldRot and the target key, and the move is made with
-    /// encroachment checks. A refused move leaves the alpha where it was this tick; reaching 1 ends the leg and
-    /// calls KeyFrameReached.
+    /// PHYS_MovingBrush for an <see cref="IMovingBrush"/>: moves it along the current leg with encroachment checks. The
+    /// alpha is eased by 3a^2 - 2a^3 for MV_GlideByTime. A refused move keeps the alpha. Reaching 1 calls
+    /// KeyFrameReached and carries the rest of the time into the next leg.
     /// </summary>
     [UcNative("AActor::physMovingBrush")]
     [PortOf("nat:AActor::physMovingBrush", Spec = "spec/devices/mover.md#interpolation")]
@@ -60,9 +58,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// MoveActor for an actor that collides by mesh or brush colliders (a static-mesh mover). With bCollideActors
-    /// (not a test, not bNoFail) the new pose is checked for encroachment first; an encroached pose is refused and
-    /// nothing moves. Otherwise the actor takes the pose and its attachments and based pawn riders move along.
+    /// MoveActor for an actor that collides by mesh or brush colliders. An encroached pose is refused and nothing
+    /// moves. Otherwise attachments and based riders move along.
     /// </summary>
     [UcNative("ULevel::MoveActor", Exe = 0x10a1b780, Editor = 0x110bc870)]
     [PortOf("eng:ULevel::MoveActor", Spec = "spec/native/collision-movement.md#moveactoractor-delta-newrotation-hit-btest-bignorepawns-bignorebases-bnofail---bool")]
@@ -99,12 +96,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ULevel::CheckEncroachment: true when <paramref name="Actor"/> at the test pose is refused. Every colliding
-    /// cylinder actor it would overlap and that it blocks is first shoved by the encroacher's displacement (plus 1.5
-    /// times the offset its rotation gives the other's position) when the encroacher is a mover with
-    /// bTryToMoveEncroachedActor; a shove that leaves it overlapping is undone. What still overlaps goes to the
-    /// encroacher's EncroachingOn (true refuses). After an accepted check, touches the actor no longer overlaps end
-    /// (with <paramref name="bTouchNotify"/>), every overlapped blocker gets EncroachedBy and the others BeginTouch.
+    /// ULevel::CheckEncroachment: true when <paramref name="Actor"/> at the test pose is refused. A mover with
+    /// bTryToMoveEncroachedActor first shoves each blocked cylinder by its displacement plus 1.5 times the rotation's
+    /// offset, and undoes a shove that does not help. EncroachingOn decides about what still overlaps. An accepted pose
+    /// then sends EncroachedBy and updates touches.
     /// </summary>
     [UcNative("ULevel::CheckEncroachment", Exe = 0x10a1c8d0, Editor = 0x110bda90)]
     [PortOf("eng:ULevel::CheckEncroachment", Spec = "spec/native/collision-movement.md#checkencroachmentactor-location-rotation-btouchnotify---bool-true--refused")]
@@ -214,8 +209,8 @@ public sealed partial class PhysicsDriver
         for (int i = 0; i < cylinders.Count; i++)
         {
             Actor other = cylinders[i];
-            // A mover carries its riders after accepting the pose. Shoving or crushing them here would apply
-            // the platform's motion twice (and can refuse rotation when a rider overlaps its rail or floor).
+            // A mover carries its riders after accepting the pose. Shoving them here too would move them twice, and
+            // could refuse a rotation when a rider overlaps the rail or floor.
             if (ReferenceEquals(other, actor) || other.bDeleteMe || (actor.bIsAMover && IsBasedOn(other, actor)))
             {
                 continue;

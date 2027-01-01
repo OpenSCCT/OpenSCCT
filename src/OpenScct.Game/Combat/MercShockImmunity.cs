@@ -6,10 +6,10 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Combat;
 
-/// <summary>Presentation of protection from the spy's shocker, independent of the active electric stun.</summary>
+/// <summary>What the HUD shows of a merc's protection from the Shocker. Separate from the stun itself.</summary>
 public readonly record struct ShockImmunityView(bool Active, bool StateProtected, float RemainingSeconds, float Fraction);
 
-/// <summary>The authoritative blockers and the existing timer; state protection has no invented deadline.</summary>
+/// <summary>What blocks a shock now. Protection by state has no end time.</summary>
 public readonly record struct ShockImmunityState(bool TimerBlocked, bool StateProtected, float ExpiresAt, float Duration)
 {
     public bool Active => TimerBlocked || StateProtected;
@@ -22,10 +22,10 @@ public readonly record struct ShockImmunityState(bool TimerBlocked, bool StatePr
     }
 }
 
-/// <summary>Read-only description of the gates that reject an ordinary spy shock. Never changes combat state.</summary>
+/// <summary>Describes what would reject an ordinary spy shock. Never changes combat state.</summary>
 public static class MercShockImmunity
 {
-    /// <summary>Keep the exact subtraction and strict comparison used by Checkshock, including equality.</summary>
+    /// <summary>Must use the same subtraction and strict comparison as Checkshock.</summary>
     public static bool TimerBlocks(SPlayerController controller) =>
         !(controller.Level.TimeSeconds - controller.TimeShock > controller.RealTimeInvulSticky);
 
@@ -37,8 +37,7 @@ public static class MercShockImmunity
         if (!VisiblePawn(pawn) || pawn.Controller is not SPlayerController controller ||
             !ReferenceEquals(controller.Pawn, pawn)) return default;
         Name state = controller.GetStateName();
-        // Play Level enters gameplay directly without setting bMatchHasBegun. The controller's waiting state,
-        // rather than that match flag, distinguishes a lobby pawn from a playable practice pawn.
+        // Play Level starts gameplay without setting bMatchHasBegun, so test the controller's waiting state instead.
         if (state == new Name("s_PlayerWaiting") || state == new Name("WaitingForPawn") ||
             state == new Name("GameEnded") || state == new Name("s_Cinematic") ||
             state == new Name("s_BaseSpectating") || state == new Name("s_MultiSpectating") ||

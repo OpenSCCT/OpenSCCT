@@ -55,8 +55,8 @@ public sealed partial class DemoWriter
     private int _checkpointCompressedBytes;
 
     /// <summary>
-    /// Captures a bootstrap for the current tick and the next primary packet. An incomplete capture leaves the
-    /// original packet stream playable. The capture must run on the same thread as primary recording.
+    /// Captures a bootstrap for the current tick and the next primary packet, on the thread that records. A failed
+    /// capture leaves the original packet stream playable.
     /// </summary>
     public bool TryWriteCheckpoint(uint tick, Func<IDemoSink, byte[]?> capture)
     {
@@ -95,8 +95,8 @@ public sealed partial class DemoWriter
 
     private void FinishCheckpoints(BinaryWriter metadata)
     {
-        // Keep within the lobby download limit whenever the primary recording itself fits. Reserve room for
-        // the trailer and a two-byte count (the writer captures at most 256 checkpoints).
+        // Keep within the lobby download limit whenever the primary recording fits. Reserve room for the trailer and a
+        // two-byte count (at most 256 checkpoints).
         const int maxCountBytes = 2;
         long room = DemoFile.MaxPersonalDemoBytes - _file.Position - metadata.BaseStream.Length -
             DemoFile.TrailerBytes - maxCountBytes;

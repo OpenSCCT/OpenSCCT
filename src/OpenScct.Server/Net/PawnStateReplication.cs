@@ -126,8 +126,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public bool IsPoseBuffered(SBasePawn pawn, long time)
     {
         if (!_tracks.TryGetValue(pawn, out Track? track) || !track.Ready || track.Newest < 0) return false;
-        // A newer snapshot can reveal an undelivered transition between the last body key and this
-        // display time. Keep that interval uncertain until its reliable history has caught up.
+        // A newer snapshot can reveal an undelivered transition before this display time. That interval stays uncertain
+        // until its reliable history has caught up.
         if (track.StateSequence < track.Frames[Slot(track.Newest)].StateSequence) return false;
         for (int i = 0; i < track.Channels.Length; i++)
             if (!track.Channels[i].Buffered(time, i is 0 or 4 or 5)) return false;
@@ -204,8 +204,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
 
     private sealed class Track
     {
-        // Visual lifecycle is independent of bStickySkinned: drying/phospho expiry can restore skins while
-        // the seven electric emitters must survive until the sampled shock ends. Keep this across history resets.
+        // Drying can restore skins while the seven electric emitters must last until the sampled shock ends, so this
+        // does not follow bStickySkinned. Keep it across history resets.
         public bool ElectricFxActive;
         public uint Epoch;
         public uint ShockLocalReset;
@@ -314,8 +314,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             if (i > 0 && _phases[i - 1].Tick == phase.Tick)
             {
                 Phase prior = _phases[i - 1];
-                // Snapshots describe the completed tick. A delayed intermediate descriptor at that same tick
-                // must not overwrite its final phase, and duplicate/older descriptors cannot restart it.
+                // Snapshots describe the completed tick. A delayed descriptor of that tick must not overwrite its final
+                // phase, and older ones cannot restart it.
                 if ((prior.Snapshot && !phase.Snapshot) || (!phase.Snapshot &&
                     (short)(phase.Revision - prior.Revision) <= 0)) return;
                 _phases[i - 1] = phase; return;
@@ -383,9 +383,9 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             PawnClip? clip = state.Sequence.IsNone ? null : PawnActions.Clip(pawn, state.Sequence);
             float lastFrame = clip is { Frames: > 1 } ? 1f - 1f / clip.Frames : 0f;
             state = state.Extrapolate(seconds, speed, lastFrame);
-            // The walk blender sets its channels' frames itself each tick and leaves their rate 0, so the rate says
-            // nothing about them: past the newest sample the legs stood still while the body moved on by its
-            // velocity, then skipped to the next sample. They carry on at the pace of the last two samples.
+            // The walk blender sets its channels' frames itself and leaves their rate 0. Without a rate of their own
+            // the legs stand still past the newest sample while the body moves on. They carry on at the pace of the
+            // last two samples.
             if (a.Rate == 0f && state.Frame >= 0f && seconds > 0f && ObservedRate(before, state.Loop) is var observed and not 0f)
             {
                 state.Frame += seconds * observed;
@@ -395,8 +395,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         }
 
         /// <summary>
-        /// Frames per second the play of the phase at <paramref name="index"/> moved since the sample before it (the
-        /// shorter way round a loop); 0 when that sample is of another play, tweening, or too old to tell.
+        /// Frames per second the play of the phase at <paramref name="index"/> moved since the sample before it, the
+        /// shorter way round a loop. 0 when that sample is of another play, tweening, or too old to tell.
         /// </summary>
         private float ObservedRate(int index, bool loop)
         {
@@ -466,8 +466,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
                 f.Pose[i] = NetworkAnimChannel.Capture(pawn.PawnAnim[i]);
                 // The locomotion blender copies its channels each tick. A copy serial is not a new authored play.
                 if (i is >= 2 and <= 13) f.Pose[i].Serial = 0;
-                // The journal catches intermediate plays; this comparison also catches direct channel-field
-                // changes made by authored state code outside the animation API.
+                // The journal catches intermediate plays. This comparison also catches channel fields that state code
+                // changed outside the animation API.
                 bool becameVisible = i is >= 2 and <= 13 && i is not (4 or 5) &&
                     t.LastPose[i].Alpha <= 0f && f.Pose[i].Alpha > 0f;
                 if (t.Revisions[i] == 0 || !f.Pose[i].SamePlay(t.LastPose[i]) || becameVisible)
@@ -523,13 +523,13 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             viewer.View = view; viewer.Baselines.Clear(); viewer.StateBaseline = true;
             viewer.StateTick = Math.Min(viewer.StateTick, t.Newest - 1);
         }
-        // Reserve alternating passes for a pending descriptor. At a low configured rate, a snapshot can otherwise
-        // consume every refill forever and leave a newly visible pawn without its first clip.
+        // Reserve alternating passes for a pending descriptor. At a low rate snapshots can otherwise consume every
+        // refill and leave a newly visible pawn without its first clip.
         if ((t.Newest & 1) != 0) SendTransitions(t, viewer, channel, connection, 1);
         bool checkpoint = t.Newest - viewer.Checkpoint >= 30;
         bool reliableCheckpoint = checkpoint && channel.NumOutRec < 96;
-        // Phase checkpoints reference descriptors already sent reliably. Repeating all clip names and parameters
-        // every half second would starve movement on the very links this buffer is intended to support.
+        // Phase checkpoints reference descriptors already sent reliably. Repeating all clip names every half second
+        // would starve movement on slow links.
         Frame current = t.Frames[Slot(t.Newest)];
         bool changedMode = current.Physics != viewer.LastPhysics || current.Zone != viewer.LastZone;
         if ((t.Newest - viewer.SnapshotTick >= snapshotInterval || changedMode) && connection.IsNetReady)
@@ -557,7 +557,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     }
 
     /// <summary>
-    /// An enemy's exact health and what he is about to use stay on the server. Teammates, spectators, recordings and
+    /// An enemy's exact health and what they are about to use stay on the server. Teammates, spectators, recordings and
     /// whoever watches through this pawn's eyes get everything.
     /// </summary>
     private byte ViewOf(SBasePawn pawn, NetConnection connection)
@@ -569,8 +569,9 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     }
 
     /// <summary>
-    /// Nothing goes out about an enemy no line reaches. The client puts his body away, and he starts again from a whole
-    /// snapshot. Without the setting that happens only once he is no longer relevant and his channel is about to close.
+    /// Nothing goes out about an enemy no line reaches. The client puts their body away, and they start again from a
+    /// whole snapshot. Without the setting that happens only once the enemy is no longer relevant and their channel is
+    /// about to close.
     /// </summary>
     private bool HoldsBack(SBasePawn pawn, NetConnection connection, ActorChannel channel, Viewer viewer, Track track, byte view)
     {
@@ -666,8 +667,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
 
     private void SendTransitions(Track t, Viewer viewer, ActorChannel channel, NetConnection connection, int limit)
     {
-        // The first baseline is pinned to a recorded frame while it is spread across budgeted sends.
-        // Journal entries that follow it remain ordered even when several plays share a tick/channel.
+        // The first baseline is pinned to a recorded frame while it is spread across sends. Journal entries after it
+        // stay ordered even when several plays share a tick or channel.
         if (viewer.Baseline)
         {
             long tick = viewer.SentTick + 1;
@@ -797,8 +798,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (actor is not SBasePawn pawn || connection.Driver.World?.Level.GetService<PawnStateReplication>() is not { } stream) return;
         Track t = stream.Get(pawn);
         ReadSnapshotHeader(r, t, connection, out uint epoch, out long tick, out long baselineTick);
-        // One that was overtaken fills its place in the history. The server may use it as a baseline, since its packet
-        // is acknowledged. Too old for the ring is too old for a baseline as well.
+        // One that was overtaken fills its place in the history, because its packet is acknowledged and the server may
+        // use it as a baseline. Too old for the ring is too old for a baseline.
         Frame frame = t.Frames[Slot(tick)];
         bool accept = epoch > t.Epoch || epoch == t.Epoch && tick != t.Newest && tick > t.Newest - History && frame.Tick <= tick;
         if (!accept)
@@ -813,7 +814,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (baseline is not null && (baseline.Tick != baselineTick || baseline.Epoch != epoch))
         {
             // A baseline already overwritten makes this one too old to matter. One that never came cannot happen while
-            // an acknowledgement means "taken in"; the next whole snapshot repairs it.
+            // an acknowledgement means "taken in". The next whole snapshot repairs it.
             if (baseline.Epoch != epoch || baseline.Tick < baselineTick) stream._driver.Guards.Count(NetGuard.SnapshotBaselineMissing);
             r.Skip(r.BitsLeft);
             return;
@@ -830,8 +831,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (tick > t.Newest)
         {
             t.Newest = tick; t.ShockLocalReset = pawn.NetworkResetId;
-            // Gameplay readers such as the disk-carrier radar use the last server velocity, not the delayed
-            // presentation velocity. Keep this contract shared with the legacy proxy sample receiver.
+            // Gameplay readers such as the disk-carrier radar use the last server velocity, not the delayed one shown.
+            // The legacy proxy receiver does the same.
             pawn.ReceivedVelocity = frame.Motion.Velocity;
         }
         else stream.LateSnapshots++;
@@ -851,15 +852,16 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             return false;
         }
         Frame f = DisplayFrame(t, RenderTimeFixed);
-        // Snapshots normally precede the reliable body key in the same send pass. Only a key still
-        // missing when its state reaches display time is a gap, not that harmless receive ordering.
+        // Snapshots normally come before the reliable body key of the same pass. Only a key still missing when its
+        // state reaches display time is a gap.
         bool stateGap = f.Tick * NetTimeline.Fraction <= RenderTimeFixed && f.StateSequence > t.StateSequence;
         if (stateGap && !t.StateGapActive) StateGaps++;
         t.StateGapActive = stateGap;
         if (!t.Ready)
         {
             // The newest clip of a busy pawn is always still on its way over a slow link, so any earlier pose will do.
-            // After half a second any clip at all will do: a body that lacks one is better than an unseen player.
+            // After half a second any clip at all will do: a body without the right one is better than an unseen
+            // player.
             bool any = ++t.Waited > PoseWaitTicks;
             t.Ready = Described(t, t.Frames[Slot(t.Newest)], any);
             for (int i = 0; i < History && !t.Ready; i++)
@@ -867,16 +869,16 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         }
         pawn.NetworkPoseReady = t.Ready;
         t.Motion.Sample(RenderTimeFixed, 6, out ProxyState motion);
-        // Interpolate the mesh anchor, then reconstruct the cylinder centre using the displayed stance.
-        // Interpolating centre height while switching PrePivot discretely sinks/floats crouch transitions.
+        // Interpolate the mesh anchor, then rebuild the cylinder centre from the displayed stance. Interpolating the
+        // centre while PrePivot switches makes crouch transitions sink or float.
         motion.Location -= f.PrePivot;
         if (RenderTimeFixed > t.Newest * NetTimeline.Fraction) Underflows++;
         bool wasReplaying = pawn.XLevel.World.IsReplaying;
         pawn.XLevel.World.IsReplaying = true;
         try { ApplyPresentation(pawn, deltaTime, t, f, motion, RenderTimeFixed); }
         finally { pawn.XLevel.World.IsReplaying = wasReplaying; }
-        // Snapshot proxies consume authored poses instead of replaying SA_DMG_ELECTRIC actions. Keep their
-        // persistent visual side effects on the same sampled timeline, without replaying gameplay or notifies.
+        // Snapshot proxies take authored poses and do not replay SA_DMG_ELECTRIC. Keep its lasting visual effects on
+        // the same sampled timeline, without gameplay or notifies.
         if (!wasReplaying && !pawn.bDeleteMe && t.ElectricFxActive != pawn.bStickyShocking)
         {
             if (pawn.bStickyShocking) pawn.BeginStickySkin();
@@ -888,11 +890,10 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     }
 
     /// <summary>
-    /// The wake protection of another player's pawn (spy-grab.md rule 4, melee rule 5). A snapshot proxy shows the
-    /// stand-up from sampled poses and never runs AnimateStandUp, so its iLastWakeTime stayed 0: the owner's grab and
-    /// elbow tests passed on a merc the server still protected, and every press sent a request the server refused.
-    /// The clocks of the two machines differ, so the server tells whether the protection runs and the wake time is
-    /// put where this machine's tests give the same answer.
+    /// The wake protection of another player's pawn (spy-grab.md rule 4, melee rule 5). A snapshot proxy never runs
+    /// AnimateStandUp, so its iLastWakeTime stays 0 and the owner's grab and elbow tests pass on a merc the server
+    /// protects. The two clocks differ, so the server sends whether the protection runs, and the wake time is put where
+    /// this machine's tests give the same answer.
     /// </summary>
     private static void ApplyWakeProtection(SBasePawn pawn, bool wakeProtected)
     {
@@ -926,8 +927,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         pawn.Velocity = motion.Velocity; pawn.Acceleration = motion.Velocity.SafeNormal();
         pawn.iDesiredYawPitch = motion.Aim; pawn.iYawPitchFromView = motion.View;
         pawn.WeaponLoaded = f.Weapon; pawn.IK_Type = (IK_Type_)f.Ik;
-        // Snapshot proxies consume authored poses without replaying goggle actions/notifies. Restore their
-        // persistent lens colour on the same sampled timeline, including the first baseline for a late joiner.
+        // Snapshot proxies do not replay goggle actions. Restore their lens colour on the same sampled timeline,
+        // including the first baseline for a late joiner.
         PawnVision.RestoreMercGlow(pawn, f.MercVision);
         pawn.NetworkAttachments = f.Attachments;
         pawn.BTW = (BTW_)f.Btw; pawn.PipHFire = (PipHFire_)f.Pipe;
@@ -939,8 +940,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         PawnMovementAnimation.TurnHead(pawn, deltaTime);
         for (int i = 0; i < PawnAnimation.ChannelCount; i++)
         {
-            // Motion reports zero velocity after the extrapolation limit. Keep the last authoritative speed for
-            // phase prediction, otherwise a speed-scaled clip jumps backward when the held body stops reporting it.
+            // Motion reports zero velocity after the extrapolation limit. Keep the last speed for phase prediction, or
+            // a speed-scaled clip jumps backward when the body stops.
             if (t.Channels[i].Sample(time, f.Motion.Velocity.Size(), pawn, out NetworkAnimChannel state)) state.Apply(pawn, i, presentationOnly);
             else MissingDescriptors++;
         }

@@ -22,8 +22,8 @@ public sealed partial class ContentStore
     internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Downloads an archive to downloads/ and checks its size and SHA-256. A download that breaks off goes on where it
-    /// stopped, also after the player stopped it or closed the program: what came is kept under the archive's hash.
+    /// Downloads an archive and checks its size and SHA-256. An interrupted download resumes, even after a restart,
+    /// because the partial file is kept under the archive's hash.
     /// </summary>
     private async Task<string> DownloadAsync(ContentDownload download, IProgress<PackProgress>? progress, CancellationToken cancel)
     {

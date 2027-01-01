@@ -7,9 +7,8 @@ using OpenScct.TestBots;
 namespace OpenScct.Server.Cli;
 
 /// <summary>
-/// <c>--bots</c>: four bot clients of a Story script in this process, each on its own UDP socket to the server's port
-/// on localhost, ticked right after every server tick on the host thread with the same wall clock. The run stops
-/// three seconds after the round ends.
+/// <c>--bots</c>: four scripted bot clients in this process, each on its own UDP socket to localhost. They tick on the
+/// host thread after every server tick. The run stops three seconds after the round ends.
 /// </summary>
 internal sealed class BotRun : IDisposable
 {
@@ -31,8 +30,8 @@ internal sealed class BotRun : IDisposable
     public static BotRun Start(string script, ServerHost host, MapCatalog maps, NetClassRegistry classes, int port, IClock clock)
     {
         string address = "127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
-        // As in the tests, the spies' script plays with terminals that do not block players: the converted terminal
-        // collision keeps a walker short of the use spot (docs/NETCODE.md, "Bot matches").
+        // The spies' script needs terminals that do not block players: the converted collision keeps a walker short of
+        // the use spot (docs/NETCODE.md, "Bot matches").
         bool terminalsBlock = script != "spies";
 
         // The walk graphs first (tens of seconds on SteeE in a Debug build), before any bot connects.

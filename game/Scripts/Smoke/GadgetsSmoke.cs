@@ -17,12 +17,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=gadgets</c>: every default gadget used on SteeE through the player's keys (docs/GADGETS.md). The spy
-/// walks to a wall and quick-throws the smoke and chaff grenades, draws the Shocker, scans with the heartbeat sensor,
-/// fires a sticky cam, looks through it, releases its gas and leaves it. The merc then walks to a wall, switches the
-/// gas mask on and off, throws a frag, goes through the camera network (next camera, exit) and places a proximity mine
-/// through the mine menu. Each step checks the server's simulation, the client's state and, when the UI content is
-/// there, the gadget HUD view.
+/// <c>--svm-smoke=gadgets</c>: uses every default gadget of both sides on SteeE through the player's keys
+/// (docs/GADGETS.md). Each step checks the server, the client and, with the UI content, the gadget's HUD view.
 /// </summary>
 public sealed class GadgetsSmoke : SmokeTest
 {
@@ -539,10 +535,7 @@ public sealed class GadgetsSmoke : SmokeTest
             }
         }
 
-        /// <summary>
-        /// The pilot's target: the nearest wall in one of 16 directions from where the pawn stands, the spot
-        /// <see cref="_standoff"/> uu in front of it and the wall to face. Found once.
-        /// </summary>
+        /// <summary>The nearest wall in 16 directions and the spot <see cref="_standoff"/> uu before it.</summary>
         private (FVector Spot, FVector Face)? Wall(SPlayerController pc)
         {
             if (_wall is { } known)

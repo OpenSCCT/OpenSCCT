@@ -5,10 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Presses a plain switch in reach as a player does: look at it, hold Use until the menu opens, move the selection to
-/// the switch with S, let go and keep off the keys while the hand is out.
-/// </summary>
+/// <summary>Presses a plain switch in reach as a player does, through the Use menu.</summary>
 public sealed class SwitchPress(AiController bot)
 {
     private const float FaceSeconds = 3f, OpenSeconds = 1f, MenuSeconds = 3f, UseSeconds = 4f;
@@ -33,7 +30,7 @@ public sealed class SwitchPress(AiController bot)
         Enter(Phase.Face, now);
     }
 
-    /// <summary>One tick: null while it goes on, true once the switch is pressed, false when it does not take the press.</summary>
+    /// <summary>One tick: null while it continues, then whether the switch took the press.</summary>
     public bool? Tick(float now, ref AiPlan plan)
     {
         if (_button?.TriggerInteraction is not { } entry || bot.Pawn is not { } pawn) return false;
@@ -55,7 +52,7 @@ public sealed class SwitchPress(AiController bot)
                 if (!entry.bUsable || t > FaceSeconds) return false;
                 if (!Listed(pc, entry))
                 {
-                    // Not in its reach yet, or a spy's body still turned away: a slow step toward it.
+                    // Not in reach yet, or a spy's body is still turned away: step slowly toward it.
                     if (t > 0.6f && NavFollower.Horizontal(entry.Location - pawn.Location) > pawn.CollisionRadius + 14f)
                     {
                         plan.Keys.BT_Up = 1;

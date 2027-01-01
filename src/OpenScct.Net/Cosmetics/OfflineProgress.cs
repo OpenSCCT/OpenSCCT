@@ -8,9 +8,9 @@ using OpenScct.Net.Scoreboards;
 namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
-/// The progress kept on this PC (docs/PLAYER-STATS.md "Offline progress"): the rounds that belong to no account, what
-/// they earned, and the cosmetics the player unlocked for himself. It follows the master's rules for a counted round.
-/// Nothing in it is ever sent to a master: a server on a master takes unlocks from the signed ticket only.
+/// The progress kept on this PC (docs/PLAYER-STATS.md "Offline progress"): rounds that belong to no account and what
+/// they earned. Follows the master's rules for a counted round. Never sent to a master: a server on a master takes
+/// unlocks from the signed ticket only.
 /// </summary>
 public sealed class OfflineProgress
 {
@@ -59,8 +59,8 @@ public sealed class OfflineProgress
     public PlayerRank Rank => PlayerRank.FromXp(Prestige, Xp);
 
     /// <summary>
-    /// Whether a round belongs here: the session was linked to no master, or the player was signed in to no account
-    /// of it. Every round counts either here or for the account, never for both.
+    /// Whether a round belongs here: the session had no master, or the player was not signed in to it. Every round
+    /// counts either here or for the account, never for both.
     /// </summary>
     public static bool IsOffline(ArchivedScoreboard entry)
     {
@@ -178,9 +178,9 @@ public sealed class OfflineProgress
     }
 
     /// <summary>
-    /// Fills in the pacifist streak of a record from before it was kept, from the match history. Only the counted rounds are
-    /// used, in the order they counted. One that is no longer in the history might hold a kill, so it starts the streak again.
-    /// The achievement itself comes with the next counted round. True when the record changed.
+    /// Fills in the pacifist streak of a record without one, from the counted rounds in the match history. A round no
+    /// longer in the history might hold a kill, so it starts the streak again. The achievement itself comes with the
+    /// next counted round. True when the record changed.
     /// </summary>
     public bool RecountPacifist(Func<IEnumerable<ArchivedScoreboard>> history)
     {
@@ -308,8 +308,8 @@ public sealed class OfflineProgress
     }
 
     /// <summary>
-    /// Fills a new record from what this PC already holds: the offline rounds of the match history, oldest first, and
-    /// the look worn until now. Worn items stay open even when an account earned them. Runs once; returns the rounds counted.
+    /// Fills a new record from the offline rounds of the match history, oldest first, and the look worn until now. Worn
+    /// items stay open even when an account earned them. Runs once. Returns the rounds counted.
     /// </summary>
     public int ImportHistory(IEnumerable<ArchivedScoreboard> history, IEnumerable<string> wornSpy, IEnumerable<string> wornMerc)
     {

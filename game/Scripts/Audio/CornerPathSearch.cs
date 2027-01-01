@@ -3,11 +3,7 @@ using OpenScct.Core;
 
 namespace OpenScctGame.Audio;
 
-/// <summary>
-/// A bounded local edge search when a wall blocks two points in one acoustic
-/// zone. Every segment of a candidate must be clear; no path is inferred from
-/// zone membership. Incremental work and the result are cached per emitter.
-/// </summary>
+/// <summary>Finds a path round a corner inside one acoustic zone. Spread over frames and cached per emitter.</summary>
 public sealed class CornerPathSearch
 {
     private static readonly float[] Radii=[64,128,256,512,1024];

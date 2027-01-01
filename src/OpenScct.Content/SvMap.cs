@@ -22,8 +22,7 @@ public sealed record SvMapLoadOptions
 }
 
 /// <summary>
-/// The simulation side of one SVMap folder: the manifest and the <c>sim/</c> files, which are all a dedicated
-/// server reads. Load it once per map; the documents are read-only.
+/// The simulation side of an SVMap folder, which is all a dedicated server reads. Read-only, so load it once per map.
 /// </summary>
 public sealed class SvMap
 {
@@ -92,9 +91,8 @@ public sealed class SvMap
     public IReadOnlyList<SvMapFileDigest> SimFiles { get; }
 
     /// <summary>
-    /// Loads and checks the map at <paramref name="root"/>: manifest, the three sim files, the optional class table and match rules,
-    /// the sim hash against the manifest, map ids, and collision actor names. Throws <see cref="SvMapFormatException"/>
-    /// naming the file.
+    /// Loads and checks the map at <paramref name="root"/>, including the sim hash, map ids and collision actor names.
+    /// Throws <see cref="SvMapFormatException"/> naming the file.
     /// </summary>
     public static SvMap Load(string root, SvMapLoadOptions? options = null)
     {

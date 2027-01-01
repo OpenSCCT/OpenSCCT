@@ -6,8 +6,8 @@ namespace OpenScct.Core.Engine;
 public partial class TeamInfo
 {
     /// <summary>
-    /// Adds a controller: Size goes up, the PRI joins the team and gets the lowest TeamID (from 0 for a player
-    /// controller, 1 otherwise) that no other player on the team holds.
+    /// Adds a controller. Its PRI gets the lowest free TeamID on the team, from 0 for a player controller and from 1
+    /// otherwise.
     /// </summary>
     [Uc("Engine.TeamInfo.AddToTeam", Sha1 = "df6dc8c61386493a55a124a41916c87b08ec6a61")]
     [PortOf("uc:Engine.TeamInfo:AddToTeam", Spec = "spec/game/login-and-teams.md#rules")]

@@ -12,9 +12,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=spectator-hide</c>: the player dies on the host's thread, waits for his respawn on the spectator page
-/// and presses the key the page names. The page hides, the same key shows it again, a controller's button does the
-/// same, and the respawn shows the HUD whatever the player left. A spy first, then a mercenary.
+/// <c>--svm-smoke=spectator-hide</c>: a dead player hides and shows the spectator page with the key it names and with a
+/// controller. The respawn must show the HUD whatever the player left. First a spy, then a merc.
 /// </summary>
 public sealed class SpectatorHideSmoke : SmokeTest
 {

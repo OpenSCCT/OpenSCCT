@@ -3,10 +3,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.Play;
 
-/// <summary>
-/// Local player input from keyboard and mouse until the input map from the original key layouts lands:
-/// W/S forward and back, A/D strafe, mouse or Q/E to turn. Click captures the mouse, Esc releases it.
-/// </summary>
+/// <summary>Input for <see cref="GameRoot"/>: W/S, A/D, mouse or Q/E. Click captures the mouse, Esc frees it.</summary>
 public sealed class KeyboardPilot
 {
     /// <summary>Yaw units (65536 per turn) per pixel of mouse motion.</summary>

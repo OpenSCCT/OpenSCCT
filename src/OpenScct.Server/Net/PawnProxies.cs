@@ -14,22 +14,17 @@ using OpenScct.Provenance;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The server's send schedule for other players' pawns (spec/native/net-proxy.md rules 1, 2, 4 and 5, the position
-/// part of ASBasePawn's native property list): a pawn never replicates Location or Velocity (bCompressedPosition);
-/// instead each viewer gets position samples, decided by dead reckoning per viewer, as
-/// <c>ClientGetPawnPosition(WhichPawn, CompPosition)</c> on the viewer's own controller. Run once per network frame,
-/// before the flush.
-/// <para>
-/// The action batches ride with the samples (rule 5): a new batch forces a sample, which carries it reliably
-/// (<c>ClientReliableGetPawnPositionAndActions</c>) the first time and unreliably while it is under 0.4 s old; between
-/// samples a batch under 0.15 s old is repeated alone (<c>ClientGetPawnActions</c>). The batch bookkeeping (rule 6) is
-/// the controller's tick (OpenScct.Game.Animation.ProxyAnimation.ServerUpdateActionCounts).
-/// Rule 3's Rotation pushes go through <see cref="NetDriver.PropertyPush"/>, and its pacing of the aim properties
-/// (iDesiredYawPitch, iYawPitchFromView: at most every 0.09 s) through <see cref="NetDriver.PropertyWithhold"/>.
-/// </para>
-/// <para>With <see cref="PawnProxyMode.Interpolate"/> (the Enhanced profile) the samples keep this schedule, but Rotation
-/// and the aim properties go on every pass they changed, so the client's interpolation buffer gets them at the send
-/// rate (docs/NETCODE.md, "Proxy pawn interpolation").</para>
+/// The server's send schedule for other players' pawns (spec/native/net-proxy.md rules 1, 2, 4 and 5). A pawn never
+/// replicates Location or Velocity (bCompressedPosition). Each viewer gets position samples, decided by dead reckoning
+/// per viewer, as <c>ClientGetPawnPosition(WhichPawn, CompPosition)</c> on its own controller. Run once per network
+/// frame, before the flush.
+/// <para>A new action batch (rule 5) forces a sample, which carries it reliably
+/// (<c>ClientReliableGetPawnPositionAndActions</c>) the first time and unreliably while it is under 0.4 s old. Between
+/// samples a batch under 0.15 s old is repeated alone (<c>ClientGetPawnActions</c>). Rule 3's Rotation pushes go
+/// through <see cref="NetDriver.PropertyPush"/>, its aim pacing (at most every 0.09 s) through
+/// <see cref="NetDriver.PropertyWithhold"/>.</para>
+/// <para>With <see cref="PawnProxyMode.Interpolate"/> Rotation and the aim properties go on every pass they changed
+/// (docs/NETCODE.md, "Proxy pawn interpolation").</para>
 /// </summary>
 [UcNative("ASBasePawn::GetOptimizedRepList", Editor = 0x1120c9d0)]
 [PortOf("eng:ASBasePawn::GetOptimizedRepList", Spec = "spec/native/net-proxy.md#server-what-each-viewer-gets-per-update-of-a-pawn-to-a-non-owning-connection")]
@@ -79,9 +74,9 @@ public sealed class PawnProxySender
     internal const int NearInterval = 2, SeenInterval = 4, UnseenInterval = 6;
 
     /// <summary>
-    /// How often a viewer short of budget is sent a pawn, from where it stands to him. A target near the middle of
-    /// his view stays at the full rate however far away it is: he may be aiming at it. Anything else on his screen
-    /// stays within the four ticks other players are shown behind, so it is drawn between two snapshots, never past one.
+    /// How often a viewer short of budget is sent a pawn, from where it stands to them. A target near the middle of
+    /// their view keeps the full rate at any distance, because they may be aiming at it. Anything else on screen stays
+    /// within the four ticks other players are shown behind, so it is drawn between two snapshots, never past one.
     /// </summary>
     public static int TightInterval(FVector pawn, FVector source, FVector facing)
     {
@@ -93,7 +88,7 @@ public sealed class PawnProxySender
 
     /// <summary>
     /// Puts this viewer's pawns in the order they are sent: the most overdue for its spacing first, so one the budget
-    /// ran out before comes first next time, and the nearer of two equally overdue. The pass rotation breaks ties.
+    /// ran out before comes first next time, then the nearer one. The pass rotation breaks ties.
     /// </summary>
     private void OrderPawns(NetConnection viewer, FVector source, FVector facing, PawnStateReplication? states)
     {
@@ -254,7 +249,7 @@ public sealed class PawnProxySender
         // Rule 4: the Actor list never sends this pawn's Location, Velocity or Rotation; the samples carry them.
         pawn.bCompressedPosition = true;
 
-        // Rule 1: a physics change, a new action batch or the first update forces a sample; root motion and
+        // Rule 1: a physics change, a new action batch or the first update forces a sample. Root motion and
         // follow-parent send nothing otherwise.
         bool newBatch = pawn.fRepTimeOfLastActionChange > s.ActionTime;
         bool force = s.Initial || newBatch || (_lastPhysics.TryGetValue(pawn.ActorId, out EPhysics old) && old != pawn.Physics);
@@ -301,9 +296,9 @@ public sealed class PawnProxySender
             }
         }
 
-        // Rule 3: Rotation and the aim properties between samples, at most every 0.09 s (Rotation sooner only for a
-        // turn of more than 1800 units from what the viewer last got); a forced sample carries Rotation instead.
-        // Enhanced: every pass, for the client's interpolation buffer.
+        // Rule 3: Rotation and the aim properties between samples, at most every 0.09 s (Rotation sooner for a turn of
+        // more than 1800 units). A forced sample carries Rotation instead. Enhanced: every pass, for the client's
+        // interpolation buffer.
         if (Interpolating)
         {
             _aimDue.Add((pawn.ActorId, viewer));
@@ -341,8 +336,8 @@ public sealed class PawnProxySender
             return;
         }
 
-        // Rules 4 and 5: the sample (Location x 10, Rotation, Velocity) on the viewer's own controller, with the
-        // batch while it is recent (reliably when this viewer has not had it).
+        // Rules 4 and 5: the sample (Location x 10, Rotation, Velocity) on the viewer's own controller, with the batch
+        // while it is recent (reliably when this viewer has not had it).
         string function = sinceActions >= ActionsWithPositionWindow ? FunctionName
             : newBatch ? ReliablePositionAndActionsFunction
             : PositionAndActionsFunction;
@@ -378,7 +373,7 @@ public sealed class PawnProxySender
 
     /// <summary>
     /// The driver's withhold test (rule 3): a pawn's aim properties go to a viewer only on a pass whose aim block ran
-    /// for it; a change held back goes with the next one.
+    /// for it. A change held back goes with the next one.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-proxy.md rule 3: iDesiredYawPitch and iYawPitchFromView pushed if changed when 0.09 s passed since LastAimTime")]
     private bool WithholdsAim(Actor actor, NetConnection viewer, RepProperty property)
@@ -444,18 +439,12 @@ public sealed class PawnProxySender
 }
 
 /// <summary>
-/// A client's side of other players' pawns: the position samples (<c>ClientGetPawnPosition</c>, state-and-network.md
-/// actions rule 6) set the proxy's ErrorDistance, NormErrDist, ReceivedRotation and ReceivedVelocity, and each proxy's
-/// own tick runs ASBasePawn's simulated tick (<see cref="Tick"/>, net-proxy.md rules 10 to 15) in place of the stock
-/// physics: the received velocity carried by the proxy's simulated walking (or a swept move), the error blended in at
-/// up to 200 uu/s walking (ramping over the second after a sample) or 400 uu/s otherwise, a snap beyond six collision
-/// radii, and the yaw turned toward the received one.
-/// <para>The action batches (proxy-pawns.md rules 3 and 4, GetNewActions), their playback (rule 8) and the zone
-/// configuration (rule 9) are OpenScct.Game.Animation.ProxyAnimation's, run first in the tick. The aim
-/// (iDesiredYawPitch) follows the received one smoothed, as in rule 15.</para>
-/// <para>Installed with a <see cref="PawnInterpolation"/> (Enhanced, <see cref="PawnProxyMode.Interpolate"/>), the
-/// samples, Rotation and aim go into its buffer instead and the tick shows the buffered state at the render time
-/// (<see cref="TickInterpolated"/>); the actions and zone configuration run as in Stock.</para>
+/// A client's side of other players' pawns (spec/native/net-proxy.md rules 10 to 15). The position samples
+/// (<c>ClientGetPawnPosition</c>) set the proxy's ErrorDistance, NormErrDist, ReceivedRotation and ReceivedVelocity,
+/// and <see cref="Tick"/> replaces the stock physics. Actions and zone configuration are
+/// OpenScct.Game.Animation.ProxyAnimation's, run first in the tick.
+/// <para>With a <see cref="PawnInterpolation"/> (Enhanced) the samples, Rotation and aim go into its buffer instead,
+/// and the tick shows the buffered state at the render time (<see cref="TickInterpolated"/>).</para>
 /// </summary>
 [UcNative("ASBasePawn::TickSimulated", Editor = 0x1121dc30)]
 [PortOf("eng:ASBasePawn::TickSimulated", Spec = "spec/native/net-proxy.md#client-proxy-tick-ticksimulated-every-frame-for-a-simulated-pawn")]
@@ -493,7 +482,7 @@ public static class PawnProxyReceiver
 
     /// <summary>
     /// Registers the sample handlers on a client driver and installs the proxies' simulated tick in its level. With
-    /// <paramref name="interpolation"/> (Enhanced) the proxies are shown from its buffer; without, as in Stock.
+    /// <paramref name="interpolation"/> (Enhanced) the proxies are shown from its buffer.
     /// </summary>
     public static void Install(Level level, NetDriver driver, PawnInterpolation? interpolation = null)
     {
@@ -513,10 +502,9 @@ public static class PawnProxyReceiver
 
     /// <summary>
     /// ASBasePawn's native PreNetReceive and PostNetReceive (editor 0x111f8c60 and 0x1120be70, rule 15a): a Rotation
-    /// received as a property (rule 3) does not turn a simulated proxy; it becomes the proxy's ReceivedRotation, which
-    /// the proxy tick then turns toward (rule 15). The pawn keeps the rotation it had before the bunch. Before this
-    /// the property turned the proxy at once and the next tick turned it back toward the last sample's yaw, so a bot
-    /// turning in place swung back and forth (1.9 times the server's yaw travel).
+    /// received as a property does not turn a simulated proxy. It becomes the proxy's ReceivedRotation, which the tick
+    /// turns toward (rule 15). Turning it at once makes a bot that turns in place swing back and forth between that and
+    /// the last sample's yaw.
     /// </summary>
     private sealed class NetReceive(PawnInterpolation? interpolation)
     {
@@ -581,10 +569,10 @@ public static class PawnProxyReceiver
             if (_clock is { } clock && ReferenceEquals(clock, actor) &&
                 (clock.ElapsedTime != _elapsed || (clock.bMatchHasBegun && !_matchBegun)))
             {
-                // ElapsedTime is server match time; SecondCount is an unreplicated local anchor. The client
-                // never runs GRI.Timer, so retaining its spawn-time anchor counts its whole uptime twice.
-                // A delayed integer sample must not erase time already extrapolated since the last sample:
-                // that makes running countdowns increase. New matches and backwards resets start a new epoch.
+                // ElapsedTime is server match time. SecondCount is an unreplicated local anchor, and the client never
+                // runs GRI.Timer, so keeping its spawn-time anchor counts the client's whole uptime twice. A delayed
+                // integer sample must not erase time extrapolated since the last one, or countdowns jump up. New
+                // matches and backward resets start a new epoch.
                 bool reset = clock.ElapsedTime < _elapsed || (clock.bMatchHasBegun && !_matchBegun);
                 float fraction = reset ? 0f : Math.Max(0f, _preciseElapsed - clock.ElapsedTime);
                 clock.SecondCount = clock.XLevel.WorldTimeSeconds - fraction * clock.Level.TimeDilation;
@@ -630,8 +618,7 @@ public static class PawnProxyReceiver
 
         /// <summary>
         /// AMover's native net receive (rep-map-actors.md rule 3): a mover whose SimInterpolate changed in the bunch
-        /// starts the server's leg on this client. Before this, client movers (doors, shutters, lifts) only snapped to
-        /// RealPosition every 4 to 8 s.
+        /// starts the server's leg on this client. Otherwise it only snaps to RealPosition every 4 to 8 s.
         /// </summary>
         [UcNative("AMover::PostNetReceive", Editor = 0x110b3020)]
         [PortOf("eng:AMover::PostNetReceive", Spec = "spec/net/rep-map-actors.md#rules")]
@@ -657,9 +644,9 @@ public static class PawnProxyReceiver
         }
 
         /// <summary>
-        /// OpenSCCT: whether the leg in the received SimInterpolate (or path keys) is the one the client's mover ran
-        /// before the bunch and still runs (Mover.ClientAlreadyOnLeg). A path mover's received keys overwrite the
-        /// keys of its own leg, so those are the ones kept from before the bunch.
+        /// OpenSCCT: whether the leg in the received SimInterpolate (or path keys) is the one this client's mover
+        /// already runs (Mover.ClientAlreadyOnLeg). A path mover's received keys overwrite those of its own leg, so
+        /// those are kept from before the bunch.
         /// </summary>
         private bool OnAnnouncedLeg(Mover mover)
         {
@@ -670,12 +657,10 @@ public static class PawnProxyReceiver
         }
 
         /// <summary>
-        /// A received StaticMesh (a swapped gameplay prop) takes the collision of the new mesh on the client too, as the
-        /// engine's collision is the mesh's own: the same collider switch as the server's SetStaticMesh. A static mesh
-        /// actor whose DrawType became DT_None (a broken pane or vase, natives2-damage.md rule 1.6: the mesh is kept)
-        /// has no collision left, and gets the mesh's back when it is drawn again (a reset). The server turns it off
-        /// with SetCollision, whose flags reach a client only in the first bunch. Before this a client kept the broken
-        /// pane's colliders.
+        /// A received StaticMesh (a swapped prop) takes the collision of the new mesh on the client too. A static mesh
+        /// actor whose DrawType became DT_None (a broken pane or vase, natives2-damage.md rule 1.6) loses its collision
+        /// until it is drawn again. The server turns that off with SetCollision, whose flags reach a client only in the
+        /// first bunch.
         /// </summary>
         [Provenance(ProvenanceKind.Estimated, "Static mesh collision follows the actor's mesh and draw type on every machine; the client applies it when they arrive")]
         private void PostMesh(Actor actor)
@@ -686,8 +671,8 @@ public static class PawnProxyReceiver
             }
 
             _meshActor = null;
-            // RepSkin is the network carrier for Actor.Skins[0]. Apply changes including None (reset).
-            // Receiving the property alone leaves skin-only destructibles visually intact on clients.
+            // RepSkin carries Actor.Skins[0] over the network. Apply changes including None (reset), or skin-only
+            // destructibles look intact on clients.
             if (actor.RepSkin != _skin)
             {
                 if (actor.Skins.Count == 0) actor.Skins.Add(actor.RepSkin);
@@ -703,7 +688,7 @@ public static class PawnProxyReceiver
     }
 
     /// <summary>
-    /// Makes <see cref="Tick"/> (or, with <paramref name="interpolation"/>, <see cref="TickInterpolated"/>) the simulated
+    /// Makes <see cref="Tick"/>, or with <paramref name="interpolation"/> <see cref="TickInterpolated"/>, the simulated
     /// tick of every SBasePawn proxy in <paramref name="level"/>.
     /// </summary>
     public static void InstallTick(Level level, PawnInterpolation? interpolation = null)
@@ -781,7 +766,7 @@ public static class PawnProxyReceiver
 
     /// <summary>
     /// The actions part of ClientGetPawnActions and ClientGetPawnPositionAndActions (proxy-pawns.md rule 3): a batch
-    /// newer than the one last played becomes the pawn's (GetNewActions); the grab partners and the special yaw are
+    /// newer than the one last played becomes the pawn's (GetNewActions). The grab partners and the special yaw are
     /// taken from every call.
     /// </summary>
     [Uc("SBase.SPlayerController.ClientGetPawnActions", Sha1 = "4b6244aa9f66c963ca322cc003942fbdecd2eabe")]
@@ -846,13 +831,10 @@ public static class PawnProxyReceiver
     }
 
     /// <summary>
-    /// ASBasePawn::TickSimulated for one proxy (rules 8 to 15; the stock physics does not run for it): the relayed
-    /// actions and zone configuration, the received velocity, the snap on a physics change, then the position: with
-    /// no error left a walking proxy walks by its velocity (physWalkingSimulated) and any other moves by it
-    /// (ClientDistantMoveSmooth); an error beyond six collision radii is applied at once; a smaller one is blended in
-    /// at up to 200 uu/s walking (ramping over the second after a sample) or 400 uu/s otherwise. Last the yaw turns
-    /// toward the received one. Root motion and follow-parent run the stock physics instead of the position and
-    /// rotation steps.
+    /// ASBasePawn::TickSimulated for one proxy (rules 8 to 15). With no error left a walking proxy walks by its
+    /// velocity (physWalkingSimulated) and any other moves by it (ClientDistantMoveSmooth). An error beyond six
+    /// collision radii is applied at once. A smaller one is blended in at up to 200 uu/s walking (ramping over the
+    /// second after a sample) or 400 uu/s otherwise. Root motion and follow-parent run the stock physics instead.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "net-proxy.md rules 10 to 15 (editor 0x1121dc30); the ClientSmoothFlags 7 path")]
     [Provenance(ProvenanceKind.Decoded, "net-proxy.md rule 15 aim: iDesiredYawPitch toward iReceivedDesiredYawPitch (editor 0x1121dc30)")]
@@ -905,10 +887,9 @@ public static class PawnProxyReceiver
     }
 
     /// <summary>
-    /// The Enhanced proxy tick: the relayed actions and zone configuration (rules 8 and 9) and the stock physics in root
-    /// motion and follow-parent (rule 12) as in <see cref="Tick"/>; otherwise
-    /// the pawn takes its buffered state at the render time: position (a move with world collision off, as the snaps),
-    /// velocity and acceleration (the animation's inputs), rotation and both aim words.
+    /// The Enhanced proxy tick: as <see cref="Tick"/> in root motion and follow-parent (rule 12). Otherwise the pawn
+    /// takes its buffered state at the render time: position (moved with world collision off), velocity and
+    /// acceleration (the animation's inputs), rotation and both aim words.
     /// </summary>
     public static void TickInterpolated(SBasePawn pawn, PawnInterpolation interpolation, float dt)
     {
@@ -920,9 +901,8 @@ public static class PawnProxyReceiver
             return;
         }
 
-        // Rule 11's snap is not needed: Physics arrives at once while the position is shown late, so snapping to the
-        // newest state would pop the pawn forward by the delay at every jump and landing. The forced sample of the change
-        // rides the buffer; a teleport still snaps (PawnInterpolation).
+        // Rule 11's snap is not needed: Physics arrives at once and the position is shown late, so snapping would pop
+        // the pawn forward at every jump and landing. A teleport still snaps (PawnInterpolation).
         PhysicsDriver? driver = pawn.XLevel.PhysicsDriver as PhysicsDriver;
         pawn.bInternalChangePhysics = false;
         pawn.ErrorDistance = default;
@@ -1046,8 +1026,8 @@ public static class PawnProxyReceiver
     }
 
     /// <summary>
-    /// ClientDistantMoveSmooth(D) (native, editor 0x11206650, rule 14): a swept move by D; when blocked, the rest of D
-    /// slid along the hit plane is tried once unless it points backwards.
+    /// ClientDistantMoveSmooth(D) (native, editor 0x11206650, rule 14): a swept move by D. When blocked, the rest of D
+    /// is tried once along the hit plane, unless it points backwards.
     /// </summary>
     [UcNative("ASBasePawn::execClientDistantMoveSmooth", Editor = 0x11206850)]
     [PortOf("nat:SBase.SBasePawn.ClientDistantMoveSmooth", Spec = "spec/native/net-proxy.md#client-proxy-tick-ticksimulated-every-frame-for-a-simulated-pawn")]
@@ -1094,8 +1074,8 @@ public static class PawnProxyReceiver
     /// <summary>Rule 15 (ClientSmoothFlags bit 2): the rotation toward the received one.</summary>
     private static void TurnProxy(SBasePawn pawn, PhysicsDriver? driver, float dt)
     {
-        // The received rotation as it is when the yaw already matches; else the yaw turned toward it, pitch level and
-        // the roll levelled with the received one.
+        // The received rotation as it is when the yaw already matches. Otherwise the yaw turned toward it, with pitch
+        // level and the received roll levelled.
         int yaw = pawn.Rotation.Yaw;
         int target = pawn.ReceivedRotation.Yaw;
         int pitch = pawn.ReceivedRotation.Pitch;
@@ -1133,9 +1113,8 @@ public static class PawnProxyReceiver
     }
 
     /// <summary>
-    /// Rule 15, the aim: while the kept aim differs from the received one, the aim yaw keeps a smoothed offset from
-    /// the body's new yaw and the aim pitch turns toward the received pitch at 16384 units per second (editor
-    /// 0x1121dc30, after the yaw step and before the rotation move).
+    /// Rule 15, the aim: while the kept aim differs from the received one, the aim yaw keeps a smoothed offset from the
+    /// body's new yaw, and the aim pitch turns toward the received pitch at 16384 units per second (editor 0x1121dc30).
     /// </summary>
     private static void SmoothAim(SBasePawn pawn, int newYaw)
     {

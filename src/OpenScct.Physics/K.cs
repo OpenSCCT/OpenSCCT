@@ -5,28 +5,24 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics;
 
 /// <summary>
-/// Numbers the physics takes from the original, each with its evidence. The nested classes group the constants of
-/// one native (spec/native/physics-*.md, collision-*.md); a nested class's <see cref="ProvenanceAttribute"/> covers
-/// every constant in it unless the constant carries its own.
+/// Numbers the physics takes from the original. Each nested class holds one native's constants
+/// (spec/native/physics-*.md, collision-*.md). Its <see cref="ProvenanceAttribute"/> covers every constant without its
+/// own.
 /// </summary>
 public static partial class K
 {
     // ---- collision -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Margin added to an encroacher's push so the pushed actor ends clear of the encroacher rather than touching it.
-    /// Traces no longer use it: their pull-backs are the decoded per-primitive rules in <see cref="Pullback"/>.
+    /// Added to an encroacher's push so the pushed actor ends clear of it. Traces use <see cref="Pullback"/> instead.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Push margin of the shove; ActorEncroachmentCheck internals are not decoded")]
     public const float TraceSkin = 0.1f;
 
     /// <summary>
-    /// How far a box may overlap a world BSP or brush triangle, or a hull, without touching it: a box sweep's hit on them
-    /// counts only when the box shrunk by this much hits as well (time and normal stay the full box's), and a point
-    /// check overlaps only with the shrunk box (lines and static meshes are not affected). A box exactly
-    /// on a face, as the server's copy of a pawn lands when a whole-unit network location puts it against a wall on
-    /// the unit grid, then neither stops on geometry behind the face nor sticks in the walking and falling wall
-    /// probes, which reach exactly the pawn's radius.
+    /// How far a box may overlap a BSP or brush triangle, or a hull, without touching it. Whole-unit network locations
+    /// can put the server's copy of a pawn exactly on a wall. Without this margin it stops on geometry behind the face
+    /// or sticks in the wall probes, which reach exactly the pawn's radius. Lines and static meshes do not use it.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2's BSP box check is not decoded (our box sweeps are an estimated exact separating-axis test); a touching contact of zero overlap is not a collision")]
     public const float BoxContactSkin = 0.001f;

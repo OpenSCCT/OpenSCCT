@@ -20,7 +20,7 @@ public static partial class MovementK
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001ab50: bUsing (+0xc21) and fNormePadMove > 0.4 and not bFastSpeed (bit 5 of +0xc40): fNormePadMove = 0.4 (0x3ecccccd)")]
     public const float LedgeAssistNorm = 0.4f;
 
-    /// <summary>Reloaded's CheckGEForWallJump wrapper sets fGEZLocation to this (its default) before the test.</summary>
+    /// <summary>Reloaded's CheckGEForWallJump wrapper sets fGEZLocation to this before the test.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x10023930: MOV [ECX + 0xb50], 0xc1200000 (-10.0)")]
     public const float ReloadedWallJumpGEZPreset = -10f;
 
@@ -38,30 +38,28 @@ public static partial class MovementK
     public const float RotationRateScale = 50f;
 
     /// <summary>
-    /// fTurnValue and fLookUpValue are this times aTurn and aLookUp. The native also clamps them to +-2000, but
-    /// Reloaded shrinks a larger aTurn and aLookUp to fit and raises fSensibiliteSouris by the same factor, so the turn
-    /// is as if there were no clamp (rl:input.mouse, fast flicks).
+    /// fTurnValue and fLookUpValue per aTurn and aLookUp. No +-2000 clamp, as in Reloaded (rl:input.mouse).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10aaaa32: fld aTurn, fmul 0.75 (0x10c10a28), clamp -2000..2000; Reloaded.Core 0x10019b20 at that address: |aTurn| or |aLookUp| above 2666.666 divides both by k and multiplies fSensibiliteSouris by k")]
     public const float LookScale = 0.75f;
 
-    /// <summary>NativeComputeControlVariables: on a ledge or a fence the raw stick beyond this sets a direction bit.</summary>
+    /// <summary>NativeComputeControlVariables: the raw stick's direction threshold on a ledge or a fence.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: 2100")]
     public const float LedgeStick = 2100f;
 
-    /// <summary>NativeComputeControlVariables: the camera-relative move beyond this along the pawn's left axis sets left or right.</summary>
+    /// <summary>NativeComputeControlVariables: the sideways threshold of the camera-relative move.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: 2100")]
     public const float SideStick = 2100f;
 
-    /// <summary>NativeComputeControlVariables: the move along the pawn's facing beyond this sets forward (and below its negative, back).</summary>
+    /// <summary>NativeComputeControlVariables: the forward and back threshold of the camera-relative move.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: 1.5 x 3000")]
     public const float ForwardStick = 4500f;
 
-    /// <summary>NativeComputeControlVariables: a climbing spy's normalised stick sets up or down beyond this cosine.</summary>
+    /// <summary>NativeComputeControlVariables: a climbing spy's up and down threshold, as a cosine.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: 0.45")]
     public const float ClimbStickCos = 0.45f;
 
-    /// <summary>NativeComputeControlVariables: the third component of the climbing spy's stick before it is normalised.</summary>
+    /// <summary>NativeComputeControlVariables: third component of a climbing spy's stick before normalising.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeComputeControlVariables editor 0x111f37d0: (aStrafe, -aForward, 0.01)")]
     public const float ClimbStickDepth = 0.01f;
 
@@ -176,7 +174,6 @@ public static partial class MovementK
     [Provenance(ProvenanceKind.Decoded, "GetSpeedMode: merc, fast or no pawn")]
     public const float SpeedModeFull = 1f;
 
-    /// <summary>Merc walk-mode input: slightly slower than the previous half-speed setting.</summary>
     public const float SpeedModeMercWalk = 0.45f;
 
     [Provenance(ProvenanceKind.Decoded, "GetSpeedMode: weapon movement, slow")]

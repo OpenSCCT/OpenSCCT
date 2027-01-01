@@ -9,19 +9,19 @@ namespace OpenScct.Game.AI;
 
 public abstract partial class AiBrain
 {
-    /// <summary>A walker looks this far along its route for a way it has to break open (uu).</summary>
+    /// <summary>How far along the route to look for a way that has to be broken open (uu).</summary>
     private const float BoardLookAhead = 330f;
 
-    /// <summary>Farthest it fires at the boards from (uu).</summary>
+    /// <summary>Farthest distance to fire at boards from (uu).</summary>
     private const float BoardRange = 420f;
 
     /// <summary>Seconds at one way before the bot leaves it for another route.</summary>
     private const float BoardGiveUpSeconds = 9f;
 
-    /// <summary>Shots from one place that open nothing for this long meet a post beside the board: the bot goes on for so far before it fires again.</summary>
+    /// <summary>Time without an opening before the bot steps on and fires again (s), and how far (uu).</summary>
     private const float BoardShotSeconds = 3f, BoardStepOn = 70f;
 
-    /// <summary>The view turns no farther up or down than this (sine of about 60 degrees).</summary>
+    /// <summary>Steepest pitch the view may take, as a sine (about 60 degrees).</summary>
     private const float BoardSteepest = 0.87f;
 
     private NavOpening? _breaking;
@@ -29,7 +29,7 @@ public abstract partial class AiBrain
     private float _breakingAt;
     private float _breakingTick = -10f;
 
-    /// <summary>A door or boards on the way have the keys this tick.</summary>
+    /// <summary>True while a door or boards on the route own the keys.</summary>
     protected bool OpeningWay => Doors.Busy || BreakingBoards;
 
     /// <summary>Ways broken open (diagnostics).</summary>
@@ -44,10 +44,7 @@ public abstract partial class AiBrain
     /// </summary>
     protected virtual void FireAtBoard(FVector aim, bool started, ref AiPlan plan) { }
 
-    /// <summary>
-    /// Boards or a door that only bullets open, a little way along the route: stand, break them, go on. True while
-    /// this owns the keys.
-    /// </summary>
+    /// <summary>Stands before boards or a bullet-only door and breaks them. True while this owns the keys.</summary>
     private bool BreakOpen(float now, ref AiPlan plan)
     {
         if (!Follower.BreaksBoards) return false;
@@ -98,7 +95,7 @@ public abstract partial class AiBrain
             return true;
         }
 
-        // Not in sight from here: the walk goes on to where it is, and the time counts only at the boards.
+        // Not in sight from here: keep walking. The time only counts at the boards.
         _breaking = null;
         return false;
     }
@@ -124,11 +121,11 @@ public abstract partial class AiBrain
         return null;
     }
 
-    /// <summary>The step from <paramref name="a"/> to <paramref name="b"/> is stopped by one of the way's boards.</summary>
+    /// <summary>True when one of the way's boards stops the step between two places.</summary>
     private bool Crosses(NavOpening way, FVector a, FVector b)
     {
         FVector lift = new(0f, 0f, Pawn.CollisionHeight);
-        // Over the edge of a floor he is stopped at the height he walks at.
+        // Past a floor edge the board is met at walking height.
         b.Z = MathF.Max(a.Z, b.Z);
         return World.Collision.LineCheck(out FCheckResult hit, Pawn, b + lift, a + lift, new FVector(20f, 20f, Pawn.CollisionHeight * 0.7f),
                 ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Others) &&

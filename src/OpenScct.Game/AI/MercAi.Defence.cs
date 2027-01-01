@@ -6,9 +6,8 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// Defending as a team of players does: the objectives that are left are shared out (MercDefence), each merc mines
-// the ones of its sector first, then patrols between them, stopping at a post beside each and watching a long sight
-// line through the rifle's scope now and then. The scope is also raised on a spy seen far off.
+// Team defence: MercDefence shares out the objectives, each merc mines its sector first and then patrols it from post
+// to post (docs/AI.md, "Defending the objectives"). The scope watches long sight lines and is raised on far spies.
 public sealed partial class MercAi
 {
     private static readonly Name NameScope = new("s_Binoculars_Def");
@@ -28,22 +27,22 @@ public sealed partial class MercAi
     /// <summary>Shots fired through the scope.</summary>
     public int ScopedShots { get; private set; }
 
-    /// <summary>Guard posts reached (a stop of the patrol).</summary>
+    /// <summary>Guard posts reached.</summary>
     public int PostsReached { get; private set; }
 
-    /// <summary>Where the post is that he guards or walks to (tests).</summary>
+    /// <summary>The post the merc guards or walks to (tests).</summary>
     internal FVector? PostFloor => _post is null ? null : _postFloor;
 
-    /// <summary>True when the brain asked for the scope at <paramref name="now"/> (this tick's plan); the controller presses the key.</summary>
+    /// <summary>True when the brain wants the scope this tick. The controller presses the key.</summary>
     public bool WantsScope(float now) => _scopeWantAt == now;
 
-    /// <summary>The scope is up and zoomed (the raise clip has ended).</summary>
+    /// <summary>True when the scope is up and the raise clip has ended.</summary>
     private bool Scoped =>
         Pc.bBinocularVision && Pc.GetStateName() == NameScope && Pc.FovAngle <= Equipment.K.ScopeFov1 + 1f;
 
     private bool CanSnipe => Difficulty.UsesGadgets && Pawn.MyWeapon is SWeaponDefense { bCanSnipe: true };
 
-    /// <summary>The range a spy is shot at: with a scope to raise, as far as it reaches.</summary>
+    /// <summary>Engagement range, longer with a scope to raise.</summary>
     private float EngageRange => CanSnipe ? AiK.MercScopeRange : AiK.MercEngageRange;
 
     private void RefreshSector(float now)
@@ -58,11 +57,7 @@ public sealed partial class MercAi
         _sector.AddRange(World.Defence.Sector(Pawn, now));
     }
 
-    /// <summary>
-    /// A spy he sees, made out or not, or has good reason to think close by: no time for gadgets that need his hands and
-    /// his eyes on a wall. A mine or a detector on its way to a wall waits until that is cleared up. Only one he sees, or a
-    /// hit (<paramref name="sure"/>), takes him off the setup itself: a hunch does not send him away from his objectives.
-    /// </summary>
+    /// <summary>True with a spy in sight or probably close. <paramref name="sure"/> leaves out hunches.</summary>
     internal bool SpyAbout(float now, bool sure = false)
     {
         if (now - Bot.HurtAt < 5f) return true;
@@ -80,12 +75,7 @@ public sealed partial class MercAi
     private float _setupAt = -100f;
     private bool _setup;
 
-    /// <summary>
-    /// The merc still owes its sector mines: it carries one it may place and an objective of the sector lacks its
-    /// traps (one it stopped at within the last 45 s without managing counts as tried). While this holds the merc
-    /// walks straight from objective to objective, places without the usual pauses and is not drawn off by noises
-    /// or callouts, so the traps are down before the spies arrive.
-    /// </summary>
+    /// <summary>True while the merc still lays mines in its sector and ignores noises and callouts.</summary>
     private bool SettingUp(float now)
     {
         if (SpyAbout(now, sure: true)) return false;
@@ -115,10 +105,7 @@ public sealed partial class MercAi
         return _setup;
     }
 
-    /// <summary>
-    /// A spy this merc does not see, away from the objectives it defends, with another merc nearer: that one goes.
-    /// Without this one callout or noise drew the whole team to the same spot and left the other objectives open.
-    /// </summary>
+    /// <summary>True for an unseen spy away from the merc's objectives with another merc closer.</summary>
     private bool LeftToMate(AiContact contact, float now)
     {
         if (World.FreeForAll || contact.Visible || Bot.PlaysAlone(now) || now - Bot.HurtAt < 3f)
@@ -155,7 +142,7 @@ public sealed partial class MercAi
         RefreshSector(now);
         if (ReturnDisk(now, ref plan) || DefendWithTrap(now, ref plan)) return;
         HoldForReturn(now);
-        // This objective has its traps and another still lacks them: on to that one now.
+        // This objective is mined and another is not: go there now.
         if (_post is not null && _postReached && SettingUp(now) && !NeedsTrap(_post))
         {
             _postUntil = MathF.Min(_postUntil, now);
@@ -178,7 +165,7 @@ public sealed partial class MercAi
         {
             if (!MoveTo(_postFloor, now, ref plan, sneak: false, penalty: SettingUp(now) ? null : (_patrolWay ??= PatrolCost)))
             {
-                // Another post, but not a full pick every tick while the plan keeps failing.
+                // Pick another post, but not every tick while the plan keeps failing.
                 _postUntil = MathF.Min(_postUntil, now + 1f);
             }
 
@@ -192,7 +179,7 @@ public sealed partial class MercAi
 
         if (_watchYaw >= 0 && now >= _scopeFrom && now < _scopeTo && now - Bot.HurtAt > 3f)
         {
-            // Overwatch: the scope along the longest open line from the post, swept a few degrees each way.
+            // Overwatch: sweep the scope a few degrees along the longest open line from the post.
             _scopeWantAt = now;
             plan.Keys = default;
             plan.MoveYaw = null;
@@ -209,10 +196,7 @@ public sealed partial class MercAi
     private readonly List<int> _watchYaws = new();
     private int _watchIndex;
 
-    /// <summary>
-    /// The ways in to watch from the post: the three longest open lines round it at eye height, at least 45 degrees
-    /// apart (a corridor, a doorway, the open side of a hall), found once on arrival.
-    /// </summary>
+    /// <summary>Finds the three longest open lines from the post, at least 45 degrees apart.</summary>
     private void FindWatchLines()
     {
         _watchYaws.Clear();
@@ -248,10 +232,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>
-    /// At the post the merc looks down the ways in, one after another, with a glance at the objective now and then.
-    /// It used to look at the objective or directly away from it at random, which left the side approaches unwatched.
-    /// </summary>
+    /// <summary>Watches the ways in to the post in turn, with a glance at the objective now and then.</summary>
     private void WatchLines(float now, FVector focus, ref AiPlan plan)
     {
         if (_watchYaws.Count == 0)
@@ -279,10 +260,7 @@ public sealed partial class MercAi
         plan.Tolerance = 65536;
     }
 
-    /// <summary>
-    /// At the post: the stop of the patrol starts here (shorter with other objectives to walk on to), an objective
-    /// without its traps is mined at once, and with a long open line the scope is planned for a few seconds of the stop.
-    /// </summary>
+    /// <summary>Starts the stop at a post: mining, the scope on a long line, or a plain watch.</summary>
     private void ArrivePost(float now)
     {
         _postReached = true;
@@ -290,7 +268,7 @@ public sealed partial class MercAi
         _visited[_post!] = now;
         _lastPost = _post;
         float stay = (_candidates.Count > 1 ? 7f + Bot.Random.FRand() * 8f : 12f + Bot.Random.FRand() * 18f) * Bot.Personality.Patience * HoldFactor;
-        // Ahead on the clock he stays longer, behind he is soon on his way again.
+        // Stay longer when ahead on the clock, shorter when behind.
         stay *= 1f + (0.5f * Holding) - (0.35f * Hunting);
         if (CanTrap() && NeedsTrap(_post!))
         {
@@ -299,7 +277,7 @@ public sealed partial class MercAi
 
         _watchYaw = -1;
         FindWatchLines();
-        // No overwatch with a spy believed close: the scoped view is narrow and a scoped merc can be grabbed.
+        // No scope with a spy believed close: the view is narrow and a scoped merc can be grabbed.
         bool spyClose = false;
         foreach (AiContact known in Bot.Memory.Contacts)
         {
@@ -336,20 +314,16 @@ public sealed partial class MercAi
         _postUntil = now + stay;
         if (SettingUp(now))
         {
-            // No overwatch and no long stop while mines are owed: a few seconds to find a wall here, then on.
+            // While mines are owed only stop for a few seconds to find a wall.
             _watchYaw = -1;
             _postUntil = now + 6f;
         }
     }
 
-    /// <summary>
-    /// The next stop: among the objectives of the sector (all that are left when the bot has none), first the nearest
-    /// one still missing its traps while the bot carries one, then the one left alone the longest, not the one just
-    /// left. A post a team mate holds is avoided, with teamwork.
-    /// </summary>
+    /// <summary>Picks the next stop: the nearest untrapped objective, else the one left alone longest.</summary>
     private void PickPost(float now)
     {
-        // The sweep is under way: the pick is made when it ends, and nothing changes until then.
+        // Wait for the sweep to end. Nothing changes until then.
         if (WholeGraphCosts() is not { } costs)
         {
             return;
@@ -384,16 +358,15 @@ public sealed partial class MercAi
         {
             if (!GuardSpot(t, out FVector spot) || !GuardPost(spot, costs, out FVector post))
             {
-                // No place to stand by it: it counts as tried. Else its missing traps cut every stop elsewhere short
-                // and the merc runs up and down the one post he has.
+                // No place to stand by it counts as tried. Otherwise its missing traps would cut every other stop
+                // short.
                 _visited[t] = now;
                 continue;
             }
 
             float distance = (t.Location - Pawn.Location).Size();
             float since = _visited.TryGetValue(t, out float at) ? now - at : 600f;
-            // A stop there within the last 45 s already tried its walls: the patrol goes on rather than waiting at an
-            // objective no trap can be put by.
+            // A stop within the last 45 s already tried its walls, so go on with the patrol.
             float score = canTrap && since > 45f && NeedsTrap(t)
                 ? distance * 0.3f - 20000f
                 : distance * 0.25f - MathF.Min(since, 120f) * 40f + Bot.Random.FRand() * 400f +
@@ -401,7 +374,7 @@ public sealed partial class MercAi
                     World.Patrol.Interest(post) * 180f * Bot.Personality.Curiosity;
             if (_candidates.Count > 1 && ReferenceEquals(t, _lastPost))
             {
-                // One who likes to hold a place goes back to it, or stays. A wanderer never does.
+                // With a strong Holding trait the merc returns or stays. A wanderer never does.
                 score += 6000f * (1f - Traits.Lean(AiTrait.Holding));
             }
 
@@ -429,7 +402,7 @@ public sealed partial class MercAi
 
         _post = best;
         _postFloor = bestPost;
-        // The walk there; the stop is timed from the arrival (ArrivePost).
+        // Time for the walk. ArrivePost times the stop itself.
         _postUntil = now + 30f + (bestPost - Pawn.Location).Size() / 80f;
         RollGuardLight();
         World.Teams[1].Claim(best, Bot);
@@ -438,13 +411,10 @@ public sealed partial class MercAi
     private int _patrolLeg;
     private Func<int, float>? _patrolWay;
 
-    /// <summary>How much of a walk's length the ways he does not like on this leg cost extra, and what he makes of a stop.</summary>
+    /// <summary>Extra cost of disliked ways on patrol, and the weight of taste in choosing a stop.</summary>
     private const float PatrolRouteTaste = 0.6f, PatrolPostTaste = 1100f;
 
-    /// <summary>
-    /// What he likes on this leg of his patrol: a merc may live the whole round, so a taste drawn once a life would
-    /// have him walk one loop all the time.
-    /// </summary>
+    /// <summary>Taste for this patrol leg. One per life would repeat the same loop.</summary>
     private AiTaste PatrolTaste => new(Bot.Taste.Seed ^ ((uint)_patrolLeg * 0x9E3779B1u));
 
     private float PatrolCost(int node) =>
@@ -460,7 +430,7 @@ public sealed partial class MercAi
             return floor >= 0;
         }
 
-        // The middle of a modem target is a point in the air. Its console stands on the floor.
+        // A modem target's centre is in mid-air. Its console stands on the floor.
         if (objective is SBombTargetObjectiveTrigger { bPS2Objective: true, Ps2Computer: { bDeleteMe: false } console } && UseSpot(console, out spot, out _)) return true;
         FVector location = objective is SDisk disk && disk.PickupInteraction is { } pickup ? pickup.Location :
             objective.InteractionObj?.Location ?? objective.Location;
@@ -472,8 +442,8 @@ public sealed partial class MercAi
 
     private bool GuardPost(FVector spot, float[] costs, out FVector post)
     {
-        // A terminal's nearest node can be on a desk. Guard it from a reachable floor nearby instead of
-        // repeatedly walking to the frontier of an unreachable furniture island (Warehouse's Meeting Room).
+        // A terminal's nearest node can be on a desk that cannot be reached (Warehouse's Meeting Room). Use a reachable
+        // floor nearby.
         post = default;
         float postScore = float.MaxValue;
         var eyeLift = new FVector(0f, 0f, Follower.Graph.Profile.StandingHeight + AiK.EyeHeightStanding);
@@ -490,13 +460,13 @@ public sealed partial class MercAi
                 continue;
             }
 
-            // Prefer 150 to 300 uu beside the use spot, with a closer reachable post only in cramped rooms.
+            // Prefer 150 to 300 uu from the use spot. Go closer only in cramped rooms.
             float s = MathF.Abs(d - 235f * (1f - (0.25f * Holding)) / Bot.Personality.Aggression) + (d < 150f ? 300f : 0f) +
                 Bot.Random.FRand() * 60f + PatrolTaste.OfPlace(f, 130f) * 80f - World.Patrol.Interest(f) * 65f * Bot.Personality.Curiosity;
-            // Of two places about as good, not the one beside his own mine.
+            // Between two similar places avoid the one beside the merc's own mine.
             foreach (FVector mine in own)
                 if (NavFollower.Horizontal(mine - f) < 180f) { s += 40f; break; }
-            // Not back to a spot where something he could not see was in his way.
+            // Avoid a spot where the merc bumped into something invisible.
             if (World.Now < _feltAvoidUntil) s += 5f * MathF.Max(0f, MercAiK.FeltAvoidRadius - NavFollower.Horizontal(f - _feltAvoid));
             if (s < postScore)
             {
@@ -514,13 +484,10 @@ public sealed partial class MercAi
     private bool _clearSpotFound;
     private float _clearSpotAt = -10f;
 
-    /// <summary>Ticks an engaging merc held its fire because the bullet's line was blocked (diagnostics).</summary>
+    /// <summary>Ticks a merc held fire because cover blocked the bullet's line (diagnostics).</summary>
     public int HeldShots { get; private set; }
 
-    /// <summary>
-    /// A standing spot within <see cref="AiK.ClearShotRadius"/> of <paramref name="contact"/> from which a bullet reaches
-    /// his chest: reachable on the graph, not where the merc stands already, the nearest to him among up to 64 samples.
-    /// </summary>
+    /// <summary>The nearest standing spot from which a bullet reaches the contact's chest.</summary>
     private bool ClearShotSpot(AiContact contact, out FVector spot, out bool ready)
     {
         FVector target = contact.Position;
@@ -560,10 +527,7 @@ public sealed partial class MercAi
 
     private const float ClearSpotReached = 40f;
 
-    /// <summary>
-    /// Holds fire and walks to a spot with a clear shot at <paramref name="c"/>, watching him. With no such spot known he
-    /// walks at him, which opens the line round any cover.
-    /// </summary>
+    /// <summary>Walks to a spot with a clear shot at <paramref name="c"/>, else toward the spy.</summary>
     private void Reposition(AiContact c, float now, ref AiPlan plan)
     {
         _burstStart = -1f;
@@ -572,7 +536,7 @@ public sealed partial class MercAi
         bool walking = _clearSpotFound && (Feet - _clearSpot).Size() > ClearSpotReached;
         if (now - _clearSpotAt > (walking ? AiK.RepositionSeconds : 0.5f) || _clearSpotFound && (c.Position - _clearSpotFor).Size() > 80f)
         {
-            // Asked again next tick while the sweep it reads is under way; the last spot stands meanwhile.
+            // Keep the last spot while the sweep runs, and ask again next tick.
             bool found = ClearShotSpot(c, out FVector clear, out bool ready);
             if (ready)
             {
@@ -595,10 +559,7 @@ public sealed partial class MercAi
     private float _fruitlessTick = -1f;
     private float _repositionUntil = -1f;
 
-    /// <summary>
-    /// Counts the time spent shooting at <paramref name="c"/> without a hit, as a player sees no blood and no hit mark.
-    /// True when it is time to move: cover the bullet line does not show (a rail, a prop, a pose) is stopping them.
-    /// </summary>
+    /// <summary>True when shooting at <paramref name="c"/> has had no visible effect for too long.</summary>
     private bool Fruitless(AiContact c, bool covered, float now)
     {
         if (!ReferenceEquals(_fruitlessAt, c.Pawn) || c.Pawn.Health < _fruitlessHealth || c.Velocity.Size() > AiK.StillSpeed)
@@ -622,10 +583,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>
-    /// A point of <paramref name="c"/>'s body the bullets reach: the chest, the head, then a side that sticks out of his
-    /// cover. False when cover takes them all.
-    /// </summary>
+    /// <summary>A point of the body that bullets reach: chest, head, then a side. False when covered.</summary>
     private bool OpenAim(AiContact c, FVector chest, out FVector aim, out bool covered)
     {
         _edgeOnly = false;
@@ -640,7 +598,7 @@ public sealed partial class MercAi
         _edgeOnly = true;
         FVector to = c.Position - Pawn.Location;
         FVector across = new FRotator(0, to.Rotation().Yaw + 16384, 0).Vector() * AiK.PawnRadius;
-        // As near his middle as the cover allows: the cylinder is wider than the body in it.
+        // As close to the middle as the cover allows, because the cylinder is wider than the body.
         for (float part = 0.25f; part < 0.7f; part += 0.2f)
         {
             aim = c.Position + across * part;
@@ -652,16 +610,12 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>True when the last <see cref="OpenAim"/> found neither his chest nor his head, at best an edge beside his cover.</summary>
+    /// <summary>True when the last <see cref="OpenAim"/> found at best an edge beside the cover.</summary>
     private bool _edgeOnly;
 
     // ---- the scope -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The scope for a spy in sight: far enough (nearer once it is up), the merc not hurt in the last 2 s and no other
-    /// spy believed close, since the scoped view is narrow and a scoped merc can be grabbed. An edge beside his cover is
-    /// too thin for single shots: bursts and a walk closer do better.
-    /// </summary>
+    /// <summary>True when the scope suits a visible spy: far away, no recent hit, nobody else close.</summary>
     private bool ScopeWanted(AiContact target, float now)
     {
         if (!CanSnipe || _edgeOnly || now - Bot.HurtAt < 2f || Pawn.Physics != EPhysics.PHYS_Walking)
@@ -687,10 +641,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>
-    /// One shot through the scope when the view is on the target, not through a team mate: the scope fires single
-    /// shots without spread, so the bot's own aim error decides the hit. An empty clip is reloaded inside the scope.
-    /// </summary>
+    /// <summary>One shot through the scope with the view on the target. Reloads inside the scope.</summary>
     private void ScopedShot(float now, AiContact contact, FVector target, float spread, ref AiPlan plan)
     {
         if (Pawn.MyWeapon is not SWeaponDefense rifle)

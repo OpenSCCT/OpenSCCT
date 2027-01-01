@@ -18,17 +18,13 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=goggle-glow</c>: the goggle glow on the 3D pawns as players see it (spec/equipment/goggle-glow.md).
-/// SteeE offline, the listen server on its own thread as the launcher runs it, bots on the server.
-/// <para>Spy leg (2v2: a spy mate and two mercs): the local spy is put in front of a merc bot that faces it. The merc's
-/// glow is drawn orange on the spy's machine; the bot's own goggle keys (SwitchHeadset 1, 2, 2 on the server, the action
-/// stream to the client) turn it red, blue and orange again. Then in front of the spy mate: its green glow is drawn.
-/// The spy's own night vision key (KeyPilot: a Godot key event through PlayInput and the client) keeps the glows drawn;
-/// thermal leaves them out (HeatOpacity 0); the key again returns to the normal view.</para>
-/// <para>Merc leg (1v1 with a spy bot): the spy's glow does not exist on the merc's machine; the merc's own key
-/// (SwitchHeadset 1) turns its own glow red on its machine and on the server's copy (the other players' view), the
-/// key again orange; its own glow is not drawn in first person.</para>
-/// With a window and SVM_PLAY_SHOTS naming a folder under local/, each step saves the game's frame.
+/// <c>--svm-smoke=goggle-glow</c>: the goggle glow on pawns as players see it (spec/equipment/goggle-glow.md), on SteeE
+/// with bots.
+/// <para>Spy leg: a merc bot's glow changes colour with its goggle keys, a spy mate's is green. Night vision keeps the
+/// glows, thermal leaves them out (HeatOpacity 0).</para>
+/// <para>Merc leg: the spy's glow does not exist on the merc's machine. The merc's own glow changes for others and is
+/// not drawn in first person.</para>
+/// Saves each step's frame with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class GoggleGlowSmoke : SmokeTest
 {
@@ -398,10 +394,7 @@ public sealed class GoggleGlowSmoke : SmokeTest
             }));
         }
 
-        /// <summary>
-        /// The target's glow on this machine: its beam's skin and mode (wanted <paramref name="skin"/>, null for the
-        /// mesh's own) and the drawn model wearing it.
-        /// </summary>
+        /// <summary>Checks the target's glow here: its skin (null for the mesh's own), mode and model.</summary>
         private string? Glow(PlaySession session, Type type, string? skin, int mode)
         {
             SBasePawn? pawn = ClientPawn(session, type);
@@ -457,10 +450,7 @@ public sealed class GoggleGlowSmoke : SmokeTest
                 : $"here mode {beam.CurrentMode} skin {Key(beam.Skin.Path)} (not drawn: first person), server mode {serverMode} skin {serverSkin}";
         }
 
-        /// <summary>
-        /// The client's copy of the target bot: the pawn of <paramref name="type"/> with the target's player name, else
-        /// the one nearest to where the server last had the target (other than the local one).
-        /// </summary>
+        /// <summary>The client's copy of the target bot: by name, else nearest the server's last place.</summary>
         private SBasePawn? ClientPawn(PlaySession session, Type type)
         {
             SBasePawn? local = session.LocalPawn;
@@ -519,8 +509,8 @@ public sealed class GoggleGlowSmoke : SmokeTest
         // ---- the server side --------------------------------------------------------------------------------------------
 
         /// <summary>
-        /// On the server thread before each world tick: every bot is held; the target bot faces the local player, who is
-        /// moved once in front of it, and presses its goggle key when the test asks.
+        /// Runs on the server thread before each world tick. Holds every bot, faces the target to the local player and
+        /// presses its goggle key when asked.
         /// </summary>
         private void DriveBots(PlaySession session)
         {
@@ -538,9 +528,9 @@ public sealed class GoggleGlowSmoke : SmokeTest
                 return;
             }
 
-            // A bot gets its goggles in its own first thinking tick; it is held (idle input) from then on. The bots that
-            // are not the target walk off sideways for two seconds first (two of them can stand on the same spawn spot,
-            // and an overlapped glow would hide the target's).
+            // A bot gets its goggles in its first thinking tick, so it is held only after that. Bots other than the
+            // target first walk aside for two seconds: two can share a spawn spot, and an overlapped glow would hide
+            // the target's.
             foreach (AiController b in bots.Bots)
             {
                 b.Held = b.Controller.Goggle is not null;
@@ -648,9 +638,8 @@ public sealed class GoggleGlowSmoke : SmokeTest
         private const int FacePitch = -1500 & 0xFFFF;
 
         /// <summary>
-        /// The share of the remaining turn the mouse moves each tick. The view the loops read is the 60 Hz sim's, so a
-        /// correction sent every drawn frame was sent again and again before the sim turned (at 480 fps the view swung
-        /// 14000 units each side of the target): one correction per tick, half the error, converges at any frame rate.
+        /// The share of the remaining turn the mouse moves each tick. Correct once per 60 Hz tick, not per frame:
+        /// repeated corrections before the sim turns make the view swing.
         /// </summary>
         private const float LookGain = 0.5f;
 

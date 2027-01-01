@@ -10,11 +10,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// The sticky shock on a pawn as this machine sees it (spec/equipment/sticky-shock-effect.md rule 3.6): each
-/// SEffectShockedPawnEmitter the pawn's SA_DMG_ELECTRIC action spawned in the client world is drawn at its bone of
-/// the drawn skeleton (forearms, calves, pelvis, head, spine), and the first one's blinking blue light (hue 145,
-/// saturation 174, brightness 150, radius 10) lights the pawn. They go when SA_DMG_ELECTRIC_STOP destroys them.
-/// Drawn sparks join the group <c>svm_shock_sparks</c>.
+/// Places and lights the sparks of a sticky shock on a pawn's drawn bones (spec/equipment/sticky-shock-effect.md rule
+/// 3.6). Nodes join the group <c>svm_shock_sparks</c>.
 /// </summary>
 [PortOf("uc:SBase.SBasePawn:StickyShockSfx", Spec = "spec/equipment/sticky-shock-effect.md#rules")]
 [Provenance(ProvenanceKind.Decoded, "The SEffectShockedPawnEmitter sub-emitters are the converted class's own (EffectViews draws them at the attachment bone)")]
@@ -26,7 +23,6 @@ public sealed partial class ShockFxView : Node3D
     [Provenance(ProvenanceKind.Estimated, "UE2 AActor::WorldLightRadius = 25 * (LightRadius + 1)")]
     public const float LightRadiusUnit = 25f;
 
-    /// <summary>The blink period of the LT_Blink light.</summary>
     [Provenance(ProvenanceKind.Estimated, "LT_Blink on and off; the period is not decoded")]
     public const float BlinkPeriod = 0.2f;
 
@@ -100,8 +96,8 @@ public sealed partial class ShockFxView : Node3D
             return node;
         }
 
-        // The sparks themselves are the class's converted sub-emitters (sfx.Impacts.sticky and aura_sticky), drawn by
-        // EffectViews at the same bone; this node marks the place and carries the blinking light.
+        // EffectViews draws the sparks (sfx.Impacts.sticky and aura_sticky) at the same bone. This node marks the place
+        // and carries the light.
         node = new Node3D { Name = "ShockSpark" };
         if (e.bDynamicLight)
         {

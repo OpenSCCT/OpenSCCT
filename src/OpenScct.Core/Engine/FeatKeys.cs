@@ -3,8 +3,8 @@ using System.Linq;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Names of the per-round feats a player's stats count for achievements (OpenSCCT's own, not retail). They go to the
-/// master in the round's results and are stored there by name, so a key is never renamed.
+/// Names of the per-round feats that count for achievements (OpenSCCT's own). The master stores them by name, so never
+/// rename a key.
 /// </summary>
 public static class FeatKeys
 {
@@ -37,8 +37,8 @@ public static class FeatKeys
     public const string SpyFlashes = "spy.flashes";
 
     /// <summary>
-    /// Matches in a row finished as a spy without a kill, up to the achievement's target. The master and the offline record keep it
-    /// among the totals. It is not in <see cref="All"/>: no server may send it.
+    /// Matches in a row finished as a spy without a kill, up to the achievement's target. Not in <see cref="All"/>,
+    /// because no server may send it: the master and the offline record work it out.
     /// </summary>
     public const string SpyPacifistStreak = "spy.pacifist_streak";
 

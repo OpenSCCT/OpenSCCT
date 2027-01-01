@@ -11,8 +11,8 @@ namespace OpenScct.Server.Online;
 public sealed record BotLibraryImport(BotProfileLibrary Library, IReadOnlyList<string> Added, int Renamed, int Known, int NoRoom);
 
 /// <summary>
-/// The player's saved bot profiles, spies first, each side in the order they were made. No two share a title, whatever
-/// its case. Immutable, like <see cref="BotLineup"/>.
+/// The player's saved bot profiles, spies first, each side in the order they were made. Titles are unique, ignoring
+/// case. Immutable.
 /// </summary>
 public sealed class BotProfileLibrary : IEquatable<BotProfileLibrary>
 {
@@ -93,8 +93,8 @@ public sealed class BotProfileLibrary : IEquatable<BotProfileLibrary>
     public BotProfileLibrary Remove(string title) => new(_profiles.Where(p => !Same(p.Title, title)));
 
     /// <summary>
-    /// Adds shared profiles. One with the title and the settings of one already here is left out; one that only shares
-    /// the title is added under a new title, so an import never changes a profile the player has.
+    /// Adds shared profiles. One with the title and the settings of one already here is left out. One that only shares
+    /// the title gets a new title, so an import never changes a profile the player has.
     /// </summary>
     public BotLibraryImport Import(IEnumerable<SavedBotProfile> profiles)
     {

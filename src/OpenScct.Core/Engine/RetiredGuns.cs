@@ -9,9 +9,8 @@ namespace OpenScct.Core.Engine;
 public sealed record RetiredGun(string ClassPath, string Id, string Name, string Family, bool HasSkinRewards);
 
 /// <summary>
-/// The added merc guns of releases up to 0.8.172. Mercs have only the original game's three guns now. The ids stay
-/// reserved, because saved settings, account records, cosmetic bits and the join ticket's kill counters refer to them.
-/// Never reorder or reuse them (spec/additions/retired-weapons.md).
+/// The added merc guns of releases up to 0.8.172. Nobody can carry one now. Saved settings, account records, cosmetic
+/// bits and join tickets still refer to the ids. Never reorder or reuse them (spec/additions/retired-weapons.md).
 /// </summary>
 public static class RetiredGuns
 {

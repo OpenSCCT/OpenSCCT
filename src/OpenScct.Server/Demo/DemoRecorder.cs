@@ -7,9 +7,8 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// A demo being recorded on a server (docs/DEMOS.md): a hidden spectator connection whose packets go to a
-/// <see cref="DemoWriter"/>. Every actor is relevant to it (other players' controllers excepted), so playback can
-/// follow anyone. Started by <see cref="ServerHost.StartRecording"/>; it notes the players and puts deaths and
-/// round changes on the seek bar as markers.
+/// <see cref="DemoWriter"/>. Every actor is relevant to it except other players' controllers, so playback can follow
+/// anyone. Deaths and round changes become markers on the seek bar.
 /// </summary>
 public sealed partial class DemoRecorder
 {
@@ -87,8 +86,8 @@ public sealed partial class DemoRecorder
     }
 
     /// <summary>
-    /// Stops recording: the recorder's spectator leaves, the last packets are written and the file gets its index.
-    /// Safe to call twice.
+    /// Stops recording: the recorder's spectator leaves, the last packets are written and the file gets its index. Safe
+    /// to call twice.
     /// </summary>
     public void Finish()
     {

@@ -13,22 +13,17 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=smooth</c>: what the player sees from frame to frame when the screen runs faster than the 60 Hz
-/// simulation. The merc plays SteeE as the launchers run it (wall clock, listen server on its own thread, HUD), and
-/// <see cref="KeyPilot"/> moves the mouse and presses the scope keys as Godot input events. For each frame cap of
-/// SVM_SMOOTH_CAPS (default "0,144,60"; 0 is uncapped with vertical sync off) the <see cref="SmoothRecorder"/> reads
-/// the drawn camera, the FOV, the scope sights and the view model after every view has drawn, and the smoke checks:
+/// <c>--svm-smoke=smooth</c>: what the merc sees moves in every frame when the screen is faster than the 60 Hz
+/// simulation. Runs once per frame cap in SVM_SMOOTH_CAPS (default "0,144,60"; 0 is uncapped without vertical sync),
+/// read by the <see cref="SmoothRecorder"/>. Checks:
 /// <list type="bullet">
-/// <item>look: a steady mouse turn moves the drawn camera every frame (no frame holds still between ticks);</item>
-/// <item>mouse latency: a single mouse move is drawn in full in the frame it reaches the game (no extra frame);</item>
-/// <item>scope zoom: the FOV ramp of a zoom step changes every frame while it runs;</item>
-/// <item>scope sights: while the merc turns in the scope, the sights move without a tick-rate saw tooth;</item>
-/// <item>view model: the scope's raise and lower clips (channel 6) advance every frame while they play;</item>
-/// <item>camera network: a steady turn of a network camera moves the drawn cam every frame at an even speed.</item>
+/// <item>look and camera network: a steady turn moves the camera every frame;</item>
+/// <item>mouse latency: a mouse move is drawn in full in the frame it arrives;</item>
+/// <item>scope: the zoom ramp changes every frame, and the sights move without a tick-rate saw tooth;</item>
+/// <item>view model: the scope's raise and lower clips (channel 6) advance every frame.</item>
 /// </list>
-/// Frames over 20 ms are listed with what ran in them (simulation, views, garbage collections). SVM_SMOOTH_CSV names a
-/// folder under local/ for the per-frame curves; with a window and SVM_PLAY_SHOTS the frames at each step's end are
-/// saved. Run it with a window: without one the sights check is only reported.
+/// Frames over 20 ms are listed with what ran in them. SVM_SMOOTH_CSV names a folder for per-frame curves,
+/// SVM_PLAY_SHOTS one for pictures. Without a window the sights check is only reported.
 /// </summary>
 public sealed class SmoothSmoke : SmokeTest
 {
@@ -45,8 +40,7 @@ public sealed class SmoothSmoke : SmokeTest
     private const float ImpulsePixels = 24f;
 
     /// <summary>
-    /// A steady cam turn: the cam ignores a tick's turn under its dead zone (K.CamInputDeadZone, about 650 pixels a
-    /// second at 60 Hz), and its yaw window is narrow.
+    /// A steady cam turn, above the dead zone (K.CamInputDeadZone, about 650 pixels a second at 60 Hz).
     /// </summary>
     private const float CamLookPixelsPerSecond = 1100f;
 
@@ -202,7 +196,7 @@ public sealed class SmoothSmoke : SmokeTest
         _keys.Update();
         if (_phase < 0)
         {
-            // The merc on his feet with the rifle selected, and the keys set up.
+            // The merc is walking with the rifle selected, and the keys are set up.
             bool ready = _keys.Ready && Pc is { } pc && pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal)
                 && session.LocalPawn?.MyWeapon is { } w && w.GetStateName().ToString() == "s_Selected" && session.TicksRun > 120;
             if (!ready)
@@ -557,10 +551,7 @@ public sealed class SmoothSmoke : SmokeTest
         return (stalls, median > 0 ? speeds.Max() / median : 0, moved);
     }
 
-    /// <summary>
-    /// For each single mouse move: the frames from the one it reached the game in to the first that draws 99 percent of
-    /// the turn it makes, and that time in milliseconds.
-    /// </summary>
+    /// <summary>For each single mouse move: the frames, and ms, until 99 percent of its turn is drawn.</summary>
     private static (List<int> Frames, List<double> Ms) Latency(SmoothFrame[] frames)
     {
         var late = new List<int>();

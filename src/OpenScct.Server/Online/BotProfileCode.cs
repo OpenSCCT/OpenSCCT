@@ -15,9 +15,8 @@ public sealed record BotProfileCodeResult(IReadOnlyList<SavedBotProfile> Profile
 /// <summary>
 /// Bot profiles as text to share (docs/MENUS.md, "Bot profiles"): <c>SCCTBOT1-</c>, base64, and a full stop that shows
 /// the code is whole. The bytes are a checksum and the deflated lines, one per profile: its title and
-/// <see cref="BotProfile.ToText"/>. The same text is the content of a <c>.scctbots</c> file. A code comes from anyone,
-/// so its size is limited before and after inflating, and every value goes through <see cref="BotProfile.Checked"/>.
-/// It holds no paths, and nothing in it is ever opened or run.
+/// <see cref="BotProfile.ToText"/>. A <c>.scctbots</c> file holds the same text. A code can come from anyone, so its
+/// size is limited before and after inflating, and every value goes through <see cref="BotProfile.Checked"/>.
 /// </summary>
 public static class BotProfileCode
 {

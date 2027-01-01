@@ -11,18 +11,15 @@ public sealed partial class AiWorld
     private readonly HashSet<int>[] _boardedLinks = [new(), new()];
     private readonly HashSet<int>[] _boardedEdges = [new(), new()];
 
-    /// <summary>The side's ways that breakable objects still close.</summary>
+    /// <summary>The side's ways that are still closed by breakable objects.</summary>
     public IReadOnlyList<NavOpening> ClosedWays(bool spy) => _openings[spy ? 0 : 1];
 
-    /// <summary>
-    /// Closed ways the side can open itself: a walker that breaks what is in its way plans through them, the others
-    /// (<see cref="NavFollower.BreaksBoards"/> false) leave them out.
-    /// </summary>
+    /// <summary>Closed ways the side can break open, left out for walkers that do not.</summary>
     public IReadOnlySet<int> BoardedLinks(bool spy) => _boardedLinks[spy ? 0 : 1];
 
     public IReadOnlySet<int> BoardedEdges(bool spy) => _boardedEdges[spy ? 0 : 1];
 
-    /// <summary>Takes a graph's added ways (<see cref="NavOpenings.Add"/>). A way the side cannot open is shut for all of it.</summary>
+    /// <summary>Installs the ways that <see cref="NavOpenings.Add"/> added to a graph.</summary>
     public void SetOpenings(bool spy, IReadOnlyList<NavOpening> openings)
     {
         ArgumentNullException.ThrowIfNull(openings);
@@ -50,7 +47,7 @@ public sealed partial class AiWorld
         BadRevision++;
     }
 
-    /// <summary>Ways whose last board broke since the last tick are open to everybody.</summary>
+    /// <summary>Opens ways whose last board broke since the last tick.</summary>
     private void FollowOpenings()
     {
         for (int side = 0; side < 2; side++)
@@ -71,11 +68,7 @@ public sealed partial class AiWorld
 
     private readonly Dictionary<int, HashSet<SGamePlayObject>> _wallsBefore = new();
 
-    /// <summary>
-    /// The walls still standing that a map event breaks and that the spies' way from node <paramref name="from"/> to
-    /// <paramref name="to"/> leads through, on the way it takes when they are down. Looked for once for each goal, as
-    /// the map stays the same.
-    /// </summary>
+    /// <summary>Walls on the spies' later route that only a map event breaks. Cached per goal.</summary>
     public IReadOnlySet<SGamePlayObject> WallsBefore(int from, int to)
     {
         if (_wallsBefore.TryGetValue(to, out HashSet<SGamePlayObject>? known)) return known;

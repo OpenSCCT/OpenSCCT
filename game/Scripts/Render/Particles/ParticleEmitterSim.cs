@@ -47,10 +47,8 @@ public struct Particle
 }
 
 /// <summary>
-/// One UE2 sub-emitter (ParticleEmitter and its draw kinds) simulated as the engine does: SpawnParticles,
-/// SpawnParticle and UpdateParticles of spec/native/emitters.md rules 3 to 16, with the spark data of rule 22. The
-/// owner's place comes in each update; collisions use the trace the caller gives. Godot-free: the view reads
-/// <see cref="Particles"/> and draws them (<see cref="ParticleGeometry"/>).
+/// One UE2 sub-emitter, simulated by spec/native/emitters.md rules 3 to 16 and 22. Free of Godot: the view draws
+/// <see cref="Particles"/> through <see cref="ParticleGeometry"/>.
 /// </summary>
 [PortOf("eng:UParticleEmitter::UpdateParticles", Spec = "spec/native/emitters.md#rules")]
 public sealed class ParticleEmitterSim
@@ -94,7 +92,7 @@ public sealed class ParticleEmitterSim
     private readonly float[]? _beamU;
     private readonly FVector[]? _lowPoints;
 
-    /// <summary>A beam sub-emitter's points per beam (HighFrequencyPoints, at least 2); 0 for other kinds.</summary>
+    /// <summary>A beam's points (HighFrequencyPoints, at least 2). 0 for other kinds.</summary>
     public int BeamPointCount { get; }
 
     /// <summary>The points of the beam in <paramref name="slot"/> (in the particles' own space), fixed when it spawned.</summary>
@@ -131,17 +129,16 @@ public sealed class ParticleEmitterSim
     public ParticleTrace? Trace { get; set; }
 
     /// <summary>
-    /// A rate script set at run time (Emitters[i].InitialParticlesPerSecond and ParticlesPerSecond, both the same), or
-    /// null for the sub-emitter's own.
+    /// A rate set by script at run time (InitialParticlesPerSecond and ParticlesPerSecond alike), or null.
     /// </summary>
     public float? RateOverride { get; set; }
 
-    /// <summary>RespawnDeadParticles as script set it at run time, or null for the sub-emitter's own.</summary>
+    /// <summary>RespawnDeadParticles as set by script at run time, or null.</summary>
     public bool? RespawnOverride { get; set; }
 
     /// <summary>
-    /// FlicFlocEmitter.VariableMaxParticles: while not 0, the most particles the rate may still spawn (each spawn uses
-    /// one; once used up it is 0 and the rate spawns freely again, UFlicFlocEmitter::SpawnParticles).
+    /// FlicFlocEmitter.VariableMaxParticles: the spawns left while not 0. Once used up, the rate spawns freely again
+    /// (UFlicFlocEmitter::SpawnParticles).
     /// </summary>
     public int SpawnBudget { get; set; }
 
@@ -150,14 +147,13 @@ public sealed class ParticleEmitterSim
 
     private bool Respawns => RespawnOverride ?? Params.RespawnDeadParticles;
 
-    /// <summary>Script's <c>AllParticlesDead = false; WarmedUp = false</c>: the sub-emitter runs again.</summary>
+    /// <summary>Script's <c>AllParticlesDead = false; WarmedUp = false</c>: runs again.</summary>
     public void Restart()
     {
         AllParticlesDead = false;
         WarmedUp = false;
     }
 
-    /// <summary>Particles alive now.</summary>
     public int Alive
     {
         get
@@ -414,12 +410,9 @@ public sealed class ParticleEmitterSim
     }
 
     /// <summary>
-    /// UBeamEmitter::SpawnParticle after the base spawn: the beam's direction D and end point by DetermineEndPointBy,
-    /// then LowFrequencyPoints points from the particle along D (each but the first moved by a LowFrequencyNoiseRange
-    /// pick), and HighFrequencyPoints points along those (each but the first a straight blend of the two low points
-    /// around it plus a HighFrequencyNoiseRange pick). When an end point was found (Offset, Actor, TraceOffset,
-    /// OffsetAsAbsolute with a BeamEndPoints entry) the last low and high points sit on it exactly. The points stay as
-    /// spawned for the beam's life (no DynamicHFNoise in SCCT's beams).
+    /// UBeamEmitter::SpawnParticle after the base spawn: LowFrequencyPoints points along the beam, then
+    /// HighFrequencyPoints points blended between those. Each but the first is moved by its noise range. With an end
+    /// point the last ones sit on it exactly. They stay for the beam's life (no DynamicHFNoise in SCCT).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "UBeamEmitter::SpawnParticle editor 0x110f4b60: D = Velocity x MaxLifetime (PTEP_Velocity), normalised Velocity x a BeamDistanceRange pick (PTEP_Distance), the end point's offset (Offset, TraceOffset traced, OffsetAsAbsolute); low point i = start + D i / (LF - 1) + noise; high point j blends the low points at j / (HF - 1); picks Y, X, Z")]
     [Provenance(ProvenanceKind.Estimated, "BeamEndPoints use their offset's middle and the first entry (the original picks one by Weight and a point in its range); PTEP_Actor has no actors here; branches are not spawned: they need a BranchEmitter, which no SCCT beam sets")]
@@ -535,7 +528,7 @@ public sealed class ParticleEmitterSim
 
     // ---- update --------------------------------------------------------------------------------------------------
 
-    /// <summary>One UpdateParticles of <paramref name="dt"/> seconds with the owner where it is now (rules 5 to 16).</summary>
+    /// <summary>One UpdateParticles of <paramref name="dt"/> seconds (rules 5 to 16).</summary>
     [Provenance(ProvenanceKind.Decoded, "UParticleEmitter update 0x110ec950 (editor twin): rate, spawn, age, move, revolution, collision, curves, colour and fade, velocity clamp and loss")]
     public void Update(float dt, ParticleOwner owner)
     {
@@ -629,7 +622,7 @@ public sealed class ParticleEmitterSim
             ClampAndLose(ref q, dt, bounced);
         }
 
-        // Emitter.Kill: no rate and no respawn once killed, so the sub-emitter is all dead when its last particle goes.
+        // After Emitter.Kill nothing spawns, so all is dead once the last particle goes.
         bool spawning = (dead < MaxActiveParticles && ActiveParticles != dead) || (!_killPending && (rate != 0f || Respawns));
         AllParticlesDead = !spawning;
     }
@@ -660,7 +653,7 @@ public sealed class ParticleEmitterSim
             (zx - (s * axis.Y)) * v.X + (yz + (s * axis.X)) * v.Y + ((axis.Z * axis.Z * omc) + c) * v.Z);
     }
 
-    /// <summary>Rule 10; false when the particle died (or respawned) and is done for this tick.</summary>
+    /// <summary>Rule 10. False when the particle died or respawned and is done for this tick.</summary>
     private bool Collide(ref Particle q, int slot, float dt, ParticleTrace trace, ref int dead, ref bool bounced)
     {
         ParticleParams p = Params;
@@ -837,7 +830,7 @@ public sealed class ParticleEmitterSim
 
     public static float Frac(float v) => v - MathF.Floor(v);
 
-    /// <summary>The size curve at x (rule 11): from (0, 1) before the first point; 1 past the last.</summary>
+    /// <summary>The size curve at x (rule 11). Starts at (0, 1) and is 1 past the last point.</summary>
     public static float SizeAt((float Time, float Size)[] points, float x)
     {
         for (int i = 0; i < points.Length; i++)

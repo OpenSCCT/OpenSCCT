@@ -6,8 +6,8 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// The hacking unit on the right forearm of a spy who hacks from a distance (<see cref="RemoteHackPose"/>). OpenSCCT's own
-/// small model: Double Agent's is not shipped. Its lit screen faces the spy and is seen by everyone.
+/// The hacking unit on the right forearm of a spy who hacks from a distance (<see cref="RemoteHackPose"/>). OpenSCCT's
+/// own model: Double Agent's is not shipped.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "shape and place; Double Agent hangs its unit on the right hand too (PipoGun.positionInHand -10, -15, 5) and lights it")]
 public sealed partial class HackingUnitView : Node3D

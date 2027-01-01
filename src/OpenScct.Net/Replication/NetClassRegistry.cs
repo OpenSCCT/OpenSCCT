@@ -65,12 +65,11 @@ public sealed class NetClassInfo
 }
 
 /// <summary>
-/// The classes a server may replicate and a client may spawn (UE2 package map plus class net caches): every
-/// concrete actor class of a <see cref="UcClassIndex"/> in index order, with layouts generated from the decompiled
-/// replication blocks, followed by runtime-only classes registered with <see cref="Register{T}"/>. Server and
-/// client must build the same registry; the protocol hash covers every class and layout signature, so a mismatch is
-/// refused at the handshake.
-/// <para>A registry may be shared by drivers on different threads: its caches are filled under locks.</para>
+/// The classes a server may replicate and a client may spawn (UE2 package map plus class net caches): every concrete
+/// actor class of a <see cref="UcClassIndex"/> in index order, then runtime-only classes added with
+/// <see cref="Register{T}"/>. Server and client must build the same registry. The protocol hash covers it, so a
+/// mismatch is refused at the handshake.
+/// <para>Drivers on different threads may share a registry: its caches are filled under locks.</para>
 /// </summary>
 public sealed class NetClassRegistry
 {
@@ -119,9 +118,9 @@ public sealed class NetClassRegistry
     public IReadOnlyList<NetClassInfo> Classes => _classes;
 
     /// <summary>
-    /// Registers a runtime-only class (not an original one): it replicates with the generated layout of its nearest
-    /// generated ancestor, followed by <paramref name="extension"/>'s hand-written members. Register the same classes
-    /// in the same order on server and client.
+    /// Registers a runtime-only class: it replicates with the layout of its nearest generated ancestor, then
+    /// <paramref name="extension"/>'s hand-written members. Register the same classes in the same order on server and
+    /// client.
     /// </summary>
     public NetClassInfo Register<T>(RepExtension? extension = null)
         where T : Actor, new()
@@ -146,9 +145,8 @@ public sealed class NetClassRegistry
     }
 
     /// <summary>
-    /// Appends hand-written members to the layout of an original class (for example a net-layer function that
-    /// carries a port's calls). The class keeps its index and path; extend the same classes with the same members on
-    /// server and client, before the protocol hash is computed.
+    /// Appends hand-written members to the layout of an original class, which keeps its index and path. Extend the same
+    /// classes with the same members on server and client, before the protocol hash is computed.
     /// </summary>
     public NetClassInfo Extend<T>(RepExtension extension)
         where T : Actor => Extend(typeof(T), extension);
@@ -220,8 +218,8 @@ public sealed class NetClassRegistry
     }
 
     /// <summary>
-    /// Compiles the accessors of every class, so the first actor of a class that appears in a match does not stop the
-    /// game for it. Safe beside running drivers; a loading screen calls it on a background thread.
+    /// Compiles the accessors of every class, so the first actor of a class does not stop the game for it. Safe beside
+    /// running drivers. A loading screen calls it on a background thread.
     /// </summary>
     public void Prepare(bool read = true, bool write = true)
     {
@@ -257,8 +255,8 @@ public sealed class NetClassRegistry
 public static class NetProtocol
 {
     /// <summary>
-    /// 0.8: UDP connections are encrypted, and the packet header has no send and echo times (the sender keeps them).
-    /// 0.7: pawn state frames carry the wake protection bit.
+    /// 0.8: UDP connections are encrypted, and the packet header has no send and echo times. 0.7: pawn state frames
+    /// carry the wake protection bit.
     /// </summary>
     public const string Version = "svm-net/0.8";
 }

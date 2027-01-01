@@ -5,10 +5,9 @@ using OpenScct.Launcher.Install;
 namespace OpenScct.Launcher.Settings;
 
 /// <summary>
-/// A queued import of the player's Enhanced SCCT Versus settings: one file in the game's user data naming the install
-/// folder (an empty file means the profile and key layouts in ProgramData only). The game carries the import out the
-/// next time it starts and removes the file (game: Options/EnhancedImportStartup), so the launcher needs none of the
-/// game's settings code.
+/// A queued import of the player's Enhanced SCCT Versus settings: one file in the game's user data with the install
+/// folder in it, or empty for only the profile and key layouts in ProgramData. The game runs the import at its next
+/// start and removes the file (game: Options/EnhancedImportStartup).
 /// </summary>
 public static class EnhancedImportRequest
 {
@@ -43,8 +42,8 @@ public static class EnhancedImportRequest
     }
 
     /// <summary>
-    /// Whether <paramref name="folder"/> is inside an Enhanced install: it or a folder above it holds
-    /// <c>System\SCCT_Versus.exe</c> or Reloaded's <c>System\SCCT_Versus.config</c> (the game's own test).
+    /// Whether <paramref name="folder"/> is inside an Enhanced install, by the game's own test: it or a parent holds
+    /// <c>System\SCCT_Versus.exe</c> or Reloaded's <c>System\SCCT_Versus.config</c>.
     /// </summary>
     public static bool LooksLikeInstall(string folder)
     {

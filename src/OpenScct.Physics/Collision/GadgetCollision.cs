@@ -9,9 +9,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// Converted mine mesh primitives for zero-extent traces against spawned actors. Map-placed meshes already have
-/// colliders; spawned mines otherwise fall back to their small placement cylinder. Camera actors retain their
-/// explicit bUseCylinderCollision cylinder. Geometry comes from the player's converted content.
+/// Converted mine meshes for zero-extent traces against spawned mines, which otherwise only have their small placement
+/// cylinder. Mines placed by the map already have colliders. Cameras keep their bUseCylinderCollision cylinder.
 /// </summary>
 public sealed class GadgetCollision
 {

@@ -6,39 +6,35 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// The second part of a co-op boost (spec/movement/coop.md, "Hoist"): the spy who was boosted hangs from the ledge, bends
-// his legs up with the co-op key and holds still; the one who boosted him climbs up over him. docs/AI.md, "Helping team
-// mates".
+// The second part of a co-op boost (spec/movement/coop.md, "Hoist"; docs/AI.md, "Helping team mates"). The boosted spy
+// hangs from the ledge and bends their legs up with the co-op key. The partner climbs up over them.
 public static class TeamHoistK
 {
-    /// <summary>The hang settles this long before the key (s).</summary>
+    /// <summary>How long the hang settles before the key is pressed (s).</summary>
     public const float SettleSeconds = 0.4f;
 
-    /// <summary>The key must have brought the waiting hang after this long (s); it is never pressed again.</summary>
+    /// <summary>Time within which the key must have started the waiting hang (s). It is never pressed again.</summary>
     public const float AskSeconds = 1.5f;
 
-    /// <summary>He hangs ready this long at most (s), longer only while the mate is already on his way up.</summary>
+    /// <summary>Longest wait in the ready hang, and the extra time while the teammate climbs (s).</summary>
     public const float WaitSeconds = 12f, MoveSeconds = 12f;
 
-    /// <summary>A mate this far from the climber's spot (uu), or busy with something else, for this long (s) is not coming.</summary>
+    /// <summary>A teammate this far away (uu), or busy for this long (s), is not coming.</summary>
     public const float AwayRange = 600f, AwaySeconds = 1.5f;
 
-    /// <summary>The bot that boosted a mate waits this long for him to offer the hoist (s), and this long once he stands on top.</summary>
+    /// <summary>Longest wait for the teammate's hoist, and after they stop hanging (s).</summary>
     public const float AwaitSeconds = 8f, OnTopSeconds = 1.5f;
 
-    /// <summary>A merc believed this near either of them ends it (uu).</summary>
+    /// <summary>A merc believed this close to either of them ends it (uu).</summary>
     public const float DangerRange = 900f;
 
-    /// <summary>
-    /// With somebody standing on the edge above he waits, shimmies one way along the ledge from the first time (s), the
-    /// other way from the second, and lets go of the ledge at the third.
-    /// </summary>
+    /// <summary>With the way up blocked: when to move right, when to move left and when to let go (s).</summary>
     public const float ShimmySeconds = 1.5f, ShimmyBackSeconds = 3.5f, BlockedSeconds = 8f;
 
-    /// <summary>Up over the mate the bot walks this far from him (uu), for this long at most (s), so that he has room to follow.</summary>
+    /// <summary>How far the bot walks away from the edge to make room (uu), and how long at most (s).</summary>
     public const float ClearRange = 150f, ClearSeconds = 2f;
 
-    /// <summary>The climber's spot from the hanging mate: behind and below (HoistOffsetX, HoistOffsetZ).</summary>
+    /// <summary>The climber's spot, behind and below the hanging teammate (HoistOffsetX, HoistOffsetZ).</summary>
     public const float SpotBack = 130.7f, SpotDown = 296.7f;
 }
 
@@ -52,16 +48,13 @@ public sealed partial class TeamAi
     private float _mateOnTopSince = -1f;
     private bool _hoisted;
 
-    /// <summary>The mate's boost threw the bot up: a ledge it hangs from now is the one of the boost.</summary>
+    /// <summary>True when a teammate's boost threw the bot up to the ledge it catches next.</summary>
     private bool _thrown;
 
-    /// <summary>A mate climbs the bot's boost now: he is the one who may help it up next.</summary>
+    /// <summary>The teammate climbing the bot's boost now, who may pull the bot up next.</summary>
     private SBasePawn? _boosted;
 
-    /// <summary>
-    /// On the ledge: the ledge part has the bot until it stands again. The target is the mate who boosted it. Without
-    /// <paramref name="offer"/> it goes straight to climbing out.
-    /// </summary>
+    /// <summary>Starts the ledge part. Without <paramref name="offer"/> the bot only climbs out.</summary>
     private void BeginOfferHoist(float now, bool offer)
     {
         Goal = TeamGoal.OfferHoist;
@@ -72,8 +65,8 @@ public sealed partial class TeamAi
     }
 
     /// <summary>
-    /// The hanging helper: the co-op key once, then no key at all (a second press, the stick, jump, fire or reload takes
-    /// the offer back) until the mate has climbed over him or does not come, then up over the edge.
+    /// The hanging helper: presses the co-op key once and then nothing, because a second press, the stick, jump, fire
+    /// or reload takes the offer back.
     /// </summary>
     private bool OfferHoist(SBasePawn pawn, float now, ref AiPlan plan)
     {
@@ -110,7 +103,7 @@ public sealed partial class TeamAi
                 return true;
 
             case HoistPhase.Ready:
-                // Taken back by a hit, or over: the mate is up.
+                // A hit took the offer back, or the teammate is up.
                 if (!offering || _hoisted) return PullUp(now);
                 float limit = TeamHoistK.WaitSeconds + (OnHisWay(_target) ? TeamHoistK.MoveSeconds : 0f);
                 if (HoistCalledOff(pawn, now) || now - _hoistAt > limit) return PullUp(now);
@@ -118,7 +111,7 @@ public sealed partial class TeamAi
 
             default:
                 if (!hanging && !offering) return now - _hoistAt < TeamAiK.GoalTimeout || EndHoist(now);
-                // Forward takes the offer back first, then climbs, wherever along the ledge there is room.
+                // Forward first takes the offer back, then climbs where the ledge has room.
                 if (offering || Pc.TestTopLedge(false) != 0)
                 {
                     plan.Keys.BT_Up = 1;
@@ -145,7 +138,7 @@ public sealed partial class TeamAi
         return true;
     }
 
-    /// <summary>Over: counted when the mate was pulled up. Nothing is held against the next help.</summary>
+    /// <summary>Ends the goal, done when the teammate was pulled up. Sets no cooldown.</summary>
     private bool EndHoist(float now)
     {
         float gaveUpAt = _gaveUpAt;
@@ -154,7 +147,7 @@ public sealed partial class TeamAi
         return false;
     }
 
-    /// <summary>The key would offer a hoist here: room for the climber's move under and above the hang, and no other mate waiting.</summary>
+    /// <summary>True when the key would offer a hoist here: room, and no other teammate waiting.</summary>
     private bool CanOfferHoist(SBasePawn pawn) =>
         Pc.eventCanHoistClimbHelp() && pawn.FindHoistClimbType(true) > 0 &&
         Pc.CheckIfCanInteractWithMate(out _, true) == SPlayerController.CA_None;
@@ -165,18 +158,18 @@ public sealed partial class TeamAi
         return hanging.Location - (x * TeamHoistK.SpotBack) - (z * TeamHoistK.SpotDown);
     }
 
-    /// <summary>The mate is walking onto the climber's spot by the move itself, or already climbing.</summary>
+    /// <summary>True when the move walks the teammate to the climber's spot, or they are climbing.</summary>
     private static bool OnHisWay(SBasePawn? mate) =>
         mate?.Controller is SPlayerController pc && pc.GetStateName().ToString().StartsWith("s_Hoist_S", StringComparison.Ordinal);
 
-    /// <summary>The mate is gone, down, away or busy, or a merc threatens one of them.</summary>
+    /// <summary>True when the teammate is gone, down, away or busy, or a merc threatens either of them.</summary>
     private bool HoistCalledOff(SBasePawn pawn, float now)
     {
         if (_target is not { bDeleteMe: false, Health: > 0, bLyingOnGround: false } mate) return true;
         if (OnHisWay(mate)) return false;
         if (EnemyClose(pawn) || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds || EnemyBelievedNear(pawn.Location, TeamHoistK.DangerRange) ||
             EnemyBelievedNear(mate.Location, TeamHoistK.DangerRange)) return true;
-        // Still finishing the boost he gave, he has not turned away.
+        // The teammate is still finishing the boost and has not turned away.
         bool boosting = mate.Controller is SPlayerController pc &&
             pc.GetStateName().ToString().StartsWith("s_ShortLadder_P_WaitForShortLadder", StringComparison.Ordinal);
         bool away = !boosting && (mate.bReadyForShortLadder || mate.Physics is not (EPhysics.PHYS_Walking or EPhysics.PHYS_RootMotion) ||
@@ -188,10 +181,7 @@ public sealed partial class TeamAi
 
     private float _clearSince = -1f;
 
-    /// <summary>
-    /// Climbed up over <paramref name="mate"/>, who still hangs there: away from the edge, where the floor goes on. True
-    /// while it walks.
-    /// </summary>
+    /// <summary>Walks away from the edge above <paramref name="mate"/>. True while it walks.</summary>
     private bool ClearTheEdge(SBasePawn pawn, SBasePawn mate, float now, ref AiPlan plan)
     {
         if (pawn.Physics != EPhysics.PHYS_Walking || mate.Physics != EPhysics.PHYS_Ledge || pawn.Location.Z < mate.Location.Z ||
@@ -213,7 +203,7 @@ public sealed partial class TeamAi
 
     // ---- the one who gave the boost -------------------------------------------------------------------------------
 
-    /// <summary>Whoever is being thrown up by the bot's boost (the climber names his helper).</summary>
+    /// <summary>Notes whom the bot's boost is throwing up. The climber's pawn names its helper.</summary>
     private void NoteBoosted(SBasePawn pawn)
     {
         foreach (SBasePawn mate in _bot.World.Level.DynamicActors<SBasePawn>())
@@ -223,7 +213,7 @@ public sealed partial class TeamAi
         }
     }
 
-    /// <summary>The boost is over: the bot stays for the mate's hoist.</summary>
+    /// <summary>Makes the bot stay for the teammate's hoist after the boost.</summary>
     private void BeginAwaitHoist(SBasePawn mate, float now)
     {
         OrderRequester = null;
@@ -238,10 +228,7 @@ public sealed partial class TeamAi
         _pressedCoop = false;
     }
 
-    /// <summary>
-    /// Up on its feet at the climber's spot under the hanging mate, looking at him, until he bends his legs up. Then the
-    /// ordinary climb takes over. Over when he goes on up, drops, or does nothing for a while.
-    /// </summary>
+    /// <summary>Waits under the hanging teammate for the hoist, then starts the normal climb.</summary>
     private bool AwaitHoist(SBasePawn pawn, float now, ref AiPlan plan)
     {
         if (_target is not { bDeleteMe: false, Health: > 0 } mate || EnemyClose(pawn) ||
@@ -253,12 +240,12 @@ public sealed partial class TeamAi
             return Climb(pawn, now, ref plan, hoist: true);
         }
 
-        // The boost's own last steps still own the pawn.
+        // The boost's own last steps still control the pawn.
         if (!Walking()) return true;
         plan.Crouched = false;
         if (mate.Physics != EPhysics.PHYS_Ledge)
         {
-            // Not hanging: on his way up or down for a moment, then he has made up his mind.
+            // Not hanging: moving up or down. Give them a moment before deciding that they left.
             if (_mateOnTopSince < 0f) _mateOnTopSince = now;
             return now - _mateOnTopSince < TeamHoistK.OnTopSeconds || EndHoist(now);
         }

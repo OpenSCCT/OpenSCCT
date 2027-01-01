@@ -5,10 +5,7 @@ using OpenScct.Net.Voice;
 namespace OpenScctGame.Voice;
 
 /// <summary>
-/// A plain voice overlay (Reloaded's speaking list, FEATURES rl:voice.mix) drawn from <see cref="VoiceChat.Speakers"/>:
-/// one line per speaking or muted player, team coloured, with "team" for team talk and "muted" for muted players, and
-/// "Your microphone is muted" while self mute is on. Top right, under the HUD's layer. The Magma HUD can replace it by
-/// subscribing to <see cref="VoiceChat.SpeakerChanged"/> itself.
+/// A plain voice overlay: one line per speaking or muted player, top right, under the HUD (rl:voice.mix).
 /// </summary>
 public partial class VoiceIndicator : CanvasLayer
 {

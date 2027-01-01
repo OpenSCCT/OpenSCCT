@@ -6,11 +6,9 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The wall-clock loop of a server: calls a tick on a fixed 60 Hz schedule, dropping a backlog over
-/// <c>maxCatchUpTicks</c> (a stall). With an <c>idle</c> check (an OpenSCCT addition), a server with nobody connected
-/// ticks only <see cref="IdleHz"/> times a second and sleeps in between, so empty servers barely use the CPU; the
-/// first tick that finds a connection puts it back on 60 Hz. While idle the world's clock runs slower (it advances one
-/// step per tick); nobody is there to see it.
+/// The wall-clock loop of a server: a fixed 60 Hz schedule that drops a backlog over <c>maxCatchUpTicks</c> (a stall).
+/// OpenSCCT: with an <c>idle</c> check an empty server ticks only <see cref="IdleHz"/> times a second. Its world's
+/// clock then runs slower, one step per tick.
 /// </summary>
 public static class RealtimeLoop
 {
@@ -68,7 +66,7 @@ public static class RealtimeLoop
     }
 
     /// <summary>
-    /// The whole ticks in a schedule moved later by <paramref name="shiftMicros"/> (a dropped backlog); the part of a
+    /// The whole ticks in a schedule moved later by <paramref name="shiftMicros"/> (a dropped backlog). The part of a
     /// tick left over stays in <paramref name="remainderMicros"/> for the next drop.
     /// </summary>
     public static long SkippedTicks(long shiftMicros, ref long remainderMicros)

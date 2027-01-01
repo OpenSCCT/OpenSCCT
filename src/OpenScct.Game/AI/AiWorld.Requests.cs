@@ -10,16 +10,16 @@ using PhysicsK = OpenScct.Physics.K;
 
 namespace OpenScct.Game.AI;
 
-// What the bots' requests need of the world: who is there to hear and to help, what an objective is called, and the ledges
-// that take two spies (docs/AI.md, "What they ask for").
+// What the bots' requests need from the world: who can hear and help, names for objectives and ledges that take two
+// spies (docs/AI.md, "What they ask for").
 public sealed partial class AiWorld
 {
-    /// <summary>A bot marks a place for the people of its own side, as their own team pings do.</summary>
+    /// <summary>Raised when a bot marks a place for the people on its side, like a team ping.</summary>
     public event Action<AiController, AiMark, FVector>? Marked;
 
     internal void Mark(AiController bot, AiMark mark, FVector at) => Marked?.Invoke(bot, mark, at);
 
-    /// <summary>The nearest person of <paramref name="team"/> on his feet within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    /// <summary>The nearest person of <paramref name="team"/> within <paramref name="range"/> uu.</summary>
     internal SBasePawn? PersonNear(int team, FVector at, float range)
     {
         SBasePawn? best = null;
@@ -36,7 +36,7 @@ public sealed partial class AiWorld
         return best;
     }
 
-    /// <summary>The objectives of the map, taken ones too.</summary>
+    /// <summary>The map's objectives, including taken ones.</summary>
     internal IReadOnlyList<SObjectiveTrigger> Objectives => _triggers;
 
     internal bool IsPerson(SBasePawn pawn)
@@ -46,7 +46,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>What a player would call an objective: its name, else what it is and where.</summary>
+    /// <summary>What a player would call an objective: its name, or else what it is and where.</summary>
     internal string ObjectiveName(SObjectiveTrigger objective)
     {
         if (Named(objective.TriggerName)) return objective.TriggerName.Trim();
@@ -58,16 +58,13 @@ public sealed partial class AiWorld
             SFlagDropZone => "drop zone",
             _ => "objective",
         };
-        // Its own place only counts when something else gives it a name.
+        // The objective's own place only helps when something else names it.
         return PlaceName(objective.Location) is { } place && !place.EndsWith("a terminal", StringComparison.Ordinal) &&
             !place.EndsWith("a bomb site", StringComparison.Ordinal) && !place.EndsWith("the disk", StringComparison.Ordinal) &&
             !place.EndsWith("an objective", StringComparison.Ordinal) ? "the " + what + " " + place : "the " + what;
     }
 
-    /// <summary>
-    /// The bot that sees to a request, or null: free, near, and willing by its teamwork. A knocked-out or hurt mate is gone
-    /// to, a merc in trouble gets another one to look. What a side's bots do about alarms and guards they settle anyway.
-    /// </summary>
+    /// <summary>The bot that answers a request, or null. It must be free, near and willing.</summary>
     internal AiController? HelperFor(AiController asker, SBasePawn pawn, AiRequest kind, object about, float now)
     {
         if (kind == AiRequest.Guarded)
@@ -101,17 +98,17 @@ public sealed partial class AiWorld
 
     // ---- ledges for two ---------------------------------------------------------------------------------------------
 
-    /// <summary>A ledge only a boost reaches: its middle, the floor under it and the floor on top, as nodes of the spies' graph.</summary>
+    /// <summary>A ledge only a boost reaches, with the spies' graph nodes under and on top of it.</summary>
     internal readonly record struct BoostPlace(FVector Ledge, FVector Out, int Floor, int Top);
 
     private List<BoostPlace>? _boostPlaces;
     private readonly Dictionary<int, (float At, float[] Costs)> _fromTop = new();
 
-    /// <summary>The map's ledges at boost height with floor under them and on top. Map knowledge, looked for once.</summary>
+    /// <summary>The map's ledges at boost height with floor below and on top. Found once.</summary>
     internal IReadOnlyList<BoostPlace> BoostPlaces(SBasePawn spy)
     {
         if (_boostPlaces is { } known) return known;
-        // The test asks something else of a spy who hangs from a ledge.
+        // The test asks something else of a spy hanging from a ledge.
         if (spy.Physics != EPhysics.PHYS_Walking || MovementNatives.Driver(spy) is not { } driver) return [];
         var found = new List<BoostPlace>();
         var seen = new HashSet<(int, int)>();
@@ -137,7 +134,7 @@ public sealed partial class AiWorld
                     FVector f = SpyNav.Node(floor).Floor;
                     if (MathF.Abs(f.Z - under.Z) > 8f || NavFollower.Horizontal(f - under) > 130f || ((f - under) | outward) < 30f ||
                         NavFollower.Horizontal(SpyNav.Node(top).Floor - ledge) > 130f) continue;
-                    // The game's own test for the move, at the helper's place under this point of the ledge.
+                    // The game's own test for the move, with the helper under this point of the ledge.
                     FVector spot = under + outward * (spy.CollisionRadius + PhysicsK.GE.ShlSpotOut) + new FVector(0f, 0f, spy.DefaultObject.CollisionHeight);
                     if (driver.FindHoistClimbType(spy, ge, spot, outward, bIgnorePawn: true, bQuickCheckBarrier: false) == 0) continue;
                     found.Add(new BoostPlace(ledge, outward, floor, top));
@@ -148,9 +145,7 @@ public sealed partial class AiWorld
         return _boostPlaces = found;
     }
 
-    /// <summary>
-    /// The ways on from the top of a ledge, kept for a while. Null when this tick has no time left to measure them.
-    /// </summary>
+    /// <summary>Walking cost from the top of a ledge, cached. Null without budget this tick.</summary>
     internal float[]? CostsFromTop(int top)
     {
         if (_fromTop.TryGetValue(top, out var kept) && Now - kept.At is >= 0f and < AiK.BlockedEdgeSeconds) return kept.Costs;
@@ -161,7 +156,7 @@ public sealed partial class AiWorld
         return costs;
     }
 
-    /// <summary>Sends the nearest willing bot to boost <paramref name="climber"/> up the ledge of <paramref name="place"/>; null when none can.</summary>
+    /// <summary>Sends the nearest willing bot to boost <paramref name="climber"/>. Null when none can.</summary>
     internal AiController? SendBooster(AiController climber, BoostPlace place, float now)
     {
         if (climber.Pawn is not { } pawn) return null;

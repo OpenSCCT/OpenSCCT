@@ -60,11 +60,9 @@ public enum DemoCameraMode
 }
 
 /// <summary>
-/// Watches a .scctdemo (docs/DEMOS.md): a client session fed the recorded packets by a
-/// <see cref="DemoPlaybackTransport"/>, played through the remote <see cref="PlaySession"/> in the normal play scene.
-/// The recorder was a spectator, so the client has no pawn of its own; the cameras here replace its view. Pause and
-/// speed run the playback clock. A seek forward fast-forwards the client. A seek back restores a checkpoint or
-/// starts at the beginning, then fast-forwards to the target.
+/// Plays a .scctdemo (docs/DEMOS.md) in the normal play scene, with a client session fed by a
+/// <see cref="DemoPlaybackTransport"/>. The recorder was a spectator without a pawn, so the cameras here replace its
+/// view. A seek back restores a checkpoint, then fast-forwards.
 /// </summary>
 public sealed class DemoPlayer : IDisposable
 {
@@ -188,11 +186,7 @@ public sealed class DemoPlayer : IDisposable
         return next;
     }
 
-    /// <summary>
-    /// The play scene's config for this demo: the map loaded through <paramref name="catalog"/> and the client session
-    /// on the recording. Throws <see cref="InvalidOperationException"/> when the demo needs another game version or
-    /// map files.
-    /// </summary>
+    /// <summary>The play config for this demo. Throws when it needs another game version or map files.</summary>
     public PlayConfig CreateConfig(PlayCatalog catalog, string[] mapRoots, string? gameRoot)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -324,8 +318,8 @@ public sealed class DemoPlayer : IDisposable
     }
 
     /// <summary>
-    /// Runs up to <paramref name="maxTicks"/> client ticks at once towards <see cref="SeekTarget"/> (moving the clock
-    /// on with them, so the normal update does not run them again). True while ticks remain.
+    /// Runs up to <paramref name="maxTicks"/> client ticks towards <see cref="SeekTarget"/> and moves the clock with
+    /// them, so the normal update does not repeat them. True while ticks remain.
     /// </summary>
     public bool FastForward(int maxTicks)
     {

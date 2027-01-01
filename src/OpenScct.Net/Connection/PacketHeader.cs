@@ -1,11 +1,10 @@
 namespace OpenScct.Net;
 
 /// <summary>
-/// Header at the start of every packet. Acks are piggybacked: <see cref="Ack"/> is the newest packet received
-/// from the other side and bit i of <see cref="AckBits"/> says whether packet Ack-1-i was received too.
-/// The sender remembers when it sent packet <see cref="Ack"/>, so <see cref="EchoDelay"/> is all it needs to measure
-/// the round trip without a synchronised clock. <see cref="Salt"/> ties every packet to one connection: the side that connects picks it, the
-/// other side learns it from the first packet, and both drop packets with any other salt (a spoofed or late datagram).
+/// Header of every packet. <see cref="Ack"/> is the newest packet received from the other side, and bit i of
+/// <see cref="AckBits"/> says whether packet Ack-1-i was received too. The sender remembers when it sent packet
+/// <see cref="Ack"/>, so <see cref="EchoDelay"/> gives the round trip without a synchronised clock. <see cref="Salt"/>:
+/// see <see cref="NetConnection.Salt"/>.
 /// </summary>
 internal struct PacketHeader
 {
@@ -29,8 +28,8 @@ internal struct PacketHeader
     public ushort EchoDelay;
 
     /// <summary>
-    /// Packets that arrived late and are not acked since they carried something skipped, counted from 0 to 255 and
-    /// round again. The other side sends that data again, yet its rate control knows the link did not lose them.
+    /// Packets that arrived late and are not acked because something in them was skipped, counted modulo 256. The
+    /// sender sends that data again, and its rate control knows the link did not lose them.
     /// </summary>
     public byte LateCount;
 
@@ -38,8 +37,8 @@ internal struct PacketHeader
     public uint Tick;
 
     /// <summary>
-    /// Set on the last packet of a server replication pass that covered every relevant actor: actors with no
-    /// bunch in that pass did not change.
+    /// Set on the last packet of a replication pass that covered every relevant actor: actors with no bunch in that
+    /// pass did not change.
     /// </summary>
     public bool bFlushComplete;
 

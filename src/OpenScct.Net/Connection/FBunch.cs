@@ -1,9 +1,8 @@
 namespace OpenScct.Net;
 
 /// <summary>
-/// An outgoing bunch being built (UE2 FOutBunch). A connection owns one and hands it out with
-/// <see cref="NetConnection.BeginBunch"/>; write the payload into <see cref="Writer"/>, then call
-/// <see cref="NetConnection.SendBunch"/>.
+/// An outgoing bunch being built (UE2 FOutBunch). Get it from <see cref="NetConnection.BeginBunch"/>, write the payload
+/// into <see cref="Writer"/>, then call <see cref="NetConnection.SendBunch"/>.
 /// </summary>
 public sealed class FOutBunch
 {

@@ -29,7 +29,7 @@ public readonly record struct FxRange(float Min, float Max)
             e.TryGetProperty("Max", out JsonElement b) && b.ValueKind == JsonValueKind.Number ? b.GetSingle() : fallback.Max);
 }
 
-/// <summary>A UE2 RangeVector: X, Y and Z picked independently (the engine picks Y, then X, then Z).</summary>
+/// <summary>A UE2 RangeVector. The engine picks Y, then X, then Z.</summary>
 public readonly record struct FxRangeVector(FxRange X, FxRange Y, FxRange Z)
 {
     public FVector Pick(ref FxRandom rng)
@@ -85,9 +85,8 @@ public struct FxRandom
 }
 
 /// <summary>
-/// Every property of one UE2 sub-emitter (ParticleEmitter and its Sprite, Spark, Mesh and Beam subclasses) that the
-/// update and the drawing read, taken from its stored values over its class defaults (spec/native/emitters.md).
-/// Godot-free.
+/// The properties of one UE2 sub-emitter: its stored values over its class defaults (spec/native/emitters.md). Free of
+/// Godot.
 /// </summary>
 public sealed class ParticleParams
 {

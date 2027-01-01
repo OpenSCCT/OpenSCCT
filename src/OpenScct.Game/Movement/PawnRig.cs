@@ -16,7 +16,6 @@ using OpenScct.Physics.Traversal;
 
 namespace OpenScct.Game.Movement;
 
-/// <summary>Which side the rig's pawn plays.</summary>
 public enum PawnTeam
 {
     /// <summary>SPawnAttaque_1Mesh.</summary>
@@ -26,29 +25,24 @@ public enum PawnTeam
     Merc,
 }
 
-/// <summary>Options of a <see cref="PawnRig"/>.</summary>
 public sealed record PawnRigOptions
 {
-    /// <summary>The match seed of the world.</summary>
     public ulong Seed { get; init; } = 1;
 
     /// <summary>The level's net mode (a standalone game by default).</summary>
     public ENetMode NetMode { get; init; } = ENetMode.NM_Standalone;
 
-    /// <summary>The pawns' animation sequences; null uses <see cref="CharacterContentDir"/> when set, else the built-in table.</summary>
+    /// <summary>The pawns' animations. Null uses <see cref="CharacterContentDir"/>, else the built-in table.</summary>
     public IPawnAnimationSource? Animations { get; init; }
 
-    /// <summary>The converted characters folder (<c>.content/shared/chars</c>) for <see cref="PawnAnimationSource.FromContent"/>.</summary>
+    /// <summary>The converted characters folder (<c>.content/shared/chars</c>).</summary>
     public string? CharacterContentDir { get; init; }
 
     /// <summary>Calls into other areas (camera, weapons, combat); null uses the local stand-in.</summary>
     public IMovementHooks? Hooks { get; init; }
 }
 
-/// <summary>
-/// One frame of player input: the controller input bytes the input layer writes, a jump press and the one-frame
-/// writes of the scenario format (tests/scenarios/README.md).
-/// </summary>
+/// <summary>One frame of player input in the scenario format (tests/scenarios/README.md).</summary>
 public readonly record struct PlayerInputFrame
 {
     public byte BT_Up { get; init; }
@@ -87,10 +81,7 @@ public readonly record struct PlayerInputFrame
     /// <summary>Mouse look input this frame (aLookUp).</summary>
     public float MouseY { get; init; }
 
-    /// <summary>
-    /// A frame from the scenario names: <paramref name="buttons"/> maps BT_Up, BT_Down, BT_Left, BT_Right, bCrouch,
-    /// bRoll, bUsing, bFireMode and bUseBackToWall to their byte values (others are ignored).
-    /// </summary>
+    /// <summary>A frame from scenario input names such as BT_Up. Unknown names are ignored.</summary>
     public static PlayerInputFrame FromButtons(IReadOnlyDictionary<string, int>? buttons, bool jump = false,
         (int Pitch, int Yaw)? view = null, bool? fastSpeed = null)
     {
@@ -113,9 +104,7 @@ public readonly record struct PlayerInputFrame
     }
 }
 
-/// <summary>
-/// The state after a frame, named by the svm.trace/1 frame keys (tests/scenarios/README.md).
-/// </summary>
+/// <summary>The state after a frame, named by the svm.trace/1 frame keys (tests/scenarios/README.md).</summary>
 public readonly record struct PawnSample(
     int Frame,
     float T,
@@ -146,8 +135,8 @@ public readonly record struct PawnSample(
     float Anim0Frame);
 
 /// <summary>
-/// A spy or merc pawn with its SPlayerController in a level with physics attached, stepped one frame at a time
-/// from per-frame input (the differential tests' sim runner builds on it). See src/OpenScct.Game/Movement/README.md.
+/// A pawn and its controller in a level with physics, stepped frame by frame from given input. See
+/// src/OpenScct.Game/Movement/README.md.
 /// </summary>
 public sealed class PawnRig
 {
@@ -182,12 +171,10 @@ public sealed class PawnRig
         Controller.RemoteRole = ENetRole.ROLE_SimulatedProxy;
         level.Info.LocalPlayerController = Controller;
 
-        // A fresh level's clock starts at 0, where the default fTimeWhenHit (0) would read as a hit in the last
-        // AdrenalineTime seconds; a player in a running match is long past that.
+        // A fresh level's clock starts at 0, where the default fTimeWhenHit (0) would read as a hit just now.
         Controller.fTimeWhenHit = MovementK.AdrenalineReset;
 
-        // The side as the login sets it (SGameInfo.Login: team 0 spies, team 1 mercs); the ladder and fence states read
-        // the controller's copy.
+        // The side as the login sets it (SGameInfo.Login). The ladder and fence states read the controller's copy.
         Controller.SPawnType = team == PawnTeam.Spy ? PawnType.SPAWNOFFENSE : PawnType.SPAWNDEFENSE;
         Controller.Possess(Pawn);
         Collision?.NotifyCollisionChanged();
@@ -195,15 +182,12 @@ public sealed class PawnRig
 
     private readonly List<RigMate> _mates = [];
 
-    /// <summary>The world (one level).</summary>
     public World World { get; }
 
     public Level Level => World.Level;
 
-    /// <summary>The level's physics driver.</summary>
     public PhysicsDriver Driver { get; }
 
-    /// <summary>The collision world.</summary>
     public CollisionWorld? Collision => Driver.Collision;
 
     /// <summary>The physics of the map, when the rig was made from one.</summary>
@@ -228,7 +212,7 @@ public sealed class PawnRig
 
     // ---- creation -------------------------------------------------------------------------------------------
 
-    /// <summary>A standalone level over synthetic collision (and optional GEs), the pawn spawned at the origin.</summary>
+    /// <summary>A standalone level over synthetic collision, with the pawn at the origin.</summary>
     public static PawnRig Create(PawnTeam team, CollisionData collision, TraversalDoc? traversal = null, PawnRigOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(collision);
@@ -257,7 +241,7 @@ public sealed class PawnRig
         };
     }
 
-    /// <summary>Loads <c>.content/svmap/&lt;Map&gt;</c> (the folder with manifest.json) and calls <see cref="Create(PawnTeam, SvMap, PawnRigOptions)"/>.</summary>
+    /// <summary>Loads the converted map in <c>.content/svmap/&lt;Map&gt;</c> (the folder with manifest.json).</summary>
     public static PawnRig ForMap(PawnTeam team, string svmapDir, PawnRigOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(svmapDir);
@@ -274,8 +258,7 @@ public sealed class PawnRig
     }
 
     /// <summary>
-    /// A second player in the level (a co-op mate or a target), placed standing or crouched on <paramref name="floor"/>
-    /// facing <paramref name="yaw"/> in its resting state, stepped with the rig from its own <see cref="RigMate.Input"/>.
+    /// Adds a second player on <paramref name="floor"/>, driven by its own <see cref="RigMate.Input"/>.
     /// </summary>
     public RigMate AddMate(PawnTeam team, FVector floor, int yaw, bool crouched = false)
     {
@@ -302,8 +285,7 @@ public sealed class PawnRig
     // ---- setup (the scenario steps) -------------------------------------------------------------------------
 
     /// <summary>
-    /// The scenario <c>teleport</c>: the pawn to <paramref name="floor"/> with Z raised by its CollisionHeight plus
-    /// <paramref name="clearance"/>, pawn and view turned to <paramref name="yaw"/>, no velocity.
+    /// The scenario <c>teleport</c>: puts the still pawn above <paramref name="floor"/>, turned to a yaw.
     /// </summary>
     public void Teleport(FVector floor, int yaw, float clearance = 2f)
     {
@@ -315,7 +297,7 @@ public sealed class PawnRig
         Controller.Location = Pawn.Location;
     }
 
-    /// <summary>The scenario <c>stance</c>: presses crouch (a toggle) until bIsCrouched is <paramref name="crouched"/>.</summary>
+    /// <summary>The scenario <c>stance</c>: presses crouch (a toggle) until the stance is right.</summary>
     public bool SetCrouched(bool crouched)
     {
         for (int i = 0; i < StanceFramesMax && Pawn.bIsCrouched != crouched; i += 2)
@@ -332,19 +314,13 @@ public sealed class PawnRig
         return Pawn.bIsCrouched == crouched;
     }
 
-    /// <summary>The scenario <c>fastSpeed</c>.</summary>
     public void SetFastSpeed(bool fast) => Controller.bFastSpeed = fast;
 
-    /// <summary>The scenario <c>view</c>.</summary>
     public void SetView(int pitch, int yaw) => Controller.SetViewRotation(new FRotator(pitch, yaw, 0));
 
-    /// <summary>The scenario <c>write</c> of the pawn's Health.</summary>
     public void SetHealth(int health) => Pawn.Health = health;
 
-    /// <summary>
-    /// The scenario <c>waitStill</c>: steps until the pawn walks, still, in a resting state (not a landing) for 10
-    /// frames.
-    /// </summary>
+    /// <summary>The scenario <c>waitStill</c>: steps until the pawn has rested for 10 frames.</summary>
     public bool WaitStill(int maxFrames)
     {
         int still = 0;
@@ -361,10 +337,7 @@ public sealed class PawnRig
         return false;
     }
 
-    /// <summary>
-    /// A settled start in one call (the frame -1 of a reference run): location, pawn and view rotation, the stance
-    /// through the crouch actions, and the resting state for the stance with its action forced. No frame runs.
-    /// </summary>
+    /// <summary>Places the pawn in a settled resting state without running a frame.</summary>
     public void Place(FVector location, FRotator rotation, FRotator controllerRotation, bool crouched) =>
         PlacePlayer(Pawn, Controller, location, rotation, controllerRotation, crouched);
 
@@ -374,9 +347,8 @@ public sealed class PawnRig
         bool merc = pawn is SPAWNDEFENSE;
         if (crouched != pawn.bIsCrouched)
         {
-            // The rig's own pawn spawns at the origin, inside the floor, so its first state crouches it and a stand-up
-            // there finds no room. Stand up at the destination instead: the crouched cylinder on the floor under the
-            // standing one the caller gives, which the stand-up raises into place.
+            // The rig's pawn spawns inside the floor at the origin, which crouches it and leaves no room to stand up.
+            // Move the crouched cylinder to the destination first and stand up there.
             if (!crouched)
             {
                 float standing = ((ISBasePawnPhysics)pawn).DefaultCollisionHeight;
@@ -385,8 +357,8 @@ public sealed class PawnRig
 
             pawn.ChangeEnumAction(crouched ? SBasePawn.SA_WANTS_TO_CROUCH : SBasePawn.SA_WANTS_TO_UNCROUCH, true);
 
-            // The start is a recorded (or chosen) standing spot; the stand-up's box room test can refuse it next to a
-            // wall the cylinder clears (the zip-line-29 platform). Stand up without the test then.
+            // The stand-up's box test can refuse a recorded standing spot next to a wall that the cylinder clears (the
+            // zip-line-29 platform). Stand up without the test then.
             if (!crouched && pawn.bIsCrouched)
             {
                 float adjust = ((ISBasePawnPhysics)pawn).DefaultCollisionHeight - pawn.CollisionHeight;
@@ -427,7 +399,7 @@ public sealed class PawnRig
         Frame++;
     }
 
-    /// <summary>Applies the input, then runs one tick of <paramref name="dt"/> seconds (time dilation carries the step).</summary>
+    /// <summary>Applies the input, then runs one tick of <paramref name="dt"/> seconds through time dilation.</summary>
     public void Step(in PlayerInputFrame input, float dt)
     {
         if (!(dt > 0f))
@@ -515,7 +487,7 @@ public sealed class PawnRig
         c.aLookUp = input.MouseY;
         if (input.View is { } view)
         {
-            // A merc's view is his aim (UpdateRotationAttaquant_Mouse sets the view to it every frame).
+            // A merc's view is their aim (UpdateRotationAttaquant_Mouse sets the view to it every frame).
             c.SetViewRotation(view);
         }
 
@@ -553,6 +525,6 @@ public sealed class RigMate
 
     public SPlayerController Controller { get; }
 
-    /// <summary>The input each following frame applies (held until changed; a jump or co-op key press counts once).</summary>
+    /// <summary>The input each following frame applies until changed. A jump or co-op key press counts once.</summary>
     public PlayerInputFrame Input { get; set; }
 }

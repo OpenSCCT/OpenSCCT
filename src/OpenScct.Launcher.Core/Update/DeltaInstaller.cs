@@ -17,11 +17,9 @@ namespace OpenScct.Launcher.Update;
 public sealed class BlobUnavailableException(string message) : Exception(message);
 
 /// <summary>
-/// Installs a build from its file list (<see cref="BuildFiles"/>): every file the player already has in an installed
-/// version (same SHA-256) is copied from there, only the others are downloaded, each as its gzipped release asset,
-/// and every file is checked against its SHA-256 before the new version folder is renamed into place. A changed file
-/// whose entry lists a binary patch from a version the player has is made from that file and the (much smaller) patch
-/// instead; when the patch is missing or does not apply, the file's blob is downloaded after all.
+/// Installs a build from its file list (<see cref="BuildFiles"/>). Files with a known SHA-256 are copied from an
+/// installed version, changed ones are patched where a patch exists, and the rest are downloaded. Every file is checked
+/// before the new version folder is renamed into place.
 /// </summary>
 public sealed class DeltaInstaller
 {
@@ -43,8 +41,8 @@ public sealed class DeltaInstaller
     }
 
     /// <summary>
-    /// A file made by patching a local file: the patch, its asset, and the file's own blob (null when that is gone),
-    /// which is downloaded instead if the patch does not apply.
+    /// A file to make by patching a local one. <see cref="Fallback"/> is its full download for when the patch does not
+    /// apply, or null when that is gone.
     /// </summary>
     public sealed record PatchStep(BuildFile File, BuildPatch Patch, ReleaseAsset Asset, ReleaseAsset? Fallback);
 
@@ -59,9 +57,8 @@ public sealed class DeltaInstaller
     }
 
     /// <summary>
-    /// Finds the files the player already has (by hashing the installed versions' files of the right sizes) and the
-    /// release asset of each file still missing: the smallest usable patch from a local file when there is one, else
-    /// the file's blob. Throws <see cref="BlobUnavailableException"/> when a file has neither.
+    /// Matches the build's files against the installed versions and picks an asset for each missing one: the smallest
+    /// usable patch, else its full download. Throws <see cref="BlobUnavailableException"/> when a file has neither.
     /// </summary>
     public async Task<Plan> PlanAsync(BuildFiles files, IReadOnlyList<ReleaseInfo> feed, CancellationToken cancel)
     {
@@ -146,8 +143,7 @@ public sealed class DeltaInstaller
                 return path;
             }
 
-            // Downloads first, each asset once (a pack holds many small files), every file unpacked straight into its
-            // place and checked.
+            // Downloads first, each asset once because a pack holds many small files.
             foreach (IGrouping<long, (BuildFile File, ReleaseAsset Asset)> group in plan.Downloads.GroupBy(d => d.Asset.Id))
             {
                 string blob = await DownloadAsync(group.First().Asset).ConfigureAwait(false);
@@ -157,9 +153,7 @@ public sealed class DeltaInstaller
                 }
             }
 
-            // Then the patched files, each from the local file its patch was made from. A patch that cannot be
-            // downloaded or does not apply (damaged, or the local file is not the one it was made from) gives way to
-            // the file's blob.
+            // Then the patched files. A patch that is missing or does not apply falls back to the full download.
             foreach (PatchStep step in plan.Patches)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -234,8 +228,7 @@ public sealed class DeltaInstaller
     }
 
     /// <summary>
-    /// SHA-256 to path of every file in the installed versions whose size one of the build's files has, or one of the
-    /// old files its patches apply to.
+    /// SHA-256 to path of the installed files that could match, by size, a file of the build or the source of a patch.
     /// </summary>
     private async Task<Dictionary<string, string>> IndexInstalledAsync(BuildFiles files, CancellationToken cancel)
     {
@@ -286,8 +279,8 @@ public sealed class DeltaInstaller
     }
 
     /// <summary>
-    /// Unpacks <paramref name="file"/> from its downloaded blob into the staging folder and returns where; deletes the
-    /// download and throws when it does not match.
+    /// Unpacks a downloaded file into the staging folder and returns where. Deletes the download and throws on a
+    /// mismatch.
     /// </summary>
     private static async Task<string> UnpackOrRejectAsync(string blob, BuildFile file, string staging, CancellationToken cancel)
     {
@@ -305,8 +298,8 @@ public sealed class DeltaInstaller
     }
 
     /// <summary>
-    /// Makes <paramref name="dest"/> from <paramref name="old"/> and the patch, off the calling thread (a big file takes
-    /// a while). Throws <see cref="InvalidDataException"/> when the patch is not for this file or does not apply.
+    /// Makes <paramref name="dest"/> from <paramref name="old"/> and the patch on another thread. Throws
+    /// <see cref="InvalidDataException"/> when the patch is not for this file or does not apply.
     /// </summary>
     private static Task ApplyPatchAsync(string old, string patch, string dest, BuildFile file, CancellationToken cancel) => Task.Run(() =>
     {
@@ -320,10 +313,7 @@ public sealed class DeltaInstaller
         BinaryPatch.Apply(old, patch, dest, cancel);
     }, cancel);
 
-    /// <summary>
-    /// Stops before anything is written when the disk cannot hold the new version folder and the downloads (both live
-    /// in the launcher's folder). Skipped when the free space cannot be read.
-    /// </summary>
+    /// <summary>Stops before anything is written when the disk cannot hold the new version and the downloads.</summary>
     private static void EnsureFreeSpace(string staging, BuildFiles files, Plan plan) =>
         DiskSpace.Ensure(staging, files.Files.Sum(f => f.Size) + plan.DownloadBytes);
 

@@ -14,8 +14,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=accessibility</c>: the Accessibility page (names for a screen reader, team colours, one-handed keys),
-/// the mono output, the flash fill, captions and the menus' size. With a window and <c>SVM_PLAY_SHOTS</c> it saves the page.
+/// <c>--svm-smoke=accessibility</c>: the Accessibility page, the mono output, the flash fill, captions and the menus'
+/// size. Saves the page with <c>SVM_PLAY_SHOTS</c>.
 /// </summary>
 public sealed class AccessibilitySmoke : SmokeTest
 {

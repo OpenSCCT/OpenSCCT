@@ -6,20 +6,16 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The bounding spheres of a map's static meshes that carry baked vertex colours, for their dynamic world lights. The
-/// original lights such a mesh through the D3D vertex lights like any actor: a light is a candidate only while its
-/// centre is within its radius plus the mesh's sphere radius of the sphere's centre, the four strongest are kept, and
-/// each one's attenuation is fitted over that sphere (docs/RENDERING.md#dynamic-lights). Merged map geometry has no
-/// values per instance, so each vertex carries its instance's row here (UV2.x, row + 1; 0: no sphere, the light is
-/// evaluated at the pixel alone) and the template reads the sphere in its vertex stage: xyz the centre in the mesh's
-/// own space (the world's for merged geometry) in metres, w the radius in metres.
+/// The bounding spheres of static meshes with baked vertex colours, over which the original fits their dynamic lights
+/// (docs/RENDERING.md#dynamic-lights). Each vertex carries its instance's row (UV2.x = row + 1, 0 for none). A row is
+/// the centre (the mesh's own space) and radius in metres.
 /// </summary>
 [PortOf("eng:Render.DynamicLights", Spec = "docs/RENDERING.md#dynamic-lights")]
 public sealed class MeshLightSpheres
 {
     public const string TextureParameter = "svm_mesh_spheres";
 
-    /// <summary>Texels a row of the texture (the template splits an index by it: svm_world.gdshaderinc vertex()).</summary>
+    /// <summary>Texels in a row of the texture. Must match svm_world.gdshaderinc vertex().</summary>
     public const int Width = 256;
 
     private static readonly StringName s_textureName = TextureParameter;
@@ -37,15 +33,13 @@ public sealed class MeshLightSpheres
         Flush();
     }
 
-    /// <summary>Spheres added so far.</summary>
     public int Count => _spheres.Count - 1;
 
     /// <summary>The largest radius added (metres).</summary>
     public float LargestRadius { get; private set; }
 
     /// <summary>
-    /// Adds a sphere (centre and radius in metres, in the space of the mesh that will carry it) and returns the value its
-    /// vertices carry. Takes effect in the shader at the next <see cref="Flush"/>.
+    /// Adds a sphere (metres, mesh space) and returns its vertices' value. Needs a <see cref="Flush"/>.
     /// </summary>
     public int Add(Vector3 centre, float radius)
     {
@@ -69,7 +63,7 @@ public sealed class MeshLightSpheres
         bool grown = _image is null || _image.GetHeight() < rows;
         if (grown)
         {
-            // Whole rows of headroom, so a few late additions do not make a new texture each.
+            // Whole rows of headroom, so late additions do not each make a new texture.
             _image = Image.CreateEmpty(Width, Mathf.NearestPo2(rows), false, Image.Format.Rgbaf);
             _written = 0;
         }

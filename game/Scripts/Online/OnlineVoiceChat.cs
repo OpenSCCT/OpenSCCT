@@ -12,11 +12,9 @@ using OpenScctGame.Voice;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Voice chat for an online visit (docs/VOICE.md, docs/MENUS.md), in the lobby and in every round: the player's
-/// microphone (<see cref="VoiceAudio"/> on the capture bus), the voice keys (Push To Talk, team talk, Mute Microphone),
-/// the settings of the options' Voice page, one <see cref="OnlineVoice"/> that follows the visit from map to map and
-/// keeps each other player's volume and mute, and Reloaded's voice overlay in a round ("name - volume n%",
-/// "Your microphone is muted"). A child of <see cref="OnlineService"/>, so it lives as long as the visit.
+/// Voice chat for an online visit, in the lobby and in rounds (docs/VOICE.md, docs/MENUS.md): the microphone, the voice
+/// keys, each player's volume and mute, and Reloaded's voice overlay. A child of <see cref="OnlineService"/>, so it
+/// lives as long as the visit.
 /// </summary>
 public partial class OnlineVoiceChat : Node
 {
@@ -52,10 +50,7 @@ public partial class OnlineVoiceChat : Node
     /// <summary>Why the microphone is not capturing, or null.</summary>
     public string? MicrophoneProblem => Audio?.MicrophoneProblem;
 
-    /// <summary>
-    /// Tests: a synthetic microphone. A tone of this frequency (0: off) plays on the capture bus, or goes to the client
-    /// directly when the audio driver does not mix (headless), with <see cref="ToneAmplitude"/>.
-    /// </summary>
+    /// <summary>Tests: the frequency of a synthetic microphone tone, 0 for off.</summary>
     public double ToneHz { get; set; }
 
     public float ToneAmplitude { get; set; } = 0.3f;
@@ -177,10 +172,7 @@ public partial class OnlineVoiceChat : Node
 
     private void OnSaved(GameSettings settings) => ApplySettings(settings);
 
-    /// <summary>
-    /// The options' Voice page in the voice client's settings. The synthetic microphone skips the clean-up: a steady
-    /// tone is exactly what noise suppression takes away.
-    /// </summary>
+    /// <summary>Applies the Voice page. The test tone skips noise suppression, which would remove it.</summary>
     public void ApplySettings(GameSettings s)
     {
         CopySettings(s, _settings);

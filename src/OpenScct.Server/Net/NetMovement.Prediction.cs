@@ -144,8 +144,8 @@ public sealed partial class SBasePawnMoves
             AuthoritativeStateTime = pc.MirrorStateLastTime;
             Position = pawn.Location; Velocity = pawn.Velocity;
             Base = pawn.Base; BasePosition = Base?.Location ?? default; BaseRotation = Base?.Rotation ?? default;
-            // FinishPredictionTick refreshes the completed owner state after all actors have ticked. Keep the
-            // collision inputs from the original movement call; a proxy may have moved later in that world tick.
+            // FinishPredictionTick refreshes the completed owner state after all actors have ticked. Keep the collision
+            // inputs of the original movement call, because a proxy may have moved later in that tick.
             if (!pawn.XLevel.World.IsReplaying && _collisionTick != Tick)
             {
                 Collision.Capture(pawn);
@@ -273,8 +273,8 @@ public sealed partial class SBasePawnMoves
             pc.bFireMode = _pc_bFireMode;
             pc.bCrouch = _pc_bCrouch;
             pc.bRoll = _pc_bRoll;
-            // The world already advanced these timers at each recorded input boundary. Restore their cursor;
-            // invoking timer callbacks again during movement replay would repeat gameplay or recovery effects.
+            // The world already advanced these timers at each recorded input. Restore their cursor only: running the
+            // callbacks again during replay repeats gameplay effects.
             pc.TimerRate = _pc_TimerRate; pc.TimerCounter = _pc_TimerCounter; pc.bTimerLoop = _pc_bTimerLoop;
             pc.LatentFloat = _pc_LatentFloat;
             if (pc.Pawn is SBasePawn pawn)
@@ -365,9 +365,9 @@ public sealed partial class SBasePawnMoves
 
         public void MovementOrientation(SBasePawn pawn)
         {
-            // PlayerMove turns the body before MoveAutonomous. That orientation is part of the input, and
-            // replaying acceleration alone leaves an idle spy facing an older path segment after corrections.
-            // Root-driven turns remain driven by their restored lock and clip, rather than applied twice.
+            // PlayerMove turns the body before MoveAutonomous, so that orientation is part of the input. Replaying
+            // acceleration alone leaves an idle spy facing an older path segment after corrections. Root-driven turns
+            // come from their restored lock and clip.
             if (Physics is EPhysics.PHYS_Walking or EPhysics.PHYS_Falling)
             {
                 pawn.Rotation = _movementRotation;
@@ -404,8 +404,8 @@ public sealed partial class SBasePawnMoves
     public void BeginPredictionReplay(long serverTick = -1)
     {
         _replayServerTick = serverTick;
-        // Falling lock-on is selected by the server and replicated separately from movement corrections.
-        // Rewinding a saved move must not erase a newly received target (or resurrect one the server cleared).
+        // The server selects the falling lock-on and replicates it apart from movement corrections. Rewinding a saved
+        // move must not erase a new target or bring back a cleared one.
         _replayPreserveHomingTarget = P is { Physics: EPhysics.PHYS_Falling };
         _replayHomingTarget = _replayPreserveHomingTarget ? P!.m_AttackTarget : null;
         _wasReplaying = _pc.XLevel.World.IsReplaying;
@@ -449,8 +449,8 @@ public sealed partial class SBasePawnMoves
 
     /// <summary>
     /// Client: how far round the server's copy of a spinning base stands when it applies one of this player's moves,
-    /// past where this client's copy stood when it predicted the move (the yaw of the base in an acknowledgement less
-    /// the yaw recorded with the acknowledged move). Averaged over acknowledgements: one is a tick or so late.
+    /// past where this client's copy stood when it predicted the move. Averaged over acknowledgements, because one is a
+    /// tick or so late.
     /// </summary>
     private void NoteBaseLead(Actor @base, int yaw)
     {
@@ -476,11 +476,10 @@ public sealed partial class SBasePawnMoves
     private const float BaseLeadSnap = 2048f;
 
     /// <summary>
-    /// Client: the acceleration of a move walked on a spinning base, turned back by the base's lead. The server
-    /// applies the same world acceleration on a deck that has turned further, so across its deck the player walks in
-    /// a direction turned by that lead: 0.3 uu a tick apart at 60 ms ping on MoonD's carousel, a correction of 2 to
-    /// 4 uu every 10 ticks. Walking that same direction across this client's deck keeps the two together. The move
-    /// is sent with the acceleration as the player gave it.
+    /// Client: the acceleration of a move walked on a spinning base, turned back by the base's lead. The server applies
+    /// the same world acceleration on a deck that has turned further: 0.3 uu a tick apart at 60 ms ping on MoonD's
+    /// carousel, a correction of 2 to 4 uu every 10 ticks. The move is sent with the acceleration as the player gave
+    /// it.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original predicts a rider with the world acceleration and corrects the difference")]
     private FVector AccelerationOnSpinningBase(SBasePawn pawn, FVector acceleration)
@@ -504,8 +503,8 @@ public sealed partial class SBasePawnMoves
 
     private void StageCollision(SBasePawn pawn, PredictionFrame frame)
     {
-        // One look through the level's actors a replay, not one a replayed move: the poses to come back to do not change
-        // while it runs.
+        // Look through the level's actors once per replay, not per replayed move: the poses to come back to do not
+        // change while it runs.
         if (_liveCollision.Captured) _liveCollision.Apply();
         else _liveCollision.Capture(pawn);
         _liveCollision.AddMissing(frame.Collision);
@@ -520,8 +519,8 @@ public sealed partial class SBasePawnMoves
     private long ServerTickOf(PredictionFrame frame) =>
         _replayServerTick < 0 ? -1 : _replayServerTick + Math.Max(0, frame.Tick - _replayAcknowledgedTick);
 
-    // A reliable authoritative action can arrive after the acknowledged input was simulated. Its state entry
-    // and animation must survive older corrections; the next acknowledgement has history under the new state.
+    // A reliable action from the server can arrive after the acknowledged input was simulated. Its state entry and
+    // animation must survive older corrections. The next acknowledgement has history under the new state.
     public bool CanReplayPrediction(int slot) => _prediction is not null &&
         _prediction[slot].AuthoritativeStateTime >= _pc.MirrorStateLastTime &&
         _prediction[slot].AuthoritativeOwnerAction >= _authoritativeOwnerAction;
@@ -566,8 +565,8 @@ public sealed partial class SBasePawnMoves
         frame.Controls(_pc);
         if (frame.Physics != _replayExpectedPhysics || frame.Action != _replayAction)
         {
-            // A state entry already ran its action and physics in this recorded tick. Restore that completed
-            // transition once; advancing its root again here would skip the first frame of a climb or mount.
+            // A state entry already ran its action and physics in this recorded tick. Restore that transition once.
+            // Advancing its root again skips the first frame of a climb or mount.
             FVector prior = pawn.Location;
             StageCompletedBase(pawn, frame);
             frame.Context(pawn);
@@ -579,10 +578,9 @@ public sealed partial class SBasePawnMoves
             _replayBase = frame.Base; _replayBasePosition = frame.BasePosition; _replayBaseRotation = frame.BaseRotation;
             return;
         }
-        // Replay the carry in the same order as the recorded controller tick. A mover can tick before or
-        // after its rider's controller; the collision frame is the pose seen by movement, while BasePosition
-        // is the completed pose saved after all actors tick. Using that completed pose before movement can
-        // make the floor probe pull a lifted rider back down to the earlier collision surface.
+        // Replay the carry in the order of the recorded controller tick, because a mover can tick before or after its
+        // rider's controller. The collision frame is the pose movement saw. BasePosition is the pose after all actors
+        // ticked. Using that one before movement can make the floor probe pull a lifted rider back down.
         if (_replayBase is { bIsAMover: true, bDeleteMe: false } movingBase &&
             ReferenceEquals(movingBase, pawn.Base))
             CarryReplayPawn(pawn, movingBase, movingBase.Location, movingBase.Rotation);
@@ -604,8 +602,8 @@ public sealed partial class SBasePawnMoves
     private static void StageCompletedBase(SBasePawn pawn, PredictionFrame frame)
     {
         if (frame.Base is not { bIsAMover: true, bDeleteMe: false } basis) return;
-        // Stage only the collision pose. Moving the actual actor would also carry other riders and fire
-        // gameplay callbacks. Recapturing this prediction must retain its completed base pose as well.
+        // Stage only the collision pose. Moving the actual actor would carry other riders and fire gameplay callbacks.
+        // Recapturing this prediction must keep its completed base pose too.
         basis.Location = frame.BasePosition; basis.Rotation = frame.BaseRotation;
         MovementNatives.Driver(pawn)?.Collision.NotifyCollisionChanged();
     }
@@ -636,18 +634,17 @@ public sealed partial class SBasePawnMoves
         }
         finally { _pc.XLevel.World.IsReplaying = _wasReplaying; }
         if (pawn is null) return;
-        // A correction can land the collision body before our predicted falling physics reaches the floor.
-        // Restoring PHYS_Walking bypasses processLanded, while replay restores the old airborne controller.
-        // Complete that transition once at the resulting present state, outside replay, so the normal landing
-        // animation and reliable owner-to-server state change run (including when no pending input remains).
-        // No part of the current physics step has run here. Leave its full delta remaining: the landing
-        // callback splits movement at this boundary and must not charge another full step to the input tick.
+        // A correction can land the body before our predicted fall reaches the floor. Restoring PHYS_Walking bypasses
+        // processLanded, and replay restores the airborne controller. Complete that landing once, outside replay, so
+        // its animation and its state change to the server run even without pending input. None of this physics step
+        // has run yet, so leave its full delta: the landing splits movement here and must not charge the input tick
+        // another step.
         if (!_wasReplaying && pawn.Physics == EPhysics.PHYS_Walking && _pc.StateNode is SPlayerController.s_PlayerJump)
             _pc.eventMyNotifyLanded(pawn.Floor.Z > 0.7f ? pawn.Floor : new FVector(0, 0, 1), _pc.XLevel.DeltaTime, pawn.Base);
-        // The server can reject an uncrouch that cleared the owner's collision probe. The corrected body is
-        // crouched, but replay retains the predicted stand-up state and clip. Its standing wish then restarts
-        // that clip before AnimEnd, repeatedly dropping jump/draw requests. Reconcile only after all pending
-        // moves, so a newer successful stance change or traversal is preserved, and send the restored state.
+        // The server can refuse an uncrouch that cleared the owner's collision probe. The corrected body is crouched,
+        // but replay keeps the predicted stand-up, which restarts its clip before AnimEnd and drops jump and draw
+        // requests. Reconcile after all pending moves, so a newer stance change or traversal is kept, and send the
+        // restored state.
         if (!_wasReplaying && pawn.Physics == EPhysics.PHYS_Walking && pawn.bIsCrouched &&
             _pc.StateNode is SPlayerController.s_PlayerWalkingMario_T_CrToSt or SPlayerController.s_PlayerWalkingWeapon_T_CrToSt)
         {
@@ -657,10 +654,10 @@ public sealed partial class SBasePawnMoves
             pawn.ChangeEnumAction(armed ? SBasePawn.SA_WALK_CR_2H : SBasePawn.SA_WALK_CR_0H, true);
             _pc.eventChangeState(armed ? MovementStateNames.s_PlayerWalkingCr2H : MovementStateNames.s_PlayerWalkingCr0H);
         }
-        // Moves replayed from the corrected position can leave the ground where the player's own moves did not, as they do
-        // around a merc the spy has just dropped on. The fall then plays its clip, while the next replayed move puts the
-        // recorded walking state back. The spy walked on in the hunched falling pose until some other action came.
-        // Take the walking state's own pose again, or fall for real when the body is still in the air.
+        // Moves replayed from the corrected position can leave the ground where the player's own moves did not, as
+        // around a merc the spy has just dropped on. The fall plays its clip, and the next replayed move puts the
+        // walking state back, which leaves the spy walking in the falling pose. Take the walking state's own pose
+        // again, or fall for real when the body is still in the air.
         if (!_wasReplaying && _pc.StateNode is SPlayerController.s_PlayerWalkingSt0H or SPlayerController.s_PlayerWalkingSt2H or
             SPlayerController.s_PlayerWalkingCr0H or SPlayerController.s_PlayerWalkingCr2H)
         {
@@ -668,8 +665,8 @@ public sealed partial class SBasePawnMoves
             if (pawn.Physics == EPhysics.PHYS_Falling && fell) _pc.eventMyFalling(_pc.XLevel.DeltaTime);
             else if (pawn.Physics == EPhysics.PHYS_Walking && (fell || pawn.sAction != _replayAction)) _pc.GotoWaitingState();
         }
-        // Replay preserves the live touch set. Reconcile it once at the resulting present position, so crossing
-        // a trigger in historical inputs cannot duplicate an interaction or remove a current menu entry.
+        // Replay keeps the live touch set. Reconcile it once at the resulting position, so historical inputs that cross
+        // a trigger cannot repeat an interaction or remove a menu entry.
         if (!_wasReplaying) MovementNatives.Driver(pawn)?.EncroachTouches(pawn);
         FVector correction = previousLocation - pawn.Location;
         if (correction.SizeSquared() > 40000f)

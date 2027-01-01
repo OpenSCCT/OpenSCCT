@@ -7,11 +7,8 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// Rides a lift that a walker's route goes through, as a player does: go to the landing, press the call switch when
-/// the cabin is away, wait clear of the doors, step in, press the switch for the floor, stand still, step out. A bot
-/// waits a moment for a mate who is about to step in too. A lift that does not come, does not go or is taken away is
-/// left out of the side's plans for a while and the route goes another way. A bot found in a cabin (a fight took it
-/// off its route there) steps out where the cabin stands before it walks on.
+/// Rides a lift on a walker's route: calls it, steps in, presses the floor switch and steps out. A lift that does not
+/// work is left out of the side's plans for a while.
 /// </summary>
 public sealed class LiftAi
 {
@@ -27,13 +24,13 @@ public sealed class LiftAi
         StepOut,
     }
 
-    /// <summary>How near to the landing the ride takes the keys over from the walk (uu).</summary>
+    /// <summary>How close to the landing the ride takes over from the walk (uu).</summary>
     private const float LandingReach = 60f;
 
-    /// <summary>What a wait may take beyond the cabin's own way there and back, and how long a step in or out may (s).</summary>
+    /// <summary>Extra waiting time beyond the cabin's own travel, and the limit for a step in or out (s).</summary>
     private const float WaitSlack = 14f, StepSeconds = 5f;
 
-    /// <summary>How long a rider holds the switch for a mate, and how near he must be (s, uu).</summary>
+    /// <summary>How long a rider holds the lift for a teammate (s), and how close they must be (uu).</summary>
     private const float MateSeconds = 2.5f, MateReach = 350f;
 
     private const int MostTries = 3;
@@ -69,7 +66,7 @@ public sealed class LiftAi
     /// <summary>Rides finished (diagnostics).</summary>
     public int Rides { get; private set; }
 
-    /// <summary>Lifts given up (diagnostics).</summary>
+    /// <summary>Lifts given up on (diagnostics).</summary>
     public int GivenUp { get; private set; }
 
     public bool Busy => _phase != Phase.None;
@@ -85,7 +82,7 @@ public sealed class LiftAi
         _walk.Clear();
     }
 
-    /// <summary>The bot stands in a cabin, off the graph (a big cabin can stand on floor that has nodes of its own).</summary>
+    /// <summary>True when the bot stands in a cabin and off the graph.</summary>
     public bool Aboard => _phase >= Phase.StepIn || CabinUnder() is not null && !OnGraph();
 
     private bool OnGraph()
@@ -95,7 +92,7 @@ public sealed class LiftAi
         return node >= 0 && NavFollower.Horizontal(_route.Graph.Node(node).Floor - feet) < _route.Graph.Profile.Spacing;
     }
 
-    /// <summary>One tick of the walk: true when the ride owns the keys (the plan is filled).</summary>
+    /// <summary>One tick of the walk. True when the ride owns the keys and has filled the plan.</summary>
     public bool Steer(float now, ref AiPlan plan)
     {
         if (_bot.Pawn is not { Health: > 0 } pawn)
@@ -104,7 +101,7 @@ public sealed class LiftAi
             return false;
         }
 
-        // The brain did something else for a while: whatever was under way is looked at afresh.
+        // The brain did something else for a while: start again.
         if (_phase != Phase.None && now - _lastTick > 0.5f) Reset();
         _lastTick = now;
         // A door on the way is being opened.
@@ -142,7 +139,7 @@ public sealed class LiftAi
         _tries = 0;
     }
 
-    /// <summary>A lift is the next step of the route, or the one after it.</summary>
+    /// <summary>True when a lift is the next step of the route or the one after it.</summary>
     private bool NextLift(out NavLiftRide? ride)
     {
         ride = null;
@@ -167,7 +164,7 @@ public sealed class LiftAi
         return null;
     }
 
-    /// <summary>In a cabin without a ride: on to the floor of the last one when it was this lift's, else out where it stands.</summary>
+    /// <summary>In a cabin without a ride: continues the last one if it was this lift's, else steps out here.</summary>
     private bool Found(NavLift lift, float now)
     {
         if (_ride is { } last && ReferenceEquals(last.Lift, lift) && now - _startedAt < 40f)
@@ -204,7 +201,7 @@ public sealed class LiftAi
                 if (lift.Busy) return true;
                 if (lift.StopNow == ride.From)
                 {
-                    // Shut although it stands here: a door of the room in front of it, locked, or held by something.
+                    // The cabin is here but the way is shut: a room door in front of it, locked or held.
                     if (!Open(pawn, _landing, lift.Stops[ride.From].Inside))
                     {
                         if (t > 1f && _bot.Brain?.Doors.OpenBetween(pawn, _landing, lift.Stops[ride.From].Inside, lift.Switches, now) == true)
@@ -222,7 +219,7 @@ public sealed class LiftAi
                     return true;
                 }
 
-                // The press before this one is still on its way through a relay.
+                // The last press may still be passing through a relay.
                 if (now - _calledAt < 2f) return true;
                 if (++_tries > MostTries || Caller(lift, ride.From, _landing) is not { } call) return t < 3f && _tries <= MostTries || GiveUp(pawn, now);
                 if (!_walk.SetGoal(pawn, _route.Graph.Node(call.Node).Floor)) return GiveUp(pawn, now);
@@ -258,7 +255,7 @@ public sealed class LiftAi
             case Phase.StepIn:
                 if (lift.Busy || lift.StopNow != ride.From)
                 {
-                    // It leaves without us, or with us.
+                    // It leaves, with or without the bot.
                     return Enter(ReferenceEquals(pawn.Base, lift.Cabin) ? Phase.Ride : Phase.Wait, now);
                 }
 
@@ -282,7 +279,7 @@ public sealed class LiftAi
                 return Enter(Phase.Ride, now);
 
             case Phase.Ride:
-                // Still: a step in a moving cabin can catch the wall.
+                // Stand still: a step in a moving cabin can catch the wall.
                 if (lift.Busy)
                 {
                     _phaseAt = now;
@@ -318,7 +315,7 @@ public sealed class LiftAi
 
                 if (t > StepSeconds)
                 {
-                    // A shut door, or somebody in the way: another way out of the cabin, or another ride.
+                    // A shut door or somebody in the way: try another way out or another ride.
                     if (++_tries > MostTries) return GiveUp(pawn, now);
                     Enter(Phase.Ride, now);
                     return true;
@@ -348,7 +345,7 @@ public sealed class LiftAi
         plan.Keys.FastSpeed = NavFollower.Horizontal(point - pawn.Location) > 60f;
     }
 
-    /// <summary>The side's switch nearest to the landing that takes a press now, with the node to press it from.</summary>
+    /// <summary>The nearest switch to the landing that takes a press now, and the node for it.</summary>
     private (SInterrupteur Button, int Node)? Caller(NavLift lift, int stop, FVector landing)
     {
         (SInterrupteur, int)? found = null;
@@ -364,10 +361,10 @@ public sealed class LiftAi
         return found;
     }
 
-    /// <summary>No mover stands between two floor points: the doors are open. An open leaf at the side does not count.</summary>
+    /// <summary>True when no mover stands between two floor points. Open door leaves do not count.</summary>
     private bool Open(SBasePawn pawn, FVector a, FVector b) => !Hits(pawn, a, b, 8f, ETraceFlags.TRACE_Movers);
 
-    /// <summary>The body gets to a point of the same floor in a straight line.</summary>
+    /// <summary>True when the body can reach a point on the same floor in a straight line.</summary>
     private bool Straight(SBasePawn pawn, FVector to) => !Hits(pawn, NavFollower.Feet(pawn), to, pawn.CollisionRadius - 2f,
         ETraceFlags.TRACE_Movers | ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry | ETraceFlags.TRACE_Volumes);
 
@@ -377,7 +374,7 @@ public sealed class LiftAi
         return _bot.World.Collision.LineCheck(out _, pawn, b + chest, a + chest, new FVector(radius, radius, 30f), flags | ETraceFlags.TRACE_StopAtFirstHit);
     }
 
-    /// <summary>A place in the cabin that nobody stands on, within reach of the switch if there is one.</summary>
+    /// <summary>A free place in the cabin, within reach of the switch if there is one.</summary>
     private bool FreeSpot(SBasePawn pawn, NavLiftRide ride)
     {
         NavLift lift = ride.Lift;
@@ -408,7 +405,7 @@ public sealed class LiftAi
         return false;
     }
 
-    /// <summary>A mate is on his way into the same cabin.</summary>
+    /// <summary>True when a teammate is on the way into the same cabin.</summary>
     private bool MateComing(SBasePawn pawn, NavLiftRide ride)
     {
         foreach (AiController mate in _bot.World.Bots)
@@ -435,7 +432,7 @@ public sealed class LiftAi
         if (lift.Sender(_spy, _ride!.From, _ride.To, now: true) is { } button) _press.Begin(button, now);
     }
 
-    /// <summary>Another way: the lift is left out of the side's plans for a while. A rider gets out first.</summary>
+    /// <summary>Leaves the lift out of the side's plans for a while. A rider gets out first.</summary>
     private bool GiveUp(SBasePawn pawn, float now, Mover? door = null)
     {
         NavLift lift = _ride!.Lift;

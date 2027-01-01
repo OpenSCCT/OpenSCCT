@@ -46,10 +46,9 @@ public sealed record InstalledContent
 public readonly record struct PackProgress(long Received, long Total, bool Extracting);
 
 /// <summary>
-/// Packs downloaded from OpenSCCT-Content (docs/CONTENT-PACKS.md) into one folder laid out like converted content:
-/// <c>svmap/&lt;code&gt;/</c>, <c>shared/</c>, <c>installed.json</c>, <c>downloads/</c> and <c>cache/</c>. Every archive
-/// is checked against the index's size and SHA-256, every extracted file against the map's manifest, and a map
-/// replaces its old folder only once it is complete. Thread-safe; one install per code at a time.
+/// Packs downloaded from OpenSCCT-Content (docs/CONTENT-PACKS.md), in a folder laid out like converted content.
+/// Archives are checked against the index and files against the map's manifest. A map replaces its old folder only when
+/// complete. Thread-safe, with one install per code at a time.
 /// </summary>
 public sealed partial class ContentStore
 {
@@ -126,8 +125,8 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// <see cref="Has"/> for an entry already read from <see cref="Installed"/>: a list of maps is compared without
-    /// reading the file once a map.
+    /// <see cref="Has"/> for an entry already read from <see cref="Installed"/>, so a list of maps does not read the
+    /// file once per map.
     /// </summary>
     public bool Has(ContentMap map, InstalledContent entry)
     {
@@ -140,15 +139,15 @@ public sealed partial class ContentStore
     {
         if (c.Kind != ContentKind.Full && kind == ContentKind.Full) return false;
         if (string.Equals(c.Sha256, map.FullInstallHash, StringComparison.OrdinalIgnoreCase)) return true;
-        // Gameplay compatibility does not imply current visuals/audio: a full pack can change without changing
-        // the multiplayer ContentHash. Only a simulation-only request may reuse that compatible older install.
+        // A full pack can change without changing the multiplayer ContentHash, so that hash alone does not prove
+        // current visuals. Only a simulation-only request may reuse a compatible older install.
         return kind == ContentKind.Sim && (string.Equals(c.Sha256, map.Sim?.Sha256, StringComparison.OrdinalIgnoreCase) ||
             c.ContentHash.Length > 0 && string.Equals(c.ContentHash, map.ContentHash, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
-    /// The index: fetched (sending the cached ETag), else the cached copy when offline. Throws
-    /// <see cref="IOException"/> with a reason a player can read when there is neither.
+    /// Fetches the index with the cached ETag, or gives the cached copy when offline. Without either it throws
+    /// <see cref="IOException"/> with a message for the player.
     /// </summary>
     public async Task<ContentIndex> FetchIndexAsync(CancellationToken cancel)
     {
@@ -203,8 +202,7 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// Downloads and installs a map (replacing an older copy of the same code once the new one is complete). A
-    /// <see cref="ContentKind.Sim"/> install is for servers: manifest.json and sim/ only.
+    /// Downloads and installs a map. <see cref="ContentKind.Sim"/> is for servers: manifest.json and sim/ only.
     /// </summary>
     public async Task<InstalledContent> InstallMapAsync(ContentMap map, ContentKind kind, IProgress<PackProgress>? progress, CancellationToken cancel)
     {
@@ -395,8 +393,7 @@ public sealed partial class ContentStore
             string.Equals(c.Sha256, pack.Download.Sha256, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Removes an installed map (its folder and its entry). A map with a file open somewhere stays whole, with its
-    /// entry, and an <see cref="IOException"/> says so.
+    /// Removes an installed map. If one of its files is open it stays whole, and an <see cref="IOException"/> says so.
     /// </summary>
     public void RemoveMap(string code)
     {
@@ -411,8 +408,7 @@ public sealed partial class ContentStore
             string folder = Path.Combine(SvMapRoot, code);
             if (Directory.Exists(folder))
             {
-                // Moved first: a folder in use refuses the move as a whole instead of being half deleted, which left a
-                // folder without an entry that no later download could replace.
+                // Move first: a folder in use refuses the move as a whole. Deleting directly could stop halfway.
                 gone = Staging("removed-" + code);
                 MoveInUse(folder, gone, $"The map {code} is");
             }
@@ -441,8 +437,8 @@ public sealed partial class ContentStore
         Installed().Where(c => Clears(c, keep)).Sum(c => FolderBytes(Path.Combine(SvMapRoot, c.Code)));
 
     /// <summary>
-    /// Removes every installed map, except the codes <paramref name="keep"/> names. Maps put in the folder by hand have
-    /// no entry and stay. A map another program has open stays whole, with its entry. Returns how many went and stayed.
+    /// Removes every installed map except those <paramref name="keep"/> names. Maps put in the folder by hand have no
+    /// entry and stay. A map that is open stays whole. Returns how many went and how many were in use.
     /// </summary>
     public (int Removed, int InUse) ClearMaps(Func<string, bool>? keep = null)
     {
@@ -545,8 +541,8 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// Checks the extracted map against its manifest: every file it lists that is present has its size and SHA-256;
-    /// with <paramref name="requireAll"/> every listed file must be present.
+    /// Checks the extracted files against the map's manifest by size and SHA-256. With <paramref name="requireAll"/>
+    /// every listed file must be present.
     /// </summary>
     internal static void VerifyMap(string dir, bool requireAll)
     {
@@ -578,9 +574,8 @@ public sealed partial class ContentStore
 
             long size = f.Value.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : -1;
 
-            // sim/*.json digests are of the canonical JSON (svmbuild canonical.file_digest, SvMapHash.FileDigest), not
-            // the raw bytes, so only their size is checked here: the archive's SHA-256 was checked against the index,
-            // and the game checks the canonical sim hash when it loads the map.
+            // sim/*.json digests are of the canonical JSON (SvMapHash.FileDigest), not the raw bytes, so only the size
+            // is checked here. The archive's own hash was checked, and the game checks the sim hash on load.
             bool canonical = f.Name.StartsWith("sim/", StringComparison.Ordinal) && f.Name.EndsWith(".json", StringComparison.Ordinal);
             string want = !canonical && f.Value.TryGetProperty("sha256", out JsonElement h) ? h.GetString() ?? string.Empty : string.Empty;
             if ((size >= 0 && new FileInfo(path).Length != size) || (want.Length > 0 && !string.Equals(Sha256Of(path), want, StringComparison.OrdinalIgnoreCase)))
@@ -597,8 +592,7 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// A new folder name under <c>.staging/</c> (outside svmap/, so a half-made map is never listed as a map). The
-    /// folder itself is not made.
+    /// A new folder name under <c>.staging/</c>, outside svmap/ so a half-made map is never listed. Does not create it.
     /// </summary>
     private string Staging(string what)
     {
@@ -607,8 +601,8 @@ public sealed partial class ContentStore
         return Path.Combine(dir, what + "-" + Guid.NewGuid().ToString("N")[..8]);
     }
 
-    // Installs can be initiated by the launcher, game or editor. Keep the short metadata commit
-    // and directory swap together, preserving the previous map if publication fails.
+    // The launcher, game and editor can all install. Keep the metadata write and the folder swap together, and keep the
+    // old map if they fail.
     private FileStream LockLibrary()
     {
         Directory.CreateDirectory(Root);
@@ -652,9 +646,8 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// The folder has its manifest and every file it lists. One that does not is what an interrupted delete left of a
-    /// map: no program can play it, and a new download takes its place (it is kept under replaced/, in case it was
-    /// somebody's own unfinished map after all).
+    /// Whether the folder has its manifest and every file it lists. One that does not is left from an interrupted
+    /// delete. A new download replaces it and keeps it under replaced/.
     /// </summary>
     private static bool IsWhole(string folder)
     {
@@ -673,8 +666,8 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// Deletes what earlier runs could not: replaced and removed maps that were still open, and downloads nobody came
-    /// back for. Another program's install may be using fresh ones, so only what is older than a day goes.
+    /// Deletes maps that were still open when replaced or removed, and abandoned downloads. Only what is older than a
+    /// day, because another program's install may be using fresh ones.
     /// </summary>
     private void CleanLeftovers()
     {
@@ -739,8 +732,8 @@ public sealed partial class ContentStore
     }
 
     /// <summary>
-    /// The entries. A file that cannot be read now counts as none, except for a change (<paramref name="strict"/>):
-    /// writing that back would forget every map.
+    /// The entries. An unreadable file counts as none, except with <paramref name="strict"/> before a change: writing
+    /// that back would forget every map.
     /// </summary>
     private List<InstalledContent> ReadInstalled(bool strict = false)
     {

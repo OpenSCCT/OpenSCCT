@@ -54,11 +54,7 @@ public sealed class AcousticPortal(int back, int front, FVector normal, FVector[
 public readonly record struct AcousticPath(bool Valid, float Distance, float Gain, float HF, int Hops,
     FVector FirstOpening, FVector LastOpening);
 
-/// <summary>
-/// Listener-centric, bounded room coupling through actual portal polygons. The
-/// existing listener EAX renderer supplies the room's reflected/diffuse field.
-/// No gameplay hearing decisions are made here.
-/// </summary>
+/// <summary>Carries sound between rooms through the map's portals. Playback only, never gameplay hearing.</summary>
 public sealed class AcousticScene
 {
     private readonly AcousticPortal[] _portals;
@@ -128,9 +124,7 @@ public sealed class AcousticScene
     public void Update(int listenerZone, FVector listener, double now, Func<FVector, FVector, PortalTransmission> passage)
     {
         if (listenerZone < 0 || listenerZone >= _links.Length) return;
-        // Four aperture probes per update, not per source. The actual collision
-        // query sees doors/movers/glass in their current state. Duplicate zone
-        // polygons contribute alternative routes, never summed duplicate energy.
+        // Four portals per update, not per source. The query sees doors and glass as they are now.
         for (int n = 0; now >= _nextProbes && n < Math.Min(4, _portals.Length); n++)
         {
             int index = _nextPortal++ % _portals.Length;
@@ -175,9 +169,7 @@ public sealed class AcousticScene
     public static float AmbientGain(AcousticPath path) => !path.Valid ? 0 : path.Hops == 0 ? 1
         : path.Gain * 0.85f / (1 + path.Distance / 650);
 
-    // A room's diffuse field radiates from the opening, rather than falling off
-    // a second time from the original tiny point emitter. The camera crossing
-    // an open portal starts at unity on both sides of its plane.
+    // A room's reflected sound comes from the opening, so distance counts from there. Gain is 1 in the same room.
     public static float ReflectedGain(AcousticPath path) => !path.Valid ? 0 : path.Hops==0 ? 1
         : path.Gain / (1+path.Distance/650);
 }

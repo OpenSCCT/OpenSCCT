@@ -9,16 +9,13 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Cameras;
 
 /// <summary>
-/// The drawn camera between two simulated views (Godot-free, so the logic tests run it): the location, rotation and
-/// FOV of the last two client ticks blended by how far the clock is into the next tick.
+/// Blends the location, rotation and FOV of the last two client ticks. Godot-free for the logic tests.
 /// </summary>
 public static class ViewBlend
 {
     /// <summary>
-    /// A camera move longer than this in one tick is drawn as a cut, not blended: a change of view source (the eyes to
-    /// the following camera 250 uu behind when the binoculars or a scope are put away, a respawn, a sticky cam). The
-    /// fastest camera that moves on its own (a falling pawn, the smooth move to a sticky cam at 2000 uu/s) covers
-    /// under 50 uu a tick.
+    /// A camera move longer than this in one tick (uu) is a cut: a respawn or a change of view source. The fastest
+    /// camera that moves on its own covers under 50 uu a tick.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Render interpolation threshold; the original draws each frame's own view, so a change of view source is instant")]
     public const float CutDistance = 128f;
@@ -44,21 +41,14 @@ public static class ViewBlend
 }
 
 /// <summary>
-/// Mouse look with no frame of delay. The original runs its controller once per rendered frame, so a mouse move is
-/// in the view of the frame it arrives in; the rewrite simulates at 60 Hz and draws between the last two ticks, which
-/// put a mouse move on the screen one to two ticks late. While the view rotation is the plain mouse model of the
-/// controller (the merc's <c>UpdateRotationAttaquant_Mouse</c>, the spy's <c>UpdateCamRotation</c> without a target
-/// snap) and the camera is the pawn's own first-person view, or while the view is a sticky cam or a network camera
-/// turned by <c>s_UseObject.UpdateRotation</c> (<see cref="CamTurn"/>), the drawn rotation is
-/// <c>blend(previous, current) + (1 - alpha) x turn of the last tick + turn of the counts not yet simulated</c>: the
-/// turns come from the same formulas the next tick will run, so when the tick takes the counts the drawn rotation
-/// does not move. Any other rotation change (a kick, a state's own view code) is still drawn between ticks.
-/// <para>Whether the plain model holds is checked after every tick that took mouse counts: the turn the tick made
-/// must equal the predicted one exactly. The merc scope explicitly opts out because it chases the aim point;
-/// an occasional matching integer turn cannot establish the plain mouse model. Otherwise (the limited views of
-/// traversal states, a cam at its limit) nothing is added and the view is drawn between ticks as before. Back-to-wall uses
-/// the controller's limited rotation calculation so pending mouse input respects the wall and corner windows.
-/// Automatic recentering into a new corner window is interpolated until it finishes.</para>
+/// Mouse look without a frame of delay. The original simulates once per rendered frame. Here the view is drawn between
+/// two 60 Hz ticks, which would show a mouse move one to two ticks late.
+/// The drawn rotation is <c>blend(previous, current) + (1 - alpha) x turn of the last tick + turn of the counts not yet
+/// simulated</c>. The turns use the formulas of the next tick, so the view does not jump when the tick takes the
+/// counts.
+/// <para>It works only while the view turns by the plain mouse model: first person, the spy's following view, and cams
+/// (<see cref="CamTurn"/>). Each tick that took mouse counts checks this: its turn must equal the prediction exactly.
+/// Otherwise nothing is added. A scope, a roll and recentring at a wall always opt out.</para>
 /// </summary>
 public sealed class LookAhead
 {
@@ -82,8 +72,8 @@ public sealed class LookAhead
     public bool Active { get; private set; }
 
     /// <summary>
-    /// The turn of the mouse counts not yet simulated, from the last <see cref="Offset"/>: the controller's rotation
-    /// plus this is the view drawn this frame (the local pawn's arm aims at it, SimPawnView.DrawnView).
+    /// The turn of the mouse counts not yet simulated, from the last <see cref="Offset"/>. The local pawn's arm aims at
+    /// the controller's rotation plus this (SimPawnView.DrawnView).
     /// </summary>
     public FRotator Pending { get; private set; }
 
@@ -138,8 +128,8 @@ public sealed class LookAhead
             }
             else if (_stateChanged || (yaw == 0 && pitch == 0) || ++_misses > MissesAllowed)
             {
-                // A new state may turn the view its own way; a view that did not turn at all is not taking the mouse
-                // (a roll keeps the view it began with); a second miss in a row means the model is not the plain one.
+                // The plain model does not hold in a new state, in a view that ignores the mouse (a roll), or after a
+                // second miss in a row.
                 Active = false;
             }
         }
@@ -152,9 +142,8 @@ public sealed class LookAhead
     }
 
     /// <summary>
-    /// What is added to the blended rotation this frame: the rest of the last tick's input turn (for a cam view that
-    /// trails the controller by a tick, the rest of the tick before's and all of the last tick's) and the turn of the
-    /// counts not yet simulated. Zero while <see cref="Active"/> is false.
+    /// What to add to the blended rotation this frame: the rest of the last tick's turn and the turn of the counts not
+    /// yet simulated. A cam view trails the controller by a tick, so it gets that tick's turn too.
     /// </summary>
     public FRotator Offset(SPlayerController? pc, MouseLook mouse, float pendingX, float pendingY, float alpha)
     {
@@ -166,8 +155,8 @@ public sealed class LookAhead
         }
 
         float rest = 1f - Math.Clamp(alpha, 0f, 1f);
-        // A cam turns only past its dead zone a tick; the counts of the tick so far are drawn as the turn they make
-        // in that tick when the last tick turned (a steady turn), not held back until enough have come.
+        // A cam turns only past its dead zone in a tick. In a steady turn, draw the counts so far as the turn they will
+        // make.
         FRotator pending = pendingX != 0f || pendingY != 0f
             ? Turn(pc, mouse, pendingX, pendingY, pc.Level?.m_dT ?? Sim.DeltaTime, _lastTurn.Yaw != 0, _lastTurn.Pitch != 0)
             : default;
@@ -177,9 +166,8 @@ public sealed class LookAhead
     }
 
     /// <summary>
-    /// The camera distance to orbit the drawn camera by while the look-ahead turns the spy's following view: that
-    /// camera sits the solver's distance behind its target along the controller's rotation (spec/native/camera.md
-    /// rule 3.11), so turning the rotation ahead moves it round the target (<c>PlayCamera.Apply</c>). 0 otherwise.
+    /// How far in front of the camera its target is while the look-ahead turns the spy's following view, or 0. The
+    /// drawn camera orbits the target by this distance (spec/native/camera.md rule 3.11).
     /// </summary>
     public float OrbitDistance(SPlayerController? pc) =>
         Active && _follow && pc is { SpyFirstPersonActive: false, m_camera: { } cam } && !RollLocksView(pc) && !BtwRecentering(pc)
@@ -190,9 +178,8 @@ public sealed class LookAhead
     private static bool RollLocksView(SPlayerController pc) =>
         pc.StateNode is SPlayerController.s_PlayerRolling && !pc.SpyRollFreeLook;
 
-    // ScopeUpdateRotation chases MyDesiredRotation and adds breath/kick before committing the view. Drawing the
-    // plain mouse turn ahead bypasses that lag and snaps back next tick. Reject it even when no counts arrive on
-    // entry or the rounded scope turn happens to match the plain model for one tick.
+    // The scope chases MyDesiredRotation and adds breath and kick (ScopeUpdateRotation). A plain mouse turn drawn ahead
+    // would snap back next tick, so reject it even when one tick happens to match the plain model.
     private static bool ScopeOwnsView(SPlayerController pc) => pc.StateNode is SPlayerController.s_Binoculars_Def;
 
     // Recentring is automatic motion per tick. Predicting it for even one pending mouse count would add an
@@ -205,10 +192,7 @@ public sealed class LookAhead
         return yaw < window.MinYaw || yaw > window.MaxYaw || pitch < window.MinPitch || pitch > window.MaxPitch;
     }
 
-    /// <summary>
-    /// The camera is the following view of the pawn's behind view (SPlayerCam s_Following: the controller placed
-    /// behind the pawn, turned by the controller rotation, which the spy's <c>UpdateCamRotation</c> turns by the mouse).
-    /// </summary>
+    /// <summary>True for the following view (SPlayerCam s_Following) while it has the controller's rotation.</summary>
     public static bool FollowView(SPlayerController pc, ViewSample view)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -225,8 +209,8 @@ public sealed class LookAhead
     }
 
     /// <summary>
-    /// The camera is a sticky cam or a network camera the controller turns: its rotation is the controller's, or the
-    /// controller's before this tick (<see cref="AfterTick"/>).
+    /// True for a sticky cam or network camera the controller turns. Its rotation is the controller's now or before
+    /// this tick (<see cref="AfterTick"/>).
     /// </summary>
     private bool CamView(SPlayerController pc, ViewSample view)
     {
@@ -237,10 +221,9 @@ public sealed class LookAhead
     }
 
     /// <summary>
-    /// The turn of the cam views' <c>s_UseObject.UpdateRotation</c> (SPlayerController.UseObjectUpdateRotation) for
-    /// these mouse axes in one tick: each axis turns only past the dead zone (or always, with
-    /// <paramref name="turning"/> or <paramref name="lookingUp"/>: the look-ahead's part of a tick of a steady turn),
-    /// then the object's limits clamp it.
+    /// One tick's turn of a cam view (<c>s_UseObject.UpdateRotation</c>), clamped to the object's limits. An axis turns
+    /// only past the dead zone, unless <paramref name="turning"/> or <paramref name="lookingUp"/> says it is already
+    /// turning.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/equipment/sticky-cam.md (using a cam) and spec/devices/cam-network.md rule 7, as SPlayerController.UseObjectUpdateRotation ports them")]
     public static FRotator CamTurn(SPlayerController pc, SOrientableObject o, float turn, float lookUp, float dt,
@@ -278,8 +261,8 @@ public sealed class LookAhead
     }
 
     /// <summary>
-    /// The yaw and pitch the controller's mouse view model turns by for these counts in one tick of
-    /// <paramref name="dt"/> seconds (pitch clamped as the model clamps it), from the controller's rotation now.
+    /// The yaw and pitch these mouse counts turn the controller by in one tick of <paramref name="dt"/> seconds, from
+    /// its rotation now. Pitch is clamped as the model clamps it.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "spec/movement/input-and-rotation.md, UpdateRotationAttaquant_Mouse and UpdateCamRotation: int(input x ratio x sensitivity x dt x 50) per axis, the pitch clamps and the armed spy's pitch repulsion")]
     public static FRotator Turn(SPlayerController pc, MouseLook mouse, float countsX, float countsY, float dt,

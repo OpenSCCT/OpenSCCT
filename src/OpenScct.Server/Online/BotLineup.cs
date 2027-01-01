@@ -5,8 +5,8 @@ using System.Linq;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// The host's customized bots (docs/ONLINE.md, "Customized bots"), kept apart from <see cref="LobbySetup"/>: they
-/// outlive every change of map, mode and rules, and the setup's line has no room for them. Immutable; only bots that
+/// The host's customized bots (docs/ONLINE.md, "Customized bots"). Kept apart from <see cref="LobbySetup"/>: they
+/// outlive every change of map, mode and rules, and the setup's line has no room for them. Immutable. Only bots that
 /// differ from the default are held.
 /// </summary>
 public sealed class BotLineup : IEquatable<BotLineup>

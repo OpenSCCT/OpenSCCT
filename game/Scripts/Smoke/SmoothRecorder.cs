@@ -66,10 +66,7 @@ public readonly record struct SmoothFrame
     public double ViewMs { get; init; }
 }
 
-/// <summary>
-/// Records what the player sees each frame, after the play scene and the HUD have drawn it: the node runs last in the
-/// process pass (highest priority value) and sees the mouse events as the scene does. It only reads.
-/// </summary>
+/// <summary>Records what the player sees each frame. Runs last, after the scene and HUD. Only reads.</summary>
 public partial class SmoothRecorder : Node
 {
     private readonly List<SmoothFrame> _frames = new();

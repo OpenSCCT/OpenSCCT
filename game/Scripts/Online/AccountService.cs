@@ -8,12 +8,10 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The player's account on our master, for the whole run: one node under the scene tree's root (made by the main
-/// menu) that refreshes the account once at start-up, keeps the last <see cref="AccountInfo"/> for the Account page,
-/// and syncs the player's settings with the account (<see cref="ProfileSync"/>): it takes the account's copy after a
-/// sign-in and once at start-up, and sends this PC's copy 3 s after the settings or a key layout were saved. Master
-/// calls run in the background; their answers are taken in <see cref="_Process"/>, on the main thread. A 401 from
-/// the master signs the player out on this PC. Smoke runs never touch accounts.
+/// The player's account on our master, as one node for the whole run. Keeps the last <see cref="AccountInfo"/> and
+/// syncs settings (<see cref="ProfileSync"/>): takes the account's copy at sign-in and start-up, sends this PC's 3 s
+/// after a save. Master calls run in the background and their answers arrive on the main thread. Smoke runs never touch
+/// accounts.
 /// </summary>
 public partial class AccountService : Node
 {
@@ -71,10 +69,7 @@ public partial class AccountService : Node
     /// <summary>The master is set (accounts live there).</summary>
     public static bool HasMaster => OnlineSettings.Current.MasterUrl.Length > 0;
 
-    /// <summary>
-    /// A client for the master with the invite key and, when signed in, the session token; null when no master is set
-    /// or its address is not usable. The caller disposes it.
-    /// </summary>
+    /// <summary>A client for the master, or null without a usable one. The caller disposes it.</summary>
     public static MasterClient? MakeClient(bool withToken = true)
     {
         OnlineSettings s = OnlineSettings.Current;
@@ -102,8 +97,7 @@ public partial class AccountService : Node
     }
 
     /// <summary>
-    /// Runs one master call in the background with a client made now (on the main thread) and disposed after. The
-    /// task fails with a <see cref="MasterException"/> when no master is set.
+    /// Runs one master call in the background. Throws <see cref="MasterException"/> without a master.
     /// </summary>
     public static Task<T> Call<T>(Func<MasterClient, Task<T>> call, bool withToken = true)
     {

@@ -8,11 +8,10 @@ using Org.BouncyCastle.Security;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// A player's signed key (FEATURES rl:ac.bans): each install makes an Ed25519 key pair once and keeps it. The public
-/// key is the player's id for bans; joining a server, the game signs the server's challenge with the private key
-/// (<see cref="AnswerChallenge"/>), so nobody can play under another player's key. Nothing about the PC is in it (no
-/// hardware fingerprints); a player can make a new key, as he can reset his install id.
-/// Keys and signatures are written as base64url without padding (43 and 86 characters).
+/// A player's signed key (FEATURES rl:ac.bans): each install makes an Ed25519 key pair once. The public key is the
+/// player's id for bans. The game signs a server's join challenge with the private key (<see cref="AnswerChallenge"/>),
+/// so nobody can play under another player's key. Nothing about the PC is in it, and a player can make a new one. Keys
+/// and signatures are base64url without padding (43 and 86 characters).
 /// </summary>
 public sealed class PlayerKey
 {
@@ -45,9 +44,9 @@ public sealed class PlayerKey
         string.Create(CultureInfo.InvariantCulture, $"OpenSCCT join|{nonce}|{salt:x8}");
 
     /// <summary>
-    /// How a challenge starts whose answer must also name the server it is for (<see cref="KeyAudience"/>). A game from
-    /// before that signs the whole challenge as it comes, which its server still takes. A game that knows the prefix
-    /// never signs such a challenge without the audience.
+    /// How a challenge starts whose answer must also name the server it is for (<see cref="KeyAudience"/>). An older
+    /// game signs the whole challenge as it comes, which servers still take. A game that knows the prefix never signs
+    /// such a challenge without the audience.
     /// </summary>
     public const string BoundPrefix = "2:";
 
@@ -102,9 +101,9 @@ public sealed class PlayerKey
     }
 
     /// <summary>
-    /// Checks a join challenge's answer (<see cref="AnswerChallenge"/>): the proven public key, or null with the reason.
-    /// An empty answer is a client without a key: null with an empty reason. <paramref name="audience"/> is the server
-    /// the player meant, or null from a game that does not say.
+    /// Checks a join challenge's answer (<see cref="AnswerChallenge"/>): the proven public key, or null with the
+    /// reason. An empty answer is a client without a key: null with an empty reason. <paramref name="audience"/> is the
+    /// server the player meant, or null from a game that does not say.
     /// </summary>
     public static string? CheckAnswer(string? answer, string nonce, uint salt, out string problem, out KeyAudience? audience)
     {

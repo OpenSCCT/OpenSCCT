@@ -10,9 +10,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Equipment;
 
 /// <summary>
-/// The SBasePawn functions of the vision, EMF and weapon-loaded rules (spec/equipment/vision-goggles.md,
-/// spy-shocker.md): the goggle clip notifies, EMF visibility and its server calls, the weapon-loaded byte, the cloak
-/// target. They are SBasePawn units kept with the equipment port.
+/// The goggle, EMF, weapon-loaded and cloak functions of SBasePawn (vision-goggles.md, spy-shocker.md, spy-energy.md).
 /// </summary>
 public static class PawnVision
 {
@@ -22,8 +20,8 @@ public static class PawnVision
         public int ActiveMode;
     }
 
-    // Dedicated servers have no beam actor, but still execute the replicated goggle actions and clip notifies.
-    // Keep that visual state independently so snapshot observers and late joiners can recover the active colour.
+    // A dedicated server has no beam actor but still runs the goggle actions. The state is kept here so that snapshots
+    // and late joiners get the active colour.
     private static readonly ConditionalWeakTable<SBasePawn, GoggleVisualState> GoggleVisuals = new();
 
     /// <summary>The committed merc lens colour: 0 normal, 1 motion tracking, 2 EMF.</summary>
@@ -32,7 +30,7 @@ public static class PawnVision
             ? state.ActiveMode switch { K.BeamModeMotion => (byte)1, K.BeamModeEmf => (byte)2, _ => (byte)0 }
             : (byte)0;
 
-    /// <summary>Goggles that show heat, motion or electronics are on or on their way: walls may not hide what they show.</summary>
+    /// <summary>True while goggles that show heat, motion or electronics through walls are on or going on.</summary>
     public static bool SeesPastWalls(SBasePawn pawn) => GoggleVisuals.TryGetValue(pawn, out GoggleVisualState? state) &&
         (state.RequestedMode is K.BeamModeThermal or K.BeamModeMotion or K.BeamModeEmf ||
         state.ActiveMode is K.BeamModeThermal or K.BeamModeMotion or K.BeamModeEmf);
@@ -77,7 +75,7 @@ public static class PawnVision
             return;
         }
 
-        // The script also turns the spy's BGoggles bone (K.SpyGogglesBone); the Versus meshes have no such bone.
+        // The script also turns the spy's BGoggles bone (K.SpyGogglesBone). The Versus meshes have no such bone.
         Pawn.LastZipP = Movement.MovementK.FarZipPoint;
         if (Pawn.Controller is SPlayerController { Goggle: { } goggle })
         {
@@ -121,12 +119,8 @@ public static class PawnVision
     private const float GoggleBlendIn = 0.3f;
 
     /// <summary>
-    /// SBasePawn.ExecuteAction for the goggle actions (execute-action.md cases 66 to 72 and 269, rule 6 of
-    /// vision-goggles.md): 71 lowers and 72 raises the goggles with the same head clip on the goggle channel (the spy
-    /// with a loaded weapon has its own), from B Head, blending in over 0.3 s; its notifies call
-    /// <see cref="AnimEvent_GoggleSwitchDown"/> and <see cref="AnimEvent_GoggleSwitchUp"/>. The vision actions only
-    /// raise <see cref="ExecuteActionForGoggle"/> for the goggle beam (72 before its clip). False for any other
-    /// action.
+    /// SBasePawn.ExecuteAction for the goggle actions (execute-action.md cases 66 to 72 and 269, vision-goggles.md rule
+    /// 6). False for any other action.
     /// </summary>
     [UcNative("ASBasePawn::ExecuteAction", Exe = 0x10ad6800, Editor = 0x11215980)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
@@ -162,9 +156,7 @@ public static class PawnVision
     }
 
     /// <summary>
-    /// ExecuteActionForGoggle (goggle-glow.md rule 3): the vision actions set the beam's mode (68 thermal 1, 67 night
-    /// 2, 69 motion 3, 66 EMF 4); 72 sets 5 for a merc and 0 for a spy, 269 the same and the skin at once; 70 puts on
-    /// the skin of the mode already set. The active mode is retained even on a dedicated server without a beam.
+    /// ExecuteActionForGoggle (goggle-glow.md rule 3). A dedicated server keeps the mode without a beam.
     /// </summary>
     [Uc("SBase.SBasePawn.ExecuteActionForGoggle", Sha1 = "c5523524219ff4e55a9ad7e13d0385dfcbe7ba28")]
     [PortOf("uc:SBase.SBasePawn:ExecuteActionForGoggle", Spec = "spec/equipment/goggle-glow.md#rules")]
@@ -204,9 +196,8 @@ public static class PawnVision
     private static readonly ClassRef MercBeamClass = new("SBase.SGoggleBeam_DEF");
 
     /// <summary>
-    /// The beam spawn of SPawnAttaque.PostBeginPlay and SPAWNDEFENSE.PostBeginPlay (goggle-glow.md rule 1): a spy's
-    /// wherever its RemoteRole is not autonomous, a merc's on clients, standalone and listen servers; attached to B Head
-    /// with the side's relative rotation. Called before the parent PostBeginPlay.
+    /// Spawns the goggle beam on B Head where this machine needs one (goggle-glow.md rule 1). Called before the parent
+    /// PostBeginPlay.
     /// </summary>
     [PortOf("uc:SBase.SPawnAttaque:PostBeginPlay", Spec = "spec/equipment/goggle-glow.md#rules")]
     [PortOf("uc:SBase.SPAWNDEFENSE:PostBeginPlay", Spec = "spec/equipment/goggle-glow.md#rules")]
@@ -233,7 +224,7 @@ public static class PawnVision
         attached.RelativeRotation = merc ? K.MercGoggleBeamRotation : K.SpyGoggleBeamRotation;
     }
 
-    /// <summary>SBasePawn.Destroyed's beam part (goggle-glow.md rule 6): the beam loses its owner and goes.</summary>
+    /// <summary>SBasePawn.Destroyed's beam part (goggle-glow.md rule 6).</summary>
     [PortOf("uc:SBase.SBasePawn:Destroyed", Spec = "spec/equipment/goggle-glow.md#rules")]
     public static void DestroyGoggleBeam(SBasePawn Pawn)
     {
@@ -264,10 +255,7 @@ public static class PawnVision
         return false;
     }
 
-    /// <summary>
-    /// TestAndSetEMFVisible (rule 12, on the controlling machine): a spy shows in EMF vision while any of weapon
-    /// drawn, a vision mode on, binoculars, a spy mark, an active or fading cloak, phospho; mercs always.
-    /// </summary>
+    /// <summary>TestAndSetEMFVisible (rule 12, controlling machine). Mercs always show in EMF vision.</summary>
     [Uc("SBase.SBasePawn.TestAndSetEMFVisible", Sha1 = "26573b4e27f62d552000faefafc18c1cc4b10fc8")]
     [PortOf("uc:SBase.SBasePawn:TestAndSetEMFVisible", Spec = "spec/equipment/vision-goggles.md#rules")]
     public static void TestAndSetEMFVisible(SBasePawn Pawn)
@@ -275,7 +263,7 @@ public static class PawnVision
         bool visible = Pawn.SPawnType == PawnType.SPAWNDEFENSE || IsSpyEmfVisible(Pawn);
         if (visible)
         {
-            // Keep the owning client's presentation in sync with the condition it sends to the server.
+            // Keep the owning client's own view in step with what it sends to the server.
             SetEMF(Pawn);
             SetEMFToServer(Pawn);
         }
@@ -286,10 +274,9 @@ public static class PawnVision
         }
     }
 
-    /// <summary>The spy's EMF visibility conditions.</summary>
     public static bool IsSpyEmfVisible(SBasePawn Pawn)
     {
-        // The script reads the beam's mode (0 or 5: no vision mode); a pawn without a beam falls back on its goggles.
+        // The script reads the beam's mode (0 or 5: no vision mode). Without a beam, use the goggles.
         bool vision = Pawn.GoggleBeam is { } beam
             ? beam.CurrentMode != K.BeamModeNone && beam.CurrentMode != K.BeamModeNormal
             : ((Pawn.Controller as SPlayerController)?.Goggle?.CurrentMode ?? SGoggle.REN_DynLight) != SGoggle.REN_DynLight;
@@ -361,8 +348,7 @@ public static class PawnVision
     }
 
     /// <summary>
-    /// SetWeaponLoaded (spy-shocker.md rule 4): the weapon-loaded byte; drawing on the controlling machine also
-    /// uncloaks over 2 s and makes the spy EMF-visible, holstering re-tests EMF visibility.
+    /// SetWeaponLoaded (spy-shocker.md rule 4). Drawing uncloaks over 2 s and makes the spy EMF-visible.
     /// </summary>
     [Uc("SBase.SBasePawn.SetWeaponLoaded", Sha1 = "ef4b18102fb2394da785e6502709757f9b389982")]
     [PortOf("uc:SBase.SBasePawn:SetWeaponLoaded", Spec = "spec/equipment/spy-shocker.md#rules")]
@@ -390,7 +376,6 @@ public static class PawnVision
     [PortOf("uc:SBase.SBasePawn:EvSetWeaponLoaded", Spec = "spec/equipment/spy-shocker.md#rules")]
     public static void EvSetWeaponLoaded(SBasePawn Pawn, int num) => SetWeaponLoaded(Pawn, num);
 
-    /// <summary>The cloak's in and out sound.</summary>
     public static readonly AssetRef SndCapeInOut = new("Armes_impacts.Gadgets.Cape_InOut");
 
     /// <summary>The cloak's perturbation sound.</summary>
@@ -409,10 +394,8 @@ public static class PawnVision
     private static readonly ConditionalWeakTable<SBasePawn, GlassPrediction> PredictedGlassTargets = new();
 
     /// <summary>
-    /// SetDesiredGlassValue (spy-energy.md rule 7): a new cloak target (the same target does nothing), reached
-    /// linearly over Duration (0: PerturbationDefaultValue) from the current amount, with a perturbation of the same
-    /// length, then the broadcast to every client. The owning client predicts its visual transition while the
-    /// client-to-server request (rep-pawn.md block 7) is in flight; the server still broadcasts the accepted target.
+    /// SetDesiredGlassValue (spy-energy.md rule 7): a new cloak target, reached over Duration (0 uses
+    /// PerturbationDefaultValue). The owner predicts it and the server broadcasts the accepted target.
     /// </summary>
     [Uc("SBase.SBasePawn.SetDesiredGlassValue", Sha1 = "26c096360b43a5ce60f9c760e77dc684c3b52b44")]
     [PortOf("uc:SBase.SBasePawn:SetDesiredGlassValue", Spec = "spec/equipment/spy-energy.md#rules")]
@@ -422,7 +405,7 @@ public static class PawnVision
     {
         if (DesiredValue != 0 && Pawn.Role >= ENetRole.ROLE_Authority && SpyCloak.DisabledByHost(Pawn))
         {
-            // The owner's own test refuses this already. One that asks all the same is put back to uncloaked.
+            // The owner's own test already refuses this. If a request arrives all the same, uncloak the owner again.
             if (RequestId != 0)
             {
                 GadgetNet.ToOwner(Pawn.Controller as PlayerController,
@@ -434,8 +417,8 @@ public static class PawnVision
 
         if (DesiredValue == Pawn.DesiredGlassEffect)
         {
-            // A server-forced change may already have reached this target. Still acknowledge the owner's
-            // prediction, without restarting the transition for every other observer.
+            // A server-forced change may already have reached this target. Acknowledge the owner's prediction without
+            // restarting the transition for everyone else.
             if (RequestId != 0 && Pawn.Role >= ENetRole.ROLE_Authority)
             {
                 GadgetNet.ToOwner(Pawn.Controller as PlayerController,
@@ -455,8 +438,8 @@ public static class PawnVision
         if (GadgetNet.ToServer(Pawn, Pawn.Controller as PlayerController,
             new CombatCall(CNAME_SetDesiredGlassValue) { Target = Pawn, Int1 = DesiredValue, Int2 = RequestId, Float1 = Duration }))
         {
-            // Begin the visual transition on the input frame rather than waiting for a server round-trip.
-            // The request ID identifies both echoed effects, so damage flicker remains independent.
+            // Start the transition on the input frame. The request ID identifies both echoed effects, so damage flicker
+            // stays independent.
             BeginGlassTransition(Pawn, DesiredValue, Duration);
             ClientPerturbationGlass(Pawn, Duration);
             return;
@@ -473,8 +456,8 @@ public static class PawnVision
     }
 
     /// <summary>
-    /// SetDesiredGlassValueOnClients, a server function on the broadcast flag (rep-pawn.md block 6): every client that
-    /// has the pawn runs <see cref="ClientDesiredGlassValue"/>, and so does a listen server or a standalone game.
+    /// Runs <see cref="ClientDesiredGlassValue"/> on every client that has the pawn (rep-pawn.md block 6), and here on
+    /// a listen server or standalone.
     /// </summary>
     [PortOf("rep:SBase.SBasePawn.SetDesiredGlassValueOnClients", Spec = "spec/net/rep-pawn.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "A dedicated server also takes the ramp (without the sound): the original skips the call there, so after a damage decloak (StandardReactionsToDamage) the server's target stays 255 and its same-target test refuses the next cloak")]
@@ -491,10 +474,7 @@ public static class PawnVision
         }
     }
 
-    /// <summary>
-    /// The body of SetDesiredGlassValueOnClients where it runs: the same ramp (no same-target test), the in/out sound
-    /// and, on the controlling machine, the EMF visibility test.
-    /// </summary>
+    /// <summary>The body of SetDesiredGlassValueOnClients, without the same-target test.</summary>
     [Uc("SBase.SBasePawn.SetDesiredGlassValueOnClients", Sha1 = "6f9caefca439d887dad4c850d3551d934ec649ba")]
     [PortOf("uc:SBase.SBasePawn:SetDesiredGlassValueOnClients", Spec = "spec/equipment/spy-energy.md#rules")]
     public static void ClientDesiredGlassValue(SBasePawn Pawn, byte DesiredValue, float Duration = 0f, int RequestId = 0,
@@ -502,8 +482,8 @@ public static class PawnVision
     {
         if (AcknowledgementOnly)
         {
-            // The server was already at this target. A forced transition may have superseded the prediction
-            // while its request was in flight, so even an unknown acknowledgement must not replay that request.
+            // The server was already at this target. A forced transition may have replaced the prediction meanwhile, so
+            // never replay the request, even for an unknown acknowledgement.
             if (PredictedGlassTargets.TryGetValue(Pawn, out GlassPrediction? acknowledged))
                 acknowledged.Pending.Remove(RequestId);
             return;
@@ -542,7 +522,7 @@ public static class PawnVision
     public static void ClientInitialGlass(SBasePawn Pawn, byte Amount, byte Target, float FadeRemaining,
         float FlickerRemaining, float FlickerFrequency)
     {
-        // The owner already predicts its own transitions; the initial observer state must not replace them.
+        // The owner predicts its own transitions. The initial observer state must not replace them.
         if (Pawn.Role == ENetRole.ROLE_AutonomousProxy) return;
         Pawn.GlassEffect = Amount;
         SetGlassRamp(Pawn, Target, FadeRemaining);
@@ -552,9 +532,8 @@ public static class PawnVision
     }
 
     /// <summary>
-    /// SetPerturbationGlass: unless the ramp base is 0, a flicker window of Duration (0: PerturbationDefaultValue)
-    /// at frequency Value (0: 12.8) from now, then the broadcast (the same window and the perturbation sound on every
-    /// client). A client-to-server function, like SetDesiredGlassValue.
+    /// SetPerturbationGlass: a flicker of Duration at frequency Value, broadcast with its sound. 0 means the defaults
+    /// (PerturbationDefaultValue, 12.8). Does nothing while the ramp base is 0.
     /// </summary>
     [Uc("SBase.SBasePawn.SetPerturbationGlass", Sha1 = "abd42c0b6ab3aabdb61ad2024b4f2871f2e429fc")]
     [PortOf("uc:SBase.SBasePawn:SetPerturbationGlass", Spec = "spec/equipment/spy-energy.md#rules")]
@@ -589,7 +568,7 @@ public static class PawnVision
         }
     }
 
-    /// <summary>The body of SetPerturbationGlassOnClients where it runs: the flicker window, with the perturbation sound.</summary>
+    /// <summary>The body of SetPerturbationGlassOnClients where it runs: the flicker window and its sound.</summary>
     [Uc("SBase.SBasePawn.SetPerturbationGlassOnClients", Sha1 = "358379cbcee7a574fbdc532ca8fb7e17ec1bacd6")]
     [PortOf("uc:SBase.SBasePawn:SetPerturbationGlassOnClients", Spec = "spec/equipment/spy-energy.md#rules")]
     public static void ClientPerturbationGlass(SBasePawn Pawn, float Duration = 0f, float Value = 0f, int RequestId = 0)
@@ -622,7 +601,7 @@ public static class PawnVision
         Pawn.DesiredGlassEffect = DesiredValue;
         if (!(Duration > 0f))
         {
-            // The script divides by the duration; a zero default (never in the class defaults) is an instant change.
+            // The script divides by the duration. A zero default (never in the class defaults) is an instant change.
             Pawn.SlopeGlassEffect = 0f;
             Pawn.BGlassEffect = DesiredValue;
             Pawn.GlassEffect = DesiredValue;
@@ -634,12 +613,8 @@ public static class PawnVision
     }
 
     /// <summary>
-    /// The spy's screen glass tick (SPawnAttaque.TickNative, Reloaded's body): on the controlling machine a cloak
-    /// target is dropped (SetDesiredGlassValue(0, 1), then the EMF test) in a rain volume, while sticky shocked, or
-    /// above 240 uu/s outside root motion; the amount follows the ramp at now + 0.1 until it passes the target or
-    /// leaves [0, 255]; during a perturbation, while cos(PerturbationValue x now) > 0, it jitters by a random amount
-    /// whose range shrinks from 510 to 10 over the window, kept inside the byte, a jittered value equal to the
-    /// target drawn as 125. Runs in every machine's pawn tick, so each machine draws the amount it ramps itself.
+    /// The spy's cloak tick (SPawnAttaque.TickNative, Reloaded's body), run on every machine. The controlling machine
+    /// drops the cloak in rain, while sticky shocked or above 240 uu/s outside root motion.
     /// </summary>
     [UcNative("ASPawnAttaque::execTickNative", Exe = 0x10af5cf0)]
     [PortOf("rl:SBase.SPawnAttaque.TickNative", Spec = "spec/native/reloaded-hooks.md#rules")]
@@ -696,8 +671,8 @@ public static class PawnVision
             Pawn.GlassEffect = jittered == target ? K.GlassJitterTargetStandIn : jittered;
         }
 
-        // Releasing cloak keeps the spy detectable until the fade and its flicker finish. The owner then sends
-        // the usual EMF change for the server to replicate; other EMF sources must remain visible.
+        // A released cloak stays detectable until the fade and its flicker finish. The owner then sends the usual EMF
+        // change for the server to replicate. Other EMF sources must stay visible.
         if (Pawn.bEMFIsOn && Pawn.DesiredGlassEffect == 0 && Pawn.GlassEffect == 0 &&
             now - Pawn.PerturbationStartTime >= Pawn.PerturbationDuration &&
             controlsCloak && !IsSpyEmfVisible(Pawn))

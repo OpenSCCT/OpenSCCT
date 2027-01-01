@@ -9,13 +9,11 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// The server's hearing of its sounds (spec/native/audio.md rules 4 and 5): every PlaySound the server's world raises
-/// is sent to each remote player in reach as <c>ClientHearSound(Actor, Id, Sound, Location, (Volume x 1000, Radius,
-/// Pitch x 1000), Attenuate)</c>, which that player's machine plays (PlayerController.ClientHearSound). A
-/// PlayOwnedSound skips the player that owns the actor, whose machine played it through its own simulated call.
-/// Sounds the device relay already sends (<see cref="NetDeviceEvents"/>) are left to it, and sounds the server only
-/// heard itself are never sent back.
-/// <para>Installed as the server world's event sink (wrapping the one there), so it sees every tick's events; the
-/// host calls <see cref="RelayLate"/> before each step for the sounds of the calls received before it.</para>
+/// goes to each remote player in reach as <c>ClientHearSound(Actor, Id, Sound, Location, (Volume x 1000, Radius, Pitch
+/// x 1000), Attenuate)</c>. A PlayOwnedSound skips the player that owns the actor, whose machine played it itself.
+/// Sounds the device relay sends (<see cref="NetDeviceEvents"/>) are left to it.
+/// <para>Installed as the server world's event sink around the one there. The host calls <see cref="RelayLate"/> before
+/// each step for the sounds of the calls received before it.</para>
 /// </summary>
 public sealed class NetHearSound : ISimEventSink
 {
@@ -64,8 +62,8 @@ public sealed class NetHearSound : ISimEventSink
     }
 
     /// <summary>
-    /// Sends the sounds the world raised since its last tick (the calls received from the players before the step):
-    /// call it before each step. Sounds already sent are not sent again.
+    /// Sends the sounds the world raised since its last tick, by calls received from the players. Call it before each
+    /// step. Sounds already sent are not sent again.
     /// </summary>
     public void RelayLate()
     {
@@ -117,8 +115,8 @@ public sealed class NetHearSound : ISimEventSink
         }
 
         // What a controller plays on itself is feedback for its own player's machine (the flash whistle, the hit
-        // heartbeat, the camera network's clicks). A bot's controller runs that code on the server, which has no
-        // speakers: nobody else hears it (a spy heard the whistle of the bot merc he flashed).
+        // heartbeat, the camera network's clicks). A bot has no such machine, so nobody hears it. Otherwise a spy hears
+        // the whistle of the bot merc they flashed.
         if (source is PlayerController { IsRemotePlayer: false })
         {
             return;
@@ -199,8 +197,8 @@ public sealed class NetHearSound : ISimEventSink
                     _args.Bool(p.ValueOffset, !e.NoAttenuate);
                     break;
 
-                // BoneIdx stays 0: the events name bones and the server has no skeleton to number them, so a heard
-                // copy follows the actor; the client's own simulated call of a bone sound follows the bone.
+                // BoneIdx stays 0: the events name bones, and the server has no skeleton to number them. A heard copy
+                // follows the actor. The client's own simulated call of a bone sound follows the bone.
             }
         }
 

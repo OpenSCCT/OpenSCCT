@@ -14,16 +14,16 @@ namespace OpenScct.Bots;
 /// <summary>One server bot: its name, team (0 spies, 1 mercs) and difficulty.</summary>
 public sealed record ServerBotSpec(string Name, int Team, AiDifficulty Difficulty)
 {
-    /// <summary>More login options after the name and team (an online series' <c>?GamesInARow=</c>, for the revenge swap).</summary>
+    /// <summary>More login options, such as <c>?GamesInARow=</c> for an online series' revenge swap.</summary>
     public string ExtraOptions { get; init; } = string.Empty;
 
-    /// <summary>The play style the host chose, or null for the match's own pick.</summary>
+    /// <summary>The play style the host chose, or null to let the match pick.</summary>
     public AiStyle? Style { get; init; }
 
     /// <summary>The kit the host chose, or null for the usual one.</summary>
     public BotGear? Gear { get; init; }
 
-    /// <summary>Gadgets the host did not choose are dealt by the match (default). False gives the standard kit, for tests.</summary>
+    /// <summary>True when the match varies gadgets the host did not choose. False for tests.</summary>
     public bool VariedKit { get; init; } = true;
 
     /// <summary>A scripted route the bot walks instead of playing, or null.</summary>
@@ -35,25 +35,22 @@ public sealed record ServerBotSettings
 {
     public IReadOnlyList<ServerBotSpec> Bots { get; init; } = [];
 
-    /// <summary>The navigation cache (shared by the processes' matches); null makes one over the default folder.</summary>
+    /// <summary>The navigation cache to share, or null for one over the default folder.</summary>
     public AiNavCache? Nav { get; init; }
 
-    /// <summary>Finds the map's folder for its lighting (render/lighting.json); null uses the default catalog.</summary>
+    /// <summary>Finds the map's folder for render/lighting.json, or null for the default catalog.</summary>
     public MapCatalog? Maps { get; init; }
 
     /// <summary>
-    /// Terminals block players as the map says (default). False turns their player blocking off, for the converted
-    /// terminal collision that keeps a walker short of the use spot (docs/NETCODE.md, "Bot matches").
+    /// True when terminals block players as the map says, which keeps a walker short of the use spot (docs/NETCODE.md,
+    /// "Bot matches").
     /// </summary>
     public bool TerminalsBlockPlayers { get; init; } = true;
 
-    /// <summary>Prepare navigation on the first tick even with no initial bots. False defers it until Add.</summary>
+    /// <summary>True to prepare navigation on the first tick even without bots.</summary>
     public bool PrepareWhenEmpty { get; init; } = true;
 
-    /// <summary>
-    /// <paramref name="count"/> bots filling a 2v2 (or larger) match next to one human on <paramref name="humanTeam"/>:
-    /// the human's side gets one bot fewer.
-    /// </summary>
+    /// <summary>Bots for a match with one person, whose side gets one bot fewer.</summary>
     public static IReadOnlyList<ServerBotSpec> Fill(int count, int humanTeam, AiDifficulty difficulty)
     {
         ArgumentNullException.ThrowIfNull(difficulty);
@@ -83,11 +80,8 @@ public sealed record ServerBotSettings
 }
 
 /// <summary>
-/// Server-side bots on a <see cref="ServerHost"/> with the game rules: each logs in through the game's own Login and
-/// PostLogin as a player of this machine (an <see cref="AiViewport"/> player, never the level's local player), reports
-/// waiting to play like a loaded client, and before every world tick its <see cref="AiController"/> writes the input
-/// bytes, view and key presses on its controller. The pawn then moves and acts by the same rules as a human player's:
-/// the input sampling, the movement states, the combat calls. Everything runs on the host's thread.
+/// Server-side bots on a <see cref="ServerHost"/>. Each logs in through the game's Login and PostLogin with an
+/// <see cref="AiViewport"/>, never the level's local player. Everything runs on the host's thread.
 /// </summary>
 public sealed class ServerBots : IDisposable, IPracticeBotControl
 {
@@ -124,7 +118,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
 
     public AiNavCache Nav { get; }
 
-    /// <summary>The shared bot world, once made (first tick or <see cref="LoginAll"/>).</summary>
+    /// <summary>The shared bot world, or null before the first tick or <see cref="LoginAll"/>.</summary>
     public AiWorld? World { get; private set; }
 
     public IReadOnlyList<AiController> Bots => _bots;
@@ -133,8 +127,8 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
     public IReadOnlyList<string> Log => _log;
 
     /// <summary>
-    /// Makes the bot world (navigation, light, noise) and logs every bot in now; on the host's thread. A listen host
-    /// calls it before its own player's login starts the match, so the bots play the round rather than watch it.
+    /// Creates the bot world and logs in every bot, on the host's thread. A listen host calls it before its own
+    /// player's login starts the match, or the bots would only watch the round.
     /// </summary>
     public void LoginAll()
     {
@@ -145,7 +139,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
 
         _loggedIn = true;
 
-        // The host's own game rules, or those a map loader spawned into the level (the play session's).
+        // The host's own game rules, or those a map loader spawned into the level (a play session).
         if ((Host.Game ?? Host.World.Level.Info.Game as SGameInfo) is not { } game || Host.Map.Physics is not { } physics)
         {
             _log.Add("no game rules or collision: bots not added");
@@ -157,8 +151,8 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
             UnblockTerminalsOf(Host.World);
         }
 
-        // The bots play with the host's ability switches as they are, like the people: the settings object starts
-        // from InitPersistentData (USPersistentData.Init) and PostLogin copies it into the replicated game info.
+        // Ability switches apply to bots as to people. The settings object starts from InitPersistentData
+        // (USPersistentData.Init), and PostLogin copies it into the replicated game info.
         byte mask = Host.World.Level.Info.GEActivationMask;
         NavGraph spyNav = Nav.Get(Host.Map, spy: true, mask);
         NavGraph mercNav = Nav.Get(Host.Map, spy: false, mask);
@@ -207,12 +201,12 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         return Add(new ServerBotSpec(prefix + number, team, Settings.Bots.FirstOrDefault()?.Difficulty ?? AiDifficulty.For(AiSkill.Normal)));
     }
 
-    /// <summary>Adds a playing bot after the round has started, using the late-join path.</summary>
+    /// <summary>Adds a bot after the round has started, as a late joiner.</summary>
     public SPlayerController? Add(ServerBotSpec spec)
     {
         LoginAll();
         if (World is null || Host.World.Level.Info.Game is not SGameInfo { bGameEnded: false } game) return null;
-        // Practice permits an uneven team. Keep the match's ordinary team cap for other logins.
+        // Practice allows uneven teams. Keep the normal team cap for other logins.
         int teamCap = game.MaxTeamSize;
         bool launching = game.GameReplicationInfo?.bMatchLaunching ?? false;
         SPlayerController? pc;
@@ -249,7 +243,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         World?.Forget(bot);
         var game = Host.World.Level.Info.Game as SGameInfo;
         Host.Scoreboards.Depart(controller.PlayerReplicationInfo);
-        // Removing practice targets is roster editing, not a team forfeiting the round.
+        // Removing a practice bot must not count as a team forfeiting the round.
         bool begun = game?.GameReplicationInfo?.bMatchHasBegun ?? false;
         try
         {
@@ -268,10 +262,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
 
     public bool ChangeTeam(PlayerController controller, byte team) => ChangeTeam(controller, team, null);
 
-    /// <summary>
-    /// Moves a bot to the other side, as the bot <paramref name="becomes"/> describes: its skill, style and kit (the
-    /// name stays). Without one it stays the player it was, with the kit its new side deals it.
-    /// </summary>
+    /// <summary>Moves a bot to the other side, with the skill, style and kit of <paramref name="becomes"/>.</summary>
     public bool ChangeTeam(PlayerController controller, byte team, ServerBotSpec? becomes)
     {
         if (Of(controller) is not { } bot || controller is not SPlayerController pc || Host.World.Level.Info.Game is not SGameInfo game) return false;
@@ -297,7 +288,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         }
         if (pc.Player is AiViewport seat)
         {
-            // A kit chosen for the other side does not fit here (Loadouts passes over it).
+            // A kit chosen for the other side does not fit here (Loadouts skips it).
             if (becomes is not null) seat.Gear = becomes.Gear;
             if (seat.KitNumber >= 0) seat.KitNumber = _kitsDealt[team & 1]++;
         }
@@ -327,13 +318,13 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
             return null;
         }
 
-        // ULevel::SpawnPlayActor for a player of this machine, without making it the level's local player.
+        // As ULevel::SpawnPlayActor for a player of this machine, without making it the level's local player.
         spc.Player = new AiViewport { Gear = spec.Gear, KitNumber = spec.VariedKit ? _kitsDealt[spec.Team & 1]++ : -1 };
         spc.Role = ENetRole.ROLE_Authority;
         spc.RemoteRole = ENetRole.ROLE_SimulatedProxy;
         game.PostLogin(spc);
 
-        // The loading page's report of a loaded client (the dedicated start gate waits for it).
+        // The loading page's report of a loaded client, which the dedicated start gate waits for.
         spc.PlayerWaitingToPlayToServer(true);
         return spc;
     }
@@ -368,7 +359,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         }
     }
 
-    /// <summary>Turns player blocking off on every terminal of <paramref name="world"/> (see <see cref="ServerBotSettings.TerminalsBlockPlayers"/>).</summary>
+    /// <summary>Turns off player blocking on every terminal of <paramref name="world"/>.</summary>
     public static void UnblockTerminalsOf(World world)
     {
         foreach (SComputerObjectiveTrigger t in world.Level.AllActors<SComputerObjectiveTrigger>())

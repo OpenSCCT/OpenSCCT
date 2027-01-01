@@ -2,7 +2,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.LevelInfo game flow: the scoring table and server travel. Written from spec/game/scoring-and-stats.md and
+// Engine.LevelInfo's scoring table and server travel. Written from spec/game/scoring-and-stats.md and
 // spec/game/round-travel.md.
 public partial class LevelInfo
 {
@@ -56,8 +56,8 @@ public partial class LevelInfo
     public int GetActionPoints(int Index) => Index >= 0 && Index < ActionPoints.Count ? ActionPoints[Index] : 0;
 
     /// <summary>
-    /// Starts a server travel unless one is pending: stores the URL and lets the game tell the clients, or travels at
-    /// once without a game. The engine changes the map when NextSwitchCountdown runs out.
+    /// Starts a server travel unless one is pending: stores the URL and lets the game tell the clients. The engine
+    /// changes the map when NextSwitchCountdown runs out. Without a game it travels at once.
     /// </summary>
     [Uc("Engine.LevelInfo.ServerTravel", Sha1 = "bb8a7d7297ff84e0c884f3d5ddf8ca48d52ce2b8")]
     [PortOf("uc:Engine.LevelInfo:ServerTravel", Spec = "spec/game/round-travel.md#rules")]

@@ -8,20 +8,17 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class NavBuilder
 {
-    /// <summary>How far apart the ways through one wall lie (uu), and how many of them there may be.</summary>
+    /// <summary>Distance between ways through one wall (uu), and the most of them.</summary>
     private const float BreachSpread = 128f;
     private const int MaxBreaches = 8;
 
-    /// <summary>The longest walk through a breach, in cells: the rubble of a wall has no nodes of its own.</summary>
+    /// <summary>Longest walk through a breach, in cells. The rubble has no nodes of its own.</summary>
     private const int LongestBreach = 10;
 
-    /// <summary>The colliders a mesh swap takes away have the first bit of these and not the second (CSRC.variants).</summary>
+    /// <summary>Colliders that a mesh swap removes have the first bit and not the second (CSRC.variants).</summary>
     private const int IntactMesh = 1, TriggeredMesh = 2;
 
-    /// <summary>
-    /// The walks that open when a map event swaps <paramref name="wall"/>'s mesh for its broken one (the digger's wall
-    /// of Factory, the blown wall of Orphanage). The wall's colliders are swapped for the search and put back.
-    /// </summary>
+    /// <summary>Finds the walks that open when a map event breaks a wall (Factory, Orphanage).</summary>
     internal static List<Way> WaysThroughEvents(NavGraph graph, CollisionWorld world, IReadOnlyList<SGamePlayObject> walls, float detour)
     {
         var ways = new List<Way>();
@@ -82,7 +79,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    /// <summary>Pairs of nodes two to ten cells apart near the box with one of the walls between them, nearest first.</summary>
+    /// <summary>Pairs of nodes two to ten cells apart with one of the walls between, nearest first.</summary>
     private void FindShut(FVector min, FVector max, SGamePlayObject[] walls, List<(int From, int To, float Length)> open)
     {
         ReadOnlySpan<(int X, int Y)> directions = [(1, 0), (0, 1)];
@@ -112,7 +109,7 @@ public sealed partial class NavBuilder
         open.Sort((a, b) => a.Length != b.Length ? a.Length.CompareTo(b.Length) : a.From != b.From ? a.From.CompareTo(b.From) : a.To.CompareTo(b.To));
     }
 
-    /// <summary>A standing body gets from <paramref name="a"/> to <paramref name="b"/> over uneven floor, no step too high.</summary>
+    /// <summary>True when a standing body can walk from <paramref name="a"/> to <paramref name="b"/>.</summary>
     private bool WalksOver(FVector a, FVector b, int samples)
     {
         var body = new FVector(_profile.Radius, _profile.Radius, FloorProbe.Z);

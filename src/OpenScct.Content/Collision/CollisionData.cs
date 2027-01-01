@@ -6,9 +6,8 @@ using OpenScct.Core;
 namespace OpenScct.Content.Collision;
 
 /// <summary>
-/// The contents of <c>sim/collision.bin</c> (spec/svmap/1.0/collision.md): shared vertex, triangle, material,
-/// plane, hull and BSP arrays, the colliders that own ranges of them, actor cylinders and zones. Indexes are
-/// absolute positions in the target array. Built by <see cref="CollisionReader"/> or by hand for tests and tools.
+/// The contents of <c>sim/collision.bin</c> (spec/svmap/1.0/collision.md). Indexes are absolute positions in the target
+/// array.
 /// </summary>
 public sealed class CollisionData
 {
@@ -55,8 +54,8 @@ public sealed class CollisionData
     public ReadOnlySpan<CollisionHull> HullsOf(in Collider c) => Hulls.AsSpan().Slice((int)c.HullStart, (int)c.HullCount);
 
     /// <summary>
-    /// The collision bound of a BSP node: in converted SVMap 1.1 maps, the convex solid region behind the node (the
-    /// original LeafHulls), a hull of no collider with planes pointing out of the region. False when the node has none.
+    /// The collision bound of a BSP node, or false when it has none. In SVMap 1.1 it is the convex solid region behind
+    /// the node (the original LeafHulls), as a hull without a collider whose planes point out of the region.
     /// </summary>
     public bool TryGetCollisionBound(in CollisionBspNode node, out CollisionHull hull)
     {
@@ -98,7 +97,7 @@ public sealed class CollisionData
     }
 
     /// <summary>
-    /// Range and reference checks (the pipeline's <c>check_collision</c>, plus finite BSP planes). Throws
+    /// Checks ranges and references like the pipeline's <c>check_collision</c>, and that BSP planes are finite. Throws
     /// <see cref="SvMapFormatException"/> on the first problem.
     /// </summary>
     public void Validate(string? file = CollisionReader.RelativePath)
@@ -286,8 +285,8 @@ public sealed class CollisionData
     }
 
     /// <summary>
-    /// Actor names (collider owners and parents, cylinders, zones) that are not actor ids of
-    /// <paramref name="gameplay"/>, matched exactly as the validator does. Empty when all resolve.
+    /// Actor names of colliders, cylinders and zones that are not actor ids of <paramref name="gameplay"/>. Case
+    /// matters here, as in the validator.
     /// </summary>
     public List<string> CheckActorNames(GameplayDoc gameplay)
     {

@@ -10,14 +10,10 @@ using OpenScctGame.Play;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// An online round started from the command line with no menus, for test runs with a host and a connected client
-/// (<c>--svm-lan-host=PORT</c> with <c>--svm-play=Map</c> and <c>--mode</c>, or <c>--svm-join=ADDRESS</c>): the host
-/// serves the map loopback only and unlisted with the lobby's rules for the mode and no bots, the client joins; each
-/// takes <c>--side</c>'s team and gets ready, and the host launches once the lobby holds the players it waits for. Both
-/// print what happens as <c>SVM_NET</c> lines: hosting, joined, the lobby, the round loaded, then every 10 s the pawns
-/// their own world holds (so a client shows what it was sent). These runs use the default settings, signed out
-/// (<see cref="OpenScctGame.Options.SettingsStore.Isolated"/>): no player name, account or demo recording of the
-/// person at the machine.
+/// An online round from the command line without menus, for test runs: a host (<c>--svm-lan-host=PORT</c> with
+/// <c>--svm-play=Map</c> and <c>--mode</c>, loopback only, no bots) or a client (<c>--svm-join=ADDRESS</c>). Both take
+/// <c>--side</c>'s team, get ready and print <c>SVM_NET</c> lines.
+/// Uses default settings, signed out (<see cref="OpenScctGame.Options.SettingsStore.Isolated"/>).
 /// </summary>
 public partial class CommandLineRound : Node
 {

@@ -10,15 +10,12 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// A way that a breakable object closes: planks nailed across a window, a door that only gives way to bullets. The
-/// stored graphs are built with these objects in place, so the way is missing in them.
-/// </summary>
+/// <summary>A way closed by breakable objects, such as planks or a door that only bullets open.</summary>
 /// <param name="Link">The hop's index in the graph's links, or -1.</param>
 /// <param name="Edge">The edge's index in the graph.</param>
-/// <param name="Boards">What closes the way, all of it to be broken.</param>
-/// <param name="CanBreak">The side has a gun that breaks all of them.</param>
-/// <param name="ByEvent">A map event opens it: the object stays and swaps its mesh for a broken one.</param>
+/// <param name="Boards">Everything that closes the way. All of it must be broken.</param>
+/// <param name="CanBreak">True when the side has a gun that breaks all of them.</param>
+/// <param name="ByEvent">True when a map event opens it. The object stays and swaps its mesh for a broken one.</param>
 public sealed record NavOpening(int Link, int Edge, SGamePlayObject[] Boards, bool CanBreak, bool ByEvent = false)
 {
     public bool Closed => Array.Exists(Boards, ByEvent ? Intact : Blocks);
@@ -28,26 +25,21 @@ public sealed record NavOpening(int Link, int Edge, SGamePlayObject[] Boards, bo
     public static bool Blocks(SGamePlayObject board) => !board.bDeleteMe && (board.bBlockPlayers || board.bBlockActors);
 }
 
-/// <summary>
-/// Finds the ways through a level's breakable objects and adds them to a side's graph in memory (the stored graph is
-/// left as it is, so caches and downloaded packs stay good). Spies hop through a boarded window once their Shocker has
-/// broken the boards; everybody walks through a doorway once its door is shot away, which only mercs can do. A wall
-/// that a map event breaks (Factory's digger) opens for everybody when it falls.
-/// </summary>
+/// <summary>Adds the ways through breakable objects to a graph (docs/AI.md, "Ways that break open").</summary>
 public static class NavOpenings
 {
-    /// <summary>A way is only added where the graph has none this short (uu of cost).</summary>
+    /// <summary>A way is only added when the graph has none shorter than this (uu of cost).</summary>
     private const float DetourWorthIt = 1200f;
 
-    /// <summary>What breaking costs a planner, on top of the way itself (uu of cost: 2.5 s of a sneaking spy's walk).</summary>
+    /// <summary>Extra planning cost of breaking the objects (uu of cost): 2.5 s of a sneaking spy's walk.</summary>
     private const float BreakCost = 2.5f * AiK.CrouchSpeed;
 
     private const int MaxWalksPerBoard = 4;
 
-    /// <summary>The graphs with ways added, by the graph they came from: the matches of one map share them.</summary>
+    /// <summary>Graphs with ways added, by their original. Matches on one map share them.</summary>
     private static readonly ConditionalWeakTable<NavGraph, NavGraph> Widened = new();
 
-    /// <summary>The object leaves the way free when it breaks, and stays broken.</summary>
+    /// <summary>True when the object clears the way when it breaks and stays broken.</summary>
     public static bool Opens(SGamePlayObject o)
     {
         if (!o.bDamageable || o.HitPoints <= 0 || o.ResetDamageTime > 0 || !NavOpening.Blocks(o)) return false;
@@ -61,14 +53,11 @@ public static class NavOpenings
             o.DamagedMeshes[best].StaticMesh.IsNone && o.DamagedMeshes[best].Skin.IsNone);
     }
 
-    /// <summary>The spies' Shocker, or the mercs' rifle, damages the object.</summary>
+    /// <summary>True when the side's gun damages the object: the spies' Shocker or the mercs' rifle.</summary>
     public static bool BrokenBy(SGamePlayObject o, bool spy) => o.TakeDamageTypes.Count == 0 ||
         o.TakeDamageTypes.Contains(spy ? SDamageType.SDTStickyShocker : SDamageType.SDTBase);
 
-    /// <summary>
-    /// The side's graph with the ways through <paramref name="level"/>'s breakable objects, or
-    /// <paramref name="graph"/> itself when there are none.
-    /// </summary>
+    /// <summary>The side's graph with the ways through breakable objects, or the graph itself.</summary>
     public static NavGraph Add(NavGraph graph, Level level, ICollisionWorld collision, IReadOnlyList<GERecord> ges, byte mask, bool spy,
         List<NavOpening> openings)
     {
@@ -127,7 +116,7 @@ public static class NavOpenings
         return wide;
     }
 
-    /// <summary>The ways through a map's event walls, by the graph they were looked for in: the walls by place, as each match has its own.</summary>
+    /// <summary>Ways through a map's event walls by graph. By place, as each match has its own actors.</summary>
     private static readonly ConditionalWeakTable<NavGraph, List<(NavBuilder.Way Way, FVector Wall)>> KnownEvents = new();
 
     private static List<NavBuilder.Way> EventWays(NavGraph graph, Level level, CollisionWorld shapes, List<SGamePlayObject> boards)
@@ -155,7 +144,7 @@ public static class NavOpenings
         return ways;
     }
 
-    /// <summary>The level's collision as it is once every breakable object is gone.</summary>
+    /// <summary>The level's collision as it will be without its breakable objects.</summary>
     private sealed class WithoutBoards(ICollisionWorld inner, HashSet<Actor> boards) : ICollisionWorld
     {
         private readonly List<FCheckResult> _hits = new();
@@ -186,9 +175,7 @@ public static class NavOpenings
         public bool OverlapMoveShape(out FCheckResult hit, Actor? source, FVector location, FVector extent, ETraceFlags flags) =>
             inner.OverlapMoveShape(out hit, source, location, extent, flags) && !OnlyBoards(ref hit, source, location, extent, flags);
 
-        /// <summary>
-        /// An overlap names one thing it met. When that is a board, a trace of a hair's length lists the others.
-        /// </summary>
+        /// <summary>True when an overlap meets only boards. A very short trace lists all it touches.</summary>
         private bool OnlyBoards(ref FCheckResult hit, Actor? source, FVector at, FVector extent, ETraceFlags flags)
         {
             if (hit.Actor is not { } first || !boards.Contains(first)) return false;

@@ -23,10 +23,8 @@ internal sealed class RdProtoFrame
 }
 
 /// <summary>
-/// The prototype's render-thread half: every RenderingDevice object it owns and the per-frame draw. A plain class, not
-/// a Node: the callables queued with <see cref="RenderingServer.CallOnRenderThread"/> stay valid after the node that
-/// queued them is freed (a Callable whose target is a freed GodotObject is silently dropped). Every method here runs
-/// on the render thread (in Godot's default thread model that is the main thread, inline).
+/// The prototype's render-thread half: its RenderingDevice objects and the draw. Not a Node, because Godot silently
+/// drops a queued callable whose target was freed. Every method runs on the render thread.
 /// </summary>
 internal sealed class RdProtoGpu
 {
@@ -52,17 +50,16 @@ internal sealed class RdProtoGpu
     private readonly Dictionary<(Rid, Rid), Rid> _sets = [];
     private readonly Rid[] _pipelines = new Rid[12];
 
-    // SVM_RD_PROTO=frame: framebuffers over Godot's own colour and depth layers, the pipelines per framebuffer format
-    // (the format changes with the MSAA setting), and the last frame the main thread submitted.
+    // SVM_RD_PROTO=frame: framebuffers over Godot's layers, pipelines per framebuffer format (it changes with MSAA),
+    // and the last submitted frame.
     private readonly Dictionary<(Rid Color, Rid Depth), Rid> _sceneFramebuffers = [];
     private readonly Dictionary<long, Rid[]> _scenePipelines = [];
     private readonly byte[] _sceneUbo = new byte[RdProtoFrame.UboSize];
-    // The sky zone's depth scale in the frame: behind the whole world, and under the 2^-40 that readers of the view's
-    // depth take as sky or nothing drawn (svm_sky_depth.gdshaderinc).
+    // Behind the whole world, and under the 2^-40 that depth readers take as sky (svm_sky_depth.gdshaderinc).
     private const float SceneSkyDepthScale = 8.8817842e-16f;
     private RdProtoFrame? _current;
 
-    // Targets: the current one, and older ones freed a few frames after a resize (the canvas may still show them).
+    // The current target, and older ones freed a few frames after a resize, as the canvas may still show them.
     private Rid _color, _depth, _framebuffer;
     private Vector2I _size;
     private readonly List<(long Frame, Rid Color, Rid Depth)> _retired = [];
@@ -95,7 +92,7 @@ internal sealed class RdProtoGpu
         lock (_queueLock) return _free.Count > 0 ? _free.Pop() : new RdProtoFrame();
     }
 
-    /// <summary>Queues a filled frame; the next <see cref="Render"/> on the render thread takes it (main thread).</summary>
+    /// <summary>Queues a filled frame for the next <see cref="Render"/> (main thread).</summary>
     public void Submit(RdProtoFrame frame)
     {
         lock (_queueLock) _pending.Enqueue(frame);
@@ -123,7 +120,7 @@ internal sealed class RdProtoGpu
         }
     }
 
-    /// <summary>The mean GPU ms of the custom pass since <see cref="ResetCase"/>, or null when nothing was timed.</summary>
+    /// <summary>The pass's mean GPU ms since <see cref="ResetCase"/>, or null when nothing was timed.</summary>
     public static double? CaseGpuMs
     {
         get
@@ -132,7 +129,7 @@ internal sealed class RdProtoGpu
         }
     }
 
-    /// <summary>Records one frame: clear, opaque front to back, masked, then blended back to front (render thread).</summary>
+    /// <summary>Records one frame: opaque front to back, masked, then blended back to front (render thread).</summary>
     public void Render()
     {
         RdProtoFrame? frame;
@@ -218,11 +215,8 @@ internal sealed class RdProtoGpu
     }
 
     /// <summary>
-    /// SVM_RD_PROTO=frame (render thread, from the main camera's compositor between Godot's depth pre-pass and its
-    /// opaque pass): clears the colour (the environment keeps the background, so Godot's opaque pass loads it) and
-    /// draws the newest submitted frame into Godot's own colour and depth buffers with the projection and view
-    /// Godot's shaders use this frame. The cells and everything Godot draws share one depth buffer, and Godot's
-    /// opaque pass is hidden by the cells where they are nearer.
+    /// SVM_RD_PROTO=frame: draws the newest frame into Godot's own buffers, between its depth pre-pass and its opaque
+    /// pass, with Godot's view and projection. Clears the colour, because the opaque pass then loads it. Render thread.
     /// </summary>
     public void RenderInFrame(RenderSceneBuffersRD buffers, RenderSceneData scene)
     {
@@ -283,8 +277,8 @@ internal sealed class RdProtoGpu
             GD.Print($"SVM_RD_PROTO in-frame pipelines: colour {colorFormat.Format}, samples {colorFormat.Samples}");
         }
 
-        // Godot's corrected projection (y flipped, reverse Z) and its view: the same clip space as its own shaders.
-        // The sky zone is seen from the SkyZoneInfo with the camera's rotation, its depth scaled towards the far plane.
+        // Godot's corrected projection (y flipped, reverse Z), so clip space matches its shaders. The sky zone is seen
+        // from the SkyZoneInfo, with its depth scaled towards the far plane.
         frame.Ubo.CopyTo(_sceneUbo, 0);
         Projection projection = scene.GetCamProjection();
         Transform3D eye = scene.GetCamTransform();
@@ -413,8 +407,7 @@ internal sealed class RdProtoGpu
             _batchPipelines[i] = PipelineIndex(b.Blend, b.TwoSided);
         }
 
-        // The pipelines need the framebuffer format: made with the first target, all twelve up front (creating one
-        // inside a draw list would also work, but would stall the first frame that needs it).
+        // Make all twelve pipelines with the first target. Later ones would stall the frame that needs them.
         if (ownTargets) EnsureTargets(rd, size);
         GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"SVM_RD_PROTO ready: {_geometry.Vertices.Length} vertices, {_geometry.Indices.Length / 3} triangles, {batches.Count} batches, {_sets.Count} texture sets, upload {clock.Elapsed.TotalMilliseconds:F0} ms"));
@@ -454,12 +447,11 @@ internal sealed class RdProtoGpu
         return rd.TextureCreate(format, new RDTextureView(), [BitConverter.GetBytes(abgr)]);
     }
 
-    /// <summary>The set-1 uniform set of a texture pair; Godot textures are shared through their RD textures.</summary>
+    /// <summary>The set-1 uniform set of a texture pair.</summary>
     private Rid TextureSet(RenderingDevice rd, Rid diffuse, Rid lightmap)
     {
         if (_sets.TryGetValue((diffuse, lightmap), out Rid set)) return set;
-        // texture_get_rd_texture is a RenderingServer call: on the render thread it runs directly, from the main
-        // thread under the separate thread model it would sync with the render thread.
+        // Runs directly on the render thread. From another thread it would wait for it.
         Rid d = diffuse.IsValid ? RenderingServer.TextureGetRdTexture(diffuse, false) : default;
         Rid l = lightmap.IsValid ? RenderingServer.TextureGetRdTexture(lightmap, false) : default;
         var u0 = new RDUniform { UniformType = RD.UniformType.SamplerWithTexture, Binding = 0 };
@@ -482,7 +474,7 @@ internal sealed class RdProtoGpu
             bool solid = blend is MaterialBlend.Opaque or MaterialBlend.Masked;
             var attachment = new RDPipelineColorBlendStateAttachment
             {
-                // Alpha is never written: the target keeps the clear's 1, so the canvas draws the picture opaque.
+                // Never write alpha: it stays 1, so the canvas draws the picture opaque.
                 WriteR = true, WriteG = true, WriteB = true, WriteA = false,
                 EnableBlend = !solid,
                 ColorBlendOp = RD.BlendOperation.Add,
@@ -511,8 +503,7 @@ internal sealed class RdProtoGpu
                 var raster = new RDPipelineRasterizationState
                 {
                     CullMode = twoSided == 1 ? RD.PolygonCullMode.Disabled : _cull,
-                    // Godot meshes are clockwise from the front as seen on screen; the y flip in the projection keeps
-                    // that in Vulkan's framebuffer space.
+                    // Godot meshes are clockwise from the front. The projection's y flip keeps that in the framebuffer.
                     FrontFace = RD.PolygonFrontFace.Clockwise,
                 };
                 pipelines[PipelineIndex(blend, twoSided == 1)] = rd.RenderPipelineCreate(
@@ -554,7 +545,7 @@ internal sealed class RdProtoGpu
     {
         for (int i = _retired.Count - 1; i >= 0; i--)
         {
-            // The main thread swaps the Texture2DRD the next frame; four frames covers the frames in flight.
+            // The main thread swaps the Texture2DRD next frame. Four frames cover those in flight.
             if (!force && _frame - _retired[i].Frame < 4) continue;
             // Freeing a texture frees the framebuffers made from it.
             rd.FreeRid(_retired[i].Color);
@@ -567,8 +558,7 @@ internal sealed class RdProtoGpu
     public void Free()
     {
         if (_rd is not { } rd) return;
-        // Uniform sets first: they are freed with any texture or buffer they use, and freeing one twice is an error
-        // (a Godot texture the map freed already took its sets with it).
+        // Uniform sets first: they go with any texture or buffer they use, and freeing one twice is an error.
         foreach (Rid set in _sets.Values)
         {
             if (rd.UniformSetIsValid(set)) rd.FreeRid(set);
@@ -601,7 +591,7 @@ internal sealed class RdProtoGpu
             if (array.IsValid) rd.FreeRid(array);
         }
         FreeRetired(rd, force: true);
-        // The vertex array goes with its buffer; the framebuffer with its textures.
+        // The vertex array goes with its buffer, the framebuffer with its textures.
         foreach (Rid rid in new[] { _vertexBuffer, _indexBuffer, _ubo, _color, _depth, _white, _black, _samplerDiffuse, _samplerLightmap, _shaderSolid, _shaderMasked })
         {
             if (rid.IsValid) rd.FreeRid(rid);

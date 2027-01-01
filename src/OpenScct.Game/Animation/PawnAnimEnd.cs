@@ -7,11 +7,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// SBasePawn.AnimEnd: the pawn's bookkeeping when a clip ends on a channel, before the controller's AnimEnd. The
-/// overlay channels blend out (reanimate 16, interact 24, weapon 21, attack 19, goggle 18, damage 17, the palm's quick
-/// throw 22), the draw channel ends the weapon transit and moves the back-to-wall fire pose on, the no-run overlay 1
-/// hands back to the run channel, and channel 0 chains the clips that follow a one-shot (the split jump fall, the hack
-/// loop, the corner turn, the terminate holds, the spy's lying pose after a death, the fall after a grab from a ledge).
+/// SBasePawn.AnimEnd: what the pawn does when a clip ends on a channel, before the controller's AnimEnd.
 /// </summary>
 public static class PawnAnimEnd
 {
@@ -151,7 +147,7 @@ public static class PawnAnimEnd
         }
     }
 
-    /// <summary>The draw channel: off, the transit over, and the back-to-wall fire pose the transition led to.</summary>
+    /// <summary>The draw channel goes off, the transit is over and the back-to-wall fire pose follows.</summary>
     private static void DrawEnd(SBasePawn pawn)
     {
         PawnAnimation a = pawn.PawnAnim;
@@ -204,7 +200,7 @@ public static class PawnAnimEnd
         }
         else if (anim == BackCrAlTr0 || anim == BackStAlTr0)
         {
-            // PlayAnim(clip, , 0.2, , true): the turn plays back the way it came.
+            // PlayAnim(clip, , 0.2, , true): the turn clip plays backward.
             pawn.PawnAnim.Play(0, PawnActions.Clip(pawn, pawn.bIsCrouched ? BackCrAlTr0 : BackStAlTr0), 1f, CornerTween, loop: false, mirror: false, backward: true);
         }
         else if (anim == AtakDnMmBg2)

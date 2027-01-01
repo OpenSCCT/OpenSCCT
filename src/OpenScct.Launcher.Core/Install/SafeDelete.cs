@@ -4,9 +4,8 @@ using System.IO;
 namespace OpenScct.Launcher.Install;
 
 /// <summary>
-/// Deletes a folder the launcher owns. Refuses anything outside the given root, and never walks into a junction or
-/// symbolic link: the link itself is removed, its target is left alone. User data (Godot's user:// folder under
-/// %APPDATA%) is never under the root, and a link to it inside a version folder would not be followed.
+/// Deletes a folder the launcher owns. Refuses anything outside the given root. A junction or symbolic link is removed
+/// without touching its target.
 /// </summary>
 public static class SafeDelete
 {

@@ -6,8 +6,8 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// A bounded spatial belief search: expand along routes from the last observation, prefer the observed direction
-/// of travel, inspect plausible hiding places and share assignments. Never consults the enemy's live state.
+/// Searches for a lost enemy along routes from the last observation and shares the places out between bots. Never reads
+/// the enemy's live state.
 /// </summary>
 public sealed class AiSearch
 {
@@ -52,12 +52,12 @@ public sealed class AiSearch
 
     public bool Finished { get; private set; }
 
-    /// <summary>When the last search ended or was given up, and the place it was about.</summary>
+    /// <summary>When the last search ended or was given up, and where it was.</summary>
     public float FinishedAt { get; private set; } = -100f;
 
     public FVector Origin => _origin;
 
-    /// <summary>The floors of the last search he did not get a proper look at (dark, behind something, not reached).</summary>
+    /// <summary>Collects the floors that the last search did not check properly.</summary>
     public void Unsearched(List<FVector> into)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -68,7 +68,7 @@ public sealed class AiSearch
         }
     }
 
-    /// <summary>An exhausted location is retried only after a pause and a fresh report, or a displaced observation.</summary>
+    /// <summary>True unless this place was already searched. That one needs a pause and a fresh report.</summary>
     public bool CanSearch(AiContact contact, float now) => !Finished || !ReferenceEquals(contact, _contact) ||
         contact.Time > _evidenceTime && ((contact.Position - _origin).SizeSquared() > 96f * 96f || now >= _retryAfter);
 
@@ -82,7 +82,7 @@ public sealed class AiSearch
         _world.Teams[_team].ReleaseSearch(_owner);
     }
 
-    /// <summary>Selects a reachable place to check, retaining negative evidence until a fresh observation arrives.</summary>
+    /// <summary>Picks a reachable place to check. Checked places stay ruled out until a fresh observation.</summary>
     public bool Next(AiContact contact, SBasePawn observer, SPlayerController pc, AiDifficulty difficulty, float now, out FVector floor)
     {
         bool displaced = contact.Time > _evidenceTime && (contact.Position - _origin).SizeSquared() > 96f * 96f;
@@ -160,7 +160,7 @@ public sealed class AiSearch
             }
         }
 
-        // If a teammate already covers this entire patch, extend to an exit or another part of the search area.
+        // A teammate covers this whole patch, so extend to an exit or another part of the area.
         if (best is not null && !unclaimed && _radius < 1200f)
         {
             _radius = SvmMath.Min(1200f, _radius + 300f);
@@ -189,10 +189,7 @@ public sealed class AiSearch
         return true;
     }
 
-    /// <summary>
-    /// The search time runs while he is at the place or stands; the walk there does not count, up to a cap. The time
-    /// something else took him off the search (no call for a while) counts whole.
-    /// </summary>
+    /// <summary>Counts search time. Walking there does not count, up to a cap.</summary>
     private void CountTime(SBasePawn observer, float now)
     {
         float passed = SvmMath.Max(0f, now - _countedAt);
@@ -210,16 +207,16 @@ public sealed class AiSearch
         }
     }
 
-    /// <summary>He has arrived this near the last known place, and a walk there is left out of the search time for this long at most.</summary>
+    /// <summary>Distance at which the bot has arrived, and the most walking time not counted (s).</summary>
     private const float ArriveRadius = 300f, WalkSeconds = 20f;
 
-    /// <summary>He goes back to other things with the trail gone cold: as good as a search that ended, if he got there.</summary>
+    /// <summary>Gives up on a cold trail. Counts as a finished search if the bot got there.</summary>
     public void GiveUp(float now)
     {
         if (_contact is not null && !Finished && _arrived) FinishedAt = now;
     }
 
-    /// <summary>Move on after a failed route or prolonged visit, without claiming to have seen through darkness.</summary>
+    /// <summary>Moves on after a failed route or a long visit, without marking the place as checked.</summary>
     public void SkipGoal()
     {
         if (_goal is { Visited: false } site)
@@ -234,7 +231,7 @@ public sealed class AiSearch
         FinishedAt = now;
         _evidenceTime = contact.Time;
         _retryAfter = now + 3f;
-        // Apply once per search, rather than the old 0.3 multiplier every frame after four seconds.
+        // Apply once per search, not every tick.
         contact.Confidence *= Inspections > _inspectionsAtStart ? 0.3f : 0.7f;
         _world.Teams[_team].ReleaseSearch(_owner);
     }

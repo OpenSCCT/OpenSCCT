@@ -6,9 +6,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// The key of "Hide with \ACTION2" on the spectator page. The original token means <c>FireMode | GadTorcheSwitch</c>,
-/// two commands on one key, and only GadTorcheSwitch hides the HUD. An edited spy layout and a controller send
-/// FireMode alone for that action, so while spectating a press of it stands for the pair.
+/// The key of "Hide with \ACTION2" on the spectator page. The token means <c>FireMode | GadTorcheSwitch</c> and only
+/// GadTorcheSwitch hides the HUD. Edited layouts and controllers send FireMode alone, so it stands for both while
+/// spectating.
 /// </summary>
 public static class SpectatorHudKey
 {

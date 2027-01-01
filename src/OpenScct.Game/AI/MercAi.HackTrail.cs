@@ -4,10 +4,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// A hack that stopped while he was on his way (docs/AI.md, "A hack that stops"). The radar goes quiet, but a spy stood
-/// there a moment ago. The merc stays the course: he goes on to the terminal and searches round it.
-/// </summary>
+/// <summary>Searches where a hack stopped before the merc arrived (docs/AI.md, "A hack that stops").</summary>
 public sealed partial class MercAi
 {
     private SComputerObjectiveTrigger? _leftHack;
@@ -16,21 +13,21 @@ public sealed partial class MercAi
     private AiSearch? _hackSearch;
     private AiContact? _hackTrail;
 
-    /// <summary>He is after a hack that is no longer running.</summary>
+    /// <summary>True while the merc follows up a hack that has stopped.</summary>
     internal bool FollowsLeftHack => _alert is null && _leftHack is not null;
 
-    /// <summary>The terminal he answers: one being hacked, or the one whose hack has just stopped.</summary>
+    /// <summary>The terminal being answered: one being hacked, or one whose hack just stopped.</summary>
     private SComputerObjectiveTrigger? Answered => _alert ?? _leftHack;
 
-    /// <summary>Terminals he searched round after the hack there had stopped (diagnostics).</summary>
+    /// <summary>Searches made after a hack had stopped (diagnostics).</summary>
     public int LeftHacksSearched { get; private set; }
 
-    /// <summary>Takes in what the radar shows now, against <paramref name="before"/>, what it showed at the last decision.</summary>
+    /// <summary>Compares the radar with the terminal it showed at the last decision.</summary>
     private void FollowRadar(SComputerObjectiveTrigger? before, float now)
     {
         if (_alert is not null)
         {
-            // Hacked again: answered from a vantage again.
+            // Hacked again: respond from a vantage again.
             if (_leftHack is not null) _respondTo = null;
             DropLeftHack();
             return;
@@ -43,17 +40,17 @@ public sealed partial class MercAi
             _leftHackSearchAt = -1f;
         }
 
-        // A spy in sight is what he came for. A terminal taken meanwhile has nothing left to keep.
+        // A visible spy is what the merc came for. A terminal taken meanwhile no longer needs guarding.
         if (_leftHack is { } left && (_target is not null || left.bDeleteMe || World.IsTaken(left) ||
             (_leftHackSearchAt < 0f ? now - _leftHackAt > MercAiK.LeftHackWalkSeconds : now - _leftHackSearchAt > MercAiK.LeftHackSearchSeconds)))
             DropLeftHack();
         if (_leftHack is null) _respondTo = null;
     }
 
-    /// <summary>The score of staying the course: above mines and patrol, below a running hack, a hit and a spy in sight.</summary>
+    /// <summary>Score of following up: above mines and patrol, below a hack, a hit and a visible spy.</summary>
     private float LeftHackScore(float now) => now - Bot.HurtAt < 3f ? 0.8f : 1.25f + (.2f * Traits.Lean(AiTrait.Objective));
 
-    /// <summary>He has reached his place and the hack is off: a search from the terminal, or some seconds on the way out.</summary>
+    /// <summary>Searches from the terminal, or watches the way out for some seconds.</summary>
     private void SearchLeftHack(FVector spot, float now, ref AiPlan plan)
     {
         if (_leftHackSearchAt < 0f)
@@ -79,10 +76,7 @@ public sealed partial class MercAi
     private SComputerObjectiveTrigger? _lateFor;
     private int _lateFrom;
 
-    /// <summary>
-    /// The hack is nearly through, he has noticed, and he can still be there in time. The roll is made once a hack. With a
-    /// spy before him who stands at that terminal he stays on the spy.
-    /// </summary>
+    /// <summary>True when the hack is nearly done and the merc noticed in time. Rolled once per hack.</summary>
     private bool LateHack(SComputerObjectiveTrigger terminal)
     {
         if (!ReferenceEquals(terminal, _lateFor))
@@ -99,10 +93,10 @@ public sealed partial class MercAi
             !(_target is { } spy && (spy.Position - terminal.Location).Size() < MercAiK.LateHackSpyNear);
     }
 
-    /// <summary>How far off a spy in sight counts: each disk he carries brings him nearer (Disk Hunt).</summary>
+    /// <summary>Distance for ranking a visible spy. Carried disks make it shorter (Disk Hunt).</summary>
     private float TargetDistance(AiContact c) => (c.Position - Pawn.Location).Size() - (250f * World.DisksOf(c.Pawn));
 
-    /// <summary>What the disks of a lost spy add to the hunt for him (Disk Hunt).</summary>
+    /// <summary>What a lost spy's disks add to the score of hunting them (Disk Hunt).</summary>
     private float DiskLean(AiContact c) => MathF.Min(0.4f, 0.08f * World.DisksOf(c.Pawn));
 
     private void DropLeftHack()

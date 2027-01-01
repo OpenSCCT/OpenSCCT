@@ -5,9 +5,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// SBasePawn.ExecuteAction for the interaction actions the Use states play (spec/native/execute-action.md cases 13,
-/// 196 to 200, 226 to 229, 244, 245, 290, 322 and 323): the terminal's enter, loop and back clips, the panel hack's,
-/// the press-button clip on the interact channel, the pickups, the bomb plant and the Story disk pickup and drop. Reached from <see cref="TraversalActions"/> for actions it does not handle.
+/// SBasePawn.ExecuteAction for the interaction actions (execute-action.md cases 13, 196 to 200, 226 to 229, 244, 245,
+/// 290, 322 and 323).
 /// </summary>
 public static class InteractionActions
 {
@@ -30,7 +29,7 @@ public static class InteractionActions
     private static readonly Name ExtrStAlBg0 = new("ExtrStAlBg0");
     private static readonly Name ExtrStAlEd0 = new("ExtrStAlEd0");
 
-    /// <summary>Executes one of the interaction actions (else the gadget actions); false for any other action.</summary>
+    /// <summary>Runs an interaction or gadget action. False for any other action.</summary>
     [UcNative("ASBasePawn::ExecuteAction", Exe = 0x10ad6800, Editor = 0x11215980)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 13, 196 to 200, 226 to 229, 244, 245, 290, 322 and 323: physics, clips, IK type")]
@@ -65,8 +64,8 @@ public static class InteractionActions
                 PawnActions.Walking(pawn);
                 Back(pawn, 0, HackStAlBg0);
                 return true;
-            // Cases 226 to 229, 244, 245, 322 and 323: the pickups, the bomb plant and the disk pickup and drop, one
-            // clip on channel 0 with a 0.1 s tween (objectives/disk-hunt.md, bomb-target.md, disk-flag.md).
+            // Cases 226 to 229, 244, 245, 322 and 323: one clip on channel 0 with a 0.1 s tween
+            // (objectives/disk-hunt.md, bomb-target.md, disk-flag.md).
             case SBasePawn.SA_PICKUP_CR_FD:
                 PawnActions.Once(pawn, 0, PickCrAlFd0, EnterTween);
                 return true;

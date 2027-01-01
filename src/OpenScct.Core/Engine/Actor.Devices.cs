@@ -4,12 +4,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Script functions and natives that Engine.Actor declares and the map devices (spec/devices) use: the event
-// dispatch hooks, damage and encroachment, sound and music, and the collision, mesh and physics setters.
-//
-// Script functions follow the event pattern of Actor.Events.cs: a virtual with the UnrealScript name is the
-// class-level (global) version, and callers use the eventX dispatcher so the current state's version wins. States
-// override these functions by implementing the nested interfaces below.
+// Engine.Actor functions and natives that the map devices use (spec/devices). They follow the event pattern of
+// Actor.Events.cs: override the virtual, call the eventX dispatcher. States override them through the nested interfaces
+// below.
 public abstract partial class Actor
 {
     /// <summary>A state's version of <see cref="TakeDamage"/>.</summary>
@@ -86,8 +83,7 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Tells every player controller about a loud noise at this actor (a HUD noise marker). A loudness of 0 counts
-    /// as 1.
+    /// Shows a loud noise at this actor to every player controller (a HUD noise marker). A loudness of 0 counts as 1.
     /// </summary>
     [Uc("Engine.Actor.NotifyNoise", Sha1 = "80999d8e514b117c4baefe3220ad3c461d87c26e")]
     [PortOf("uc:Engine.Actor:NotifyNoise", Spec = "spec/devices/events.md#rules")]
@@ -136,8 +132,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// This actor's move would leave it overlapping <paramref name="Other"/> (called by the encroachment natives).
-    /// True refuses the move. False on Actor. Movers dispatch it through their state (Mover.eventEncroachingOn).
+    /// This actor's move would overlap <paramref name="Other"/>. True refuses the move. Movers dispatch it through
+    /// their state (Mover.eventEncroachingOn).
     /// </summary>
     [Uc("Engine.Actor.EncroachingOn", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:Engine.Actor:EncroachingOn", Spec = "spec/devices/mover.md#encroachment")]
@@ -164,8 +160,8 @@ public abstract partial class Actor
     // ---- sound and music natives --------------------------------------------------------------------------
 
     /// <summary>
-    /// Plays a sound at this actor (a <see cref="SimEventKind.PlaySound"/> event). A None sound plays nothing. Omitted
-    /// volume and radius are the actor's TransientSoundVolume and TransientSoundRadius, an omitted pitch is 1.
+    /// Plays a sound at this actor (a <see cref="SimEventKind.PlaySound"/> event). A None sound plays nothing. Volume
+    /// and radius default to TransientSoundVolume and TransientSoundRadius, pitch to 1.
     /// </summary>
     [UcNative("AActor::execPlaySound", Exe = 0x10a25e50)]
     [PortOf("nat:Engine.Actor.PlaySound", Spec = "spec/devices/sound-music.md#rules")]
@@ -182,8 +178,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Rule 5: an unattenuated sound of the actor the local player views plays without 3D. A controller without a
-    /// view target views itself (PlayerController.PostBeginPlay sets it so).
+    /// Rule 5: an unattenuated sound of the actor the local player views plays without 3D. A controller without a view
+    /// target views itself.
     /// </summary>
     private bool IsViewedUnattenuated(bool attenuate) =>
         !attenuate && Level?.GetLocalPlayerController() is { } viewer && ReferenceEquals(this, viewer.ViewTarget ?? viewer);
@@ -193,9 +189,8 @@ public abstract partial class Actor
             ? volume * instigator.SoundDampening : volume;
 
     /// <summary>
-    /// PlaySound for a sound the owning client already played locally: a PlaySound event marked
-    /// <see cref="SimEvent.Owned"/>, so views can tell it from the owner's own call (spec/native/audio.md rule 4).
-    /// Attenuate defaults to false (rule 1).
+    /// PlaySound for a sound the owning client already played locally. The event is marked <see cref="SimEvent.Owned"/>
+    /// so views can tell it from the owner's own call (spec/native/audio.md rules 1 and 4).
     /// </summary>
     [UcNative("AActor::execPlayOwnedSound", Exe = 0x10a26120, Editor = 0x11189fb0)]
     [PortOf("nat:Engine.Actor.PlayOwnedSound", Spec = "spec/native/audio.md#actor-natives")]
@@ -213,8 +208,8 @@ public abstract partial class Actor
     }
 
     /// <summary>
-    /// Sets the surface type the next switch sound plays (UNIAudio keeps one value for all sounds and the next switch
-    /// sound consumes it): a <see cref="SimEventKind.SetSwitch"/> event.
+    /// Sets the surface type for the next switch sound. As in UNIAudio, one value serves all sounds and the next switch
+    /// sound consumes it.
     /// </summary>
     [UcNative("AActor::execSetSwitch")]
     [PortOf("nat:Engine.Actor.SetSwitch", Spec = "spec/native/audio.md#actor-natives")]
@@ -286,10 +281,9 @@ public abstract partial class Actor
     public AssetRef GetCurrentMusic() => XLevel?.GetService<MusicState>()?.Current ?? AssetRef.None;
 
     /// <summary>
-    /// A noise for AI hearing (spec/native/make-noise.md): server side only and only with an Instigator, dampened by
-    /// the Instigator's SoundDampening when it made the noise itself (or owns the maker) and by 0.3 when its
-    /// Visibility is below 2, then handed to the level's <see cref="INoiseHearing"/>. No SBase controller hears it,
-    /// so without the bots' listener it has no effect, as in the original.
+    /// A noise for AI hearing (spec/native/make-noise.md), on the server and only with an Instigator. Dampened by the
+    /// Instigator's SoundDampening and by 0.3 when its Visibility is below 2, then given to
+    /// <see cref="INoiseHearing"/>. Only bots listen. In the original nobody does.
     /// </summary>
     [UcNative("AActor::execMakeNoise", Exe = 0x109b0150)]
     [PortOf("nat:Engine.Actor.MakeNoise", Spec = "spec/native/make-noise.md#rules")]
@@ -364,8 +358,8 @@ public abstract partial class Actor
     [PortOf("nat:Engine.Actor.SetCollision", Spec = "spec/devices/triggers.md#enginetrigger")]
     public void SetCollision(bool? NewColActors = null, bool? NewBlockActors = null, bool? NewBlockPlayers = null)
     {
-        // Begin-play can run before the collision world is bound. Retain the explicit override so binding
-        // does not mistake those live values for untouched defaults and restore authored CYLS/CSRC flags.
+        // Begin-play can run before the collision world is bound. Without this mark, binding takes the live values for
+        // untouched defaults and restores the authored CYLS/CSRC flags.
         CollisionFlagsOverridden = true;
         bool collide = NewColActors ?? bCollideActors;
         bool blockActors = NewBlockActors ?? bBlockActors;
@@ -402,8 +396,8 @@ public abstract partial class Actor
     public void OnlyAffectPawns(bool B) => bOnlyAffectPawns = B;
 
     /// <summary>
-    /// Resolves a class reference with the level's <see cref="UcClassIndex"/> service (installed by the game library
-    /// with every generated package), or with the Core and Engine packages when the level has none.
+    /// Resolves a class reference with the level's <see cref="UcClassIndex"/> service, or with only the Core and Engine
+    /// packages when the level has none.
     /// </summary>
     protected UcClassInfo? FindClass(ClassRef Class) =>
         Class.IsNone ? null : (XLevel?.GetService<UcClassIndex>() ?? CoreClasses.Index).Find(Class);

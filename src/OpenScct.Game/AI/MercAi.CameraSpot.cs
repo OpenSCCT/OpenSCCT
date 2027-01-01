@@ -7,10 +7,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Where he opens the camera network: with a mate close by, or with walls round him. From an open post he walks to such
-/// a place near by first. With none near he leaves the cameras alone.
-/// </summary>
+/// <summary>Where a merc opens the camera network: with a teammate close by or walls around.</summary>
 public sealed partial class MercAi
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a mate this near with a line to him watches his back (uu)")]
@@ -22,7 +19,7 @@ public sealed partial class MercAi
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds until he gives a camera place up")]
     private const float CamSpotSeconds = 12f;
 
-    /// <summary>Places measured in one tick and for one look at most, and how far apart they are (uu).</summary>
+    /// <summary>Places measured per tick and per search, and the distance between them (uu).</summary>
     private const int CamSpotsATick = 3, CamSpotsMost = 120;
     private const float CamSpotApart = 120f, CamSpotReached = 25f;
 
@@ -32,10 +29,10 @@ public sealed partial class MercAi
     private FVector? _camSpot;
     private float _camSpotAt;
 
-    /// <summary>The sheltered place he goes to before he opens the cameras.</summary>
+    /// <summary>The sheltered place to go to before opening the cameras.</summary>
     internal FVector? CameraSpot => _camSpot;
 
-    /// <summary>This is a place to look at a screen in. Otherwise the search for one goes on, a few places a tick.</summary>
+    /// <summary>True when this is a good place for the cameras. Else searches on, a few places a tick.</summary>
     internal bool CameraPlace(float now)
     {
         NavGraph graph = Follower.Graph;
@@ -83,7 +80,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>A merc on his feet, bot or person, close by with a line to him and his own eyes on the place.</summary>
+    /// <summary>True when a standing teammate close by has a line to the merc and is not at the cameras.</summary>
     private bool MateWatchesBack()
     {
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
@@ -97,7 +94,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>On the way to the sheltered place, and there until the view opens. True when it takes this tick's keys.</summary>
+    /// <summary>Walks to the sheltered place and waits for the view. True when it uses the keys.</summary>
     private bool GoToCameraSpot(float now, ref AiPlan plan)
     {
         if (_camSpot is not { } spot) return false;

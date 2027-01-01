@@ -20,9 +20,7 @@ public sealed partial class EffectViews
         var particles = new List<ParticleParams>();
         foreach (USpriteEmitter source in effect.SourceEmitters)
         {
-            // Serialize only the requested property, so UObject/runtime links
-            // never enter the particle definition. Ranges and colors retain
-            // the original field names consumed by the existing simulator.
+            // Serialize only the requested property. This keeps UObject links out of the particle definition.
             JsonElement? Get(string name) => source.GetType().GetField(name) is { } field
                 ? JsonSerializer.SerializeToElement(field.GetValue(source), Ps2ParticleJson) : null;
             string? material = Map.Materials.FindSource(source.Texture.Path);

@@ -1,14 +1,13 @@
 namespace OpenScctGame.Render.RdProto;
 
 /// <summary>
-/// The prototype's one world shader (GLSL 450 for RenderingDevice), in two variants: solid and alpha-tested (MASKED).
-/// Both declare the same sets, so a uniform set made against one is valid with the other (Godot checks the set
-/// format, which comes from SPIR-V reflection: a binding a variant never reads would be stripped and change it).
+/// The prototype's world shader (GLSL 450), solid or alpha-tested (MASKED). Both must declare and read the same sets:
+/// reflection strips unused bindings, and a uniform set would then fit only one of them.
 /// </summary>
 internal static class RdProtoShaders
 {
-    // set 0: per frame (both view-projections, already in Vulkan clip space with reverse Z; params.x lightmap scale).
-    // set 1: per texture pair.
+    // Set 0 is per frame: both view-projections in Vulkan clip space with reverse Z, and the lightmap scale in
+    // params.x. Set 1 is per texture pair.
     private const string Common = """
         layout(set = 0, binding = 0, std140) uniform Frame
         {

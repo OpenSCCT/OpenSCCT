@@ -23,7 +23,6 @@ public sealed class GameplayActor
     /// <summary>Package.Class, for example SBase.SInfirmary.</summary>
     public string Class { get; }
 
-    /// <summary>The class name without the package.</summary>
     public string ShortClass => Class[(Class.LastIndexOf('.') + 1)..];
 
     public JsonElement Props { get; }
@@ -83,10 +82,7 @@ public sealed class GameplayActor
         return new FRotator(I("Pitch"), I("Yaw"), I("Roll"));
     }
 
-    /// <summary>
-    /// The actor's vision values (Actor.HeatIntensity, HeatOpacity, EMFIntensity while bEMFIsOn, EMFOpacity) in the
-    /// template's svm_vision_actor layout.
-    /// </summary>
+    /// <summary>HeatIntensity, HeatOpacity, EMF glow and EMFOpacity, in the svm_vision_actor layout.</summary>
     public Vector4 Vision() => new(
         Float("HeatIntensity"),
         Float("HeatOpacity", RenderK.DefaultHeatOpacity),
@@ -103,8 +99,8 @@ public sealed class GameplayActors
     private JsonDocument? _classes;
 
     /// <summary>
-    /// The placed classes that show their class default's mesh on a map without a class table. Terminals stay out: the
-    /// Double Agent maps draw their own, and the default laptop would stand inside it.
+    /// Classes that show their default mesh on a map without a class table. Not terminals: the Double Agent maps draw
+    /// their own.
     /// </summary>
     private static readonly HashSet<string> SharedMeshClasses = new(StringComparer.Ordinal) { "SBase.SDisk", "SBase.SAmmoStock" };
 
@@ -136,7 +132,7 @@ public sealed class GameplayActors
             }
         }
 
-        // The Double Agent maps carry no class table, so their disks and ammo crates had no mesh.
+        // The Double Agent maps carry no class table, so their disks and ammo crates need the shared one.
         JsonElement? SharedMeshDefaults(string cls) =>
             classTable is null && SharedMeshClasses.Contains(cls) && OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) is { } shared ? SharedClasses.Load(shared).DefaultsOf(cls) : null;
 

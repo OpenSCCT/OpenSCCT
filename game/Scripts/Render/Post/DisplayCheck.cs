@@ -4,9 +4,8 @@ using Godot;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// The known-value check of the display-space pipeline: patches of exact display values (0 to 255) drawn by an
-/// unshaded material go through the post pass and the Linear tonemapper; read back, each must come out as the same
-/// byte within one step. docs/RENDERING.md#display-space.
+/// Checks the display-space pipeline: patches of exact values (0 to 255) go through the post pass and the Linear
+/// tonemapper, and must come back within one step. docs/RENDERING.md#display-space.
 /// </summary>
 public sealed class DisplayCheck : IDisposable
 {
@@ -72,7 +71,7 @@ public sealed class DisplayCheck : IDisposable
 
     public DisplaySpaceEffect Effect { get; }
 
-    /// <summary>Largest difference, in 8-bit steps, between a patch and its value; -1 when nothing was read.</summary>
+    /// <summary>The largest difference in 8-bit steps, or -1 when nothing was read.</summary>
     public int MaxError(out string detail)
     {
         Image image = Viewport.GetTexture().GetImage();

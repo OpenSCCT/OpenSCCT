@@ -39,11 +39,10 @@ public enum AlternateAbility : ushort
 }
 
 /// <summary>
-/// Enhanced 4.0's Alternate Mode (Create Session's "Alternate" box and the AlternateModeSettings page,
-/// spec/game/lobby-and-match-creation.md "Alternate Mode"): with it on, the host chooses which abilities each side
-/// has, which of the eight gadgets of each side may be taken and how many gadget slots each side gets. Off, the match
-/// uses the stock values (InitPersistentData), with Deathmatch's own gadget rule. Gadget masks: a set bit allows the
-/// side's option of that index (STeamInfo.ClassInventory order), as SPersistentData.GetGadgetRestriction reads it.
+/// Enhanced 4.0's Alternate Mode (spec/game/lobby-and-match-creation.md "Alternate Mode"): the host chooses each side's
+/// abilities, allowed gadgets and gadget slots. Off, the match uses the stock values (InitPersistentData), with
+/// Deathmatch's own gadget rule. In the gadget masks a set bit allows the side's option of that index
+/// (STeamInfo.ClassInventory order), as SPersistentData.GetGadgetRestriction reads it.
 /// </summary>
 public readonly record struct AlternateRules(bool On, AlternateAbility Abilities, byte SpyGadgets, byte SpyGadgetCount, byte MercGadgets, byte MercGadgetCount)
 {
@@ -74,8 +73,8 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     private readonly byte _mercWeaponsOff;
 
     /// <summary>
-    /// The guns mercs cannot use, a bit for each of <see cref="MercPrimarySelection.Guns"/>. Set for off, so rules saved
-    /// before it keep every gun. One always stays: with all of them off the rifle is on.
+    /// The guns mercs cannot use, a bit for each of <see cref="MercPrimarySelection.Guns"/>. A set bit means off, so
+    /// saved rules without this value keep every gun. One always stays: with all of them off the rifle is on.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
     public byte MercWeaponsOff
@@ -194,8 +193,8 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             : this with { MercWeaponsOff = (byte)(allowed ? MercWeaponsOff & ~(1 << gun) : MercWeaponsOff | (1 << gun)) };
 
     /// <summary>
-    /// The values within the page's ranges: "Number of gadgets" is 0 to 4 and, when four or fewer gadgets are allowed,
-    /// at most that many (AlternateModeSettings.SpyGadgetChange, MercGadgetChange).
+    /// The values within the page's ranges: the number of gadgets is 0 to 4 and at most the number of allowed gadgets
+    /// (AlternateModeSettings.SpyGadgetChange, MercGadgetChange).
     /// </summary>
     public AlternateRules Clamped() => this with
     {
@@ -208,9 +207,9 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     };
 
     /// <summary>
-    /// The host settings object as Create Session's Apply leaves it: Alternate Mode copies the page's values;
-    /// without it the stock values (InitPersistentData), and in Deathmatch the lethal drop for spies, no merc EMF,
-    /// motion tracking, laser or berserk, and one gadget a side (flash bang, flare launcher).
+    /// The host settings object as Create Session's Apply leaves it. Without Alternate Mode the stock values
+    /// (InitPersistentData). In Deathmatch those get the lethal drop for spies, no merc EMF, motion tracking, laser or
+    /// berserk, and one gadget a side (flash bang, flare launcher).
     /// </summary>
     [PortOf("uc:GUI.AlternateModeSettings:AlternateKeyEvent", Spec = "spec/game/lobby-and-match-creation.md#alternate-mode")]
     [PortOf("uc:GUI.Create_Match:ApplyMatchRules", Spec = "spec/game/lobby-and-match-creation.md#alternate-mode")]
@@ -268,8 +267,8 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     }
 
     /// <summary>
-    /// A running map's replication info and teams, as the page's validation writes them on the host (the GRI's
-    /// switches and each side's gadget mask and slot count, which replicate to every client).
+    /// Writes the GRI's switches and each side's gadget mask and slot count, which replicate to every client, as the
+    /// page's validation does on the host.
     /// </summary>
     public static void ApplyTo(GameReplicationInfo gri, USPersistentData pd)
     {
@@ -306,14 +305,13 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     }
 
     /// <summary>
-    /// The rules as one session option (part of <see cref="LobbySetup.ToOptions"/>), kept short because the setup
-    /// line must stay under the control message's 512 bytes: <c>?SvmAlt=</c> then the original eleven hex digits and a trailing Spy gadget mask. The original fields are the switch (1),
-    /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
-    /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
-    /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7.
-    /// <c>?SvmCloak=</c> is 1 for the cloak plus 2 for hacking from a distance. It follows only when that is not 1. The two
-    /// share a key because the longest line has no room for another. Versions before the second read 2 and 3 as "cloak on".
-    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all four.
+    /// The rules as session options (part of <see cref="LobbySetup.ToOptions"/>), kept short because the setup line
+    /// must stay under the control message's 512 bytes. <c>?SvmAlt=</c> is hex: the switch (1 digit), the abilities
+    /// (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1), then a second spy gadget mask. The
+    /// others only follow when they differ from the default, and older versions ignore them: <c>?SvmHack=</c> extra
+    /// hack seconds, <c>?SvmKo=</c> the knock-out time (stock 7), <c>?SvmCloak=</c> 1 for the cloak plus 2 for hacking
+    /// from a distance (default 1, older versions read 2 and 3 as "cloak on"), <c>?SvmGunsOff=</c>
+    /// <see cref="MercWeaponsOff"/>.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +

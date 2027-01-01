@@ -11,10 +11,7 @@ public sealed partial class AiWorld
 
     private List<FVector>? _waysIn;
 
-    /// <summary>
-    /// Where a spy comes down among the mercs from places they do not walk: the end of a ladder, a pipe, a zip line or a
-    /// crawlspace, and the mouth of a duct. Floors a merc can stand on. Map knowledge, the same for the whole match.
-    /// </summary>
+    /// <summary>Merc floors where spies arrive from places mercs cannot walk to. Found once a match.</summary>
     public IReadOnlyList<FVector> WaysIn => _waysIn ??= FindWaysIn();
 
     private List<FVector> FindWaysIn()
@@ -38,7 +35,7 @@ public sealed partial class AiWorld
         return found;
     }
 
-    /// <summary>A way in is within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    /// <summary>True when a way in is within <paramref name="range"/> of <paramref name="at"/>.</summary>
     public bool WayInNear(FVector at, float range)
     {
         foreach (FVector way in WaysIn)

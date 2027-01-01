@@ -9,10 +9,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.RdProto;
 
 /// <summary>
-/// SVM_RD_PROTO: the merged cell geometry MapBuilder made, copied out as it flushes each cell and regrouped per
-/// (cell, diffuse, lightmap, blend, sidedness) into one interleaved vertex stream and one index stream for
-/// <see cref="RdProtoRenderer"/>. A measurement prototype: gameplay meshes, scenery, particles and characters are not
-/// captured.
+/// SVM_RD_PROTO, a measurement prototype: MapBuilder's merged cells, regrouped per cell, diffuse, lightmap, blend and
+/// sidedness into one vertex and one index stream for <see cref="RdProtoRenderer"/>. Nothing else is captured.
 /// </summary>
 internal sealed class RdProtoGeometry
 {
@@ -20,10 +18,7 @@ internal sealed class RdProtoGeometry
 
     public static bool Enabled { get; } = s_mode is "1" or "frame";
 
-    /// <summary>
-    /// SVM_RD_PROTO=frame: the cells are drawn inside Godot's own frame (after its opaque pass, into its colour and
-    /// depth buffers), and Godot keeps drawing everything else. SVM_RD_PROTO=1 replaces Godot's 3D drawing entirely.
-    /// </summary>
+    /// <summary>SVM_RD_PROTO=frame: draws inside Godot's own frame. 1: replaces Godot's 3D drawing.</summary>
     public static bool InFrame { get; } = s_mode == "frame";
 
     /// <summary>Vertex flags in the colour's alpha byte (the shader reads them back as an integer).</summary>
@@ -46,7 +41,7 @@ internal sealed class RdProtoGeometry
         public required bool Sky { get; init; }
         public required MaterialBlend Blend { get; init; }
         public required bool TwoSided { get; init; }
-        /// <summary>Godot texture RIDs (the RD textures are looked up on the render thread); default = none.</summary>
+        /// <summary>Godot texture RIDs (default: none). The render thread looks up the RD textures.</summary>
         public required Rid Diffuse { get; init; }
         public required Rid Lightmap { get; init; }
         public uint IndexOffset { get; set; }
@@ -74,8 +69,8 @@ internal sealed class RdProtoGeometry
     public int Skipped { get; private set; }
 
     /// <summary>
-    /// One flushed cell bucket (MapBuilder.FlushCells): its material as compiled for Godot (the textures are read
-    /// from its tex_diffuse / tex_lightmap parameters), the material entry (blend, sidedness, unlit) and the surface.
+    /// Takes one flushed cell bucket (MapBuilder.FlushCells). Textures come from the material's tex_diffuse and
+    /// tex_lightmap.
     /// </summary>
     public void Add((int X, int Y, int Sky) cell, LightSource light, Material material, MaterialEntry? entry, SurfaceBuilder surface, TextureCache textures)
     {
@@ -89,7 +84,7 @@ internal sealed class RdProtoGeometry
         Texture2D? diffuse = shader?.GetShaderParameter("tex_diffuse").Obj as Texture2D ?? textures.Get(entry.Texture);
         Texture2D? lightmap = shader?.GetShaderParameter("tex_lightmap").Obj as Texture2D;
         bool unlit = entry.Unlit && entry.SelfIllum is null;
-        // MaterialCompiler.LitBy: a lightmapped surface without a lightmap, and unlit materials, draw fullbright.
+        // As MaterialCompiler.LitBy: unlit materials and lightmapped surfaces without a lightmap draw fullbright.
         bool vertexLit = lightmap is null && light == LightSource.Vertex && !unlit;
         bool fullbright = lightmap is null && !vertexLit;
         var key = new Key(cell.X, cell.Y, cell.Sky != 0, diffuse, lightmap, entry.Blend, entry.TwoSided);

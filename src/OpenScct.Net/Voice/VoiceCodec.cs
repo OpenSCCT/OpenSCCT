@@ -6,9 +6,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Net.Voice;
 
 /// <summary>
-/// The Opus encoder of one microphone (Concentus, the managed Opus port): 48 kHz mono, VOIP, 20 ms frames, constrained
-/// VBR at <see cref="VoiceK.Bitrate"/>, complexity 10, voice signal, 16-bit depth and in-band FEC, every packet capped
-/// at <see cref="VoiceK.MaxOpusPacketBytes"/>. Allocates only when created.
+/// The Opus encoder of one microphone (Concentus): 48 kHz mono, VOIP, 20 ms frames, constrained VBR at
+/// <see cref="VoiceK.Bitrate"/>, in-band FEC, every packet capped at <see cref="VoiceK.MaxOpusPacketBytes"/>. Allocates
+/// only when created.
 /// </summary>
 [PortOf("rl:voice.codec", Spec = "spec/reloaded/FEATURES.md#rlvoicecodec---modern-codec-and-transport")]
 public sealed class VoiceEncoder
@@ -64,8 +64,8 @@ public sealed class VoiceEncoder
 }
 
 /// <summary>
-/// The Opus decoder of one talker: decodes a packet, decodes a lost frame from the in-band FEC of the packet after it,
-/// or conceals a lost frame (packet loss concealment). Allocates only when created.
+/// The Opus decoder of one talker. Recovers a lost frame from the in-band FEC of the packet after it, or conceals it.
+/// Allocates only when created.
 /// </summary>
 [PortOf("rl:voice.codec", Spec = "spec/reloaded/FEATURES.md#rlvoicecodec---modern-codec-and-transport")]
 public sealed class VoiceDecoder

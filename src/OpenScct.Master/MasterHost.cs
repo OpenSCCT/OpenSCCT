@@ -21,9 +21,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// The master: the HTTP list API (minimal API on Kestrel) and the UDP introducer, relay and prober, with one shared
-/// registry. <see cref="StartAsync"/> runs it in process (tests, tools); <see cref="Program"/> runs it as a service.
-/// It answers only our own hosts and clients and never talks to any other master.
+/// The master: the HTTP list API and the UDP introducer, relay and prober, with one shared registry.
+/// <see cref="StartAsync"/> runs it in process, <see cref="Program"/> as a service. It never talks to any other master.
 /// </summary>
 public sealed class MasterHost : IAsyncDisposable
 {
@@ -98,8 +97,7 @@ public sealed class MasterHost : IAsyncDisposable
     public bool AccountsEnabled => _accounts is not null;
 
     /// <summary>
-    /// Builds and starts a master with <paramref name="options"/>. With Discord set up it opens the account database
-    /// and the ticket key (<see cref="MasterOptions.Database"/>, <see cref="MasterOptions.TicketKeyFile"/>).
+    /// Builds and starts a master. With Discord set up it opens the account database and the ticket key.
     /// </summary>
     public static Task<MasterHost> StartAsync(MasterOptions options, string[]? args = null, CancellationToken cancellationToken = default,
         TimeProvider? time = null) => StartCoreAsync(options, args, cancellationToken, time, null);
@@ -212,8 +210,8 @@ public sealed class MasterHost : IAsyncDisposable
     // ---- HTTP API ----------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Compresses site assets and pages for signed-out visitors. Signed-in pages hold a form token next to text from the
-    /// address, which compression could leak (BREACH). The game API and the admin portal stay as they were.
+    /// Compresses site assets and pages for signed-out visitors. Signed-in pages hold a form token next to text from
+    /// the address, which compression could leak (BREACH).
     /// </summary>
     private static bool Compressible(HttpContext context)
     {
@@ -505,8 +503,7 @@ public sealed class MasterHost : IAsyncDisposable
             }
         }
 
-        // Hubs are retired. Games up to 0.8.175 still ask for them and still host them: they get an empty list, and no
-        // hub is listed as a game.
+        // Hubs are retired. Games up to 0.8.175 still ask for them and host them: they get an empty list.
         bool hubs = string.Equals(context.Request.Query["kind"].ToString(), MasterApi.KindText(ServerKind.Hub), StringComparison.OrdinalIgnoreCase);
         var entries = new List<ServerEntry>();
         lock (Registry.Gate)
@@ -592,8 +589,8 @@ public sealed class MasterHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// The host's further addresses: the outside port its router gave it, as the introducer saw it (it answers players
-    /// whose own router is too strict for a punch when the host's is a loose one), and the ones it named itself.
+    /// The host's further addresses: the outside mapping the introducer saw, and the ones the host named itself. The
+    /// mapping can work for players whose own router is too strict for a punch.
     /// </summary>
     private static string[] Candidates(ServerRecord r, bool natFresh)
     {

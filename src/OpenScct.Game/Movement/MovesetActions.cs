@@ -7,11 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// The ExecuteAction cases of the rest of the moveset (spec/native/execute-action.md section 4): the ladder (153 to
-/// 170, 300 to 302, 310), hand over hand (206 to 223, 307, 308), the fence (126 to 129), the split jump and Vandamme
-/// (104, 108 to 110, 120 to 125), the wall jump (234 to 238), the barrier, feet and waist ledges (171 to 175, 203 to
-/// 205), the co-op moves (252 to 259, 268, 276 to 282, 286 to 289) and the merc's charge, bumps and melee clips (2 to
-/// 4, 8 to 10, 17, 315, 316). Reached from <see cref="TraversalActions"/>; false for any other action.
+/// The ExecuteAction cases of ladder, hand over hand, fence, wall jumps, co-op and charges (execute-action.md section
+/// 4). False for any other action.
 /// </summary>
 public static class MovesetActions
 {
@@ -99,7 +96,7 @@ public static class MovesetActions
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 223")]
     private const float PipeVToHDownZ = -207.2f;
 
-    /// <summary>The crouched waist climb's end height: the native's literal, not the script constant C_WAIST_LEDGECR (109.2).</summary>
+    /// <summary>The crouched waist climb's end height: the native's literal, not C_WAIST_LEDGECR (109.2).</summary>
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 174: end(77 X + 136.7 Z)")]
     private const float WaistLedgeCrouchedZ = 136.7f;
 
@@ -685,8 +682,8 @@ public static class MovesetActions
     private static void Phys(SBasePawn pawn, EPhysics mode) => PawnActions.SetPhysics(pawn, mode);
 
     /// <summary>
-    /// A root-motion move: the lock type, the additional physics (none: collision off), the end placement (offset in
-    /// the pawn's axes, yaw change), then PHYS_RootMotion (through PHYS_None first with <paramref name="viaNone"/>).
+    /// A root-motion move ending at an offset in the pawn's axes. Without <paramref name="additional"/> physics,
+    /// collision is off. <paramref name="viaNone"/> passes through PHYS_None first.
     /// </summary>
     private static void RootMotion(SBasePawn pawn, int lockType, EPhysics? additional, FVector endLocal, int endYaw, bool viaNone = false)
     {
@@ -708,11 +705,7 @@ public static class MovesetActions
         Phys(pawn, EPhysics.PHYS_RootMotion);
     }
 
-    /// <summary>
-    /// The hold set of the ladder: at rest on the ladder (bIsStopped, bCanStop and bBeginSpecial12Anim, fOldFrame 0,
-    /// Velocity 0, so the climb step starts its next step from here), the climb clip as ForwardAnim with its
-    /// coefficient and the hold loop on the base channel.
-    /// </summary>
+    /// <summary>Puts the pawn at rest on the ladder, with <paramref name="forward"/> as the next step's clip.</summary>
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 155, 156: hold set (flags 0x7000000, fOldFrame 0, Velocity 0)")]
     private static void HoldSet(SBasePawn pawn, string forward, float coeff, string loop, float tween, bool mirror)
     {
@@ -726,7 +719,7 @@ public static class MovesetActions
         pawn.Velocity = default;
     }
 
-    /// <summary>The aim set of the hand-over-hand fire poses and the Vandamme brace (RunAnim, ForwardAnim, LeftAnim, RightAnim).</summary>
+    /// <summary>The aim set of the hand-over-hand fire poses and the Vandamme brace.</summary>
     private static void PipeAimSet(SBasePawn pawn, string run, string forward, string left, string right)
     {
         pawn.RunAnim = new Name(run);
@@ -735,10 +728,7 @@ public static class MovesetActions
         pawn.RightAnim = new Name(right);
     }
 
-    /// <summary>
-    /// The actions that grab a traversal element cancel a quick gadget in progress (<see cref="SBasePawn.CancelQuickGadget"/>):
-    /// the palm channel blends out, the flag is cleared, then the pawn's NotifyQuickLaunch (the controlling side launches it).
-    /// </summary>
+    /// <summary>Grabbing a traversal element cancels a quick gadget in progress.</summary>
     [PortOf("uc:SBase.SBasePawn:NotifyQuickLaunch", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 251 note: the grab actions blend c22 out, clear bQuickGadgetHasBegun and raise NotifyQuickLaunch")]
     internal static void QuickGadgetCancel(SBasePawn pawn) => pawn.CancelQuickGadget();
@@ -751,10 +741,7 @@ public static class MovesetActions
         return f >= 0.1f && f <= 0.6f;
     }
 
-    /// <summary>
-    /// The partner pawn of a co-op move runs its half of the move first (X(m_InteractionTarget, n)): the full
-    /// ExecuteAction of the mate, with its own prologue and epilogue, not written to its sAction and never sent.
-    /// </summary>
+    /// <summary>Runs the partner's half of a co-op move. Not written to the partner's sAction and never sent.</summary>
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 252, 268, 281, 287: the partner's ExecuteAction before the own fields (coop.md rule 22)")]
     private static void Partner(SBasePawn pawn, int action)
     {
@@ -764,7 +751,7 @@ public static class MovesetActions
         }
     }
 
-    /// <summary>The hoist climber's barrier and finish clips: through Walking to root motion, no acceleration.</summary>
+    /// <summary>The hoist climber's barrier and finish clips: through Walking to root motion.</summary>
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 280 to 282, 287 to 289: Walking then RootMotion, L1 -add end0, Acceleration 0")]
     private static void HoistSupporter(SBasePawn pawn, string clip)
     {
@@ -774,7 +761,7 @@ public static class MovesetActions
         Once(pawn, 0, clip, 0f);
     }
 
-    /// <summary>The pawn turns in place to face its attacker (the yaw of the flattened offset), as replicated.</summary>
+    /// <summary>Turns the pawn in place to face its attacker, by the replicated offset.</summary>
     private static void FaceAttacker(SBasePawn pawn)
     {
         if (pawn.m_AttackedBy is not { } attacker)
@@ -802,10 +789,7 @@ public static class MovesetActions
         pawn.ReceivedRotation = pawn.Rotation;
     }
 
-    /// <summary>
-    /// SA_CHARGE_ATTACKED_GOBACK (316): knocked back by a charge: the stance recorded in StrkType, through None to root
-    /// motion with walking, the facing (the pawn's own SpecialYaw on its owner, else toward the attacker) and the clip.
-    /// </summary>
+    /// <summary>SA_CHARGE_ATTACKED_GOBACK (316): knocked back by a charge, facing SpecialYaw or the attacker.</summary>
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 316")]
     private static void ChargeAttackedGoBack(SBasePawn pawn)
     {

@@ -9,10 +9,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The PS2 objectives of a spy (docs/PS2-OBJECTIVES.md, "Bots"): a modem put on a wall with the alternate fire key, a
-/// vial carried into the drop volume, and a dropped vial taken up by walking over it. None of them has a Use entry.
-/// </summary>
+/// <summary>A spy's PS2 objectives (docs/PS2-OBJECTIVES.md, "Bots"). None has a Use entry.</summary>
 public sealed partial class SpyAi
 {
     private const float ModemSeconds = 6f, DeliverSeconds = 10f;
@@ -22,10 +19,10 @@ public sealed partial class SpyAi
     private float _modemKeyAt = -100f;
     private bool _ps2Pending;
 
-    /// <summary>Modems he put on a wall (diagnostics).</summary>
+    /// <summary>Modems placed (diagnostics).</summary>
     public int ModemsPlaced { get; private set; }
 
-    /// <summary>An objective worked without the Use menu.</summary>
+    /// <summary>True for an objective that works without the Use menu.</summary>
     private static bool WithoutEntry(SObjectiveTrigger objective) => objective.bPS2Objective &&
         (objective is SBombTargetObjectiveTrigger or SFlagDropZone || objective is SFlag flag && AiWorld.VialLies(flag));
 
@@ -34,7 +31,7 @@ public sealed partial class SpyAi
     private bool ModemWanted(SBombTargetObjectiveTrigger target) =>
         target.Ps2Computer is { bDeleteMe: false } && World.ModemOn(target) is null && Modem is { Charge: > 0 };
 
-    /// <summary>His modem is used up and a target is still to be had: a map whose crates serve spies has another for him.</summary>
+    /// <summary>True when the modem is used up, a target is left and crates give spies another.</summary>
     private protected override bool NeedsCharge
     {
         get
@@ -46,7 +43,7 @@ public sealed partial class SpyAi
         }
     }
 
-    /// <summary>The cheapest floor to work a PS2 objective from. False with none, or while the places are still looked for.</summary>
+    /// <summary>The cheapest floor for a PS2 objective. False without one or while still searching.</summary>
     private bool Ps2Spot(SObjectiveTrigger objective, float[] costs, out FVector floor, out float cost, out AiWorld.ModemPlace place)
     {
         floor = default;
@@ -67,12 +64,12 @@ public sealed partial class SpyAi
                 (floor, cost, place) = (p.Floor, costs[p.Node], p);
             }
 
-            // Every place refused him: from the start again, after the pause a failed objective gets.
+            // No place worked. Start over after the pause that a failed objective gets.
             if (cost == float.MaxValue) _modemRefused.Clear();
             return cost < float.MaxValue;
         }
 
-        // Touching the volume is all it takes: a floor where his body is well inside it, the middle rather than the edge.
+        // Touching the volume is enough. Prefer a floor near its middle, where the body is well inside.
         float reach = objective.CollisionRadius + Pawn.CollisionRadius - 14f;
         var nodes = new List<int>();
         for (float z = -objective.CollisionHeight - 100f; z <= objective.CollisionHeight; z += 200f)
@@ -84,7 +81,7 @@ public sealed partial class SpyAi
                 float off = NavFollower.Horizontal(at - objective.Location);
                 if (!float.IsFinite(costs[node]) || costs[node] + off >= cost ||
                     MathF.Abs(at.Z + AiK.SpyCrouchHeight - objective.Location.Z) > objective.CollisionHeight + AiK.SpyCrouchHeight - 6f) continue;
-                // A vial is smaller than the graph's step: the walk ends on it.
+                // A vial is smaller than the graph's spacing, so end the walk on it.
                 if (objective is SFlag)
                 {
                     var on = new FVector(objective.Location.X, objective.Location.Y, at.Z);
@@ -118,7 +115,7 @@ public sealed partial class SpyAi
             return;
         }
 
-        // In the volume and it did not take the vial: he stood in it before. Out of it backwards, and in again.
+        // The volume only reacts to entering it, and the spy already stood inside. Step out backwards and in again.
         plan.Crouched = null;
         if (NavFollower.Horizontal(objective.Location - Pawn.Location) > 20f) plan.Yaw = NavFollower.YawTo(Pawn.Location, objective.Location) & 0xFFFF;
         plan.Tolerance = 8192;
@@ -127,7 +124,7 @@ public sealed partial class SpyAi
         else plan.Keys.BT_Up = 1;
     }
 
-    /// <summary>At the wall: the modem in hand, the view on the spot, then the alternate fire key.</summary>
+    /// <summary>At the wall: selects the modem, looks at the spot and presses alternate fire.</summary>
     private void PutModem(float t, float now, ref AiPlan plan)
     {
         plan.Crouched = false;
@@ -148,7 +145,7 @@ public sealed partial class SpyAi
         {
             if (now - _modemKeyAt < 0.2f) return;
             _modemKeyAt = now;
-            // The number keys reach four gadgets, and the modem comes after the kit.
+            // The number keys reach four gadgets. The modem comes after the kit.
             if (slot < Equipment.K.GadgetSlots) plan.Keys.Press(AiCommand.SelectGadget, slot);
             else plan.Keys.Press(AiCommand.NextGadget);
             return;
@@ -159,7 +156,7 @@ public sealed partial class SpyAi
             NavFollower.YawError(Pc.Rotation.Pitch & 0xFFFF, view.Pitch & 0xFFFF) > 700) return;
         if (!gadget.CanUseGadget())
         {
-            // The wall is a hand too far.
+            // The wall is just out of reach.
             if (gadget.WhyCantUse == 1 && t % 0.6f < 0.15f) plan.Keys.BT_Up = 1;
             return;
         }

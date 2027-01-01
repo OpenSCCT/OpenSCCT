@@ -9,9 +9,8 @@ using OpenScct.Server.Online;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Puts the demos of matches hosted on this PC online, so their players can download them from Match history without the
-/// host (docs/ONLINE.md, "Demos"). Each demo is copied first: the upload goes on after the host closes the session, and
-/// what the game's end cut short is sent at the next start.
+/// Uploads the demos of matches hosted on this PC, so players can get them from Match history (docs/ONLINE.md,
+/// "Demos"). Works on copies. An upload cut short by the game's end is sent at the next start.
 /// </summary>
 public static class HostedDemoUploads
 {

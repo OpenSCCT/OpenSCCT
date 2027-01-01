@@ -3,7 +3,7 @@ using System;
 namespace OpenScct.Server.Online;
 
 /// <summary>
-/// A named bot of the player's own library (docs/MENUS.md, "Bot profiles"). It belongs to a side and to no slot:
+/// A named bot of the player's own library (docs/MENUS.md, "Bot profiles"). It belongs to a side but to no slot:
 /// <see cref="Bot"/> always has number 1, and <see cref="For"/> gives it the number of the bot it is used for.
 /// </summary>
 public sealed record SavedBotProfile

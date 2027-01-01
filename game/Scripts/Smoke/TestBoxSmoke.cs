@@ -13,11 +13,8 @@ using OpenScctGame.Play;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The M0 client check. Loads TestBox through OpenScct.Content into the game scene (render world from
-/// <c>render/world.glb</c>, library mesh instances, player starts), hosts a listen server with the local player
-/// and three bots over loopback, and runs it for 600 client ticks. Every frame after joining, the local client
-/// must see all four walkers and draw each one where its replicated actor is. At the end the server is stopped
-/// and every server walker must be on the local client, close to where the server has it.
+/// A listen server match on TestBox with the local player and three bots, for 600 client ticks. The client must see all
+/// four walkers in every frame, draw each where its actor is, and end close to the server's state.
 /// </summary>
 public sealed class TestBoxSmoke : SmokeTest
 {
@@ -33,9 +30,8 @@ public sealed class TestBoxSmoke : SmokeTest
     private const int LoadFrameLimit = 30;
 
     /// <summary>
-    /// Largest distance between a walker on the server when it stops and the newest state the local client got.
-    /// The client is up to one flush (3 ticks at 20 Hz) plus scheduling jitter behind, and a walker covers 7.3 uu
-    /// a tick at full speed; exact replication is checked by the integration tests on a virtual clock.
+    /// Largest distance between a walker on the stopped server and the client's newest state. The client can be one
+    /// flush (3 ticks at 20 Hz) plus jitter behind, and a walker covers 7.3 uu a tick.
     /// </summary>
     private const float FinalTolerance = 100f;
 

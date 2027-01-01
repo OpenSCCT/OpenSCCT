@@ -3,10 +3,7 @@ using Godot;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// Runs one smoke test and quits. Prints "SVM_SMOKE name OK" and exits with 0 on success,
-/// "SVM_SMOKE name FAIL reason" and exits with 1 on failure, or exits with 2 for an unknown name.
-/// </summary>
+/// <summary>Runs one smoke test and quits. Exit code 0 is OK, 1 is FAIL and 2 is an unknown name.</summary>
 public partial class SmokeRunner : Node
 {
     public const int ExitPassed = 0;

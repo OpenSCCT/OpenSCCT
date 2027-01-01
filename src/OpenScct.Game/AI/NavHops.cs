@@ -7,15 +7,12 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// Adds the short climbs the stored graphs lack to a side's graph in memory (the stored graph is left as it is, so
-/// caches and downloaded packs stay good): hops onto steps and low ledges, vaults over rails with a lower floor behind
-/// them, and climbs over fences too short for the builder's margin. Only climbs that open a part of the map are
-/// added. On some maps the spies' way out of their spawn is one of these. Vaults that the game's own test turns down
-/// are taken out.
+/// Adds short climbs that the stored graphs lack to a side's graph in memory (docs/AI.md, "Short climbs"). Removes
+/// vaults that the game refuses.
 /// </summary>
 public static class NavHops
 {
-    /// <summary>The graphs with climbs added, by the graph they came from: the matches of one map share them.</summary>
+    /// <summary>Graphs with climbs added, by their original. Matches on one map share them.</summary>
     private static readonly ConditionalWeakTable<NavGraph, NavGraph> Widened = new();
 
     /// <summary>The graph with its short climbs, or <paramref name="graph"/> itself when it needs none.</summary>

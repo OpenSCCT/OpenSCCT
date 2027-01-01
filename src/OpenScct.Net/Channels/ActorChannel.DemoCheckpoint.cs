@@ -14,8 +14,8 @@ public sealed partial class ActorChannel
     /// <summary>When the recorder first opened this actor on the wire.</summary>
     public uint DemoSpawnTick { get; private set; }
 
-    // Recent is only updated when all object references are mapped. Preserve the actual last payload
-    // for other properties, including any None references the original playback client received.
+    // Recent is only updated when every object reference is mapped. Keep the payload last sent for other properties,
+    // with the None references the playback client received.
     private void RememberUnmappedDemoProperty(int index, FBitWriter writer, int start)
     {
         _unmappedDemoProperties ??= new();

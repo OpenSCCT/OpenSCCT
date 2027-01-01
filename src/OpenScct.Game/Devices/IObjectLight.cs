@@ -1,14 +1,13 @@
 namespace OpenScct.Game.Devices;
 
 /// <summary>
-/// The light switching a gameplay object asks of its ObjectLights (STriggerLight.LightOn and LightOff, ported with
-/// the lighting system). A light that does not implement it is left as it is.
+/// A light a gameplay object can switch through its ObjectLights (STriggerLight.LightOn and LightOff).
 /// </summary>
 public interface IObjectLight
 {
-    /// <summary>STriggerLight.LightOn: back to its lit look.</summary>
+    /// <summary>STriggerLight.LightOn.</summary>
     void LightOn();
 
-    /// <summary>STriggerLight.LightOff: dark (<paramref name="bMalfunction"/> for a chaff or sticky lock).</summary>
+    /// <summary>STriggerLight.LightOff. <paramref name="bMalfunction"/> is set for a chaff or sticky lock.</summary>
     void LightOff(bool bMalfunction = false);
 }

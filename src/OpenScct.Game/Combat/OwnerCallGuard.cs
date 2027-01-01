@@ -7,10 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// The tests a server makes on what a remote owner claims in a combat or gadget call: its numbers, how far away it
-/// acts, whether the world is in the way and how often it asks. The original trusts all of it. An intentional OpenSCCT
-/// deviation (spec/combat/damage-pipeline.md, "Owner calls"). Each test leaves room for what an honest owner's
-/// lag, jitter and small position errors do to a call.
+/// The server's checks on a remote owner's calls: sane numbers, reach, sight and rate (spec/combat/damage-pipeline.md,
+/// "Owner calls"). Each leaves room for an honest owner's lag.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 public static class OwnerCallGuard
@@ -18,16 +16,18 @@ public static class OwnerCallGuard
     /// <summary>The farthest coordinate a call may name: the engine's world is +-262144 uu.</summary>
     public const float WorldLimit = 262144f;
 
-    /// <summary>False when a number of the call is NaN, infinite or (for a vector) outside anything a map can hold.</summary>
+    /// <summary>False for NaN, infinity or a vector outside anything a map can hold.</summary>
     public static bool IsSane(in CombatCall c) => float.IsFinite(c.Float1) && IsSane(c.Vector1) && IsSane(c.Vector2);
 
-    /// <summary>A finite vector no longer than an engine vector can honestly be (blast velocities travel at 100 times scale).</summary>
+    /// <summary>
+    /// False for a vector that is not finite or too long. Blast velocities travel at 100 times scale.
+    /// </summary>
     public static bool IsSane(FVector v) =>
         SvmMath.Abs(v.X) <= WorldLimit && SvmMath.Abs(v.Y) <= WorldLimit && SvmMath.Abs(v.Z) <= WorldLimit;
 
     /// <summary>
-    /// The server's clock for rates: the network's, which keeps real time through a server stall that drops ticks, else
-    /// the world's. Never <c>Level.TimeSeconds</c>: inside a movement command that is the owner's own clock.
+    /// The server's clock for rates. Never <c>Level.TimeSeconds</c>, which is the owner's clock inside a movement
+    /// command.
     /// </summary>
     public static float Now(Actor a) => a.XLevel.GetService<IOwnerCallWatch>()?.Now ?? a.XLevel.WorldTimeSeconds;
 
@@ -39,8 +39,7 @@ public static class OwnerCallGuard
     }
 
     /// <summary>
-    /// Takes one repeat from an allowance (<see cref="CallAllowance"/>), or counts the refusal. After a server stall the
-    /// owner's calls of that whole time arrive together, so the stall is added to the ceiling.
+    /// Takes one repeat from an allowance. A server stall raises the ceiling, because its calls arrive together.
     /// </summary>
     public static bool Take(ref CallAllowance allowance, Actor a, float interval, float ceiling, OwnerCheck check)
     {
@@ -58,9 +57,7 @@ public static class OwnerCallGuard
     public static FVector Eye(Pawn pawn) => pawn.Location + CombatServices.Ports(pawn).EyePosition(pawn);
 
     /// <summary>
-    /// True when the pawn could have seen or reached the point: from his eye or middle now, from where he was in the
-    /// last second, or from a step to any side of him. A step covers a corner or a ledge that the two machines place
-    /// him on different sides of.
+    /// True when the pawn could have seen the point from where it is, was in the last second, or a step to any side.
     /// </summary>
     public static bool Sees(SBasePawn pawn, FVector point)
     {
@@ -113,9 +110,8 @@ public static class OwnerCallGuard
     }
 
     /// <summary>
-    /// True when two bodies were ever as near as this in the last second: <paramref name="flat"/> apart at most, and the
-    /// first one between <paramref name="low"/> and <paramref name="high"/> above the second. The owner acts on the other
-    /// player as his screen shows him, which on a slow link is most of a second ago.
+    /// True when the two bodies were this near at any time in the last second. Heights are of the first above the
+    /// second.
     /// </summary>
     public static bool Met(SBasePawn a, SBasePawn b, float flat, float low, float high)
     {

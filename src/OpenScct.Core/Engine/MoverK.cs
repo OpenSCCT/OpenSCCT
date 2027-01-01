@@ -30,8 +30,8 @@ public static class MoverK
     public const float RetryWait = 1f;
 
     /// <summary>
-    /// Mover physics stamps fLastTimeMoverMoves while |Velocity.Z| is strictly below this (byte-checked: FABS, FCOMP
-    /// 0x10c109e8 = 0.1, TEST AH 5, JP over the store; that is "less than", despite the field's name).
+    /// Mover physics stamps fLastTimeMoverMoves while |Velocity.Z| is strictly below this, despite the field's name
+    /// (byte-checked: FABS, FCOMP 0x10c109e8 = 0.1, TEST AH 5, JP over the store).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10a21d23..0x10a21d44: |Velocity.Z| < 0.1 stamps fLastTimeMoverMoves (lift.md open question 2)")]
     public const float VerticalMoveSpeed = 0.1f;
@@ -49,8 +49,8 @@ public static class MoverK
     public const int SpinSlack = 128;
 
     /// <summary>
-    /// OpenSCCT: a client that started a leg itself keeps it when the server's start of the same leg arrives no more
-    /// than this many seconds of travel behind it.
+    /// OpenSCCT: a client keeps a leg it started itself when the server's start arrives at most this many seconds
+    /// behind it.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: above network delay and jitter; a client further ahead than this is on a stale leg and restarts")]
     public const float ClientLegLeadSeconds = 0.5f;

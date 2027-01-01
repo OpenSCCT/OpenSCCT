@@ -6,10 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Movement;
 
 /// <summary>
-/// The ExecuteAction cases of the traversal moves (spec/native/execute-action.md): the ledge (111 to 118, 224, 225,
-/// 311), the vertical pipe (143 to 152, 246 to 248, 303 to 306, 309), the zip line (133 to 142), the
-/// repositioning actions (148, 161, 326) and back to wall (176 to 182, 193 to 195). Each sets the physics mode and
-/// the root-motion end of the move, then plays its clip on the base channel. Unknown actions do nothing.
+/// The ExecuteAction cases of ledge, vertical pipe, zip line, repositioning and back to wall (execute-action.md). Other
+/// actions go to <see cref="MovesetActions"/>.
 /// </summary>
 public static class TraversalActions
 {
@@ -46,7 +44,6 @@ public static class TraversalActions
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 115: end(0.01 Z, +16384)")]
     private const float InsideCornerLift = 0.01f;
 
-    /// <summary>Executes a traversal action.</summary>
     [UcNative("ASBasePawn::ExecuteAction", Exe = 0x10ad6800, Editor = 0x11215980)]
     [PortOf("nat:SBase.SBasePawn.ExecuteAction", Spec = "spec/native/execute-action.md#4-cases")]
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case table rows for these actions; the walk blender sets and channel blends are not modelled")]
@@ -115,7 +112,7 @@ public static class TraversalActions
             }
 
             case SBasePawn.SA_BARRIER_ABOVE_LEDGE_CR:
-                // The clip's own root carries the spy up. A server without the converted clips places him at its end.
+                // The clip's own root carries the spy up. A server without the converted clips places them at its end.
                 RootMotion(pawn, LockTranslation, HasRoot(pawn, "LedgCrNwUp0") ? default :
                     new FVector(SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_X, SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_Y, SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_Z), 0);
                 Once(pawn, "LedgCrNwUp0", 0.1f);
@@ -217,8 +214,8 @@ public static class TraversalActions
                 Repos(pawn, FastReposSpeed);
                 break;
             case SBasePawn.SA_FAST_REPOS_SANS_RECAL:
-                // The merc's walk to the finishing spot. The two flags follow the physics change, which clears the
-                // first. The second keeps the end of the walk from snapping him.
+                // The merc's walk to the finishing spot. Set the flags after the physics change, which clears the
+                // first. The second stops the end of the walk from snapping them.
                 Repos(pawn, FastReposSpeed);
                 pawn.bKeepLocalVandammePos = true;
                 pawn.bNoReposAtEnd = true;
@@ -352,8 +349,7 @@ public static class TraversalActions
     }
 
     /// <summary>
-    /// A root-motion move: the lock type, no additional physics, and the end placement (offset in the pawn's axes,
-    /// yaw change), then PHYS_RootMotion. The authority checks the ledge pull-up (113) first; false when refused.
+    /// A root-motion move to an end placement. The server checks the ledge pull-up (113). False when refused.
     /// </summary>
     private static bool RootMotion(SBasePawn pawn, int lockType, FVector endLocal, int endYaw, int serverTestAction = 0)
     {
@@ -380,12 +376,7 @@ public static class TraversalActions
         Once(pawn, clip, 0.2f, mirror: mirror);
     }
 
-    /// <summary>The pipe hold set (ForwardAnim PipVStAlUpRL, coefficient 131) and the hold loop.</summary>
-    /// <summary>
-    /// The pipe hold actions (145, 151, 152): PHYS_OnPipe, at rest on the pipe (bIsStopped, bCanStop and
-    /// bBeginSpecial12Anim, fOldFrame 0, Velocity 0, so the climb step animation starts its next step from here), the
-    /// climb clip PipVStAlUpRL as ForwardAnim and the hold loop on the base channel.
-    /// </summary>
+    /// <summary>The pipe hold actions (145, 151, 152): at rest on the pipe, ready for the next climb step.</summary>
     [Provenance(ProvenanceKind.Decoded, "ExecuteAction cases 145, 151, 152 (editor 0x11215980): flags 0x7000000 on the pawn's bits, fOldFrame 0, Velocity 0; tween 0 for 145 when OldPhysics is RootMotion")]
     private static void PipeHold(SBasePawn pawn, float tween, bool mirror)
     {
@@ -413,22 +404,18 @@ public static class TraversalActions
         Once(pawn, cr ? crouchClip : standClip, 0.1f, 1.5f);
     }
 
-    /// <summary>The repositioning actions: PHYS_Repositionnal at the given speed, client controlled, Z ignored.</summary>
+    /// <summary>PHYS_Repositionnal at the given speed, client controlled, Z ignored.</summary>
     private static void Repos(SBasePawn pawn, float speed)
     {
         pawn.fPhysReposLinearSpeed = speed;
         pawn.bServerControlsRepos = false;
-        // PS2 action151 (0x2A1DD0) uses a controller opt-in, cleared by
-        // its PostBeginPlay and untouched by the source vial pickup state.
-        // That path moves in XYZ, including its explicit crouched27.5 lift.
+        // PS2 action151 (0x2A1DD0): with this controller option the pawn also moves in Z, including the crouched 27.5
+        // lift. Its PostBeginPlay clears the option.
         pawn.bUseAdditionnalPhysicsForRepos = pawn.Controller is not SPlayerController { Ps2PickupReposition: true };
         PawnActions.SetPhysics(pawn, EPhysics.PHYS_Repositionnal);
     }
 
-    /// <summary>
-    /// SBasePawn.AnimateBTW: the shimmy set and the back-to-wall hold loop for the current BTW value (standing,
-    /// crouched, the four peeks and the four fire poses), ported in OpenScct.Game.Animation.ActionAnimation.
-    /// </summary>
+    /// <summary>SBasePawn.AnimateBTW: the shimmy set and the hold loop for the current BTW value.</summary>
     public static void AnimateBTW(SBasePawn pawn) => Animation.ActionAnimation.AnimateBTW(pawn);
 
     private static void Once(SBasePawn pawn, string clip, float tween, float rate = 1f, bool mirror = false, bool backward = false) =>

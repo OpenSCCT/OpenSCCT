@@ -6,22 +6,19 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// The merc and frags that are out: his own and his mates'. He runs from one he knows of when its blast would reach
-/// him, does not walk into a blast, and does not throw where a mate stands or will be when it goes off.
-/// </summary>
+/// <summary>Keeps the merc and teammates clear of live frags.</summary>
 public sealed partial class MercAi
 {
-    /// <summary>Added to the blast radius (500 uu) when judging a floor, a step and a throw.</summary>
+    /// <summary>Added to the blast radius (500 uu) when judging a floor, a step or a throw.</summary>
     private const float BlastMargin = 60f;
 
-    /// <summary>How long a frag in the air or on the floor may still roll on at its present speed.</summary>
+    /// <summary>How far ahead a moving frag is projected at its present speed (s).</summary>
     private const float BlastLead = 0.35f;
 
-    /// <summary>A mate's frag is noticed this near, with a line to it (it rings on the floor), wherever he looks.</summary>
+    /// <summary>Distance at which a teammate's frag is noticed on an open line (uu).</summary>
     private const float FragNoticeRange = 900f;
 
-    /// <summary>A search of the floors round him that found none out of the blast or the smoke is not made again this soon.</summary>
+    /// <summary>Pause before another search after one that found no safe floor (s).</summary>
     private const float NoFloorSeconds = 0.6f;
 
     private readonly List<(FVector At, float Range)> _blasts = new();
@@ -32,7 +29,7 @@ public sealed partial class MercAi
     private bool _blastExitClear;
     private bool _fleeing;
 
-    /// <summary>The live frags he knows of: his own at once, a mate's after his reaction time.</summary>
+    /// <summary>Records live frags: the merc's own at once, a teammate's after the reaction time.</summary>
     private void NoteFrags(float now)
     {
         _blasts.Clear();
@@ -49,7 +46,7 @@ public sealed partial class MercAi
 
             if (own || now - since >= Bot.ReactionTime * 0.6f)
             {
-                // Where it rolls to; a fall ends on the floor and a roll at a wall.
+                // Project its roll. A fall ends on the floor and a roll at a wall.
                 FVector on = frag.Location + (new FVector(frag.Velocity.X, frag.Velocity.Y, 0f) * BlastLead);
                 _blasts.Add((World.LineOpen(frag.Location, on) ? on : frag.Location, frag.Range));
             }
@@ -65,15 +62,15 @@ public sealed partial class MercAi
         foreach (SProjFrag frag in _fragGone) _fragNoticed.Remove(frag);
     }
 
-    /// <summary>A pawn standing on <paramref name="floor"/> would be hurt by a frag he knows of: in reach and not behind a wall.</summary>
+    /// <summary>True when a known frag would hurt a pawn on <paramref name="floor"/>.</summary>
     private bool InBlast(FVector floor, float margin = BlastMargin)
     {
         FVector body = floor + new FVector(0f, 0f, 90f);
         foreach ((FVector at, float range) in _blasts)
         {
             if ((body - at).Size() >= range + margin) continue;
-            // Behind something means all of him: a crate that hides his waist hides him from nothing.
-            // (The blast tries his middle and 0.9 of his half height above and below it.)
+            // Cover must hide the whole body. The blast traces to the middle and to 0.9 of the half height above and
+            // below it.
             FVector bang = at + new FVector(0f, 0f, 2f);
             if (World.LineOpen(bang, body) || World.LineOpen(bang, body + new FVector(0f, 0f, 81f)) ||
                 World.LineOpen(bang, body - new FVector(0f, 0f, 81f))) return true;
@@ -82,7 +79,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>A frag beside him: away from it, or behind something. True while that has the keys.</summary>
+    /// <summary>Runs from a nearby frag or gets behind cover. True while it owns the keys.</summary>
     private bool FleeBlast(float now, ref AiPlan plan)
     {
         if (_blasts.Count == 0 || !InBlast(Feet))
@@ -93,8 +90,8 @@ public sealed partial class MercAi
 
         if (now >= _blastExitUntil || _blastExitClear && InBlast(_blastExit, 0f))
         {
-            // Two seconds of fuse are 700 uu of running. With no floor clear of it in reach, the farthest one, looked
-            // for again now and then as the frag rolls on.
+            // A two second fuse allows 700 uu of running. Without a clear floor take the farthest one, and look again
+            // as the frag rolls.
             FVector? clear = NearFloor(900f, floor => InBlast(floor) ? null : 0f);
             _blastExitClear = clear is not null;
             _blastExitUntil = now + (_blastExitClear ? 2.5f : NoFloorSeconds);
@@ -114,7 +111,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>Keys that would carry him from safe ground into a blast (a side-step, a walk in while firing) are let go.</summary>
+    /// <summary>Drops keys that would carry the merc from safe ground into a blast.</summary>
     private void KeepOffBlast(ref AiPlan plan)
     {
         if (_blasts.Count == 0 || !plan.Keys.Moving) return;
@@ -124,10 +121,7 @@ public sealed partial class MercAi
         plan.Keys.BT_Up = plan.Keys.BT_Down = plan.Keys.BT_Left = plan.Keys.BT_Right = 0;
     }
 
-    /// <summary>
-    /// Where a mate can be from now until a frag thrown now goes off: where he stands, along his present walk, and, for
-    /// a bot (the team calls its moves), along the way he has planned.
-    /// </summary>
+    /// <summary>True when a teammate could be in the blast, now or along their way.</summary>
     private bool MateNearBlast(SPAWNDEFENSE mate, FVector target, float reach, float seconds)
     {
         if ((mate.Location - target).SizeSquared() < reach * reach) return true;

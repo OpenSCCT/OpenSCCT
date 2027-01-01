@@ -5,8 +5,8 @@ using System.Globalization;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Reloaded's process switches (rl:gfx.system): <c>--priority=</c> and <c>--affinity=</c>, shared by the game
-/// (OpenScctGame.ProcessTuning) and the dedicated server (svm-server).
+/// Reloaded's process switches (rl:gfx.system): <c>--priority=</c> and <c>--affinity=</c>, shared by the game and the
+/// dedicated server.
 /// </summary>
 public static class ProcessOptions
 {
@@ -14,8 +14,8 @@ public static class ProcessOptions
     public const string PriorityNames = "idle, low, below, normal, medium, above, high";
 
     /// <summary>
-    /// Applies the priority and affinity asked for (null: leave alone). Each outcome is reported: <paramref name="done"/>
-    /// for a value set, <paramref name="problem"/> for one that cannot be read or set (it is then ignored).
+    /// Applies the priority and affinity asked for (null: leave alone). Reports to <paramref name="done"/> a value set,
+    /// to <paramref name="problem"/> one that cannot be read or set, which is ignored.
     /// </summary>
     public static void Apply(string? priority, string? affinity, Action<string> done, Action<string> problem)
     {
@@ -79,7 +79,7 @@ public static class ProcessOptions
     }
 
     /// <summary>
-    /// A CPU mask from "0xF" (hexadecimal), "15" (decimal) or a list of CPUs and ranges ("0,2-3"); null when it cannot
+    /// A CPU mask from "0xF" (hexadecimal), "15" (decimal) or a list of CPUs and ranges ("0,2-3"). Null when it cannot
     /// be read or names no CPU this machine has.
     /// </summary>
     public static long? AffinityOf(string text, int cpus)

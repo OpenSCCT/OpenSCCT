@@ -20,8 +20,8 @@ public partial class PlayerReplicationInfo : ReplicationInfo
     public bool bReadyToPlay;
 
     /// <summary>
-    /// OpenSCCT's own: the player's cosmetic look (OpenScct.Net.Cosmetics.CosmeticLook, low and high halves), set by
-    /// the server at login from its checked <c>?SvmLook=</c> option and replicated to every client.
+    /// OpenSCCT: the player's cosmetic look (OpenScct.Net.Cosmetics.CosmeticLook, low and high halves), which the
+    /// server takes from the checked <c>?SvmLook=</c> login option.
     /// </summary>
     public int SvmLookLow;
 
@@ -34,8 +34,8 @@ public partial class PlayerReplicationInfo : ReplicationInfo
     public long SvmLook => ((long)SvmLookHigh << 32) | (uint)SvmLookLow;
 
     /// <summary>
-    /// OpenSCCT's own: the player's level, prestige and shown title (OpenScct.Net.Cosmetics.PlayerRank packed; 0 for
-    /// guests and bots), set by the server at login from its checked <c>?SvmRank=</c> option and replicated to every client.
+    /// OpenSCCT: level, prestige and title (packed OpenScct.Net.Cosmetics.PlayerRank), which the server takes from the
+    /// checked <c>?SvmRank=</c> login option. 0 for guests and bots.
     /// </summary>
     public int SvmRank;
     public bool SvmSidearmsUnrestricted;

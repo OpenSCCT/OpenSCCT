@@ -6,10 +6,7 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Answering an alarm of the map (docs/AI.md, "Alarms"): at a run to the marked device, a search round it, then a look at
-/// the terminals the alarm locks, since that is where the spy wants to be.
-/// </summary>
+/// <summary>Answers a map alarm: the marked device first, then the terminals it locks (docs/AI.md, "Alarms").</summary>
 public sealed partial class MercAi
 {
     public const int GAlarm = 11;
@@ -28,11 +25,11 @@ public sealed partial class MercAi
     private float _hackHeardAt = -100f;
     private SComputerObjectiveTrigger? _hackHeard;
 
-    /// <summary>Alarms he set out to, and those he searched to the end (diagnostics).</summary>
+    /// <summary>Alarms answered, and alarms searched to the end (diagnostics).</summary>
 
     public int AlarmsSearched { get; private set; }
 
-    /// <summary>How long he takes to set off for an alarm: his reaction, and more or less by the mind he has for the objectives.</summary>
+    /// <summary>Delay before setting off for an alarm, from reaction time and interest in objectives.</summary>
     internal float AlarmDelay
     {
         get
@@ -42,7 +39,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>A hack is answered at once, but by one with no mind for the objectives.</summary>
+    /// <summary>True when the merc answers a hack now. Only one with no interest in objectives waits.</summary>
     private bool HeedsHack(float now)
     {
         if (!ReferenceEquals(_hackHeard, _alert))
@@ -54,7 +51,7 @@ public sealed partial class MercAi
         return now - _hackHeardAt >= AlarmK.SlowHackSeconds * MathF.Max(0f, -Traits.Lean(AiTrait.Objective));
     }
 
-    /// <summary>The score of answering an alarm, or 0. A spy in sight, a bomb and a hack that is his come first.</summary>
+    /// <summary>Score of answering an alarm, or 0. A visible spy, a bomb and a hack come first.</summary>
     private float AlarmOption(float now)
     {
         if (World.AlarmFor(Bot, now, out bool second) is not { } call)
@@ -97,11 +94,11 @@ public sealed partial class MercAi
             if (_alarmLocks.Count > AlarmK.LocksLookedAt) _alarmLocks.RemoveRange(AlarmK.LocksLookedAt, _alarmLocks.Count - AlarmK.LocksLookedAt);
         }
 
-        // The second of two goes where the spy wants to be, the first where he was.
+        // The second merc goes to the terminals. The first goes to the device.
         _alarmStage = second && _alarmLocks.Count > 0 ? AlarmStage.Locks : AlarmStage.Run;
     }
 
-    /// <summary>The floor to run to for a device on a wall or under the ceiling.</summary>
+    /// <summary>The floor to run to for a device on a wall or ceiling.</summary>
     private FVector FloorBelow(FVector place)
     {
         FVector at = World.Collision.LineCheck(out FCheckResult hit, null, place - new FVector(0f, 0f, 900f), place, default, AiWorld.SightFlags)
@@ -143,7 +140,7 @@ public sealed partial class MercAi
                     }
                     else
                     {
-                        // The one who went in ends it.
+                        // The merc who went in closes the alarm.
                         call.PairDone = true;
                         call.Second = null;
                     }
@@ -173,7 +170,7 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>A spy turned up while he was at it: the alarm did what it is for.</summary>
+    /// <summary>A spy turned up during the answer, so the alarm did its job.</summary>
     private void AlarmFound()
     {
         if (_call is not { } call) return;

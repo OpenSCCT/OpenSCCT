@@ -7,19 +7,15 @@ using OpenScct.Core;
 namespace OpenScctGame.Render.Particles;
 
 /// <summary>
-/// A particle layer's quad surface rewritten in place each frame: the vertex (position) and attribute (colour, cell
-/// uv, blend uv) streams are filled into byte buffers this object keeps and uploaded with
-/// <c>RenderingServer.MeshSurfaceUpdateVertexRegion</c> and <c>MeshSurfaceUpdateAttributeRegion</c>. Building the
-/// surface from arrays every frame made Godot arrays, variants and their finalizers per emitter per frame, the main
-/// source of the play scene's garbage collections. The surface holds <see cref="Capacity"/> quads; quads past the
-/// drawn count keep their corners at the origin, triangles of no area that draw nothing.
+/// A particle layer's quad surface, rewritten in place each frame through the RenderingServer's region updates.
+/// Building it from arrays was the play scene's main source of garbage. Quads past the drawn count have no area.
 /// </summary>
 public sealed class QuadBuffer
 {
     /// <summary>Bytes of one vertex in the vertex stream: the position as three floats.</summary>
     public const int VertexStride = 12;
 
-    /// <summary>Bytes of one vertex in the attribute stream: RGBA8 colour, uv (two floats), uv2 (two floats).</summary>
+    /// <summary>Bytes of a vertex in the attribute stream: RGBA8 colour, uv and uv2 (two floats each).</summary>
     public const int AttributeStride = 20;
 
     /// <summary>The smallest surface, in quads.</summary>
@@ -41,13 +37,12 @@ public sealed class QuadBuffer
         _drawn = drawn;
     }
 
-    /// <summary>Quad surfaces written in place since start (main thread; for the frame-time smoke's report).</summary>
+    /// <summary>Quad surfaces written in place since start, for the frame-time smoke. Main thread.</summary>
     public static int Built { get; private set; }
 
     /// <summary>Quad surfaces whose layout was not the expected one, left to rebuild from arrays.</summary>
     public static int Fallbacks { get; private set; }
 
-    /// <summary>Quads the surface holds.</summary>
     public int Capacity { get; }
 
     /// <summary>The surface size for <paramref name="quads"/> quads: the next power of two, at least <see cref="MinCapacity"/>.</summary>
@@ -63,9 +58,8 @@ public sealed class QuadBuffer
     }
 
     /// <summary>
-    /// The buffer for surface 0 of <paramref name="mesh"/>, built from arrays for <paramref name="capacity"/> quads
-    /// (<paramref name="drawn"/> of them in use), or null when the surface's streams are not laid out as this class
-    /// writes them (then the layer keeps rebuilding from arrays).
+    /// The buffer for surface 0, built for <paramref name="capacity"/> quads with <paramref name="drawn"/> in use. Null
+    /// when the surface has another layout.
     /// </summary>
     public static QuadBuffer? For(ArrayMesh mesh, int capacity, int drawn)
     {
@@ -94,7 +88,7 @@ public sealed class QuadBuffer
         return new QuadBuffer(mesh, capacity, drawn);
     }
 
-    /// <summary>Writes and uploads <paramref name="quads"/>; false when they do not fit (the caller rebuilds bigger).</summary>
+    /// <summary>Writes and uploads the quads. False when they do not fit.</summary>
     public bool Fill(List<SpriteQuad> quads, Aabb bounds)
     {
         ArgumentNullException.ThrowIfNull(quads);

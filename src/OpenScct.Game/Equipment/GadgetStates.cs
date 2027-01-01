@@ -46,8 +46,7 @@ public static class GadgetStates
     public static readonly Name s_DropMine_UnGrab = new("s_DropMine_UnGrab");
 
     /// <summary>
-    /// The mine-on-wall family (s_BasePutMineOnWall and the four states that extend it). The class metadata misses
-    /// the extends of three of them, so the family is listed by name.
+    /// The mine-on-wall states, listed by name because the class metadata misses three of the extends.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "local/reflect/game.json state supers: s_PutMineOnWall, _Grab, _InteractionMenu, _UnGrab extend s_BasePutMineOnWall")]
     public static bool IsPuttingMineOnWall(SPlayerController PC)
@@ -58,8 +57,7 @@ public static class GadgetStates
     }
 
     /// <summary>
-    /// IsInState('s_UseObject_StickyCam'): the sticky cam view, or the camera network view that extends it (listed by
-    /// name, as the metadata misses that extends).
+    /// IsInState('s_UseObject_StickyCam') or the camera network view, whose extends the metadata misses.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "local/reflect/game.json: s_UseObject_CamNetwork extends s_UseObject_StickyCam")]
     public static bool InStickyCamViewState(SPlayerController PC) =>

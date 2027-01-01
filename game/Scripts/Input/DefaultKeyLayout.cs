@@ -33,8 +33,8 @@ public static class DefaultKeyLayout
     public static KeyLayout Create() => KeyLayout.Parse(StockLayout);
 
     /// <summary>
-    /// Old downloaded content shipped the original arrow/numpad merc preset. Only untouched complete snapshots
-    /// of that preset are upgraded; one changed or unbound action, or an edited slot order, preserves the file.
+    /// True for an untouched snapshot of the original arrow and numpad merc preset, which old content shipped. Any
+    /// changed action or slot order means the player edited it, and the file is kept.
     /// </summary>
     public static bool IsLegacyMercDefault(string? saved, string wheelMode)
     {
@@ -80,8 +80,8 @@ public static class DefaultKeyLayout
     }
 
     /// <summary>
-    /// Prepares the complete layout before it is used or saved. Complete snapshots remain authoritative, including
-    /// deliberately unbound actions; legacy overlays receive additions without displacing existing bindings.
+    /// Builds the complete layout from a saved file. A complete snapshot wins, including actions left unbound on
+    /// purpose. An older overlay gets new actions without losing its own bindings.
     /// </summary>
     public static KeyLayout ApplyProfile(KeyLayout source, string? saved, string wheelMode)
     {

@@ -15,9 +15,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" In-Game Menu, loading page, connecting page and Join by address from 800×600 to 4K. Then the join form
-/// and a join on this PC that is stopped, and a round: its loading page, the menu over the running game with a key held in
-/// play, every page the menu opens, its questions and leaving.
+/// The light In-Game Menu, loading, connecting and Join by address pages from 800×600 to 4K. Then a stopped join, and a
+/// round with the menu open over the running game.
 /// </summary>
 public sealed class InGameLightSmoke : SmokeTest
 {

@@ -21,10 +21,9 @@ public interface IMovePrediction
     void EndPredictionReplay(FVector previousLocation);
 
     /// <summary>
-    /// How far this machine's replicated world state that changes how moves play out near
-    /// <paramref name="location"/> (conveyors starting, stopping and reversing there) has advanced; it only grows. A
-    /// correction carries the server's value at the location it sends: a client behind it there has not yet received
-    /// the change, so replaying would repeat the server's error.
+    /// How far this machine's copy of the world state that changes how moves play out near <paramref name="location"/>
+    /// (conveyors starting, stopping and reversing) has advanced. Only grows. A correction carries the server's value:
+    /// a client behind it would repeat the server's error by replaying.
     /// </summary>
     uint PredictionInputRevisionAt(FVector location) => 0;
 }
@@ -43,9 +42,8 @@ public interface IMoveCommandPawn
 }
 
 /// <summary>
-/// What the move protocol reads and drives on the player's pawn (SBasePawn). The pawn movement port implements it;
-/// the protocol never moves the pawn itself, it asks through <see cref="MoveAutonomous"/>, <see cref="MovePawn"/>
-/// and <see cref="SnapTo"/>.
+/// What the move protocol reads and drives on the player's pawn (SBasePawn). The protocol never moves the pawn itself.
+/// It asks through <see cref="MoveAutonomous"/>, <see cref="MovePawn"/> and <see cref="SnapTo"/>.
 /// </summary>
 public interface IMovePawn
 {
@@ -101,7 +99,7 @@ public interface IMovePawn
     bool ActionsWaitForBigMove { get; }
 
     /// <summary>
-    /// Takes the queued actions for a big move (<c>AllActions</c>, <c>iNbActionInTable</c>), then marks them sent
+    /// Takes the queued actions for a big move (<c>AllActions</c>, <c>iNbActionInTable</c>) and marks them sent
     /// (<c>bActionsHasBeenSentByServerMove = true</c>, <c>iNbAction = 0</c>, <c>iNbActionsSent</c>).
     /// </summary>
     int TakeActionsForBigMove(Span<int> actions);
@@ -113,8 +111,8 @@ public interface IMovePawn
     int iYawPitchFromView { get; set; }
 
     /// <summary>
-    /// The pawn's bUseRootMotionAdditionnalPhysics: a root motion move with it set is simulated by the server move
-    /// (ProcessServerMove reads the pawn's flag, Pawn + 0x2f4 bit 0x1000 in game 0x10aac4a0).
+    /// The server move simulates a root motion move of a pawn with this set (ProcessServerMove reads Pawn + 0x2f4 bit
+    /// 0x1000 in game 0x10aac4a0).
     /// </summary>
     bool bUseRootMotionAdditionnalPhysics => false;
 
@@ -135,8 +133,8 @@ public interface IMovePawn
     bool bKeepLocalVandammePos { get; }
 
     /// <summary>
-    /// MoveAutonomous: ScriptMyProcessMove (the pawn's acceleration), the acceleration truncated toward zero to
-    /// whole units, then the pawn's physics for <paramref name="deltaTime"/>.
+    /// MoveAutonomous: ScriptMyProcessMove (the pawn's acceleration), the acceleration truncated toward zero to whole
+    /// units, then the pawn's physics for <paramref name="deltaTime"/>.
     /// </summary>
     void MoveAutonomous(float deltaTime, FVector acceleration, bool jump);
 
@@ -145,7 +143,7 @@ public interface IMovePawn
 
     /// <summary>
     /// The big move snap (rule 13): a sweep to <paramref name="location"/>, retried horizontally when blocked, then
-    /// once more with the full offset unless the pawn is falling after a mover or stands on a moving mover.
+    /// once more with the full offset unless the pawn falls after a mover or stands on a moving one.
     /// </summary>
     void SnapTo(FVector location);
 
@@ -185,14 +183,14 @@ public interface IMoveController
     bool bUseRootMotionAdditionnalPhysics { get; }
 
     /// <summary>
-    /// Server: the event ReinitPawnBecauseOfDivergences (state-sync.md rule 12). The controller port decides the
-    /// case (dead, grabbed...) and, for the normal case, calls <see cref="ServerMoves.ReinitPawn"/>.
+    /// Server: the event ReinitPawnBecauseOfDivergences (state-sync.md rule 12). The controller decides the case (dead,
+    /// grabbed...) and calls <see cref="ServerMoves.ReinitPawn"/> for the normal one.
     /// </summary>
     void ReinitPawnBecauseOfDivergences();
 
     /// <summary>
-    /// Client: after ClientReinitPawnBecauseOfDivergences placed the pawn, the controller's own reset (FOV,
-    /// camera, weapon) and its <c>s_ClientIsReinit</c> state, which sends TellServerIAMReadyToReinit every second.
+    /// Client: after the reinit placed the pawn, the controller's own reset (FOV, camera, weapon) and its
+    /// <c>s_ClientIsReinit</c> state, which sends TellServerIAMReadyToReinit every second.
     /// </summary>
     void ClientReinitDone(byte reinitType);
 
@@ -201,8 +199,8 @@ public interface IMoveController
 }
 
 /// <summary>
-/// A controller adapter that shares PlayerController.ServerTimeStamp with the server moves (the engine tick's
-/// remote autonomous catch-up writes it too, spec/native/net-replication.md rule 26).
+/// A controller adapter that shares PlayerController.ServerTimeStamp with the server moves. The engine tick's remote
+/// autonomous catch-up writes it too (spec/native/net-replication.md rule 26).
 /// </summary>
 public interface IMoveControllerTimeStamp
 {
@@ -210,9 +208,9 @@ public interface IMoveControllerTimeStamp
 }
 
 /// <summary>
-/// A controller adapter that shares PlayerController.CurrentTimeStamp with the server moves: the pawn's own server
-/// tick (ASBasePawn::Tick) advances it when it catches a falling pawn up, so the next move does not simulate that
-/// time again (spec/native/net-moves.md rule 18).
+/// A controller adapter that shares PlayerController.CurrentTimeStamp with the server moves. The pawn's server tick
+/// (ASBasePawn::Tick) advances it when it catches a falling pawn up, so the next move does not simulate that time again
+/// (spec/native/net-moves.md rule 18).
 /// </summary>
 public interface IMoveControllerCurrentTimeStamp
 {

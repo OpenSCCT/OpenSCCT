@@ -30,10 +30,7 @@ public sealed record GameConfig
     public PilotMode Pilot { get; init; } = PilotMode.Keyboard;
 }
 
-/// <summary>
-/// The game scene: loads a map through OpenScct.Content, builds its view, hosts a listen server match with the local
-/// player and bots, and draws the walkers the local client has replicated.
-/// </summary>
+/// <summary>The walker test scene: a local match with bots, for maps the play scene cannot load.</summary>
 public partial class GameRoot : Node3D
 {
     public const string ScenePath = "res://Scenes/Game.tscn";
@@ -47,10 +44,7 @@ public partial class GameRoot : Node3D
 
     public SvMap? Map { get; private set; }
 
-    /// <summary>
-    /// An offline world holding the map's actors as OpenScct.Content loads them. The view is built from it until the
-    /// net worlds load maps through OpenScct.Content themselves.
-    /// </summary>
+    /// <summary>An offline world with the map's actors. The view is built from it.</summary>
     public World? MapWorld { get; private set; }
 
     public MapLoadResult? MapLoad { get; private set; }

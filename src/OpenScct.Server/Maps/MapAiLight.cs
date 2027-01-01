@@ -13,21 +13,18 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Reads the lights and zone ambients of a map's <c>render/lighting.json</c> (SVMap 1.1) for the bots' light field:
-/// the lights the renderer lights pawns with. The actor light set takes the lights kept for run time
-/// (bApplyToInGameLighting or bDynamicLight) with a light type and not LE_ESpotShadow
-/// (<see cref="ActorLightRules.LightsActors"/>, as <c>ActorLighting</c>); the LE_ESpotShadow lights with brightness
-/// above 0 are the spot shadow lights (as <c>MapSpotLights</c>), shadowed by a line through the collision world.
-/// Lights named by an STriggerLight of the loaded map follow its switch. A server without the render part gets
-/// <see cref="AiLightField.Unknown"/>.
+/// Reads the lights and zone ambients of a map's <c>render/lighting.json</c> (SVMap 1.1) for the bots' light field: the
+/// lights the renderer lights pawns with (<see cref="ActorLightRules.LightsActors"/>). LE_ESpotShadow lights with
+/// brightness above 0 are the spot shadow lights, shadowed by a line through the collision world. Lights named by an
+/// STriggerLight follow its switch. A server without the render part gets <see cref="AiLightField.Unknown"/>.
 /// </summary>
 public static class MapAiLight
 {
     private const ETraceFlags ShadowFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
 
     /// <summary>
-    /// The light field of the map in <paramref name="mapFolder"/>, zone lookups and shadow lines through
-    /// <paramref name="collision"/>, switches from the trigger lights of <paramref name="loaded"/>.
+    /// The light field of the map in <paramref name="mapFolder"/>. Zone lookups and shadow lines go through
+    /// <paramref name="collision"/>, switches through the trigger lights of <paramref name="loaded"/>.
     /// </summary>
     public static AiLightField Load(string? mapFolder, ICollisionWorld? collision, MapLoadResult? loaded = null)
     {
@@ -159,9 +156,9 @@ public static class MapAiLight
     }
 
     /// <summary>
-    /// The Echelon frustum of an LE_ESpotShadow light, with the Actor defaults (EchelonRange 1000, SpotWidth and
-    /// SpotHeight 250, NearPlaneRatio 0.1, EchelonNormalInfluence 1) and EchAtten_Linear where absent (as the renderer's
-    /// LightingDoc reads it).
+    /// The Echelon frustum of an LE_ESpotShadow light. Absent values get the Actor defaults (EchelonRange 1000,
+    /// SpotWidth and SpotHeight 250, NearPlaneRatio 0.1, EchelonNormalInfluence 1) and EchAtten_Linear, as in the
+    /// renderer's LightingDoc.
     /// </summary>
     private static SpotShadowFrustum Frustum(JsonElement l)
     {

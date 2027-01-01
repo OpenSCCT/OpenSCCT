@@ -17,12 +17,11 @@ public enum VoicePlaybackPacing
 }
 
 /// <summary>
-/// Voice chat's audio in Godot. Capture: an <see cref="AudioStreamMicrophone"/> plays on the muted <c>SvmVoiceCapture</c>
-/// bus, whose <see cref="AudioEffectCapture"/> hands the samples (at the mix rate, mixed to mono) to the
-/// <see cref="VoiceClient"/>. Playback: one <see cref="AudioStreamGenerator"/> player at 48 kHz per talker on the
-/// <c>SvmVoice</c> bus (FEATURES rl:voice.mix), fed frame by frame from the talker's jitter buffer, so the audio output's
-/// clock drives the playout. The bus volume is the player's voice volume. With echo cancellation on, the mix of what
-/// was handed to the output goes back to the client as the canceller's reference.
+/// Voice chat's audio in Godot. The microphone plays on the muted <c>SvmVoiceCapture</c> bus, where an
+/// <see cref="AudioEffectCapture"/> hands the samples to the <see cref="VoiceClient"/>.
+/// Each talker has a 48 kHz <see cref="AudioStreamGenerator"/> on the <c>SvmVoice</c> bus (FEATURES rl:voice.mix), so
+/// the output's clock drives the playout. With echo cancellation on, the output mix goes back to the client as the
+/// reference.
 /// </summary>
 public partial class VoiceAudio : Node
 {
@@ -39,8 +38,8 @@ public partial class VoiceAudio : Node
     private const string DefaultInputDevice = "Default";
 
     /// <summary>
-    /// The capture bus read this process frame, shared by every voice node: each one reading the capture effect itself
-    /// would split the samples between them (a voice chat and the Options meter would get a share each).
+    /// The capture bus read this process frame, shared by every voice node. If each node read the capture effect
+    /// itself, they would split the samples between them.
     /// </summary>
     private static float[] s_mono = [];
     private static int s_monoCount;
@@ -113,9 +112,9 @@ public partial class VoiceAudio : Node
     }
 
     /// <summary>
-    /// Starts the microphone on the capture bus (needs the project setting audio/driver/enable_input). Every user shares
-    /// one microphone stream (<see cref="SharedMicrophone"/>): Godot's input start and stop are not counted, so a
-    /// second stream stopping, or a stream stopped and another started in the same frame, silences the input.
+    /// Starts the microphone on the capture bus (needs the project setting audio/driver/enable_input). All users share
+    /// one stream (<see cref="SharedMicrophone"/>), because Godot does not count starts and stops: one stream stopping
+    /// silences the others.
     /// </summary>
     public bool StartMicrophone(string? device = null)
     {
@@ -277,9 +276,8 @@ public partial class VoiceAudio : Node
     }
 
     /// <summary>
-    /// The one microphone stream on the capture bus, counted by its users. It plays while anyone uses it and stops a
-    /// moment after the last one lets go, so a user handing over to the next (the Options meter to Test my microphone)
-    /// never stops and restarts Godot's input.
+    /// The one microphone stream on the capture bus, counted by its users. It stops a moment after the last user lets
+    /// go, so a handover never restarts Godot's input.
     /// </summary>
     private sealed partial class SharedMicrophone : AudioStreamPlayer
     {
@@ -410,10 +408,7 @@ public partial class VoiceAudio : Node
         return gain;
     }
 
-    /// <summary>
-    /// Adds the frame just pushed (the talker's <paramref name="index"/>th this process frame) to the reference mix,
-    /// at the voice bus volume the output plays it at.
-    /// </summary>
+    /// <summary>Adds the frame just pushed (the talker's <paramref name="index"/>th this frame) to the mix.</summary>
     private void MixReference(int index, float busVolume)
     {
         int need = (index + 1) * VoiceK.FrameSamples;

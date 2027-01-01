@@ -126,8 +126,8 @@ internal sealed partial class PlayerPortal
 
     private IResult RevokeSession(HttpContext c, Viewer viewer, IFormCollection form)
     {
-        // Admin portal sessions follow website sign-ins, so revoking one ends them; this browser gets a new one on
-        // its next /admin visit while it stays signed in.
+        // Admin portal sessions follow website sign-ins, so revoking one ends them. This browser gets a new one on its
+        // next /admin visit.
         if (_options.IsAdmin(viewer.Account.DiscordId)) _store.EndAdminSessions(viewer.Account.DiscordId);
         if (Field(form, "action") == "others")
         {

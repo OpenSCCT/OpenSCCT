@@ -9,22 +9,19 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The Faithful view of a <see cref="RenderMap"/>: a camera placed from a UE camera (location, rotation, FovAngle), an environment that leaves colours alone (Linear tonemap, exposure 1, no glow, AO, fog or auto exposure), the
-/// display-space post pass, and the sky zone drawn behind the world as seen from the SkyZoneInfo: in the main view
-/// itself, or, for a sky zone fogged solid, once through a small SubViewport.
-/// Add it, untransformed, under the node whose viewport it should draw in. docs/RENDERING.md#view.
+/// Shows a <see cref="RenderMap"/> as the original draws it: a UE camera, an environment that leaves colours alone, the
+/// display-space post pass and the sky zone behind the world. Add it, untransformed, under the node whose viewport it
+/// should draw in. docs/RENDERING.md#view.
 /// </summary>
 [PortOf("eng:Render.View", Spec = "docs/RENDERING.md#view")]
 public partial class FaithfulView : Node3D
 {
     public const string BackdropShaderPath = "res://Shaders/svm_sky_backdrop.gdshader";
 
-    // The sky view exists only for a sky zone that is fog in every direction (FoggedSkyZone): its picture is drawn
-    // once, small, and kept.
+    // Only for a sky zone that is solid fog (FoggedSkyZone): its picture is drawn once, small, and kept.
     private SubViewport? _skyViewport;
     private Camera3D? _skyCamera;
-    // Every other sky zone is drawn by the main camera: its nodes, their places in their cell's surface order and their
-    // last sort offsets.
+    // Any other sky zone is drawn by the main camera: its nodes, their surface order in their cell and sort offsets.
     private bool _skyMerged;
 
     /// <summary>The main view draws the sky zone's geometry this frame (not a sky fogged solid, not thermal or EMF).</summary>
@@ -101,7 +98,7 @@ public partial class FaithfulView : Node3D
     private int _rendMap = RenderK.RendMapNormal;
     private float _squintingFactor;
 
-    /// <summary>The simulation's merc eye adaptation; changes scene lighting without changing vision mode.</summary>
+    /// <summary>The simulation's merc eye adaptation. Changes scene lighting, not the vision mode.</summary>
     public float SquintingFactor
     {
         get => _squintingFactor;
@@ -117,10 +114,8 @@ public partial class FaithfulView : Node3D
     private bool _binocularsOn;
 
     /// <summary>
-    /// PlayerController.RendMap of the view: 5 normal, 34 night, 36 thermal, 37 motion, 38 EMF
-    /// (docs/RENDERING.md#vision-modes). Thermal and EMF change what every Faithful material draws (a process-wide
-    /// global), the post pass draws the mode, and thermal and EMF hide coronas and show the vision-only nodes (laser
-    /// beams) of the map.
+    /// PlayerController.RendMap: 5 normal, 34 night, 36 thermal, 37 motion, 38 EMF (docs/RENDERING.md#vision-modes).
+    /// Thermal and EMF set a process-wide material global.
     /// </summary>
     public int RendMap
     {
@@ -132,13 +127,10 @@ public partial class FaithfulView : Node3D
         }
     }
 
-    /// <summary>
-    /// The motion tracker's clean view rectangles this frame, as parts of the picture (0..1): the post pass redraws the
-    /// scene inside them in clean monochrome (RendMap 37 only).
-    /// </summary>
+    /// <summary>Clean rectangles of motion vision (RendMap 37) this frame, as parts of the picture (0..1).</summary>
     public Rect2[] MotionCleanRects { get; set; } = [];
 
-    /// <summary>SBasePawn.bBinocularsOn: shows <see cref="BinocularsOverlay"/> over the view (the HUD draws it; mode 50 keeps the vision mode under it).</summary>
+    /// <summary>SBasePawn.bBinocularsOn: shows <see cref="BinocularsOverlay"/> over the current vision mode.</summary>
     public bool BinocularsOn
     {
         get => _binocularsOn;
@@ -169,8 +161,8 @@ public partial class FaithfulView : Node3D
     public ZoneEntry? CameraZone { get; private set; }
 
     /// <summary>
-    /// Replaces <see cref="VerticalFov"/> for the camera: (FovAngle in degrees, screen width over height) to the
-    /// vertical angle in degrees. The options set it from the widescreen settings (Options/ViewFov); null keeps Hor+.
+    /// Replaces <see cref="VerticalFov"/> (FovAngle in degrees, width over height; gives degrees). Set by the
+    /// widescreen options (Options/ViewFov). Null keeps Hor+.
     /// </summary>
     public Func<float, float, float>? VerticalFovPolicy
     {
@@ -184,10 +176,7 @@ public partial class FaithfulView : Node3D
 
     private Func<float, float, float>? _verticalFovPolicy;
 
-    /// <summary>
-    /// An environment that passes colours through: the frame already holds display values and the post pass
-    /// linearizes them, so everything Godot would add on top is off.
-    /// </summary>
+    /// <summary>Passes colours through: the frame already holds display values.</summary>
     public static Godot.Environment CreateEnvironment() => new()
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
@@ -219,7 +208,7 @@ public partial class FaithfulView : Node3D
     {
         ArgumentNullException.ThrowIfNull(map);
         Map = map;
-        // MapBuilder decided this already; the shown map keeps it if another map was built since.
+        // MapBuilder chose this already. Choose again in case another map was built since.
         Materials.ResponsiveSmokeShaders.UsePortalFog(PortalFogFrame.MapUses(map.Lighting));
         _coronas = new Coronas(map, map.Root, CoronaSamples);
         _rain = new RainVolumes(map, map.Root);
@@ -230,8 +219,8 @@ public partial class FaithfulView : Node3D
         }
 
         _skyOrigin = UeSpace.ToGodot(skyLocation);
-        // Every pixel of a sky zone fogged solid is the same value, so the 16 x 16 target drawn once (ApplyVision)
-        // holds exactly what each pixel of a full-size view would, through the same pipeline.
+        // Every pixel of a sky zone fogged solid has the same value, so a 16 x 16 target drawn once (ApplyVision) is
+        // enough.
         if (!FoggedSkyZone.IsSolid(map, _skyOrigin))
         {
             AttachSkyToMainView(map);
@@ -243,8 +232,7 @@ public partial class FaithfulView : Node3D
             Name = "SkyZone",
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
             Msaa3D = Viewport.Msaa.Disabled,
-            // Sky materials already write display values. Retain them through the offscreen target
-            // so the backdrop can sample them without an sRGB decode pass followed by an encode.
+            // Sky materials write display values. HDR lets the backdrop sample them without an sRGB decode and encode.
             UseHdr2D = true,
             Size = new Vector2I(16, 16),
         };
@@ -262,7 +250,7 @@ public partial class FaithfulView : Node3D
         _skyViewport.AddChild(_skyCamera);
         _skySurfaceFog = new SurfaceFogRegistry(_skyCamera);
         SetSkyGlobals();
-        // The camera only turns, so place it now: the one draw may come before the first SetUeCamera.
+        // The camera only turns. Place it here, as the one draw may come before the first SetUeCamera.
         _skyCamera.Transform = CameraTransform(skyLocation, _cameraRotation);
         GD.Print($"SVM_SKY {map.MapId}: sky zone {map.Lighting.SkyZone} is fogged solid, its view is drawn once");
 
@@ -285,24 +273,18 @@ public partial class FaithfulView : Node3D
         Camera.AddChild(_backdrop);
     }
 
-    // A box this much bigger on every side holds every camera of the map, so the main camera never culls a sky
-    // surface by its place in the world (metres; the old backdrop's margin).
+    // Extra cull margin (metres), so the main camera never culls a sky surface by its place in the world.
     private const float SkyCullMargin = 16384f;
 
-    /// <summary>
-    /// Node meta (int) on a transparent sky surface split out of a cell mesh (MapBuilder): its place in the cell's
-    /// surface order, the order the sky camera drew the cell's surfaces in at their one shared sort distance.
-    /// </summary>
+    /// <summary>Node meta (int): a split-out transparent sky surface's place in its cell's surface order.</summary>
     public const string SkySortOrderMeta = "svm_sky_order";
 
-    // Each later surface of a cell sorts this much nearer (metres): far below any distance between two cells, far above
-    // the float rounding of the sort distance.
+    // Sort step between surfaces of a cell (metres): far below the distance between cells, far above float rounding.
     private const float SkySortStep = 0.001f;
 
     /// <summary>
-    /// The sky zone drawn by the main camera as the sky camera saw it (UE2's sky pass, in the same frame buffer): the
-    /// sky materials (MaterialCompiler.GetSky) place each surface from the SkyZoneInfo with this camera's rotation and
-    /// projection, behind the whole world, and shade it with the sky's own fog slot. No second scene render.
+    /// Draws the sky zone with the main camera, behind the whole world. The sky materials place it from the SkyZoneInfo
+    /// (MaterialCompiler.GetSky).
     /// </summary>
     private void AttachSkyToMainView(RenderMap map)
     {
@@ -323,12 +305,11 @@ public partial class FaithfulView : Node3D
         {
             geometry.ExtraCullMargin = SkyCullMargin;
             geometry.IgnoreOcclusionCulling = true;
-            // Transparent surfaces then sort by the distance to the node's origin, which UpdateSkySort turns into the
-            // distance the sky camera sorted them by.
+            // Sort by distance to the node's origin, which UpdateSkySort turns into the sky camera's distance.
             geometry.SortingUseAabbCenter = false;
             _skyNodes.Add(geometry);
             _skyOrder.Add(geometry.HasMeta(SkySortOrderMeta) ? geometry.GetMeta(SkySortOrderMeta).AsInt32() : 0);
-            // Sky meshes never change, so their box centres are read once, not on every UpdateSkySort.
+            // Sky meshes never change, so their box centres are read once.
             _skyCentre.Add(LocalSortCentre(geometry));
         }
 
@@ -339,12 +320,9 @@ public partial class FaithfulView : Node3D
     }
 
     /// <summary>
-    /// The sky camera sorted transparent sky surfaces far to near by its distance to each node's box centre (Godot
-    /// 4.7.2 render_forward_clustered.cpp: depth = |eye - centre| - sorting offset, sort_by_reverse_depth_and_priority),
-    /// and the surfaces of one cell at that one distance in surface order. Each node's SortingOffset makes the main
-    /// camera's depth that same distance, less a step per place in its cell (Godot's sort keeps the order of equal
-    /// depths only up to 16 transparent surfaces), so the sky keeps its order; its lowest render priority draws it
-    /// before every other transparent surface.
+    /// Sorts transparent sky surfaces by the sky camera's distance to their box centres, through SortingOffset (Godot
+    /// 4.7.2: depth = |eye - centre| - sorting offset). Surfaces of one cell get a small step each, as Godot keeps the
+    /// order of equal depths only up to 16 transparent surfaces.
     /// </summary>
     private void UpdateSkySort()
     {
@@ -402,8 +380,7 @@ public partial class FaithfulView : Node3D
     }
 
     /// <summary>
-    /// Places the camera at a UE camera: location in uu, rotation, FovAngle in degrees. <paramref name="cut"/> settles
-    /// time-smoothed effects (corona fades) at once, as for a new shot.
+    /// Places the camera (uu, degrees). <paramref name="cut"/> settles corona fades at once, as for a new shot.
     /// </summary>
     public void SetUeCamera(FVector location, FRotator rotation, float fovDegrees, bool cut = false)
     {
@@ -426,15 +403,12 @@ public partial class FaithfulView : Node3D
         _rain?.Update(location);
     }
 
-    /// <summary>The coronas of the attached map, or null.</summary>
     public Coronas? Coronas => _coronas;
 
-    /// <summary>The rain volumes of the attached map, or null.</summary>
     public RainVolumes? Rain => _rain;
 
     /// <summary>
-    /// The vertical FOV of a UE FOV: FovAngle is horizontal over a 4:3 picture, and wider pictures add width (Hor+),
-    /// so the vertical angle stays that of the 4:3 frame whatever the aspect.
+    /// The vertical FOV of a FovAngle, which is horizontal over 4:3. Wider pictures add width (Hor+).
     /// </summary>
     public static float VerticalFov(float horizontalDegrees)
     {
@@ -455,10 +429,7 @@ public partial class FaithfulView : Node3D
         return Math.Max(SpyPerspectiveCamera.DefaultClearance, MathF.Sqrt(near * near + halfWidth * halfWidth + halfHeight * halfHeight) + 1f);
     }
 
-    /// <summary>
-    /// The Godot transform of a UE view: Godot cameras look down -Z with +Y up and +X right, so the basis columns are
-    /// UE right, up and backward, each through <see cref="UeSpace"/>.
-    /// </summary>
+    /// <summary>A UE view as a Godot camera transform (-Z forward, +Y up, +X right).</summary>
     public static Transform3D CameraTransform(FVector location, FRotator rotation)
     {
         rotation.GetAxes(out FVector x, out FVector y, out FVector z);
@@ -466,10 +437,7 @@ public partial class FaithfulView : Node3D
         return new Transform3D(basis, UeSpace.ToGodot(location));
     }
 
-    /// <summary>
-    /// A frustum projection with the vertical angle of <see cref="VerticalFov"/>, shifted by half a pixel down and to
-    /// the right: the original's D3D renderer puts pixel centres on whole coordinates, half a pixel off Vulkan's.
-    /// </summary>
+    /// <summary>Shifts the frustum half a pixel down and right, to match D3D's pixel centres.</summary>
     private void ApplyProjection()
     {
         Vector2I size = IsInsideTree() ? (Vector2I)GetViewport().GetVisibleRect().Size : new Vector2I(1280, 720);
@@ -497,8 +465,7 @@ public partial class FaithfulView : Node3D
     {
         if (what == NotificationPredelete)
         {
-            // Free the post passes with the view: their predelete hands the GPU frees to the render thread, which a
-            // leftover wrapper finalized after the renderer shut down could no longer do.
+            // Free the post passes with the view. After the renderer shuts down they can no longer free GPU resources.
             foreach (Camera3D? camera in new[] { Camera, _skyCamera })
             {
                 if (camera?.Compositor is { } compositor)
@@ -527,9 +494,8 @@ public partial class FaithfulView : Node3D
     }
 
     /// <summary>
-    /// Reloaded's widescreen limit (rl:gfx.widescreen, Hud/HudLayout): on a window wider than 16:9 the game is drawn at
-    /// 16:9 and stretched across it, 3D and HUD alike. True while the widescreen setting is on and ultrawide is off; only a view drawing into
-    /// the main window changes the window.
+    /// Reloaded's widescreen limit (rl:gfx.widescreen): a window wider than 16:9 shows a stretched 16:9 picture, HUD
+    /// included. Only for a view that draws into the main window.
     /// </summary>
     public bool StretchPastWidest { get; set; } = true;
 
@@ -585,8 +551,7 @@ public partial class FaithfulView : Node3D
     private PortalFogFrame? PortalFog(ViewFog fog, int zone)
     {
         if (Map?.Lighting is not { } lighting || IsSceneVision(_rendMap)) return null;
-        // Converted maps can have a portal table even when no zone uses fog. The view's fog (fog.On, also during a
-        // transition) only comes from a fogged zone, so this is the same test that decided the shaders' portal fog.
+        // Maps can have a portal table without any fog. Use the same test that chose the shaders' portal fog.
         if (!PortalFogFrame.MapUses(lighting)) return null;
         Transform3D transform = Camera.GlobalTransform;
         Projection projection = Camera.GetCameraProjection();
@@ -602,10 +567,8 @@ public partial class FaithfulView : Node3D
     }
 
     /// <summary>
-    /// The view's zone fog with its blend over the new zone's DistanceFogBlendTime (the scene fog setup, game
-    /// 0x10a15fb8, with PlayerController's LastZone, LastViewOrigin, TimeSinceLastFogChange and LastDistanceFog*).
-    /// A zone without fog blends towards start 32764 and end 32765 in the colour last used; a view that jumped more than
-    /// 100 uu, or the first zone, takes the new fog at once; zone 0 (no ZoneInfo) never blends.
+    /// The view's zone fog, blended over the new zone's DistanceFogBlendTime (game 0x10a15fb8). The first zone, zone 0
+    /// and a jump of more than 100 uu take the new fog at once.
     /// </summary>
     private sealed class ZoneFog
     {
@@ -695,7 +658,7 @@ public partial class FaithfulView : Node3D
     {
         AmbientOcclusion.Configure(OpenScctGame.Options.SettingsStore.Current.AmbientOcclusion, RendMap, Camera);
         ZoneEntry? zone = CameraZone;
-        // EMF fogs to its clear colour; thermal has no fog; the other modes take the zone fog, blended on a zone change.
+        // EMF fogs to its clear colour and thermal has no fog. Other modes take the zone fog.
         ViewFog fog = _rendMap switch
         {
             RenderK.RendMapThermal => default,
@@ -712,7 +675,7 @@ public partial class FaithfulView : Node3D
             FogEnd = fog.End,
             PortalFog = PortalFog(fog, zone?.ZoneIndex ?? 0),
             GlowGate = GlowGate,
-            // Post-Render Quality Normal draws no glow (threshold 255 lets nothing through); the gate still runs.
+            // Post-Render Quality Normal draws no glow: nothing passes threshold 255. The gate still runs.
             GlowThreshold = OpenScctGame.Options.SettingsStore.Current.PostQuality == 0 ? 255 : Map?.Lighting.GlowThreshold ?? 255,
             RendMap = RendMap,
             MtvSlope = Map?.MtvSlope ?? RenderK.DefaultMtvSlope,
@@ -731,8 +694,7 @@ public partial class FaithfulView : Node3D
 
         if (_skySurfaceFog is not null)
         {
-            // The sky zone's own scene takes its zone's fog as it is, without the view's blend (AquaE's sky zone fogs
-            // everything from 0 to 16 uu).
+            // The sky zone keeps its own fog, without the view's blend (AquaE's fogs everything from 0 to 16 uu).
             ZoneEntry? sky = Map is { Lighting.SkyZone: >= 0 } ? Map.Lighting.ZoneByIndex(Map.Lighting.SkyZone) : null;
             bool skyFog = sky is { Fog: true } && !IsSceneVision(_rendMap);
             _skySurfaceFog.Update(skyFog, sky?.FogColor ?? default, sky?.FogStart ?? 0f, sky?.FogEnd ?? 0f);
@@ -745,9 +707,7 @@ public partial class FaithfulView : Node3D
     private Color _clear = new(0f, 0f, 0f);
 
     /// <summary>
-    /// The clear colour: EMF clears to 0xffffda85; a camera zone with bDistanceFog and bClearToFogColor clears to its
-    /// DistanceFogColor (not in thermal); else black. The sky view clears the same, so the clear shows wherever neither
-    /// the world nor the sky zone drew.
+    /// EMF clears to 0xffffda85, a zone with bClearToFogColor to its fog colour (not in thermal), others to black.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "scene clear 0x10a3e515: Clear(DistanceFogColor) when the view zone has bClearToFogColor and bDistanceFog, RendMap not 36 or 38, main scene only")]
     private void UpdateClear(ZoneEntry? zone)
@@ -761,8 +721,7 @@ public partial class FaithfulView : Node3D
         }
 
         _clear = clear;
-        // Godot linearizes the background colour (sRGB to linear); the frame holds display values, so hand it the
-        // sRGB encoding of the value the buffer must hold.
+        // Godot linearizes the background colour, so pass the sRGB encoding of the display value.
         foreach (Camera3D? camera in new[] { Camera, _skyCamera })
         {
             if (camera?.Environment is { } env)
@@ -772,18 +731,14 @@ public partial class FaithfulView : Node3D
         }
     }
 
-    /// <summary>
-    /// The vision mode's scene settings: the materials' mode, the clear colour (<see cref="UpdateClear"/>), coronas off
-    /// in thermal and EMF, vision-only nodes on in thermal and EMF.
-    /// </summary>
+    /// <summary>Applies the vision mode. Thermal and EMF hide coronas and show vision-only nodes.</summary>
     private void ApplyVision()
     {
         Materials.MaterialCompiler.SetVision(_rendMap, _squintingFactor);
         // Sets both cameras' clear again below (the sky camera may be new).
         _clear = new Color(-1f, -1f, -1f);
         bool sceneVision = IsSceneVision(_rendMap);
-        // Thermal and EMF draw no sky zone: the frame keeps its clear colour there (thermal black reads as the far,
-        // cold end of the table).
+        // Thermal and EMF draw no sky zone. Thermal black is the cold end of the table.
         if (_backdrop is not null)
         {
             _backdrop.Visible = !sceneVision;
@@ -796,8 +751,7 @@ public partial class FaithfulView : Node3D
 
         if (_skyViewport is not null)
         {
-            // The sky view only draws a sky fogged solid: once on each return to a normal mode (the fog and vision
-            // globals of this frame are set before the draw) and then kept: the picture cannot change while the mode stays.
+            // Draw it once on each return to a normal mode. It cannot change while the mode stays.
             _skyViewport.RenderTargetUpdateMode = sceneVision ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Once;
         }
 

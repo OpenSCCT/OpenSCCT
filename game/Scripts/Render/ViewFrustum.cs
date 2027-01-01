@@ -6,7 +6,7 @@ namespace OpenScctGame.Render;
 /// <summary>Conservative rejection: only a box entirely outside a camera plane is skipped.</summary>
 public static class ViewFrustum
 {
-    /// <summary>Camera planes as value types; avoids a finalizable Godot Array and per-element Variant calls.</summary>
+    /// <summary>Camera planes as value types, without a finalizable Godot Array each call.</summary>
     public static void Read(Camera3D camera, Span<Plane> planes)
     {
         Projection projection = camera.GetCameraProjection();

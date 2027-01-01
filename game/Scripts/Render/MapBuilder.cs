@@ -24,7 +24,7 @@ public sealed record RenderOptions
     /// <summary>Side of the square cells static geometry is merged in, in uu (UE X and Y).</summary>
     public float CellSize { get; init; } = 4096f;
 
-    /// <summary>BSP lightmap factor; <see cref="RenderK.LightmapScale"/> unless a calibration run changes it.</summary>
+    /// <summary>BSP lightmap factor. Only calibration runs change it.</summary>
     public float LightmapScale { get; init; } = RenderK.LightmapScale;
 
     /// <summary>Top mip levels left out of colour textures (TextureDetailWorld); 0 keeps them all.</summary>
@@ -43,7 +43,6 @@ public sealed record RenderOptions
     public bool GodotRenderer { get; init; }
 }
 
-/// <summary>Counts of one build.</summary>
 public sealed class RenderMapStats
 {
     public double LoadSeconds { get; set; }
@@ -143,10 +142,7 @@ public sealed class RenderMap
     /// <summary>The shared packs next to the map folders (.content/shared beside .content/svmap/&lt;Map&gt;).</summary>
     public string SharedRoot => SharedRootOf(Folder);
 
-    /// <summary>
-    /// The shared packs of a map folder: .content/shared beside .content/svmap/&lt;Map&gt;, else the checkout's (maps kept
-    /// in fixtures/), else the export's or project's default.
-    /// </summary>
+    /// <summary>The shared packs beside a map folder, else the checkout's, else the default.</summary>
     public static string SharedRootOf(string mapFolder) =>
         OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) ?? Characters.SkeletalModel.DefaultSharedRoot();
 
@@ -159,10 +155,7 @@ public sealed class RenderMap
     /// <summary>The map's outfits (render/outfits.json, SVMap 1.2); none when the map has no file.</summary>
     public OpenScct.Content.MapOutfits Outfits { get; internal set; } = OpenScct.Content.MapOutfits.None;
 
-    /// <summary>
-    /// The outfits of a map folder. A file this build cannot read leaves the stock look (the outfits change only the
-    /// look, so a map with a newer outfit file still plays).
-    /// </summary>
+    /// <summary>A map's outfits. An unreadable file gives the stock look, so the map still plays.</summary>
     public static OpenScct.Content.MapOutfits OutfitsOf(string mapFolder)
     {
         try
@@ -180,14 +173,14 @@ public sealed class RenderMap
     private readonly Dictionary<string, int> _echelonGroupIds = new(StringComparer.Ordinal) { [""] = 0 };
 
     /// <summary>
-    /// The distinct IgnoredEchelonLights lists of the map's surfaces, by group number (0: no list), for the spot
-    /// slots' ignore table (<see cref="SpotShadowLight.SetIgnoreGroups"/>).
+    /// The distinct IgnoredEchelonLights lists by group number (0: none), for
+    /// <see cref="SpotShadowLight.SetIgnoreGroups"/>.
     /// </summary>
     public IReadOnlyList<IReadOnlySet<string>> EchelonGroups => _echelonGroups;
 
     /// <summary>
-    /// The template's Echelon code of a surface: its flags (1 skips static spot shadow lights, 2 dynamic ones) plus
-    /// 4 x the group of its IgnoredEchelonLights (light actor names).
+    /// The template's Echelon code: flags (1 skips static spot shadow lights, 2 dynamic ones) plus 4 x the ignore
+    /// group.
     /// </summary>
     public int EchelonCode(int flags, IEnumerable<string>? ignoredLights)
     {
@@ -235,10 +228,7 @@ public sealed class RenderMap
 
     private readonly Dictionary<string, bool> _lightSwitches = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Switches a map light by its actor name (an STriggerLight's LightType on or off, spec/devices/trigger-light.md):
-    /// the world term, the actor lighting and its corona follow.
-    /// </summary>
+    /// <summary>Switches a map light and its corona by actor name (spec/devices/trigger-light.md).</summary>
     public void SetLightOn(string name, bool on)
     {
         _lightSwitches[name] = on;
@@ -294,10 +284,7 @@ public sealed class RenderMap
     /// <summary>Gameplay mesh actors by actor id (movers, SGamePlayObjects, switches...).</summary>
     public Dictionary<string, GameplayMesh> Gameplay { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// The meshes gameplay objects swap to (TriggeredMesh, DamagedMeshes) that no placed actor shows, and the meshes
-    /// conveyors carry as items (also those a placed actor shows), by asset path (ignoring case), lit by the actor.
-    /// </summary>
+    /// <summary>Meshes that gameplay objects swap to or conveyors carry, by asset path, lit by the actor.</summary>
     public Dictionary<string, ArrayMesh> SwapMeshes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The static meshes the map's MeshEmitters draw, by asset path (ignoring case), lit by the actor.</summary>
@@ -305,10 +292,7 @@ public sealed class RenderMap
 
     private readonly Dictionary<string, (FVector Location, FRotator Rotation)> _lightPlaces = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Moves a map light by its actor name (an STriggerLight riding a mover or hung on an SAnimatedMesh bone): the
-    /// world term, the actor lighting and its corona follow.
-    /// </summary>
+    /// <summary>Moves a map light and its corona by actor name.</summary>
     public void MoveLight(string name, FVector location, FRotator rotation)
     {
         _lightPlaces[name] = (location, rotation);
@@ -338,11 +322,9 @@ public sealed class RenderMap
         ActorLighting.Select(location, radius, AmbientAt(location, ambientGlow), ZoneIndexAt(location));
 
     /// <summary>
-    /// Light set of a mesh actor whose bounding sphere is (<paramref name="center"/>, <paramref name="radius"/>): the
-    /// lights are ranked and fitted over the sphere, but the zone (its ambient, and which own-zone lights reach it) is
-    /// the actor's point region, taken at <paramref name="actorLocation"/> as the original does. The sphere's centre of
-    /// a large mesh can sit inside solid geometry (zone 0) while the actor stands in a room: MoonD's carousel mover,
-    /// whose sphere centre is inside the drum, lost the zone ambient and both own-zone plaza floods that way.
+    /// The lights of a mesh actor, ranked over its bounding sphere. The zone is taken at
+    /// <paramref name="actorLocation"/>, as the original does: a large mesh's sphere centre can be in solid geometry
+    /// (MoonD's carousel).
     /// </summary>
     public ActorLightSet LightActor(FVector center, float radius, int ambientGlow, FVector actorLocation) =>
         ActorLighting.Select(center, radius, AmbientAt(actorLocation, ambientGlow), ZoneIndexAt(actorLocation));
@@ -354,11 +336,7 @@ public sealed class RenderMap
     /// <summary>The zone of a point (UE space) through the collision BSP, or null without zone data.</summary>
     public ZoneEntry? ZoneAt(FVector location) => Zones is null ? null : Lighting.ZoneByIndex(Zones.GetZoneIndex(location));
 
-    /// <summary>
-    /// A: the zone ambient plus AmbientGlow as grey, saturating, in display units. The zone ambient is
-    /// m_RefAmbientColor, which every map stores as FGetHSV(AmbientHue, AmbientSaturation, AmbientBrightness); the
-    /// converter computes that where it is not stored (generated maps).
-    /// </summary>
+    /// <summary>The zone's m_RefAmbientColor plus AmbientGlow as grey, saturating, in display units.</summary>
     public Vector3 AmbientAt(FVector location, int ambientGlow)
     {
         Color a = ZoneAt(location)?.Ambient ?? new Color(0f, 0f, 0f, 0f);
@@ -369,10 +347,7 @@ public sealed class RenderMap
     private readonly List<Node3D> _visionOnly = [];
     private bool _visionOnlyShown;
 
-    /// <summary>
-    /// Registers a node drawn only in thermal and EMF vision (RendMap 36 and 38): laser beams (bHideInNormalVision).
-    /// docs/RENDERING.md#vision-modes.
-    /// </summary>
+    /// <summary>Registers a node drawn only in thermal and EMF vision, such as a laser beam.</summary>
     public void AddVisionOnly(Node3D node)
     {
         ArgumentNullException.ThrowIfNull(node);
@@ -415,10 +390,8 @@ public sealed class RenderMap
 }
 
 /// <summary>
-/// Builds the Faithful view of an SVMap render folder (spec/svmap/1.1 render/): the world BSP and every placed static
-/// mesh, merged per material and cell so a view draws few batches; lightmaps on UV2; baked per-instance vertex colours;
-/// fullbright and actor-lit surfaces; gameplay meshes on their own nodes. Everything is placed through
-/// <see cref="UeSpace"/>, the one UE to Godot conversion. docs/RENDERING.md.
+/// Builds the Faithful view of an SVMap render folder (spec/svmap/1.1 render/). Fixed geometry is merged per material
+/// and cell. Gameplay meshes keep their own nodes. docs/RENDERING.md.
 /// </summary>
 [PortOf("eng:Render.MapBuilder", Spec = "docs/RENDERING.md#map-builder")]
 public static class MapBuilder
@@ -432,7 +405,7 @@ public static class MapBuilder
     public const string LightingFile = "render/lighting.json";
     public const string CollisionFile = "sim/collision.bin";
 
-    /// <summary>The map folders searched by id: every given root, then the repository's .content/svmap, maps next to the exe, and an export's checkout.</summary>
+    /// <summary>Finds a map folder by id in the given roots, then the default places.</summary>
     public static string? FindMapFolder(string mapId, IEnumerable<string>? roots = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(mapId);
@@ -483,10 +456,8 @@ public static class MapBuilder
     }
 
     /// <summary>
-    /// The same build in many small steps, for a map that is made while something else is on screen: the caller takes
-    /// steps for as long as a frame allows. No step waits for worker threads. <paramref name="begun"/> gets the map as soon
-    /// as it has a root, so that a build given up half way can be freed; the map is ready when the steps end. Dispose the
-    /// enumerator to give up.
+    /// The same build in small steps, while something else is on screen. <paramref name="begun"/> gets the map as soon
+    /// as it has a root. Dispose the enumerator to give up, then free the map.
     /// </summary>
     public static IEnumerator<bool> BuildInSteps(string mapFolder, RenderOptions options, Action<RenderMap> begun) =>
         Steps(mapFolder, options, spread: true, begun).GetEnumerator();
@@ -504,8 +475,7 @@ public static class MapBuilder
 
         string renderDir = Path.Combine(mapFolder, "render");
 
-        // These files are plain data (no Godot objects): they are read on worker threads at once, and each is taken
-        // where it was read before, so a bad file fails the same way.
+        // Plain data, read on worker threads. Results are taken in a fixed order, so a bad file always fails alike.
         Task<MaterialsDoc> materialsRead = ReadData(() => MaterialsDoc.Load(Path.Combine(mapFolder, MaterialsFile)));
         Task<LightingDoc> lightingRead = ReadData(() => LightingDoc.Load(Path.Combine(mapFolder, LightingFile)));
         Task<GlbDocument> glbRead = ReadData(() => GlbDocument.Load(glbPath));
@@ -526,7 +496,7 @@ public static class MapBuilder
 
         MaterialsDoc materials = materialsRead.GetAwaiter().GetResult();
         LightingDoc lighting = lightingRead.GetAwaiter().GetResult();
-        // Shaders compile portal fog only for a map that can draw it; decided before any of its materials is built.
+        // Shaders compile portal fog only for a map that can draw it. Decide before any of its materials is built.
         ResponsiveSmokeShaders.UsePortalFog(Post.PortalFogFrame.MapUses(lighting));
         List<OpenScctGame.Render.Projectors.ProjectorEntry>? projectors = projectorsRead.GetAwaiter().GetResult();
         OpenScctGame.Render.Projectors.SurfaceProjector.Configure(projectors, textures);
@@ -673,8 +643,8 @@ public static class MapBuilder
         }
 
         /// <summary>
-        /// Fills the map, a step at a time (<see cref="Steps"/>). A <paramref name="spread"/> build leaves half of the
-        /// processors to the picture on screen and never waits for its worker threads.
+        /// Fills the map a step at a time. A <paramref name="spread"/> build uses half of the processors and never
+        /// waits for its worker threads.
         /// </summary>
         public IEnumerable<bool> Run(bool spread)
         {
@@ -708,7 +678,7 @@ public static class MapBuilder
             decoding.GetAwaiter().GetResult();
             for (int i = 0; i < wanted.Count; i++)
             {
-                // A mesh that failed to decode is read again where it is first used, and fails there as before.
+                // A mesh that failed to decode is read again at first use, and fails there.
                 if (decoded[i] is { } prims)
                 {
                     _primitives[wanted[i].Mesh] = prims;
@@ -752,15 +722,12 @@ public static class MapBuilder
         }
 
         /// <summary>
-        /// The library meshes no placed actor uses: the meshes gameplay objects swap to (TriggeredMesh,
-        /// DamagedMeshes[].StaticMesh), which the converter adds to the library; and the conveyors' item meshes, which
-        /// a placed actor may use too (where its baked light does not suit an item moving through the map). They are
-        /// built once, lit by the actor, for <see cref="RenderMap.SwapMeshes"/>.
+        /// Builds <see cref="RenderMap.SwapMeshes"/>. A conveyor item mesh is built even when a placed actor uses it,
+        /// because baked light does not suit an item that moves.
         /// </summary>
         private IEnumerable<bool> AddSwapMeshes(bool spread)
         {
-            // Materials are fetched here in the same order as one mesh at a time; the geometry, plain data, is then
-            // written on worker threads and the meshes are made here, in the same order.
+            // Fetch materials and make meshes here, in a fixed order. Worker threads write the geometry in between.
             var meshes = new List<(string Name, int Mesh, bool Used, bool Particle, bool Item, int First, int Count)>();
             var surfaces = new List<(MeshPrimitive Prim, Material Material, SurfaceBuilder Surface)>();
             foreach ((string name, int mesh) in _libraryMeshes)
@@ -823,8 +790,7 @@ public static class MapBuilder
         }
 
         /// <summary>
-        /// Whether a library mesh is built for <see cref="RenderMap.SwapMeshes"/> or <see cref="RenderMap.ParticleMeshes"/>:
-        /// unused by placed actors, or a particle or conveyor item mesh; never a per-actor mesh (# in its name).
+        /// Whether a library mesh is a swap, particle or conveyor item mesh. Never a per-actor one (# in its name).
         /// </summary>
         private bool IsSwapMesh(string name, HashSet<string> usedMeshes, out bool used, out bool particle, out bool item)
         {
@@ -843,9 +809,8 @@ public static class MapBuilder
                 : null;
 
         /// <summary>
-        /// The meshes the build will read, with their accessors: the BSP, the meshes of the placed instances (except
-        /// projector decals left out) and the swap meshes, the same set <see cref="AddInstance"/> and
-        /// <see cref="AddSwapMeshes"/> read. A mesh whose JSON cannot be read is left out, to fail where it is used.
+        /// The meshes the build will read. Must match <see cref="AddInstance"/> and <see cref="AddSwapMeshes"/>. One
+        /// with unreadable JSON is left out, and fails where it is used.
         /// </summary>
         private List<(int Mesh, PrimitiveSource[] Sources)> MeshesToRead(List<(int Mesh, bool Sky)> bspMeshes)
         {
@@ -1056,7 +1021,7 @@ public static class MapBuilder
             };
         }
 
-        /// <summary>The primitives of a mesh, or null when its data is bad (the main thread reads it again and fails).</summary>
+        /// <summary>The primitives of a mesh, or null for bad data, which fails later on the main thread.</summary>
         private MeshPrimitive[]? TryDecode(PrimitiveSource[] sources)
         {
             try
@@ -1069,10 +1034,10 @@ public static class MapBuilder
             }
         }
 
-        /// <summary>Worker threads of the build that runs now (-1: as many as there are processors).</summary>
+        /// <summary>Worker threads of the running build (-1: one per processor).</summary>
         private static int s_workers = -1;
 
-        /// <summary>Runs <paramref name="body"/> for 0 to <paramref name="count"/> - 1 on worker threads; a failure is rethrown as itself.</summary>
+        /// <summary>Runs <paramref name="body"/> on worker threads. A failure is rethrown as itself.</summary>
         private static void ParallelFor(int count, Action<int> body)
         {
             try
@@ -1097,7 +1062,7 @@ public static class MapBuilder
             return s;
         }
 
-        /// <summary>A part of a BSP mesh of the world; <paramref name="sky"/> marks the sky zone's own BSP (role bsp, sky true).</summary>
+        /// <summary>Adds a part of a BSP mesh. <paramref name="sky"/> marks the sky zone's own BSP.</summary>
         private void AddBsp(MeshPrimitive prim, bool sky)
         {
             CheckHandedness(prim);
@@ -1164,8 +1129,7 @@ public static class MapBuilder
 
             for (int t = 0; t + 2 < prim.Indices.Length; t += 3)
             {
-                // Godot order of a glTF triangle (a, c, b) is (a, b, c) swapped: its front normal is (c' - a) x (b' - a)
-                // with b' = glTF c and c' = glTF b, i.e. (b - a) x (c - a) in glTF order.
+                // Godot's winding is the reverse of glTF's, so the front normal in glTF order is (b - a) x (c - a).
                 Vector3 a = Pos(prim, prim.Indices[t]);
                 Vector3 b = Pos(prim, prim.Indices[t + 1]);
                 Vector3 c = Pos(prim, prim.Indices[t + 2]);
@@ -1186,9 +1150,8 @@ public static class MapBuilder
         }
 
         /// <summary>
-        /// The zone of a BSP surface: of a point just in front of it, through the collision BSP. Points 2, 8 and 32 uu
-        /// out are tried in turn until one lands in a zone other than 0 (the outside), so thin solids and coplanar
-        /// collision faces do not leave a surface without its zone.
+        /// The zone in front of a BSP surface. Tries 2, 8 and 32 uu out until one is not 0 (outside), to get past thin
+        /// solids.
         /// </summary>
         private byte ZoneOfSurface(Vector3 center, Vector3 frontNormal)
         {
@@ -1215,16 +1178,13 @@ public static class MapBuilder
 
         private static readonly float[] SurfaceZoneOffsets = [2f, 8f, 32f];
 
-        /// <summary>
-        /// Zone byte of an additive mesh with painted vertex colours: the world template lights it by its colours only
-        /// (svm_world.gdshaderinc SVM_OVERLAY_ZONE). UE2 maps have far fewer zones, so the value is free.
-        /// </summary>
+        /// <summary>Marks an additive mesh that is lit by its painted colours only (SVM_OVERLAY_ZONE).</summary>
         [Provenance(ProvenanceKind.Estimated, "UE2 static meshes drawn with their own vertex colours take no lighting; AquaD caustics fade by them in the original")]
         internal const byte AuthoredOverlayZone = 255;
 
         /// <summary>
-        /// Mesh actors take zone-restricted lighting from their point region. An origin in solid is zone 0, not an
-        /// unknown zone to replace with the room in front of a face (AquaE's temple Techroom sign).
+        /// Zones for zone-restricted lighting: the actor's point region. An origin in solid stays zone 0 (AquaE's
+        /// temple Techroom sign).
         /// </summary>
         private byte[] ZonesOf(MeshPrimitive prim, FVector actorLocation)
         {
@@ -1276,8 +1236,7 @@ public static class MapBuilder
         private readonly Dictionary<int, Vector4> _localSpheres = [];
 
         /// <summary>
-        /// A library mesh's bounding sphere in its own space (metres): the cooked one of its export, else the sphere
-        /// around its box (as <see cref="ActorLighting.SphereOf"/>).
+        /// A library mesh's sphere in its own space (metres): the cooked one, else one around its box.
         /// </summary>
         private Vector4 LocalSphere(int mesh, MeshPrimitive[] prims)
         {
@@ -1348,8 +1307,8 @@ public static class MapBuilder
             Vector4 vision = VisionOf(inst);
             VisionPass pass = PassOf(vision);
             bool authored = Bool(inst, "authoredColors");
-            // The sphere the instance's dynamic lights are chosen and fitted over, in the world (the merged geometry's
-            // space). Sky zone backdrops keep the light at the pixel alone: their spheres span the whole sky box.
+            // The sphere the instance's dynamic lights are fitted over. Sky backdrops have none, as theirs would span
+            // the sky box.
             int sphereIndex = 0;
             Vector3 sphereCentre = default;
             float sphereRadius = 0f;
@@ -1373,8 +1332,8 @@ public static class MapBuilder
                 byte[]? zones = surfaceLight == LightSource.Vertex ? ZonesOf(prim, location) : null;
                 if (overlay)
                 {
-                    // An additive overlay with painted colours (AquaD's caustic quads: 40 inside, 0 on the rim) is drawn by
-                    // its colours alone: no glow, no dynamic or spot light, which would fill the faded rim to a square.
+                    // Only the painted colours light it. Other light would fill its faded rim to a square (AquaD's
+                    // caustic quads).
                     Array.Fill(zones!, AuthoredOverlayZone);
                     bucket.Queue(transform, prim, 0, zones);
                 }
@@ -1393,7 +1352,7 @@ public static class MapBuilder
 
         /// <summary>
         /// Baked vertex light with AmbientGlow: light = min(2, 2 VC + min(1, 2 glow / 255)). COLOR stores half of it,
-        /// which keeps 8-bit precision for the 2x stage in the shader.
+        /// which keeps 8-bit precision for the shader's 2x stage.
         /// </summary>
         [Provenance(ProvenanceKind.Measured, "BankD skyline sweep (AmbientGlow over baked colours, term capped at 1)")]
         private static void AddGlowing(SurfaceBuilder bucket, in Transform3D transform, MeshPrimitive prim, int glow, byte[]? zones)
@@ -1425,10 +1384,7 @@ public static class MapBuilder
 
         private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
 
-        /// <summary>
-        /// An instance's Echelon code (<see cref="RenderMap.EchelonCode"/>) from its extras "echelonIgnore" (the
-        /// flags) and "ignoredEchelonLights" (light actor names); 0 for maps converted before they were exported.
-        /// </summary>
+        /// <summary>An instance's Echelon code from its extras. 0 for maps converted without them.</summary>
         private int EchelonOf(JsonElement inst)
         {
             int flags = inst.TryGetProperty("echelonIgnore", out JsonElement f) && f.ValueKind == JsonValueKind.Number ? f.GetInt32() : 0;
@@ -1448,10 +1404,7 @@ public static class MapBuilder
             return _map.EchelonCode(flags, lights);
         }
 
-        /// <summary>
-        /// An instance's vision values (instance extras "vision": the actor's HeatIntensity, HeatOpacity, EMFIntensity,
-        /// EMFOpacity and bEMFIsOn), in the template's layout; the Actor defaults without them.
-        /// </summary>
+        /// <summary>An instance's vision values from its extras, else the Actor defaults.</summary>
         private static Vector4 VisionOf(JsonElement inst)
         {
             if (!inst.TryGetProperty("vision", out JsonElement v) || v.ValueKind != JsonValueKind.Object)
@@ -1464,16 +1417,12 @@ public static class MapBuilder
             return new Vector4(F("heat", 0f), F("heatOpacity", 1f), on ? F("emf", 0f) : 0f, F("emfOpacity", 1f));
         }
 
-        /// <summary>
-        /// Whether an actor is partly see-through in thermal or EMF vision (HeatOpacity or EMFOpacity between 0 and 1):
-        /// its surfaces take the blended vision pass (<see cref="MaterialCompiler.GetSeeThrough"/>).
-        /// </summary>
+        /// <summary>Whether an actor is partly see-through in thermal or EMF vision.</summary>
         private static bool SeeThrough(Vector4 vision) =>
             vision.Y is > 0f and < 1f || vision.W is > 0f and < RenderK.EmfOpaqueFrom;
 
         /// <summary>
-        /// The vision pass of an actor's merged surfaces. Outside the see-through range, HeatOpacity and EMFOpacity above 0
-        /// mean 1 and at least <see cref="RenderK.EmfOpaqueFrom"/>: the template's cut-outs cannot fire on them.
+        /// The vision pass of an actor's surfaces. <see cref="VisionPass.Plain"/> can skip the template's cut-outs.
         /// </summary>
         private static VisionPass PassOf(Vector4 vision) =>
             SeeThrough(vision) ? VisionPass.SeeThrough : vision.Y > 0f && vision.W > 0f ? VisionPass.Plain : VisionPass.Cut;
@@ -1502,7 +1451,7 @@ public static class MapBuilder
             if (!_shared.TryGetValue((shareKey, light, glowKey), out ArrayMesh? arrayMesh))
             {
                 arrayMesh = new ArrayMesh { ResourceName = meshName };
-                // A vertex-lit gameplay mesh (a mover) carries its sphere in its own space: the template moves it with
+                // A vertex-lit gameplay mesh (a mover) carries its sphere in its own space. The template moves it with
                 // the node.
                 int sphereIndex = 0;
                 Vector4 localSphere = default;
@@ -1526,10 +1475,9 @@ public static class MapBuilder
                     };
                     surface.SetSphere(sphereIndex, new Vector3(localSphere.X, localSphere.Y, localSphere.Z), localSphere.W);
                     byte[]? zones = light == LightSource.Vertex ? ZonesOf(prim, location) : null;
-                    // Measured on AquaE's pump volume: preserve its saved intensity
-                    // instead of adding an ambient floor. Restrict this inference to
-                    // baked additive effects opting out of both Echelon light kinds.
-                    // The high bits encode per-light ignore groups, not these flags.
+                    // Keep the saved intensity of baked additive effects that skip both Echelon light kinds, without an
+                    // ambient floor (measured on AquaE's pump volume). The high bits of echelon are ignore groups, not
+                    // these flags.
                     bool bakedEffect = light == LightSource.Vertex && (echelon & 3) == 3 &&
                         _map.Materials.Find(prim.Material)?.Blend == MaterialBlend.Additive;
                     if (light == LightSource.Vertex && glow > 0 && !bakedEffect)
@@ -1548,7 +1496,7 @@ public static class MapBuilder
 
                 ActorLighting.ReadSphere(arrayMesh, _meshes[mesh]);
                 _shared[(shareKey, light, glowKey)] = arrayMesh;
-                // Never rewritten after this, so its instances are rigid shadow casters, unless a cut-out of it animates.
+                // Never rewritten after this: a rigid shadow caster, unless one of its cut-outs animates.
                 bool animatedCutOut = false;
                 for (int s = 0; s < arrayMesh.GetSurfaceCount(); s++) animatedCutOut |= arrayMesh.SurfaceGetMaterial(s) is { } m && AnimatesShadow(m);
                 if (!animatedCutOut) SpotShadowLight.MarkRigid(arrayMesh);
@@ -1597,9 +1545,8 @@ public static class MapBuilder
 
         private IEnumerable<bool> FlushCells(bool spread)
         {
-            // The materials first, in the order the cells ask for them. The merged geometry of every drawn bucket is
-            // then written on worker threads (plain data, each bucket in its own queued order), and the meshes are made
-            // here in cell order.
+            // Fetch materials in cell order, write the merged geometry on worker threads, then make the meshes in cell
+            // order.
             var cells = new List<((int x, int y, int sky) Cell, List<((string, LightSource, VisionPass) Key, Material Material, LightReach.Twins Twins, SurfaceBuilder Surface)> Drawn)>();
             var merged = new List<SurfaceBuilder>();
             foreach (((int x, int y, int sky) cell, Dictionary<(string, LightSource, VisionPass), SurfaceBuilder> buckets) in _cells)
@@ -1610,7 +1557,7 @@ public static class MapBuilder
                 var drawn = new List<((string, LightSource, VisionPass) Key, Material Material, LightReach.Twins Twins, SurfaceBuilder Surface)>(keys.Count);
                 foreach ((string, LightSource, VisionPass) key in keys)
                 {
-                    // The sky zone draws as its own camera sees it, and never in thermal or EMF (GetSky).
+                    // The sky zone is placed as its own camera sees it, and never drawn in thermal or EMF (GetSky).
                     Material? material = cell.sky != 0 ? _map.Compiler.GetSky(key.Item1, key.Item2) : key.Item3 switch
                     {
                         VisionPass.SeeThrough => _map.Compiler.GetSeeThrough(key.Item1, key.Item2),
@@ -1654,11 +1601,10 @@ public static class MapBuilder
             {
                 string baseName = string.Create(CultureInfo.InvariantCulture, $"{(cell.sky != 0 ? "Sky" : "Cell")}_{cell.x}_{cell.y}");
 
-                // A cell with more materials than one mesh can hold (MoonD's cells pass 256) is split over several
-                // meshes, so no surface is dropped.
+                // A cell with more materials than one mesh can hold (MoonD's pass 256) is split over several meshes.
                 int part = 0;
-                // SVM_RD_PROTO=frame draws only what it can hide from the main view by layer (StaticWorld, Sky): a
-                // cell with an animated shadow material goes on the World layer, so it stays with Godot, whole.
+                // SVM_RD_PROTO=frame hides whole layers. A cell with an animated shadow material goes on the World
+                // layer, so Godot keeps it.
                 bool keptByGodot = RdProto.RdProtoGeometry.InFrame && cell.sky == 0 && drawn.Exists(d => AnimatesShadow(d.Material));
                 var surfaces = new List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)>(MaxSurfacesPerMesh);
                 // The buckets the world pass draws get meshes of their own, on its layers (RdWorldGeometry).
@@ -1678,8 +1624,8 @@ public static class MapBuilder
                         surfaces.Clear();
                     }
 
-                    // Mark blended and vision see-through buckets for a stable per-bucket sort in FlushCellPart.
-                    // A MaterialSequence can change its blend mode by replacing the shader at runtime.
+                    // Blended and see-through buckets need a stable sort. A MaterialSequence can change the blend mode
+                    // at runtime.
                     MaterialEntry? entry = _map.Materials.Find(key.Item1);
                     bool solid = entry is { Blend: MaterialBlend.Opaque or MaterialBlend.Masked } &&
                         !(entry.Sequences.TryGetValue("diffuse", out var sequence) && sequence.SwitchMaterial);
@@ -1715,12 +1661,10 @@ public static class MapBuilder
         }
 
         /// <summary>
-        /// The twins LightReach swaps in: where no spot (and no dynamic) light reaches, and outside thermal and EMF. Every
-        /// vision pass draws the same normal vision twins; see-through passes keep their own material in thermal and EMF
-        /// whatever reaches them (their twins would lose the blended pass). A twin a material lacks falls back to the
-        /// nearest it has: no spot to full, neither to no spot.
+        /// The twins LightReach swaps in. See-through passes keep their own material in thermal and EMF, or they would
+        /// lose the blended pass. A missing twin falls back to the next fuller one.
         /// </summary>
-        /// <remarks>Each step makes one material more, and the last has them all: a new shader takes about 20 ms.</remarks>
+        /// <remarks>One new material per step: a new shader takes about 20 ms.</remarks>
         private IEnumerable<LightReach.Twins> TwinsOf((string Name, LightSource Light, VisionPass Pass) key)
         {
             MaterialCompiler compiler = _map.Compiler;
@@ -1761,11 +1705,9 @@ public static class MapBuilder
             {
                 animatedShadow |= !sky && AnimatesShadow(material);
 
-                // Each material was already a draw call. A tight instance AABB lets Godot cull
-                // it without splitting the material's merged triangles into additional calls.
-                // A world cell's blended buckets also need separate instances. Surfaces of one instance have the
-                // same alpha sort distance; Godot's unstable tie order can then change whenever another instance
-                // enters or leaves the frustum (AquaE's tank glass flashed brighter at the screen edge).
+                // Each material is its own draw call anyway, and its own mesh can be culled. Blended buckets need one:
+                // surfaces of one instance share a sort distance, and Godot's unstable tie order made AquaE's tank
+                // glass flash.
                 if ((split || !sky) && surfaces.Count > 1)
                 {
                     var mesh = new ArrayMesh { ResourceName = string.Create(CultureInfo.InvariantCulture, $"{name}_Surface{bounded.Count}") };
@@ -1786,10 +1728,7 @@ public static class MapBuilder
             uint layer = rdLayer != 0 ? rdLayer : sky ? RenderLayers.Sky : animatedShadow ? RenderLayers.World : RenderLayers.StaticWorld;
             if (sky && bounded.Count != 0)
             {
-                // The sky camera sorted a cell's transparent surfaces by the cell's box and, at that one distance, in
-                // surface order. Drawn by the main view
-                // among many more, they keep both: the cell's box on each split mesh, the surface order as a node meta
-                // (FaithfulView.UpdateSkySort).
+                // Sort as the sky camera does: by the cell's box, then in surface order (FaithfulView.UpdateSkySort).
                 Aabb cellBounds = grouped.GetSurfaceCount() != 0 ? grouped.GetAabb() : bounded[0].Mesh.GetAabb();
                 foreach ((ArrayMesh mesh, _, _, _) in bounded)
                 {
@@ -1816,8 +1755,7 @@ public static class MapBuilder
                 MeshInstance3D node = AddCellMesh(bounded[i].Mesh, layer, [bounded[i].Twins], bounded[i].Spheres);
                 if (!sky && bounded[i].Ordered)
                 {
-                    // Sort by this bucket's own bounds, rather than the whole cell. Break any remaining exact
-                    // distance ties in surface order (at most 2.6 uu across all 256 surfaces of a cell part).
+                    // Sort by this bucket's own bounds. Break ties in surface order (at most 2.6 uu over 256 surfaces).
                     node.SortingOffset = i * 0.0001f;
                 }
                 if (sky)

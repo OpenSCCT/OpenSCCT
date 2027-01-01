@@ -11,11 +11,7 @@ namespace OpenScct.Game.AI;
 /// <summary>A scored option of a utility choice.</summary>
 public readonly record struct AiOption(int Id, float Score);
 
-/// <summary>
-/// The base of the side brains: a utility choice among a few goals every decision period (with the difficulty's
-/// noise and a bonus for the current goal, so the bot does not flicker), and the shared skills: walking a route,
-/// looking at a point, using a terminal, picking gadgets from the pawn's list.
-/// </summary>
+/// <summary>Base of the side brains. Picks a goal every decision period and holds the shared skills.</summary>
 public abstract partial class AiBrain
 {
     private float _nextDecision;
@@ -65,7 +61,7 @@ public abstract partial class AiBrain
 
     protected AiDifficulty Difficulty => Bot.Difficulty;
 
-    /// <summary>What the host set for this bot (docs/AI.md, "Traits").</summary>
+    /// <summary>Traits the host set for this bot (docs/AI.md, "Traits").</summary>
     protected AiTraits Traits => Bot.Traits;
 
     protected SPlayerController Pc => Bot.Controller;
@@ -76,7 +72,7 @@ public abstract partial class AiBrain
 
     public NavFollower Follower { get; }
 
-    /// <summary>Closed doors on the route: opened through their switch, waited for, or planned round.</summary>
+    /// <summary>Closed doors on the route: opened, waited for or planned around.</summary>
     public DoorAi Doors { get; }
 
     /// <summary>Lifts on the route: called, ridden and left.</summary>
@@ -95,7 +91,7 @@ public abstract partial class AiBrain
     /// <summary>One tick: decide when due, then act on the goal.</summary>
     public void Think(float now, ref AiPlan plan)
     {
-        // Finish a traversal before a tactical decision can clear its path halfway up a spawn fence.
+        // Finish a traversal first, or a decision could clear the path halfway up a fence.
         if (Follower.ActiveLink >= 0 || NavFollower.OnFence(Pawn) ||
             Pawn.Physics is EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnPipeH or EPhysics.PHYS_OnLadder)
         {
@@ -130,13 +126,13 @@ public abstract partial class AiBrain
 
         _moveToCalled = false;
         Act(now, ref plan);
-        // The whole-graph sweep a choice is waiting for goes on.
+        // Continue the whole-graph sweep that a choice is waiting for.
         if (_fieldSweeping && now - _fieldWantedAt < 1.5f)
         {
             SweepWholeGraph(now);
         }
 
-        // A route still being searched that this tick's goal no longer walks to: the search is given up.
+        // Drop a route search this tick's goal no longer needs.
         if (_planSearch is not null && !_moveToCalled)
         {
             Follower.CancelPlan();
@@ -148,11 +144,7 @@ public abstract partial class AiBrain
     private readonly float[] _optionNoise = new float[16];
     private readonly float[] _optionNoiseUntil = new float[16];
 
-    /// <summary>
-    /// The difficulty's noise on option <paramref name="id"/>: drawn once and held for 2.5 to 4 s. Drawn again at
-    /// every decision it made two close options trade places several times a second, which showed as a bot turning
-    /// to and fro; held, a weaker bot makes a wrong choice and keeps to it for a while.
-    /// </summary>
+    /// <summary>The difficulty's noise on an option. Held for 2.5 to 4 s, or the bot would flip between two.</summary>
     private float OptionNoise(int id)
     {
         if ((uint)id >= (uint)_optionNoise.Length)
@@ -169,11 +161,7 @@ public abstract partial class AiBrain
         return _optionNoise[id];
     }
 
-    /// <summary>
-    /// Scores the options and picks one, with the difficulty's noise (held per option, <see cref="OptionNoise"/>) and
-    /// a bonus for staying: large while the goal is new, so only a clearly better option interrupts what the bot has
-    /// just started.
-    /// </summary>
+    /// <summary>Picks the best option after noise and a bonus for the current goal, large while it is new.</summary>
     protected int Pick(ReadOnlySpan<AiOption> options)
     {
         int best = -1;
@@ -227,26 +215,23 @@ public abstract partial class AiBrain
 
     // ---- skills ----------------------------------------------------------------------------------------------
 
-    /// <summary>True while the walk under way should stand and wait here, the view in <paramref name="plan"/>.</summary>
+    /// <summary>True while the walk should pause here. Puts the view in <paramref name="plan"/>.</summary>
     protected virtual bool WaitOnWay(ref AiPlan plan) => false;
 
-    /// <summary>What the ways cost has changed: the next <see cref="MoveTo"/> plans again, walking the old way meanwhile.</summary>
+    /// <summary>Makes the next <see cref="MoveTo"/> plan again, because route costs have changed.</summary>
     private protected bool _replanRoute;
 
-    /// <summary>
-    /// Walks toward <paramref name="floor"/>: plans when the goal moved more than 48 uu or the last plan is done, then
-    /// steers. False when the goal cannot be reached.
-    /// </summary>
+    /// <summary>Walks toward <paramref name="floor"/>. False when it cannot be reached.</summary>
     protected bool MoveTo(FVector floor, float now, ref AiPlan plan, bool sneak, float stealth = 0f, Func<int, float>? penalty = null)
     {
         _moveToCalled = true;
-        // In a cabin nothing can be planned: out of it first.
+        // Nothing can be planned inside a cabin. Leave it first.
         if (Lifts.Aboard && Lifts.Steer(now, ref plan))
         {
             return true;
         }
 
-        // The search was dropped under us (the route cleared, or planned at once by someone else).
+        // Someone else cleared the route or planned at once, which dropped this search.
         if (_planSearch is not null && !Follower.Searching)
         {
             ReleaseSearch();
@@ -255,8 +240,7 @@ public abstract partial class AiBrain
         bool moved = _replanRoute || !Follower.HasGoal || NavFollower.Horizontal(Follower.Goal - floor) > 48f || MathF.Abs(Follower.Goal.Z - floor.Z) > 60f;
         if (moved || (Follower.Failed && !Follower.Planning))
         {
-            // A goal that failed is not planned again every tick, and one that keeps failing is tried less and
-            // less often (1.5 s, 5 s, then every 15 s): a bot no longer grinds on the same obstacle in a loop.
+            // Retry a failing goal less and less often (1.5 s, 5 s, then every 15 s).
             if (moved)
             {
                 _failCount = 0;
@@ -277,8 +261,8 @@ public abstract partial class AiBrain
                 }
             }
 
-            // The route is searched over as many ticks as the tick's budget makes it take (below), in one of the
-            // side's searches. With all of them out the plan waits a few ticks, then is made at once.
+            // The search may take several ticks and uses one of the side's shared searches. When none is free, wait a
+            // few ticks and then plan at once.
             NavGraph.PathSearch? search = _planSearch ?? World.RentSearch(Spy);
             if (search is null && _planWaits < AiK.PlanWaitTicks)
             {
@@ -288,7 +272,7 @@ public abstract partial class AiBrain
                     return false;
                 }
 
-                // Nothing of the old goal is left to follow or to report as reached while the new one waits.
+                // Drop the old goal's path, so it is not followed or reported as reached.
                 Follower.Clear();
                 return true;
             }
@@ -298,7 +282,7 @@ public abstract partial class AiBrain
             _planSearch = search;
             penalty = RoutePenalty(penalty);
             _failNoted = false;
-            // A goal that only moved on: the old path is walked until the new one is there.
+            // The goal only moved a little: keep to the old path until the new one is ready.
             bool keep = Follower.CanKeepPath(floor) && !Lifts.Busy && !Doors.Busy;
             if (!(search is null ? Follower.SetGoal(Pawn, floor, stealth, penalty) : Follower.BeginGoal(Pawn, floor, search, stealth, penalty, keep)))
             {
@@ -323,25 +307,22 @@ public abstract partial class AiBrain
             return waiting;
         }
 
-        // A lift takes them from its landing to the other one.
         if (Lifts.Steer(now, ref plan))
         {
             return true;
         }
 
-        // A closed door on the route takes the keys while it is opened or waited for.
         if (Doors.Steer(now, ref plan))
         {
             return true;
         }
 
-        // So do boards or a door that a shot opens.
         if (BreakOpen(now, ref plan))
         {
             return true;
         }
 
-        // A walk that waits (a cloud ahead) is not steered: the follower would take the stop for an obstacle.
+        // Do not steer while waiting, or the follower takes the stop for an obstacle.
         if (WaitOnWay(ref plan))
         {
             Follower.Resume();
@@ -351,9 +332,8 @@ public abstract partial class AiBrain
         NavCommand c = Follower.Steer(Pawn, now, Pc.Rotation.Yaw & 0xFFFF, sneak);
         if (Follower.WantsPlan)
         {
-            // The follower asked for another plan while steering (out of path, stuck, a link failed): searched in
-            // this same tick as far as the budget allows, so a walker pressing on at the end of its path does not
-            // lose a tick's keys each time.
+            // The follower asked for a new plan while steering. Search in this same tick so the bot does not lose a
+            // tick of movement.
             if (SearchRoute(now) is { } replanning)
             {
                 return replanning;
@@ -369,10 +349,7 @@ public abstract partial class AiBrain
         return !Follower.Failed;
     }
 
-    /// <summary>
-    /// Turns the view to <paramref name="point"/> from the eye. A move already planned this tick goes on in its own
-    /// direction (camera-relative keys).
-    /// </summary>
+    /// <summary>Turns the view to <paramref name="point"/>. A planned move keeps its direction.</summary>
     protected void LookAt(FVector point, ref AiPlan plan)
     {
         FRotator r = (point - AiSight.Eye(Pawn)).Rotation();
@@ -386,11 +363,7 @@ public abstract partial class AiBrain
         plan.Tolerance = 65536;
     }
 
-    /// <summary>
-    /// Turns the view to a place where nobody is in sight (a spot to search, a way out to watch). Close by he keeps his
-    /// eyes up instead of on the floor before his feet: the picture's lower half still shows it. A place on a lower
-    /// floor is looked down at while he has a line to it, until he is right over it.
-    /// </summary>
+    /// <summary>Turns the view to a place with nobody in sight: level when close, else down to it.</summary>
     protected void LookAtPlace(FVector point, ref AiPlan plan)
     {
         LookAt(point, ref plan);
@@ -413,35 +386,22 @@ public abstract partial class AiBrain
         return SvmMath.Acos(SvmMath.Clamp(cos, -1f, 1f)) * (180f / MathF.PI);
     }
 
-    /// <summary>
-    /// True when a bullet from the bot's gun would stop on cover before <paramref name="target"/>. Sight and bullets
-    /// are different lines: a spy shows through glass and grates that stop a bullet (Clubhouse's glass ceiling), as a
-    /// player sees him and learns the shot is wasted. The check is the bullet's own trace (TraceBone's world pass),
-    /// from the gun's fire start.
-    /// </summary>
+    /// <summary>True when cover stops a bullet before the target (TraceBone's world pass).</summary>
     protected bool ShotBlocked(FVector target) =>
         ShotBlockedFrom(Pawn.MyWeapon is SWeapon gun ? gun.GetFireStart() : AiSight.Eye(Pawn), target);
 
-    /// <summary>
-    /// The bullet line from <paramref name="from"/>: blocked by level geometry, movers and objects that take no
-    /// damage more than <see cref="AiK.ShotCoverSlack"/> short of the target. A fake ceiling is passed once, as the
-    /// rifle's trace passes it; an object bullets break does not count as cover.
-    /// </summary>
+    /// <summary>The same from <paramref name="from"/>. Ignores what bullets break and one fake ceiling.</summary>
     protected bool ShotBlockedFrom(FVector from, FVector target) => ShotBlockedFrom(from, target, null);
 
-    /// <summary>The bullet line from the gun to <paramref name="target"/> on the body of <paramref name="contact"/>.</summary>
+    /// <summary>True when cover stops a bullet from the gun before the body of <paramref name="contact"/>.</summary>
     protected bool BodyShotBlocked(AiContact contact, FVector target) =>
         BodyShotBlockedFrom(Pawn.MyWeapon is SWeapon gun ? gun.GetFireStart() : AiSight.Eye(Pawn), contact, target);
 
-    /// <summary>
-    /// The bullet line from <paramref name="from"/> to <paramref name="target"/> on the body of
-    /// <paramref name="contact"/>. Only a bullet that gets into his cylinder reaches him: a crate he crouches against
-    /// stops it a hand's breadth from him, well inside <see cref="AiK.ShotCoverSlack"/>.
-    /// </summary>
+    /// <summary>The same for a body: the bullet must enter the cylinder of <paramref name="contact"/>.</summary>
     protected bool BodyShotBlockedFrom(FVector from, AiContact contact, FVector target)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        // A lying body is longer than its cylinder: the slack stands for it.
+        // A lying body is longer than its cylinder, so use the slack.
         return ShotBlockedFrom(from, target, contact.Pose is { Downed: true } ? null : contact);
     }
 
@@ -478,8 +438,7 @@ public abstract partial class AiBrain
     {
         terminal.GetUseSpot(Pawn, out FVector spot, out FVector facing);
         yaw = facing.Rotation().Yaw & 0xFFFF;
-        // A nearby graph sample may lie on the terminal or container roof. Probe the actual
-        // interaction point so the final walk targets its supporting floor, not that surface.
+        // A nearby graph sample may lie on the terminal's roof. Probe for the floor at the use spot itself.
         FVector top = new(spot.X, spot.Y, terminal.Location.Z + Follower.Graph.Profile.StepUp + 2f);
         FVector bottom = new(spot.X, spot.Y, terminal.Location.Z - 200f);
         const ETraceFlags flags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
@@ -495,7 +454,7 @@ public abstract partial class AiBrain
         return true;
     }
 
-    /// <summary>The slot (0 to 3) of the first gadget of type <typeparamref name="T"/> among the selectable ones, or -1.</summary>
+    /// <summary>Slot (0 to 3) of the first usable gadget of type <typeparamref name="T"/>, or -1.</summary>
     protected int GadgetSlot<T>(out T? gadget) where T : SGadget
     {
         int slot = 0;
@@ -519,7 +478,7 @@ public abstract partial class AiBrain
         return -1;
     }
 
-    /// <summary>A danger cost per node from the contacts of <paramref name="memory"/> (the nodes near believed enemies).</summary>
+    /// <summary>Extra route cost per node for being near enemies the bot believes in.</summary>
     protected internal Func<int, float>? DangerPenalty(float scale)
     {
         AiLight[]? flares = Spy && World.Light.Flares.Count > 0 ? World.Light.Flares.ToArray() : null;
@@ -557,7 +516,7 @@ public abstract partial class AiBrain
                 }
             }
 
-            // A burning flare lights the floor round it: a spy walks round the light rather than through it.
+            // Spies avoid the light of a burning flare.
             if (flares is not null)
             {
                 foreach (AiLight flare in flares)
@@ -573,15 +532,11 @@ public abstract partial class AiBrain
 
     private readonly List<(FVector, float)> _danger = new();
 
-    /// <summary>
-    /// Reachability from one node, in this bot's scratch storage (read only). Consume before this bot's next call;
-    /// other bots and A* path planning do not overwrite it. Blocked links and edges are reread for every decision;
-    /// the sweep itself is redone only when they or the start changed.
-    /// </summary>
+    /// <summary>Walking cost from one node to the others. The next call reuses the storage.</summary>
     protected float[] ReachabilityCosts(int from, float maxCost)
     {
         NavGraph graph = Follower.Graph;
-        // Reading the sets first expires what is due, so the revision below is this decision's.
+        // Reading the sets expires what is due, so do it before reading the revision.
         IReadOnlySet<int> badLinks = World.BadLinks(Spy), badEdges = World.BadEdges(Spy);
         if (_reachabilityCosts is null || _reachabilityCosts.Length != graph.NodeCount)
         {
@@ -589,8 +544,7 @@ public abstract partial class AiBrain
             _reachabilityFrom = -2;
         }
 
-        // The sweep crosses the whole graph. From the same node with the same links and edges shut it gives the
-        // same costs: a bot that asks twice in a tick, or stands still between decisions, keeps the last one.
+        // A sweep crosses the whole graph. Reuse the last one while the start and the blocked links are the same.
         if (_reachabilityFrom == from && _reachabilityMaxCost == maxCost && _reachabilityRevision == World.BadRevision)
             return _reachabilityCosts;
         graph.CostsFrom(from, _reachabilityCosts.AsSpan(), maxCost, badLinks, badEdges);
@@ -600,10 +554,8 @@ public abstract partial class AiBrain
         return _reachabilityCosts;
     }
 
-    // The sweep of the whole graph: the cost from where the bot stands to every node, which its choice of a
-    // terminal, an objective, a post or a spot to shoot from reads. On a large map one sweep takes 15 to 30 ms, so
-    // it is no longer made on the spot: a choice asks, the sweep runs over the next ticks as the tick's budget
-    // allows (SweepWholeGraph), and the choice is made when it has ended.
+    // Cost from the bot to every node. A sweep takes 15 to 30 ms on a large map, so SweepWholeGraph spreads it over
+    // ticks.
     private float[]? _field;
     private float[]? _fieldNext;
     private float _fieldAt = -100f;
@@ -616,11 +568,7 @@ public abstract partial class AiBrain
     private int _fieldSweepFrom;
     private int _fieldSweepRevision;
 
-    /// <summary>
-    /// The graph cost from the pawn to every node (read only; infinity where it cannot walk), or null while the
-    /// sweep that gives it is under way: ask again next tick. What is returned was swept from where the bot stood
-    /// at most a moment ago (<see cref="AiK.FieldFreshSeconds"/> after the sweep ended).
-    /// </summary>
+    /// <summary>Walking cost to every node. Null while the sweep runs: ask again next tick.</summary>
     protected float[]? WholeGraphCosts()
     {
         NavGraph graph = Follower.Graph;
@@ -647,16 +595,13 @@ public abstract partial class AiBrain
             return field;
         }
 
-        // Reading the sets first expires what is due, so the revision is this tick's.
+        // Reading the set expires what is due, so do it before reading the revision.
         _ = World.BadLinks(Spy);
         _ = World.BadEdges(Spy);
         return _fieldFrom == graph.NearestNode(Pawn.Location, Pawn.CollisionHeight) && _fieldRevision == World.BadRevision ? field : null;
     }
 
-    /// <summary>
-    /// Begins the sweep a choice asked for and runs it while the tick's budget lasts; one chunk is run whatever the
-    /// budget, so it always ends. Called when asked and then every tick (<see cref="Think"/>).
-    /// </summary>
+    /// <summary>Starts or continues the sweep. Runs at least one chunk a tick, so it always ends.</summary>
     private void SweepWholeGraph(float now)
     {
         NavGraph graph = Follower.Graph;
@@ -669,7 +614,7 @@ public abstract partial class AiBrain
         }
 
         _fieldSweep ??= new NavGraph.CostSweep();
-        // A sweep left half done when nobody asked any more starts from an old place: begun again.
+        // A sweep abandoned halfway starts from an old place. Begin again.
         if (!_fieldSweeping || now - _fieldSweepBegun > 1.5f || now < _fieldSweepBegun)
         {
             IReadOnlySet<int> badLinks = World.BadLinks(Spy), badEdges = World.BadEdges(Spy);
@@ -699,20 +644,15 @@ public abstract partial class AiBrain
         _fieldSweeping = false;
     }
 
-    /// <summary>
-    /// Runs the route search under way, or the one the follower asks for, as far as this tick's budget allows. Null
-    /// when there is a path to steer by; otherwise what <see cref="MoveTo"/> returns this tick: true while the
-    /// search goes on (no keys), false when it found no way.
-    /// </summary>
+    /// <summary>Runs the route search within the budget. Returns <see cref="MoveTo"/>'s result, or null.</summary>
     private bool? SearchRoute(float now)
     {
-        // It wants another one than the one under way.
+        // The follower wants a different search from this one.
         if (Follower.WantsPlan && _planSearch is not null)
         {
             ReleaseSearch();
         }
 
-        // The follower wants another plan: searched over ticks as well.
         if (Follower.WantsPlan && _planSearch is null)
         {
             _planSearch = World.RentSearch(Spy);
@@ -735,8 +675,7 @@ public abstract partial class AiBrain
 
         if (_planSearch is { } running)
         {
-            // A long search no longer holds the tick up: it runs while the tick's budget lasts and goes on next
-            // tick, the bot keeping still meanwhile. One chunk is run whatever the budget, so it always ends.
+            // The bot stands still while a long search continues next tick. Always run one chunk, so the search ends.
             bool done;
             do
             {
@@ -763,7 +702,7 @@ public abstract partial class AiBrain
         return null;
     }
 
-    /// <summary>Hands the route search back to the side (<see cref="AiWorld.RentSearch"/>).</summary>
+    /// <summary>Returns the route search to the side (<see cref="AiWorld.RentSearch"/>).</summary>
     private void ReleaseSearch()
     {
         if (_planSearch is { } search)
@@ -773,13 +712,7 @@ public abstract partial class AiBrain
         }
     }
 
-    /// <summary>
-    /// Nodes within <paramref name="radius"/> of the pawn that it can walk to within <paramref name="maxCost"/> by
-    /// the graph. A place to go is picked from these, never from the radius alone: a node near in a straight line
-    /// but on another floor, or past a wall with no way round, sends the route search across everything the bot can
-    /// reach before it gives up. Null while the sweep that says so is under way (<see cref="WholeGraphCosts"/>):
-    /// ask again next tick.
-    /// </summary>
+    /// <summary>Nodes within <paramref name="radius"/> that the pawn can walk to. Null while the sweep runs.</summary>
     protected List<int>? ReachableAround(float radius, float maxCost)
     {
         if (WholeGraphCosts() is not { } reach)

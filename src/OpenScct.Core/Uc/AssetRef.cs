@@ -3,10 +3,8 @@ using System;
 namespace OpenScct.Core.Uc;
 
 /// <summary>
-/// A reference to a content object (material, texture, static mesh, mesh, animation, sound, font, particle emitter
-/// template...) by its original object path, <c>Package[.Group].Name</c>. Generated fields of those types hold one
-/// of these instead of an object: the simulation never loads content, presentation code resolves the path.
-/// <c>default</c> is None. Paths compare ignoring ASCII case, as UE2 object names do.
+/// A content object (material, mesh, sound...) by its original path, <c>Package[.Group].Name</c>. The simulation never
+/// loads content, so generated fields hold this instead of an object. <c>default</c> is None. Paths ignore ASCII case.
 /// </summary>
 public readonly struct AssetRef : IEquatable<AssetRef>
 {

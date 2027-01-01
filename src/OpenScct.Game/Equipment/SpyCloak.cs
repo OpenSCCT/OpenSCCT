@@ -5,7 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>The camo suit is an innate spy ability, independent of inventory and selected gadgets.</summary>
+/// <summary>The camo suit. Every spy has it, whatever gadgets they carry.</summary>
 public static class SpyCloak
 {
     public const string LegacyGadgetClass = "SBase.SGadCloak";
@@ -23,10 +23,7 @@ public static class SpyCloak
         spy.EnergyLevel > 0f &&
         (spy.Controller as SPlayerController)?.eventCanActivateCloak() != false;
 
-    /// <summary>
-    /// The suit remains engaged through its fade and flicker, including frames where perturbation samples zero
-    /// glass. This state is independent of the viewer's goggles and gates recharge and gauge visibility.
-    /// </summary>
+    /// <summary>The suit stays engaged until its fade and flicker end, even in frames that show no glass.</summary>
     public static bool IsEngaged(SPawnAttaque spy) =>
         spy.DesiredGlassEffect != 0 || spy.GlassEffect != 0 ||
         (spy.BGlassEffect != 0f &&

@@ -15,9 +15,8 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// What a drawn pawn looks like over a run: how far its drawn bones moved in the skeleton's own frame (so a turn of the
-/// whole pawn does not count) in each half second it moved, how its lowest foot bone sits on the floor it stands on, and which walk set clips it showed. Read from the
-/// drawn skeleton of its <see cref="SimPawnView"/> and the channels the view posed it from.
+/// What a drawn pawn looks like over a run: how far its bones moved in the skeleton's own frame, how its lowest foot
+/// sits on the floor, and which walk set clips it showed.
 /// </summary>
 public sealed class DrawnPoseTrack
 {
@@ -76,8 +75,8 @@ public sealed class DrawnPoseTrack
     public Dictionary<string, int> MovingClips { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The lowest foot over the floor (lowest and highest seen, uu) while channel 0 plays a crouch or stand-up clip
-    /// (WaitCrAlBg0, WaitCrAlEd0 and the armed WaitCrSpBg2, WaitCrSpEd2), standing still.
+    /// The lowest foot over the floor (min and max, uu) while standing still in a crouch or stand-up clip (WaitCrAlBg0,
+    /// WaitCrAlEd0, WaitCrSpBg2, WaitCrSpEd2).
     /// </summary>
     public Dictionary<string, (float Min, float Max)> StanceChangeFeet { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -90,10 +89,9 @@ public sealed class DrawnPoseTrack
     public Dictionary<string, int> RestClips { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// One frame, after the play scene drew. Feet are measured in the steady stance only: with
-    /// <paramref name="crouchedOnly"/> crouched (still or walking), else standing or crouched at rest (another
-    /// player's pawn walking over steps or with its smoothing under way is left out). The floor is a trace down on
-    /// <paramref name="collision"/> (the cylinder bottom without it).
+    /// Takes one frame after the scene drew. Feet are measured only in the steady stance: crouched with
+    /// <paramref name="crouchedOnly"/>, else standing, or crouched at rest. The floor is a trace on
+    /// <paramref name="collision"/>, or the cylinder bottom without it.
     /// </summary>
     public void Frame(double dt, bool crouchedOnly, CollisionWorld? collision)
     {
@@ -143,9 +141,8 @@ public sealed class DrawnPoseTrack
         string stance = pawn.bIsCrouched ? "Cr" : "St";
         FVector v = pawn.Velocity;
         bool moving = pawn.Physics == EPhysics.PHYS_Walking && MathF.Sqrt((v.X * v.X) + (v.Y * v.Y)) > MovingSpeed;
-        // The steady stance is measured here: not turning in place (channels 2 and 3), channel 0 not tweening and the
-        // walk set not part way blended in or out (a part blend of two poses' local rotations bends the legs through
-        // lower foot heights; those are reported apart).
+        // The steady stance: not turning in place (channels 2 and 3), channel 0 not tweening and the walk set not
+        // partly blended. A part blend bends the legs through lower foot heights. Those are reported apart.
         PawnAnimation pa0 = pawn.PawnAnim;
         bool turning = pa0[2].BlendAlpha > 0f || pa0[3].BlendAlpha > 0f;
         float walkAlpha = Math.Max(pa0[4].BlendAlpha, pa0[5].BlendAlpha);
@@ -266,9 +263,8 @@ public sealed class DrawnPoseTrack
 }
 
 /// <summary>
-/// The shared frame of the pose smokes: SteeE as the spy set up as the launcher does (host thread, wall clock, HUD;
-/// <see cref="PlayInspectSmoke.StartPlay"/>), a <see cref="KeyPilot"/> timeline once the spy is drawn walking, a
-/// <see cref="DrawnPoseTrack"/> for every drawn pawn, screenshots with SVM_PLAY_SHOTS, and the verdict.
+/// The shared frame of the pose smokes: SteeE as the spy (<see cref="PlayInspectSmoke.StartPlay"/>), a
+/// <see cref="KeyPilot"/> timeline, and a <see cref="DrawnPoseTrack"/> for every drawn pawn.
 /// </summary>
 public abstract class PlayPoseSmoke : SmokeTest
 {
@@ -455,12 +451,9 @@ public abstract class PlayPoseSmoke : SmokeTest
 }
 
 /// <summary>
-/// <c>--svm-smoke=play-crouch</c>: the spy at the keys crouches, walks crouched, stands, walks, crouches again and walks
-/// crouched turning. Passes when the drawn spy's lowest foot bone stays on the floor while steadily crouched (not turning
-/// in place, channel 0 not tweening, the walk set fully in or out; no deeper than 8 uu under it, no higher than 30 uu over it, the inspector's
-/// bounds), the crouched walk shows the original's crouched
-/// walk set (SBasePawn's AWalkCrFd0 WalkCrAlFd0 and AJoggCrFd0 JoggCrAlFd0) and the crouched rest its wait loop
-/// (AWaitCr0 waitCrAlFd0), and the drawn bones move while it walks.
+/// <c>--svm-smoke=play-crouch</c>: the spy crouches, walks crouched, stands and turns. While steadily crouched, the
+/// lowest foot must stay within 8 uu under and 30 uu over the floor, and the crouched clips must be the original's
+/// (WalkCrAlFd0, JoggCrAlFd0, waitCrAlFd0).
 /// </summary>
 public sealed class PlayCrouchSmoke : PlayPoseSmoke
 {
@@ -472,9 +465,8 @@ public sealed class PlayCrouchSmoke : PlayPoseSmoke
     public const float FeetAbove = PlayInspector.InspectFeetAbove;
 
     /// <summary>
-    /// The crouch and stand-up clips may put the feet this far under the floor (uu): WaitCrAlEd0's own pose reaches
-    /// 9 uu under at the drawn mesh height (not compared with the game); the fault it guards against, the mesh drawn
-    /// at the old or new stance height for a frame, put them 25 to 37 uu off.
+    /// How far the crouch and stand-up clips may put the feet under the floor (uu). WaitCrAlEd0's own pose reaches 9. A
+    /// mesh drawn at the wrong stance height gives 25 to 37.
     /// </summary>
     public const float StanceChangeFeetBelow = 12f;
 
@@ -562,11 +554,9 @@ public sealed class PlayCrouchSmoke : PlayPoseSmoke
 }
 
 /// <summary>
-/// <c>--svm-smoke=play-proxies</c>: three bots on SteeE while the spy at the keys looks around. Every bot is another
-/// player's pawn on this client (a simulated proxy animated from the relayed actions and its smoothed velocity).
-/// Passes when every bot that moved was drawn with moving bones in at least three quarters of its moving windows,
-/// with its walk set's clips (none frozen on the first walk channel), standing feet on the floor, and at least two
-/// bots moved.
+/// <c>--svm-smoke=play-proxies</c>: three bots on SteeE as simulated proxies. At least two must move. Each that did
+/// must be drawn with moving bones in three quarters of its moving windows, with its walk set's clips and its feet on
+/// the floor.
 /// </summary>
 public sealed class PlayProxiesSmoke : PlayPoseSmoke
 {

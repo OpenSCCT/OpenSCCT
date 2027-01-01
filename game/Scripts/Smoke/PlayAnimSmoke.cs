@@ -15,15 +15,10 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-anim</c>: the clips the player sees, through the real input path (docs/TESTING-PLAY.md). SteeE
-/// offline as the launchers play it (Play Level rules, the listen server on its own thread, wall clock, bots), the
-/// side from <c>SVM_ANIM_SIDE</c> (spy, merc; default spy) and the bots from <c>SVM_ANIM_BOTS</c> (default 3).
-/// <see cref="KeyPilot"/> plays the moveset with the bound keys: idle, walk, run, backwards, sideways, crouch,
-/// crouch walk, stand, jump, roll, draw and fire. Each frame it reads every drawn pawn's channels on the client and
-/// records, per step and channel, the sequences played, whether the mesh has them and whether the pose took them,
-/// and how far the drawn bones moved, and the merc's first-person view model channels. It fails when the local pawn
-/// moves while its drawn pose does not, or when the local pawn or the view model draws a clip the mesh or the
-/// animation set lacks; the same findings for the bots are listed as notes. The clip table goes to
+/// <c>--svm-smoke=play-anim</c>: the clips the player sees while <see cref="KeyPilot"/> plays the moveset on SteeE
+/// (docs/TESTING-PLAY.md). Fails when the local pawn moves without its pose, or when it or the view model lacks a clip.
+/// The same findings for bots are notes.
+/// <c>SVM_ANIM_SIDE</c> is spy (default) or merc, <c>SVM_ANIM_BOTS</c> the bots (3). Writes the clip table to
 /// <c>local/anim-play/&lt;side&gt;.md</c> (docs/ANIMATION.md, gap table).
 /// </summary>
 public sealed class PlayAnimSmoke : SmokeTest
@@ -286,8 +281,7 @@ public sealed class PlayAnimSmoke : SmokeTest
 
     private SmokeResult Verdict(PlaySession session)
     {
-        // The local pawn and its first-person view model fail the run; what other pawns show is reported (the
-        // proxies' channels are the proxy playback's).
+        // Only the local pawn and its view model fail the run. What other pawns show is reported.
         foreach (ClipSeen s in _clips.Values)
         {
             List<string> into = s.Who is "local" or "fp" ? _issues : _notes;

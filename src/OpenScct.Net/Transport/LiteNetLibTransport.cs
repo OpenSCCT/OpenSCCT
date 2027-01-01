@@ -17,17 +17,16 @@ public delegate void UnconnectedMessageHandler(IPEndPoint from, ReadOnlySpan<byt
 public readonly record struct NatPunchResult(IPEndPoint Target, string Token, bool External);
 
 /// <summary>
-/// UDP transport. LiteNetLib gives us the socket and NAT punch-through; connections, encryption and the choice between
-/// several ways to a server are ours (<see cref="SecureLinks"/>, spec/net/secure-transport.md), and only unreliable
-/// delivery exists: our own packets carry everything else. Datagrams are collected on the caller's thread by
-/// <see cref="TryReceive"/> (or <see cref="Poll"/>). Packets are opened, answered and moved to another path on the
-/// socket's own thread, so a connection lives on while the caller loads a map.
+/// UDP transport. LiteNetLib gives the socket and NAT punch-through. Connections, encryption and the choice between
+/// several ways to a server are ours (<see cref="SecureLinks"/>, spec/net/secure-transport.md). The caller's thread
+/// collects datagrams with <see cref="TryReceive"/> or <see cref="Poll"/>. The socket's own thread opens and answers
+/// packets, so a connection lives on while the caller loads a map.
 /// <para>A path is an address, a session of a relay this host registered with (<see cref="AttachRelay"/>, frames in
-/// <see cref="RelayFrames"/>) or a client's route through a relay (<see cref="RelayAddress"/>). One endpoint id stands for
-/// a connection whatever its path. Ids are never reused while the transport lives, so a late datagram of a closed
-/// connection can never be taken for a new one.</para>
-/// <para>Messages outside connections (server info queries, the master's reachability probes) stay readable. They go to
-/// <see cref="Unconnected"/>; <see cref="SendUnconnected"/> answers them.</para>
+/// <see cref="RelayFrames"/>) or a client's route through a relay (<see cref="RelayAddress"/>). One endpoint id stands
+/// for a connection whatever its path. Ids are never reused, so a late datagram of a closed connection is never taken
+/// for a new one.</para>
+/// <para>Messages outside connections (server info queries, the master's probes) stay readable. They go to
+/// <see cref="Unconnected"/>, and <see cref="SendUnconnected"/> answers them.</para>
 /// </summary>
 public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListener, INatPunchListener, ILinkOwner
 {
@@ -41,8 +40,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public const int Mtu = 1232;
 
     /// <summary>
-    /// Largest datagram a connection carries: sealed it is <see cref="SecureLinks.Overhead"/> bytes longer and stays under
-    /// 1200 bytes, and under <see cref="Mtu"/> inside a relay frame.
+    /// Largest datagram a connection carries. Sealed it is <see cref="SecureLinks.Overhead"/> bytes longer and stays
+    /// under 1200 bytes, and under <see cref="Mtu"/> inside a relay frame.
     /// </summary>
     public const int MaxDatagram = 1176;
 
@@ -138,8 +137,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public HostIdentity? Identity { get; }
 
     /// <summary>
-    /// The outside address a router's port mapping gave this host ("ip:port"), or null. Set from any thread; the
-    /// master hands it to players besides the address it sees itself.
+    /// The outside address a router's port mapping gave this host ("ip:port"), or null. Set from any thread. The master
+    /// hands it to players besides the address it sees itself.
     /// </summary>
     public string? MappedAddress { get => _mappedAddress; set => _mappedAddress = value; }
 
@@ -169,8 +168,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public long RelayFramesReceived { get; private set; }
 
     /// <summary>
-    /// A server socket on <paramref name="port"/>. With <paramref name="loopbackOnly"/> it binds 127.0.0.1 and
-    /// ::1 only (tests; no firewall prompt), otherwise every interface.
+    /// A server socket on <paramref name="port"/>. With <paramref name="loopbackOnly"/> it binds 127.0.0.1 and ::1
+    /// only, which needs no firewall prompt.
     /// </summary>
     public static LiteNetLibTransport Listen(int port, int maxConnections, bool loopbackOnly = false,
         string key = DefaultConnectionKey, HostIdentity? identity = null) =>
@@ -340,9 +339,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     }
 
     /// <summary>
-    /// Lets go of the endpoints nobody will disconnect: a connection that ended (everything it sent has been handed
-    /// out, the queue is empty) and an old build that went away. Without this an endpoint that never became a player
-    /// (refused during a map change, or it never sent a valid start) would count against the connection limit for good.
+    /// Lets go of the endpoints nobody will disconnect: a connection that ended with its queue empty, and an old build
+    /// that went away. Otherwise an endpoint that never became a player counts against the connection limit for good.
     /// </summary>
     private void ForgetGone()
     {
@@ -446,8 +444,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     }
 
     /// <summary>
-    /// The remote address of an endpoint as text. A relayed one starts with "relay ": the server names the player's
-    /// address as the relay reported it, a client the relay's.
+    /// The remote address of an endpoint as text. A relayed one starts with "relay ", followed by the player's address
+    /// on a server and the relay's on a client.
     /// </summary>
     public string? RemoteAddress(EndpointId endpoint)
     {
@@ -510,9 +508,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     /// <summary>
     /// Host: accepts relay sessions from <paramref name="relay"/> under <paramref name="hostToken"/> (from the master's
-    /// heartbeat answer) and sends the first hello. A new token for a relay already attached replaces the old one, and
-    /// the sessions open through it go on. Call <see cref="SendRelayHello"/> every few seconds afterwards so the
-    /// relay keeps the registration and the NAT keeps the mapping.
+    /// heartbeat answer) and sends the first hello. A new token replaces the old one, and open sessions go on. Call
+    /// <see cref="SendRelayHello"/> every few seconds afterwards to keep the registration and the NAT mapping.
     /// </summary>
     public void AttachRelay(IPEndPoint relay, ulong hostToken)
     {
@@ -574,7 +571,7 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     /// <summary>
     /// Asks the introducer to pair this socket with another one registered under the same token (LiteNetLib NAT punch).
-    /// A host repeats its registration every few seconds; a client sends its join token once or twice and waits for
+    /// A host repeats its registration every few seconds. A client sends its join token once or twice and waits for
     /// <see cref="TryTakePunch"/>.
     /// </summary>
     public void RequestIntroduction(IPEndPoint introducer, string token)

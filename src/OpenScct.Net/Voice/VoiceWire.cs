@@ -46,8 +46,8 @@ public readonly record struct VoiceHeader(EVoicePacketKind Kind, EVoiceChannel C
     byte Codec = VoiceWire.CodecOpus48Mono20);
 
 /// <summary>
-/// Voice datagrams. They travel on the game's transport next to the game packets (see <see cref="VoiceTransport"/>), never
-/// through actor replication, and are unreliable: a lost frame is concealed, not resent.
+/// Voice datagrams. They travel on the game's transport next to the game packets (<see cref="VoiceTransport"/>) and are
+/// unreliable: a lost frame is concealed, not resent.
 /// <code>
 /// byte 0      0x56, the voice marker (game packets start with 0xA7)
 /// byte 1      bits 0-2 kind, bit 3 team channel, bit 4 talk start, bit 5 talk end, bits 6-7 version (1)

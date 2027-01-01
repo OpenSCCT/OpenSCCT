@@ -61,7 +61,7 @@ public sealed partial class NavFollower
         {
             cmd.Tolerance = 65536;
             cmd.Keys.FastSpeed = true;
-            // Keep the checked heading through flight, then absorb momentum on the supported run-out.
+            // Keep the checked heading in flight, then slow down on the floor beyond.
             cmd.Keys.BT_Up = 1;
             _crossed |= pawn.Physics == EPhysics.PHYS_Falling;
             if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.25f)
@@ -75,10 +75,7 @@ public sealed partial class NavFollower
         return cmd;
     }
 
-    /// <summary>
-    /// In the air of a hop onto a step (<see cref="NavEdgeKind.HopUp"/>): forward stays held, so the body slides over
-    /// the edge or the ledge's own climb takes it. Missed, it is tried twice more from the start.
-    /// </summary>
+    /// <summary>In the air of a hop onto a step. Holds forward. A miss is tried twice more.</summary>
     private NavCommand HopUp(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
     {
         cmd.Yaw = link.Yaw;
@@ -102,10 +99,7 @@ public sealed partial class NavFollower
         return t > 5f ? Fail(pawn, link, step) : cmd;
     }
 
-    /// <summary>
-    /// A low edge takes a runner up by itself: he stands on top before he pressed jump, and a jump from there would
-    /// throw him off the far side.
-    /// </summary>
+    /// <summary>True when a low edge has already carried the runner up, so a jump would overshoot.</summary>
     private bool CarriedUp(SBasePawn pawn, NavLink link) =>
         link.Kind is NavEdgeKind.HopUp or NavEdgeKind.LedgeClimb && pawn.Physics == EPhysics.PHYS_Walking &&
         link.End.Z - link.Start.Z > 2f * Graph.Profile.StepUp && MathF.Abs(Feet(pawn).Z - link.End.Z) <= Graph.Profile.StepUp + 6f;

@@ -7,10 +7,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>
-/// Chaff against beams (docs/AI.md, "Chaff against beams"): dropped at the feet when a beam is close, or fired from the
-/// gun at one farther along the route, so that it has burst when the spy gets there.
-/// </summary>
+/// <summary>Chaff against beams, dropped or fired ahead (docs/AI.md, "Chaff against beams").</summary>
 public sealed partial class SpySecurity
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: chaff locks what is within 300 uu of the burst (chaff-grenade.md), less a margin for where it comes down")]
@@ -42,7 +39,7 @@ public sealed partial class SpySecurity
         Nearer,
     }
 
-    /// <summary>A chaff of this spy left his hand: it bursts at <paramref name="at"/> before <paramref name="by"/>.</summary>
+    /// <summary>Notes that this spy's chaff is out, where it bursts and by when.</summary>
     internal void ChaffOut(FVector at, float by, SBasicGamePlayObject? device)
     {
         _chaffedFor = device;
@@ -50,7 +47,7 @@ public sealed partial class SpySecurity
         _burstBy = by;
     }
 
-    /// <summary>The burst is over: one that did not reach its device goes into the bot's record.</summary>
+    /// <summary>Checks a burst that is over. One that missed its device goes into the bot's record.</summary>
     private void CheckChaff(AiController bot, float now)
     {
         if (_chaffedFor is not { } device || now < _burstBy) return;
@@ -58,11 +55,11 @@ public sealed partial class SpySecurity
         _chaffedFor = null;
     }
 
-    /// <summary>The chaff on its way is about to lock <paramref name="device"/>.</summary>
+    /// <summary>True when the chaff in flight is about to lock <paramref name="device"/>.</summary>
     private bool Doomed(SBasicGamePlayObject device, float now) =>
         now < _burstBy && (device.Location - _burst).SizeSquared() < ChaffReach * ChaffReach;
 
-    /// <summary>While his chaff is on its way the spy walks up to the beam and no farther.</summary>
+    /// <summary>Lets the spy walk up to the beam and no farther while the chaff is in flight.</summary>
     internal void WaitForChaff(AiController bot, float now, ref AiPlan plan)
     {
         if (now >= _burstBy || !plan.Keys.Moving || bot.Pawn is not { } pawn) return;
@@ -81,10 +78,7 @@ public sealed partial class SpySecurity
         }
     }
 
-    /// <summary>
-    /// On the run from a merc: a chaff dropped in time takes out a beam ahead that would lock the terminals, or a laser
-    /// mine. He does not stop for it, so one that is too near already is run through.
-    /// </summary>
+    /// <summary>On the run: drops a chaff for a locking beam or a laser mine ahead, without stopping.</summary>
     internal void ClearTheWay(AiController bot, float now, ref AiPlan plan)
     {
         if (!plan.Keys.Moving || now < _burstBy || bot.Pawn is not { } pawn || !bot.Gadgets.QuickChaffReady(now, out _)) return;
@@ -107,10 +101,10 @@ public sealed partial class SpySecurity
         }
     }
 
-    /// <summary>Emitters this near to each other (uu) guard the same way: one chaff has to lock them all.</summary>
+    /// <summary>Emitters this close together guard the same way, and one chaff has to lock them all (uu).</summary>
     private const float SameWay = 100f;
 
-    /// <summary>A chaff that falls from his hand <paramref name="along"/> uu farther on locks the device, and the beams beside it.</summary>
+    /// <summary>True when a chaff dropped farther on would lock the device and the beams beside it.</summary>
     private bool InReach(Pawn pawn, FVector direction, float along, SBasicGamePlayObject device) =>
         LocksAll(NavFollower.Feet(pawn) + (direction * along), device, _known);
 
@@ -123,15 +117,12 @@ public sealed partial class SpySecurity
         return true;
     }
 
-    /// <summary>
-    /// The quick chaff for a device whose coverage begins <paramref name="ahead"/> uu on: dropped now, or a little nearer
-    /// to it, or not the thing to use. With <paramref name="needed"/> there is no other way left.
-    /// </summary>
+    /// <summary>Tells whether to drop a quick chaff for a device ahead now, go nearer first, or not.</summary>
     private Chaffed QuickChaff(AiController bot, Pawn pawn, SBasicGamePlayObject device, FVector direction, float ahead, bool needed, float now)
     {
         if (device is not (SLaserTrigger or SVolumetricSensor or SMineLaser) || !bot.Gadgets.QuickChaffReady(now, out int charges)) return Chaffed.No;
         float speed = pawn.Velocity.Size();
-        // He runs on while it leaves his hand only when it bursts before he gets there. Otherwise he stands.
+        // Keep running only when it bursts before the spy gets there. Otherwise stand.
         bool runs = ahead >= speed * QuickBurstSeconds;
         bool here = InReach(pawn, direction, runs ? speed * 0.4f : 0f, device);
         if (!here && (ahead <= 60f || !InReach(pawn, direction, ahead - 60f, device))) return Chaffed.No;
@@ -151,10 +142,7 @@ public sealed partial class SpySecurity
         return Chaffed.Thrown;
     }
 
-    /// <summary>
-    /// The pistol is the wrong tool: a merc could see the spy stand and aim, it has no energy or no line to the emitter,
-    /// one chaff does for several devices, or it is a laser mine.
-    /// </summary>
+    /// <summary>True when the pistol will not do and only chaff can lock the device.</summary>
     private bool NeedsChaff(AiController bot, Pawn pawn, SBasicGamePlayObject device, float now)
     {
         if (device is SMineLaser || pawn is not SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy } ||
@@ -165,10 +153,7 @@ public sealed partial class SpySecurity
         return !HasShot(bot, AiSight.Eye(pawn), device) && ShotPlace(bot, device) is null;
     }
 
-    /// <summary>
-    /// A beam farther along the route: with nobody about, a chaff fired at it from here has burst when the spy arrives.
-    /// The surer choice where the emitter is out of a quick chaff's reach.
-    /// </summary>
+    /// <summary>With nobody near, fires a chaff at a beam farther along, so that it bursts in time.</summary>
     private bool PlanChaff(AiController bot, SPawnAttaque pawn, float now, in AiPlan plan)
     {
         if (now < _nextPlan || now < _burstBy || !plan.Keys.Moving || bot.Brain?.Follower is not { } follower) return false;
@@ -188,9 +173,9 @@ public sealed partial class SpySecurity
                 {
                     if (device is not (SLaserTrigger or SVolumetricSensor or SMineLaser) ||
                         !Reaches(bot, device, center, AiK.PawnRadius + 12f, AiK.SpyCrouchHeight)) continue;
-                    // The first one on the way is the one to plan for.
+                    // Plan for the first one on the way.
                     if (along + d < PlannedMin || _plannedAt.TryGetValue(device, out float at) && now - at < 25f) return false;
-                    // Only from where he can throw there. Until then he walks on and looks again.
+                    // Only from where the throw works. Until then walk on and check again.
                     if (!bot.Gadgets.AimChaff(pawn, device, center, out _, out _)) return false;
                     _plannedAt[device] = now;
                     bool quickReaches = (from + leg * (MathF.Max(0f, d - 60f) / length) - device.Location).SizeSquared() < ChaffReach * ChaffReach;

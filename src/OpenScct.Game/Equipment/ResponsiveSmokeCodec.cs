@@ -6,7 +6,7 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>Bounded binary cloud payloads. The network transport supplies reliable chunking and revision ordering.</summary>
+/// <summary>Binary cloud payloads of bounded size. The transport handles chunking and revision order.</summary>
 public static class ResponsiveSmokeCodec
 {
     public const int MaximumPayloadBytes = 2 * 1024 * 1024;

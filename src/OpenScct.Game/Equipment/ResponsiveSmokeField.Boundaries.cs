@@ -47,8 +47,8 @@ public sealed partial class ResponsiveSmokeField
         }
         if (maskCell < 0) return 0f;
 
-        // Extrapolate through the boundary layer along its surface normals, preserving tangential position.
-        // Nearest-column borrowing made the growing floor contact jump by an entire voxel at every seam.
+        // Extrapolate through the boundary layer along its surface normals and keep the tangential position. Borrowing
+        // the nearest column would make the floor contact jump a whole voxel at every seam.
         FVector sample = point, center = CellCenter(cell), nearest = CellCenter(maskCell);
         foreach (ResponsiveSmokePlane plane in planes)
         {
@@ -79,7 +79,7 @@ public sealed partial class ResponsiveSmokeField
 
     private bool BoundaryPathOpen(int x, int y, int z, int dx, int dy, int dz, FVector point, FVector target)
     {
-        // Check the complete cell supercover. This deliberately cannot borrow air diagonally through a corner.
+        // Check every cell the line touches, so air is never borrowed diagonally through a corner.
         for (int iz = 0; iz <= Math.Abs(dz); iz++) for (int iy = 0; iy <= Math.Abs(dy); iy++) for (int ix = 0; ix <= Math.Abs(dx); ix++)
         {
             int cell = Index(x + ix * Math.Sign(dx), y + iy * Math.Sign(dy), z + iz * Math.Sign(dz));

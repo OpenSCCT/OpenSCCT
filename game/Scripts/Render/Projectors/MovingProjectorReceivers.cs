@@ -6,8 +6,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render.Projectors;
 
 /// <summary>
-/// Adds projection to the existing opaque/masked actor draw. Material objects retain their live uniforms and
-/// sequence clocks. Materials also used by fixed cells get an instance-local copy, keeping static decals single.
+/// Adds projection to an actor's own opaque or masked draw. Materials keep their live uniforms and sequence clocks. One
+/// also used by fixed cells is copied, so that static decals are not drawn twice.
 /// </summary>
 internal sealed class MovingProjectorReceivers(HashSet<Material> fixedMaterials) : IDisposable
 {
@@ -125,8 +125,7 @@ internal sealed class MovingProjectorReceivers(HashSet<Material> fixedMaterials)
                 slot.Copy.SetMeta(LiveParameterMeta, true);
                 _copies[key] = slot;
             }
-            // A fixed material may be shared with a moving object whose texture/opacity is animated. Read the
-            // original, rather than advancing another sequence clock or freezing its copied parameters.
+            // Read the original: a moving object may animate the shared material's texture or opacity.
             if (slot.SourceShader != material.Shader)
             {
                 slot.SourceShader = material.Shader; slot.Uniforms.Clear(); slot.Values.Clear();

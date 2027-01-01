@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Uc;
 
 /// <summary>
-/// Checks <c>[Uc]</c> attributes against the generated unit manifests: every path must name a known function or
-/// state code unit, and a given Sha1 must equal the bytecode hash the manifest holds. Coverage tooling and tests
-/// run it over the assemblies that hold ports; a mismatch means the original changed or the attribute is wrong.
+/// Checks <c>[Uc]</c> attributes against the generated manifests: the path must exist and a given Sha1 must match the
+/// bytecode's. A mismatch means the original changed or the attribute is wrong.
 /// </summary>
 public static class UcManifestCheck
 {

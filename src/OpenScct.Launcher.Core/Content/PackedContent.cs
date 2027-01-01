@@ -6,9 +6,8 @@ using OpenScct.Maps;
 namespace OpenScct.Launcher.Content;
 
 /// <summary>
-/// The game files of a player without Splinter Cell Chaos Theory: downloaded from OpenSCCT-Content
-/// (docs/CONTENT-PACKS.md) instead of converted from an install. The shared packs are needed to play at all; the
-/// stock maps come with the first download, every other map from the Maps window or in game when a lobby picks it.
+/// Game files downloaded from OpenSCCT-Content (docs/CONTENT-PACKS.md) for a player without the original game. The
+/// shared packs are required. Stock maps come with the first download, other maps on request.
 /// </summary>
 public static class PackedContent
 {
@@ -42,12 +41,9 @@ public static class PackedContent
         index is { FromOfflineCache: false } && SharedToFetch(index, store).Count > 0;
 
     /// <summary>
-    /// The maps to fetch: with <paramref name="firstDownload"/> every playable stock map not installed as the index
-    /// has it, without the retail copies (AQU03, BNK11, ...) of maps the Enhanced SCCT Versus set has under the same
-    /// title (AquaD, BankD, ...), so the menus list each map once; otherwise only installed playable maps the index
-    /// has a newer copy of (a playable map the player removed stays removed). Entry and Lobby are always fetched
-    /// when missing or outdated because the front end needs their music banks. A lobby that picks a retail copy
-    /// still downloads it.
+    /// The maps to fetch. A first download takes every stock map, except retail copies that the Enhanced set has under
+    /// the same title. Later it only takes newer copies of installed maps, so a map the player removed stays removed.
+    /// Entry and Lobby are always included because the front end needs their music.
     /// </summary>
     public static IReadOnlyList<ContentMap> MapsToFetch(ContentIndex index, ContentStore store, bool firstDownload)
     {

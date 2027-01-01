@@ -28,7 +28,7 @@ internal sealed class SmokeRenderCloud
         Origin = snapshot.Origin;
         Center = snapshot.Center;
         CreatedAt = snapshot.CreatedAt;
-        // Capture owns these copies; only read-only access crosses into drawing.
+        // Capture owns these copies. Drawing only reads them.
         _cells = snapshot.Cells;
         _activation = snapshot.ActivationTicks;
         var carves = new SmokeRenderCarve[snapshot.Carves.Length];

@@ -72,9 +72,8 @@ public enum BlastKind : byte
 }
 
 /// <summary>
-/// The state dispatch of the combat functions, as tables of original state names. The tables follow the effective
-/// handlers the specs list (resolved through the original <c>extends</c> chains), so they hold for states that no
-/// port has defined yet; a ported state that implements the matching state interface takes precedence.
+/// Which states handle the combat functions, by original state name with the <c>extends</c> chains resolved. A ported
+/// state that implements the matching interface takes precedence.
 /// </summary>
 [Provenance(ProvenanceKind.Decoded, "spec/combat/state-damage-reactions.md dispatch table (extends chains and ignores of all 280 states)")]
 public static class CombatDispatch
@@ -126,7 +125,6 @@ public static class CombatDispatch
     /// <summary>The PawnTakeDamage handler of a state (the global one for states not listed).</summary>
     public static DamageHandler DamageHandlerFor(Name State) => s_damage.GetValueOrDefault(State, DamageHandler.Global);
 
-    /// <summary>The ClientDamage version of a state.</summary>
     public static ClientDamageKind ClientDamageFor(Name State) =>
         s_clientDamage.GetValueOrDefault(State, ClientDamageKind.Global);
 
@@ -140,10 +138,8 @@ public static class CombatDispatch
     /// <summary>True when the state ignores TellClientServerWaitForFatalBlast (the blast states).</summary>
     public static bool IgnoresFatalBlastNotice(Name State) => s_noFatalBlastNotice.Contains(State);
 
-    /// <summary>The CanBeBlasted version of a state.</summary>
     public static BlastKind CanBeBlastedFor(Name State) => s_canBeBlasted.GetValueOrDefault(State, BlastKind.None);
 
-    /// <summary>The ExplosionHit version of a state.</summary>
     public static BlastKind ExplosionHitFor(Name State) => s_explosionHit.GetValueOrDefault(State, BlastKind.None);
 
     /// <summary>True in s_Inactive and its children (knocked down, lying, standing up, blast KO, terminated).</summary>
@@ -152,16 +148,13 @@ public static class CombatDispatch
     /// <summary>True in the s_PlayerCharging_Hit family (Checkshock forces the shock animation).</summary>
     public static bool IsChargeHit(Name State) => s_chargeHit.Contains(State);
 
-    /// <summary>
-    /// True in the states that ignore GoInSmoke: the s_Inactive family, the grab family (s_GrabBase), s_Dead,
-    /// the spectating states and GameEnded.
-    /// </summary>
+    /// <summary>True in the states that ignore GoInSmoke.</summary>
     public static bool IgnoresSmoke(Name State) => s_noSmoke.Contains(State);
 
     /// <summary>True in the four plain walking stances (the taser knock-down states).</summary>
     public static bool IsPlainWalking(Name State) => s_plainWalking.Contains(State);
 
-    /// <summary>True in s_PlayerWalking and every state that extends it, the weapon walking states and transitions.</summary>
+    /// <summary>True in s_PlayerWalking and every state that extends it.</summary>
     public static bool IsWalking(Name State) => s_walking.Contains(State);
 
     /// <summary>True in s_PlayerJump and the falling states that extend it.</summary>
@@ -178,7 +171,7 @@ public static class CombatDispatch
     [Provenance(ProvenanceKind.Estimated, "Drop attack spec not ported: walking family and scope are attackable")]
     public static bool DefaultCanBeDropAttacked(Name State) => s_walking.Contains(State) || State == NAME_s_Binoculars_Def;
 
-    /// <summary>CanActivateLaser: s_PlayerWalking and the weapon walking, pipe fire, Vandamme weapon and back-to-wall fire states.</summary>
+    /// <summary>CanActivateLaser: the walking, pipe fire, Vandamme weapon and back-to-wall fire states.</summary>
     public static bool DefaultCanActivateLaser(Name State) => s_laser.Contains(State);
 
     /// <summary>CanIUseBinocular: the walking family unless rolling, and the scope itself.</summary>

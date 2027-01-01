@@ -27,7 +27,7 @@ public enum NetGuard
     /// <summary>An admin password was not looked at, since the player's last wrong one was moments ago.</summary>
     AdminPasswordWait,
 
-    /// <summary>A player's key did not count: his game signed it for another server.</summary>
+    /// <summary>A player's key did not count: their game signed it for another server.</summary>
     KeyForOtherServer,
 
     /// <summary>A map load was still being reported at its hard limit.</summary>
@@ -124,15 +124,15 @@ public enum NetGuard
     AddressChecked,
 
     /// <summary>
-    /// Client: a snapshot was against one that never came. Always 0: what the server takes for a baseline was acknowledged,
-    /// and a client acknowledges a packet only once its snapshots are taken in.
+    /// Client: a snapshot was against one that never came. Always 0, because a client acknowledges a packet only once
+    /// its snapshots are taken in, and the server's baselines are acknowledged ones.
     /// </summary>
     SnapshotBaselineMissing,
 
     /// <summary>A pawn's history was longer than the rings: its viewer started again from a whole snapshot. Counts after a long outage.</summary>
     SnapshotHistoryResync,
 
-    /// <summary>An enemy went out of sight and his place is no longer sent. Counts in ordinary play.</summary>
+    /// <summary>An enemy went out of sight and their place is no longer sent. Counts in ordinary play.</summary>
     SnapshotUnseen,
 
     // What an owner claims in a combat or gadget call (spec/combat/damage-pipeline.md, "Owner calls").

@@ -6,14 +6,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Server-side network state of one actor: the snapshot of its replicated properties for the current pass (taken
-/// once, compared by every channel), the snapshot of the previous pass (to find changes), and its open channels.
-/// <para>
-/// The original keeps up to four (connection, channel) pairs per actor in the space of
-/// <c>ActorNetChannels</c> and its padding, and every server lookup goes through that cache, so it supports four
-/// client connections per actor (spec/native/net-replication.md rule 22). The port keeps the pairs in the same
-/// order, opening order, but without the limit.
-/// </para>
+/// Server-side network state of one actor: the property snapshots of this pass and the previous one, and its open
+/// channels in opening order. The original caches at most four (connection, channel) pairs per actor
+/// (spec/native/net-replication.md rule 22). Here there is no limit.
 /// </summary>
 [UcNative("AActor::FindNetChannel", Exe = 0x10992150, Editor = 0x110a6320)]
 public sealed class ActorNetState
@@ -88,8 +83,8 @@ public sealed class ActorNetState
 
     /// <summary>
     /// Takes the snapshot of <paramref name="stamp"/> and reports whether any replicated value changed since the
-    /// previous call. This stands in for the engine marking an actor bNetDirty when script writes a replicated
-    /// property (spec/native/net-replication.md rule 1; the writers were not traced).
+    /// previous call. Stands in for the engine marking an actor bNetDirty when script writes a replicated property
+    /// (spec/native/net-replication.md rule 1).
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "bNetDirty from changed replicated values: who sets bNetDirty in this build was not traced")]
     internal bool CaptureAndCompare(long stamp)

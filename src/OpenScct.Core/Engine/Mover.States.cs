@@ -3,8 +3,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Mover state infrastructure: the state table, the shared state base with the Mover functions a state may
-// override, the probe mask (Enable / Disable) and the constants.
+// The mover's state table, the shared state base, the probe mask (Enable / Disable) and the constants.
 public partial class Mover
 {
     public static new readonly StateTable ClassStates = new(Actor.ClassStates,
@@ -76,8 +75,8 @@ public partial class Mover
     }
 
     /// <summary>
-    /// GotoState with the probe rule: entering a different state recomputes the probe mask (every Disable is undone),
-    /// going to the current state keeps it (events.md rules 15 and 16).
+    /// GotoState with the probe rule: a different state undoes every Disable, the current state keeps them (events.md
+    /// rules 15 and 16).
     /// </summary>
     public override EGotoState GotoState(Name NewState = default, Name Label = default)
     {
@@ -155,8 +154,8 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Base of the Mover states. Trigger, UnTrigger, Bump and Attach absorb non-simulated calls on client proxies,
-    /// check the probe mask (a Disable'd probe does nothing), then call the state's version.
+    /// Base of the Mover states. Trigger, UnTrigger, Bump and Attach first absorb non-simulated calls on client proxies
+    /// and check the probe mask, then call the state's version.
     /// </summary>
     public abstract class MoverState : UcActorState
     {

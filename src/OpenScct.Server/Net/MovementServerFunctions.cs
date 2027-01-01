@@ -10,9 +10,8 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// The server end of the movement port's client-to-server calls (<c>IMovementNet</c>): the action stream and the
-/// traversal data of spec/movement/state-and-network.md, run on the server's copy of the sending player's controller
-/// and pawn when they arrive. The movement port sends them; nothing in the controller port receives them, so the
-/// network layer applies their effects here, as the original's Server* functions do.
+/// traversal data of spec/movement/state-and-network.md, applied to the server's copy of the sending player's
+/// controller and pawn as the original's Server* functions do.
 /// </summary>
 public static class MovementServerFunctions
 {
@@ -99,10 +98,9 @@ public static class MovementServerFunctions
     }
 
     /// <summary>
-    /// ReplicateActionToServer and its velocity form (rule 4 of the actions): a batch the client sent with the current
-    /// acknowledgement runs through the pawn's action code; when the batch is older than the last big move, that
-    /// move's actions run again. The velocity form also sets the pawn's velocity (outside root motion) or its
-    /// SpecialYaw (in root motion).
+    /// ReplicateActionToServer and its velocity form (rule 4 of the actions): a batch with the current acknowledgement
+    /// runs through the pawn's action code. When it is older than the last big move, that move's actions run again. The
+    /// velocity form also sets the pawn's velocity, or its SpecialYaw in root motion.
     /// </summary>
     [Uc("SBase.SPlayerController.ReplicateActionToServer", Sha1 = "543ce9fbfb69fe87f48728338b993e6d7532f413")]
     [Uc("SBase.SPlayerController.ReplicateActionToServerWithVelocity", Sha1 = "291ca817863622974c9ea080574b1b2d13d74c52")]
@@ -150,8 +148,8 @@ public static class MovementServerFunctions
         Span<int> actions = stackalloc int[6];
         int count = MovePacking.UnCompressActions(val0, val1, actions);
         bool hasKnockbackYaw = false;
-        // The knockback action locks its root-motion direction while it executes. Applying the
-        // accompanying yaw afterwards turns the server's victim along a different path until wake-up.
+        // The knockback action locks its root-motion direction while it runs. Applying the yaw afterwards turns the
+        // server's victim along a different path until wake-up.
         if (velocity is { } value && actions[..count].Contains(SBasePawn.SA_CHARGE_ATTACKED_GOBACK))
         {
             hasKnockbackYaw = fromActionRpc && value.Y is >= 1f and <= (ushort.MaxValue + 1) && value.Z == 0f;

@@ -1,9 +1,8 @@
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// Keeps test runs silent on the machine they run on: any <c>--svm-smoke</c> run and any run with
-/// <c>SVM_AUDIO_MUTE=1</c> has its Master bus 80 dB down. The buses still mix, so audio checks can meter them.
-/// <c>SVM_AUDIO_MUTE=0</c> lets a smoke run be heard.
+/// Turns the Master bus 80 dB down in every <c>--svm-smoke</c> run and with <c>SVM_AUDIO_MUTE=1</c>. The buses still
+/// mix, so audio checks can meter them. <c>SVM_AUDIO_MUTE=0</c> lets a smoke run be heard.
 /// </summary>
 public static class TestMute
 {

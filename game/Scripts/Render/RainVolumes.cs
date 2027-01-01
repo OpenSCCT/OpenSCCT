@@ -9,16 +9,13 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The map's rain volumes (ERainVolume, render/fx.json rain[]) as AERainVolume::RenderRain draws them each frame
-/// (game 0x10a04d70): vertical sheets across X and across Y, inside the volume's world box, placed around the camera.
-/// Along each axis the camera coordinate is clamped to [min - D/2, max + D/2] (D = m_DistanceToCamera); sheets stand at
-/// D/2, D/2 + T, D/2 + 2T ... (T = m_RainThickness) either side of it, each spanning the box's other axis and its
-/// height, grey vertex colour round(255 x clamp((Falloff - d) / Falloff x FadeScale, 0, 1)) at distance d. A sheet is
-/// drawn while it lies in [min, max) of its axis, its grey is not 0 and it is within m_maxDistFromCamera of the camera;
-/// the walk stops at the first step that draws neither sheet. One texture repeat per m_RainMatScale uu, from a per-sheet
-/// offset, then the material's panner. A negative FadeScale draws the sheets beyond Falloff instead of those within it:
-/// Stat* (Falloff 12, D 26, FadeScale -2) has its nearest sheets at 13 uu, grey 0.17. docs/RENDERING.md#rain-volumes.
+/// Draws rain volumes as AERainVolume::RenderRain does (game 0x10a04d70): vertical sheets across X and Y inside the
+/// volume's box, every m_RainThickness from half of m_DistanceToCamera on. docs/RENDERING.md#rain-volumes.
 /// </summary>
+/// <remarks>
+/// Grey is round(255 x clamp((Falloff - d) / Falloff x FadeScale, 0, 1)) at distance d. A negative FadeScale draws the
+/// sheets beyond Falloff instead (Stat*).
+/// </remarks>
 [PortOf("eng:Render.RainVolumes", Spec = "docs/RENDERING.md#rain-volumes")]
 public sealed class RainVolumes
 {
@@ -27,8 +24,8 @@ public sealed class RainVolumes
     // Safety stop for the walk (the fade ends it long before: falloff 100 uu against steps of 80 uu or more).
     private const int MaxSteps = 64;
 
-    // The game offsets each sheet's texture coordinates from a 16-float table it fills at run time (the file holds
-    // zeros); a fixed spread stands in for it [estimate].
+    // The game offsets each sheet's texture from a 16-float table it fills at run time. A fixed spread stands in for it
+    // [estimate].
     private static readonly Vector2[] SheetOffsets =
     [
         new(0.0f, 0.0f), new(0.37f, 0.61f), new(0.74f, 0.23f), new(0.11f, 0.85f),
@@ -40,10 +37,7 @@ public sealed class RainVolumes
     private readonly ImmediateMesh _mesh = new();
     private FVector? _drawnCamera;
 
-    /// <summary>
-    /// The sheets as last built, for the own frame (Rd/RdSheets): six floats a vertex (position, UV, grey), the runs of
-    /// vertices by material, and a number that changes with every rebuild.
-    /// </summary>
+    /// <summary>The sheets as last built, for Rd/RdSheets: six floats a vertex (position, UV, grey).</summary>
     internal List<float> RdVertices { get; } = [];
     internal List<(ShaderMaterial Material, int First, int Count)> RdRuns { get; } = [];
     internal int RdVersion { get; private set; }
@@ -63,7 +57,7 @@ public sealed class RainVolumes
             }
 
             // RebuildRainVolume's box: (-X, -Y, 0)..(X, Y, Z) of m_RainSize x DrawScale x DrawScale3D from the volume's
-            // Location (the floor) [the floor origin is read from OrphD's BSP; the volume's small rotations are left out].
+            // Location [the floor origin is read from OrphD's BSP; the volume's small rotations are left out].
             var half = new FVector(r.Size.X * r.Scale.X, r.Size.Y * r.Scale.Y, r.Size.Z * r.Scale.Z);
             var min = new FVector(r.Location.X - half.X, r.Location.Y - half.Y, r.Location.Z);
             var max = new FVector(r.Location.X + half.X, r.Location.Y + half.Y, r.Location.Z + half.Z);
@@ -109,8 +103,7 @@ public sealed class RainVolumes
     [Provenance(ProvenanceKind.Decoded, "AERainVolume::RenderRain, game 0x10a04d70 (ERainVolume fields at 0x304..0x328 in reverse declaration order)")]
     public void Update(FVector camera)
     {
-        // Only placement and vertex alpha depend on the eye position. The material's panner reads scene time in
-        // the shader, so an idle camera needs no new surfaces for the same sheets.
+        // Only the eye position matters, as the shader pans by itself. A still camera needs no rebuild.
         if (_drawnCamera == camera) return;
         _drawnCamera = camera;
         _mesh.ClearSurfaces();

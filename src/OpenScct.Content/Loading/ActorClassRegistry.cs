@@ -8,11 +8,9 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Content.Loading;
 
 /// <summary>
-/// Maps original class paths (<c>Package.Class</c>, matched ignoring ASCII case) to the C# classes that create their
-/// actors: the generated class of every package registered with <see cref="RegisterPackage"/> (fields, exact class
-/// defaults and metadata, plus whatever behaviour is ported in its partial files), and explicit registrations that
-/// replace them (<see cref="Register{T}"/>). <see cref="MapLoader"/> creates an <see cref="UnportedActor"/> marker for
-/// classes with no C# class at all.
+/// Maps original class paths (<c>Package.Class</c>, ignoring ASCII case) to C# classes. <see cref="RegisterPackage"/>
+/// adds the generated ones and <see cref="Register{T}"/> replaces single ones. <see cref="MapLoader"/> creates an
+/// <see cref="UnportedActor"/> for a class that is not here.
 /// </summary>
 public sealed class ActorClassRegistry
 {
@@ -38,9 +36,8 @@ public sealed class ActorClassRegistry
     public IReadOnlyList<string> ClassPaths => _order;
 
     /// <summary>
-    /// Registers every concrete actor class of a generated package (abstract classes and non-actors are skipped).
-    /// Classes registered before keep their registration unless <paramref name="replace"/> is set. Returns the
-    /// number of classes added or replaced.
+    /// Registers every concrete actor class of a generated package. Earlier registrations stay unless
+    /// <paramref name="replace"/> is set. Returns how many were added or replaced.
     /// </summary>
     public int RegisterPackage(UcPackageInfo package, bool replace = false)
     {
@@ -79,8 +76,7 @@ public sealed class ActorClassRegistry
     public bool IsKnown(string classPath) => _entries.ContainsKey(classPath);
 
     /// <summary>
-    /// True when the class was registered from a generated package (its actors are the generated class, ported
-    /// partly or not at all) rather than by an explicit <see cref="Register{T}"/>.
+    /// Whether the class came from a generated package rather than an explicit <see cref="Register{T}"/>.
     /// </summary>
     public bool IsGenerated(string classPath) => _entries.TryGetValue(classPath, out Entry? e) && e.Generated;
 

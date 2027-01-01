@@ -40,9 +40,9 @@ public sealed record JoinAttempt(ConnectKind Kind, string Address, string? Intro
 }
 
 /// <summary>
-/// Where a client joins and the ways to get there (docs/ONLINE.md, "Joining"): a typed address or a LAN answer is one
-/// direct way; a listed server's join answer gives, by its reachability, the host's own network address when the player
-/// shares its router, the public addresses, a NAT punch and the relay. All of them are tried at once (<see cref="Plan"/>).
+/// Where a client joins and the ways to get there (docs/ONLINE.md, "Joining"). A typed address or a LAN answer is one
+/// direct way. A listed server's join answer can add its local network address, its public addresses, a NAT punch and
+/// the relay. All are tried at once (<see cref="Plan"/>).
 /// </summary>
 public sealed class JoinTarget
 {

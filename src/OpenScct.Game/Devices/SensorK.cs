@@ -4,8 +4,7 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Devices;
 
 /// <summary>
-/// Constants of the laser tripwire (SLaserTrigger) and the volumetric sensor (SVolumetricSensor), from
-/// spec/devices/laser-trigger.md and spec/devices/volumetric-sensor.md.
+/// Constants of the laser tripwire and the volumetric sensor (spec/devices/laser-trigger.md, volumetric-sensor.md).
 /// </summary>
 public static class SensorK
 {
@@ -36,30 +35,29 @@ public static class SensorK
     [Provenance(ProvenanceKind.Decoded, "0x10ab6aae: compare with 0x10c109f8 (0.0)")]
     public const float LaserTouchDistance = 0f;
 
-    /// <summary>The period from the distance of a pawn not on the beam: distance / 650...</summary>
+    /// <summary>The check period for a pawn not on the beam is its distance / 650.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10ab6c4d: x 0x10c11310 (1/650)")]
     public const float LaserPeriodPerUnit = 1f / 650f;
 
-    /// <summary>...at least 0.01 s, plus 0.01 s...</summary>
+    /// <summary>That period is at least 0.01 s, plus 0.01 s.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10ab6c57..0x10ab6c89: 0x10c109e4 (0.01)")]
     public const float LaserPeriodMin = 0.01f;
 
-    /// <summary>...and at most 1 s.</summary>
+    /// <summary>That period is at most 1 s.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10ab6c70: 0x10c109fc (1.0)")]
     public const float LaserPeriodMax = 1f;
 
-    /// <summary>
-    /// Speed across the beam (pawn speed minus its speed along the beam) up to which the blocking point is found by a
-    /// line check against the pawn's cylinder...
-    /// </summary>
+    /// <summary>Up to this speed across the beam, a line check against the pawn finds the blocking point.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10ab6b5a: 0x10c11240 (250.0)")]
     public const float LaserSlowCross = 250f;
 
-    /// <summary>...and above which as well; between the two the blocking point is the beam point nearest the pawn.</summary>
+    /// <summary>
+    /// Above this speed the line check is used too. Between the two it is the beam point nearest the pawn.
+    /// </summary>
     [Provenance(ProvenanceKind.Decoded, "0x10ab6b67: 0x10c11314 (460.0)")]
     public const float LaserFastCross = 460f;
 
-    /// <summary>The tripwire is relevant to a viewer while (distance squared - LaserLength squared) is at most this.</summary>
+    /// <summary>Relevant to a viewer while (distance squared - LaserLength squared) is at most this.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASLaserTrigger::IsNetRelevantFor 0x10ab6d80: 0x10c10ba0 (6250000.0 = 2500 squared)")]
     public const float LaserRelevantSquared = 6250000f;
 
@@ -85,6 +83,5 @@ public static class SensorK
 
     public const byte LightRed = 3;
 
-    /// <summary>The LED skin slot of the sensor's mesh.</summary>
     public const int SensorLedSkin = 1;
 }

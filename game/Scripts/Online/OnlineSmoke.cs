@@ -13,10 +13,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The online flow in the game client (<c>--svm-smoke=online</c>): host a game on TestBox from the client (loopback
-/// UDP, no UPnP), a second player joins it over UDP as a headless visit, both meet in the lobby screen, the host
-/// launches, the play scene shows the round on the host's own remote session with its pawn, the results screen
-/// and travel are left for the tests, and leaving returns to the main menu while the guest is told the host closed.
+/// <c>--svm-smoke=online</c>: hosts TestBox from the client, lets a headless second player join over UDP, launches a
+/// round and leaves. The guest must be told that the host closed.
 /// </summary>
 public sealed class OnlineSmoke : SmokeTest
 {

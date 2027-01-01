@@ -12,10 +12,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>
-/// The "In the light" Career page from 800×600 to 4K: the overview full, new, old and signed out, the achievements, every
-/// category of all stats. Then the keys, the parts, a scoreboard and the offline questions.
-/// </summary>
+/// <summary>The light Career page, 800×600 to 4K: overview, achievements, stats, keys and a scoreboard.</summary>
 public sealed class CareerLightSmoke : SmokeTest
 {
     public const string TestName = "career-light";

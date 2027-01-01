@@ -10,18 +10,14 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class NavBuilder
 {
-    /// <summary>A way through breakable objects: an edge the graph lacks, and what closes it.</summary>
+    /// <summary>A way through breakable objects: an edge the graph lacks and the objects that close it.</summary>
     internal readonly record struct Way(int From, int To, NavEdgeKind Kind, float Cost, NavLink? Link, SGamePlayObject[] Boards);
 
-    /// <summary>How far from a board a hop's rail may lie, and how far apart the ends of a walk through a doorway (uu).</summary>
+    /// <summary>Farthest rail from a board for a hop, and the length of a walk through a doorway (uu).</summary>
     private const float BoardReach = 140f;
     private const float DoorwaySpan = 200f;
 
-    /// <summary>
-    /// The ways that open when <paramref name="boards"/> break: a spy's hops over the rails near them and short walks
-    /// across them, each tested with the builder's own rules in <paramref name="see"/>, the collision without the
-    /// boards. A way the graph already has (or one within <paramref name="detour"/> of cost) is left out.
-    /// </summary>
+    /// <summary>Finds hops and walks that open when the boards break, in <paramref name="see"/> without them.</summary>
     internal static List<Way> WaysThrough(NavGraph graph, ICollisionWorld see, IReadOnlyList<SGamePlayObject> boards,
         IReadOnlyList<GERecord> ges, byte mask, int walksPerBoard, float detour)
     {
@@ -48,7 +44,7 @@ public sealed partial class NavBuilder
         var pairs = new List<(float Length, int From, int To)>();
         foreach (SGamePlayObject board in boards)
         {
-            // Nodes from two bodies under the object's middle to a step above it: it may hang anywhere in the doorway.
+            // The object may hang anywhere in the doorway, so search from two bodies below its middle to a step above.
             graph.NodesNear(board.Location - new FVector(0f, 0f, 100f), DoorwaySpan * 0.75f, near);
             pairs.Clear();
             foreach (int from in near)
@@ -96,7 +92,7 @@ public sealed partial class NavBuilder
         return false;
     }
 
-    /// <summary>The boards a standing body meets from <paramref name="a"/> to <paramref name="b"/> with its feet at <paramref name="z"/>.</summary>
+    /// <summary>The boards a standing body meets on the way, with its feet at <paramref name="z"/>.</summary>
     private SGamePlayObject[] Between(FVector a, FVector b, float z, IReadOnlyList<SGamePlayObject> boards)
     {
         float h = _profile.StandingHeight;

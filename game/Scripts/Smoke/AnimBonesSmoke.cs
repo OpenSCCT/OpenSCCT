@@ -12,13 +12,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The drawn pose against the original's bones. A capture of the running original (local/difftest/golden-bones, one
-/// JSON line per frame, written by the sandbox capture: Play Level on SteeE as the spy, crouched at the spawn, then
-/// standing up, turning, walking, crouching) holds each frame's animation channels (sequence, frame, alpha, tween)
-/// and the mesh instance's 43 bone space bases (mesh space, 48 bytes each: origin and three axes). This smoke feeds
-/// the same channels to <see cref="ChannelPoseApplier"/> on SPerso.ATT_01 and compares every bone's origin with the
-/// original's: the crouched and standing stances, the crouch and stand-up clips, the turn in place (channel 3 plays
-/// its clip backward) and the walk blends. Skips when no capture is there (it is game-derived and never tracked).
+/// Feeds the animation channels of a captured original session (local/difftest/golden-bones, one JSON line per frame)
+/// to <see cref="ChannelPoseApplier"/> and compares every bone's origin. Skips without a capture, which is game-derived
+/// and never tracked.
 /// </summary>
 public sealed class AnimBonesSmoke : SmokeTest
 {

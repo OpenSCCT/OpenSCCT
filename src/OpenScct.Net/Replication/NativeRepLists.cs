@@ -6,23 +6,20 @@ using OpenScct.Provenance;
 namespace OpenScct.Net;
 
 /// <summary>
-/// The decoded native property lists (<c>GetOptimizedRepList</c> of every replicated slice class), as replacement
-/// conditions for the script ones (spec/native/net-replists.md). All 59 classes with replicated variables carry
-/// NativeReplication, so in the original these lists, not the script blocks, decide what is sent.
+/// The decoded native property lists (<c>GetOptimizedRepList</c>), as replacements for the script conditions
+/// (spec/native/net-replists.md). All 59 classes with replicated variables carry NativeReplication, so in the original
+/// these lists decide what is sent.
 /// <para>
-/// A rule names a class, a property and the condition the class's list applies to it; a class whose list does not
-/// call its parent's (<see cref="ClassRules.NoParent"/>) sends nothing it does not list. For a property of an
-/// actor of class X, the rule of the nearest class from X upwards that lists the property wins; a class with
-/// NoParent met on the way, without a rule for the property, stops it (never sent); with no rule at all the
-/// script condition stands.
+/// The rule of the nearest class from the actor's upwards that lists the property wins. A class on the way whose list
+/// does not call its parent's (<see cref="ClassRules.NoParent"/>) and has no rule for the property stops it: never
+/// sent. With no rule at all the script condition stands.
 /// </para>
 /// <para>
 /// Not expressible as a condition and not ported here: the pawn list's 0.09 s cadence and dead-reckoning samples
-/// (spec/native/net-proxy.md rules 1 to 6), "Location when the actor just lost or gained its Base", the one-shot
-/// flags (<c>bForceReplicationForSpecTarget</c>, <c>replicateGadgets</c>,
-/// <c>bForceReplicationForCurrentLightType</c> are read but not cleared), PlayerController's "Role when the last
-/// sent value was not Authority", the inverted <c>bIgnoreEchelonLighting</c> test of SAmmoStock and
-/// SOrientableObject's per-user <c>fVisionFOV</c>.
+/// (spec/native/net-proxy.md rules 1 to 6), "Location when the actor just lost or gained its Base", the one-shot flags
+/// (<c>bForceReplicationForSpecTarget</c>, <c>replicateGadgets</c>, <c>bForceReplicationForCurrentLightType</c> are
+/// read but not cleared), PlayerController's "Role when the last sent value was not Authority", the inverted
+/// <c>bIgnoreEchelonLighting</c> test of SAmmoStock and SOrientableObject's per-user <c>fVisionFOV</c>.
 /// </para>
 /// </summary>
 [Provenance(ProvenanceKind.Decoded, "spec/native/net-replists.md rules 1 to 28 (editor and game GetOptimizedRepList bodies)")]
@@ -52,8 +49,8 @@ public static class NativeRepLists
     private const string Initial = "bNetInitial && Role == ROLE_Authority";
     private const string Never = "false";
 
-    // Movement group of the Actor list (rule 4): only with bReplicateMovement or in the first bunch, never with
-    // bCompressedPosition for Location and Velocity, never Location or Rotation in a map actor's first bunch.
+    // Movement group of the Actor list (rule 4): only with bReplicateMovement or in the first bunch.
+    // bCompressedPosition excludes Location and Velocity. A map actor's first bunch never has Location or Rotation.
     private const string Movement = Skip + " && (bReplicateMovement || bNetInitial)";
     private const string WorldBase = "(Base == None || Base.bWorldGeometry)";
     private const string RotationDrawTypes = "(DrawType == DT_Mesh || DrawType == DT_StaticMesh || DrawType == DT_Particle)";
@@ -67,8 +64,8 @@ public static class NativeRepLists
     public static ClassRules? Find(string classPath) => s_rules.GetValueOrDefault(classPath);
 
     /// <summary>
-    /// The native condition text for <paramref name="propertyName"/> on an actor of class <paramref name="cls"/>:
-    /// the rule text, <c>"false"</c> when a list without a parent call hides it, or null for the script condition.
+    /// The native condition text for <paramref name="propertyName"/> on an actor of class <paramref name="cls"/>: the
+    /// rule text, <c>"false"</c> when a list without a parent call hides it, or null for the script condition.
     /// </summary>
     public static string? Resolve(UcClassInfo cls, string propertyName)
     {
@@ -225,9 +222,9 @@ public static class NativeRepLists
         Add("SBase.SBasicGamePlayObject", false,
             ("AmbientGlow", Initial),
             ("StaticMesh", Auth + " && DrawType == DT_StaticMesh"));
-        // A sensor's confirmation state owns its warning loop on the authority. Clients only receive
-        // bLightState and do not enter that state; Actor's initial-only audio leaves them silent (or
-        // looping forever when their channel opens during confirmation).
+        // A sensor's confirmation state runs its warning loop on the server. Clients only receive bLightState and do
+        // not enter that state. With Actor's initial-only audio they stay silent, or loop forever when their channel
+        // opens during confirmation.
         Add("SBase.SVolumetricSensor", false,
             ("AmbientSound", Auth),
             ("SoundOcclusion", Auth + " && AmbientSound != None"),
@@ -258,8 +255,8 @@ public static class NativeRepLists
             ("DominationCaptureTime", Initial),
             ("DeltaCaptureTime", Auth + " && bActive"),
             ("SkinState", Auth));
-        // Bomb placement/removal changes these after the map's initial bunch. The inherited Actor rules
-        // only send them initially, leaving clients silent and showing spent/alternate placement ghosts.
+        // Placing or removing a bomb changes these after the first bunch. The inherited Actor rules only send them
+        // initially, which leaves clients silent and showing spent placement ghosts.
         Add("SBase.SBombTargetObjectiveTrigger", false,
             ("bHidden", Auth),
             ("bTriggering", Auth),
@@ -275,8 +272,9 @@ public static class NativeRepLists
             ("FlagCarrier", Auth),
             ("bResetZeroValues", Auth),
             ("DropZone", Initial));
-        // Ours: a disk that settles on a lift or a crate still sends where it lies. The original sends the location once
-        // when the base changes, which these conditions cannot say, and the disk hung where the last update had it.
+        // OpenSCCT: a disk that settles on a lift or a crate still sends where it lies. The original sends the location
+        // once when the base changes, which these conditions cannot say. Without this the disk hangs where the last
+        // update had it.
         Add("SBase.SDisk", false,
             ("Base", Auth),
             ("Location", Movement + " && !bNetInitial && !bCompressedPosition && RemoteRole != ROLE_AutonomousProxy && " +

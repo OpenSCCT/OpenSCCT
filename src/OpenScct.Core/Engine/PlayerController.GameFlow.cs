@@ -2,8 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.PlayerController parts the game flow uses: restart and possession hand-off, asking for a pawn, level
-// switches, and the PlayerTick event. Written from spec/game/respawn-and-spawning.md and spec/game/round-travel.md.
+// Engine.PlayerController's part of the game flow. Written from spec/game/respawn-and-spawning.md and
+// spec/game/round-travel.md.
 public partial class PlayerController
 {
     private static readonly Name NAME_GameEnded = new("GameEnded");
@@ -15,8 +15,7 @@ public partial class PlayerController
     }
 
     /// <summary>
-    /// PlayerTick through the current state. The engine calls it every tick for a player controlled on this machine,
-    /// before physics; the input and movement layer drives it.
+    /// PlayerTick through the current state. Runs every tick before physics for a player controlled on this machine.
     /// </summary>
     public void eventPlayerTick(float DeltaTime)
     {
@@ -140,15 +139,14 @@ public partial class PlayerController
     public void SetViewTarget(Actor? NewViewTarget)
     {
         ViewTarget = NewViewTarget ?? this;
-        // The owning client receives its pawn without running PossessedBy. Enable the viewed pawn's
-        // eye updates here too, so crouching can ease the camera toward its new base height.
+        // The owning client gets its pawn without running PossessedBy. Without the eye updates, crouching does not move
+        // the camera.
         if (ViewTarget is Pawn pawn) pawn.BecomeViewTarget();
     }
 
     /// <summary>
-    /// Server to owner: the camera follows <paramref name="A"/>. A remote player's copy on the server sends it to his
-    /// machine; the owning machine (or a local player) sets the view target. A None target (the actor is not
-    /// relevant on the client yet) asks the server to resend it (ServerVerifyViewTarget).
+    /// Server to owner: the camera follows <paramref name="A"/>. None means the actor is not relevant on the client
+    /// yet, so the client asks for it again (ServerVerifyViewTarget).
     /// </summary>
     [Uc("Engine.PlayerController.ClientSetViewTarget", Sha1 = "600a457d28e0077afd08703d13dcc3d52990caf6")]
     [PortOf("uc:Engine.PlayerController:ClientSetViewTarget", Spec = "spec/game/spectating.md#rules")]
@@ -169,8 +167,8 @@ public partial class PlayerController
     }
 
     /// <summary>
-    /// Client to server: the client got a None view target, so the server sends its own view target again (unless
-    /// the player views himself).
+    /// Client to server: the client got a None view target, so the server sends its own again. Not when the player
+    /// views themselves.
     /// </summary>
     [Uc("Engine.PlayerController.ServerVerifyViewTarget", Sha1 = "ad164119c0ba78dfb16b3b4663f25cd3c982ec60")]
     [PortOf("uc:Engine.PlayerController:ServerVerifyViewTarget", Spec = "spec/game/spectating.md#rules")]

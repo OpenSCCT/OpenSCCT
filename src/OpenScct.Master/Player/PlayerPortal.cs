@@ -196,8 +196,8 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
     {
         if (c.Request.Cookies[SessionCookie] is { } token) _store.EndPlayerWebSession(token);
         c.Response.Cookies.Delete(SessionCookie, Cookie(c, "/", SameSiteMode.Strict, null));
-        // The admin portal session came from this sign-in (or sits beside it), so it ends with it. Its cookie is
-        // scoped to /admin and not sent here, so the sessions are ended by account.
+        // The admin portal session ends with this sign-in. Its cookie is scoped to /admin and not sent here, so end it
+        // by account.
         if (_options.IsAdmin(viewer.Account.DiscordId))
         {
             _store.EndAdminSessions(viewer.Account.DiscordId);

@@ -4,15 +4,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Core.Engine;
 
-// Engine.GameInfo game flow: map load entry points, the match setup order, login and logout bookkeeping, and the
-// state dispatch for the functions the SBase match-over state overrides. Written from spec/game/*.md.
+// Engine.GameInfo game flow. Written from spec/game/*.md. The SBase match-over state overrides some of these functions.
 public partial class GameInfo
 {
     private GameInfo? _classDefaults;
 
     /// <summary>
-    /// The machine the rules run on (client calls, GUI facts, natives outside the simulation): the level's
-    /// <see cref="IGameHost"/> service, or <see cref="NullGameHost"/>.
+    /// The machine the rules run on: the level's <see cref="IGameHost"/> service, or <see cref="NullGameHost"/>.
     /// </summary>
     public IGameHost Host => XLevel.GetService<IGameHost>() ?? NullGameHost.Instance;
 
@@ -69,9 +67,9 @@ public partial class GameInfo
     public virtual UcClassIndex GetClassIndex() => UcSpawn.EngineIndex;
 
     /// <summary>
-    /// Spawns the game rules for a map and runs <see cref="InitGame"/> with the URL options before any begin-play
-    /// event, as the engine's map load does. Call it while the level loads (between BeginLoad and EndLoad), after the
-    /// map's own actors; on a level that has not loaded or ticked yet it runs a load of its own.
+    /// Spawns the game rules for a map and runs <see cref="InitGame"/> before any begin-play event, as the engine's map
+    /// load does. Call it between BeginLoad and EndLoad, after the map's own actors. On a level that has not loaded yet
+    /// it runs a load of its own.
     /// </summary>
     [UcNative("UGameEngine::LoadMap")]
     [Provenance(ProvenanceKind.Estimated, "UE2 load order: the GameInfo spawns after the map actors and InitGame runs before the begin-play passes")]
@@ -98,9 +96,9 @@ public partial class GameInfo
     }
 
     /// <summary>
-    /// A player arrives (UE2 ULevel::SpawnPlayActor): <see cref="Login"/>, then the controller gets its player
-    /// object and roles (a local viewport player is SimulatedProxy on its own machine, a remote one
-    /// AutonomousProxy), then <see cref="PostLogin"/>. Returns null with <paramref name="Error"/> set when Login fails.
+    /// A player arrives (UE2 ULevel::SpawnPlayActor): <see cref="Login"/>, then roles, then <see cref="PostLogin"/>. A
+    /// local player is SimulatedProxy on its own machine, a remote one AutonomousProxy. Returns null with
+    /// <paramref name="Error"/> set when Login fails.
     /// </summary>
     [UcNative("ULevel::SpawnPlayActor")]
     [Provenance(ProvenanceKind.Estimated, "UE2 SpawnPlayActor: Login, set Player and roles, PostLogin")]
@@ -255,7 +253,7 @@ public partial class GameInfo
 
     /// <summary>
     /// After Login: starts the match or spawns the player unless the start is delayed, then sends the HUD and
-    /// scoreboard classes (looked up in SBase) and the pawn rotation.
+    /// scoreboard classes and the pawn rotation.
     /// </summary>
     [Uc("Engine.GameInfo.PostLogin", Sha1 = "97a80089997117d18dc836234247138ffd04232b")]
     [PortOf("uc:Engine.GameInfo:PostLogin", Spec = "spec/game/match-lifecycle.md#rules")]
@@ -320,8 +318,8 @@ public partial class GameInfo
     // ---- match start ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Spawns every player that has no pawn (unless the game already ended), clears the result and sets
-    /// bMatchHasBegun when the front end loaded the map for a match.
+    /// Spawns every player without a pawn unless the game has ended, and clears the result. Sets bMatchHasBegun when
+    /// the front end loaded the map for a match.
     /// </summary>
     [Uc("Engine.GameInfo.StartMatch", Sha1 = "7179e8cadb9ca77994b77dea388ab1eb70a50d21")]
     [PortOf("uc:Engine.GameInfo:StartMatch", Spec = "spec/game/match-lifecycle.md#rules")]
@@ -430,8 +428,7 @@ public partial class GameInfo
     // ---- messages ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Sends a localized message to every player (GameInfo.BroadcastLocalized through the BroadcastHandler).
-    /// Each player receives <c>ReceiveLocalizedMessage</c>.
+    /// Sends a localized message to every player (GameInfo.BroadcastLocalized), as <c>ReceiveLocalizedMessage</c>.
     /// </summary>
     [PortOf("uc:Engine.GameInfo:BroadcastLocalized", Spec = "spec/game/scoring-and-stats.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Contract only: the BroadcastHandler filter is not ported, every player receives the message")]
@@ -461,8 +458,7 @@ public partial class GameInfo
         BroadcastLocalized(this, MessageClass, Switch, RelatedPRI_1, RelatedPRI_2, OptionalObject);
 
     /// <summary>
-    /// The class default object (UnrealScript <c>default.X</c>): an unspawned instance of this object's script class
-    /// holding the decoded defaults.
+    /// The class default object (UnrealScript <c>default.X</c>): an unspawned instance with the decoded defaults.
     /// </summary>
     protected GameInfo ClassDefaults => _classDefaults ??= GetUcClass().Create() as GameInfo ?? this;
 }
@@ -477,8 +473,8 @@ public static class UcSpawn
     public static UcClassIndex IndexFor(Actor actor) => actor.Level?.Game?.GetClassIndex() ?? EngineIndex;
 
     /// <summary>
-    /// Creates and spawns an actor of class <paramref name="cls"/>. Location and rotation default to the spawner's.
-    /// Returns null for None, an unknown or abstract class, a non-actor class, or a failed spawn.
+    /// Spawns an actor of class <paramref name="cls"/>. Location and rotation default to the spawner's. Null for None,
+    /// an unknown, abstract or non-actor class, or a failed spawn.
     /// </summary>
     [UcNative("AActor::execSpawn")]
     public static Actor? Spawn(Actor spawner, ClassRef cls, Actor? owner = null, FVector? location = null,

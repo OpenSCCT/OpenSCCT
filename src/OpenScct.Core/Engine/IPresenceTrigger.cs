@@ -1,8 +1,8 @@
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// A map event source whose qualifying occupants can keep an automatic door open. Event relays retain the
-/// original source, so occupancy does not require repeating their events or changing their authored delays.
+/// An event source whose occupants can keep an automatic door open. Relays pass on the original source, so the door can
+/// ask it directly instead of needing repeated events.
 /// </summary>
 public interface IPresenceTrigger
 {

@@ -71,7 +71,7 @@ public sealed record OnlineClientSettings
 
     /// <summary>
     /// The looks for a server without a master (CosmeticLook hex), from the progress kept on the player's PC. A server
-    /// on a master ignores them, as do servers from before they existed.
+    /// on a master ignores them, and so do older servers.
     /// </summary>
     public string? OfflineSpyLook { get; init; }
 
@@ -98,7 +98,7 @@ public sealed record OnlineClientSettings
 
     /// <summary>
     /// Seconds between the travel line and the next connection: longer than the server's travel grace (1.5 s), so
-    /// nothing of the old connection is still on its way (see <see cref="SessionTransport"/>).
+    /// nothing of the old connection is still on its way (<see cref="SessionTransport"/>).
     /// </summary>
     public float TravelQuietSeconds { get; init; } = 2f;
 
@@ -112,8 +112,8 @@ public sealed record OnlineClientSettings
     public float ReconnectSeconds { get; init; }
 
     /// <summary>
-    /// Asks for the way to the server again before a reconnect: a listed server's punch and relay tokens are used up.
-    /// Null, or a task that fails, keeps the ways of the first join.
+    /// Asks for the way to the server again before a reconnect, because a listed server's punch and relay tokens are
+    /// used up. Null, or a task that fails, keeps the ways of the first join.
     /// </summary>
     public Func<Task<JoinTarget>>? RefreshTarget { get; init; }
 
@@ -136,18 +136,17 @@ public sealed record OnlineClientSettings
     public Func<ClientSessionRequest, ClientSession>? SessionFactory { get; init; }
 
     /// <summary>
-    /// Carry voice chat on each map's transport (docs/VOICE.md): <see cref="OnlineClient.Voice"/> is the transport a
-    /// <see cref="OpenScct.Net.Voice.VoiceClient"/> connects to, with <see cref="OnlineClient.ServerEndpoint"/>.
+    /// Carry voice chat on each map's transport (docs/VOICE.md): a <see cref="OpenScct.Net.Voice.VoiceClient"/>
+    /// connects to <see cref="OnlineClient.Voice"/> with <see cref="OnlineClient.ServerEndpoint"/>.
     /// </summary>
     public bool Voice { get; init; } = true;
 }
 
 /// <summary>
-/// A player's online visit to a server (docs/ONLINE.md): joins over the ways of a <see cref="JoinTarget"/>,
-/// holds the lobby as the server describes it (<see cref="Lobby"/>), follows each travel by reconnecting on the same
-/// socket after the quiet time, runs each map's <see cref="ClientSession"/>, keeps the results, and turns failures
-/// into lines a player can read (<see cref="Error"/>). Godot-free: the game's front end, the bots and the tests drive
-/// it the same way. Call <see cref="Tick"/> at 60 Hz from one thread.
+/// A player's online visit to a server (docs/ONLINE.md): joins over the ways of a <see cref="JoinTarget"/>, holds the
+/// lobby (<see cref="Lobby"/>), follows each travel by reconnecting on the same socket, runs each map's
+/// <see cref="ClientSession"/>, keeps the results, and turns failures into lines a player can read
+/// (<see cref="Error"/>). Call <see cref="Tick"/> at 60 Hz from one thread.
 /// </summary>
 public sealed partial class OnlineClient : IDisposable
 {
@@ -234,8 +233,8 @@ public sealed partial class OnlineClient : IDisposable
     public bool Refused { get; private set; }
 
     /// <summary>
-    /// The connection was lost in a round and the visit is trying to get back (its state is
-    /// <see cref="OnlineClientState.Connecting"/> meanwhile).
+    /// The connection was lost in a round and the visit is trying to get back. Its state is
+    /// <see cref="OnlineClientState.Connecting"/> meanwhile.
     /// </summary>
     public bool Reconnecting => _reconnectUntil >= 0;
 
@@ -267,8 +266,8 @@ public sealed partial class OnlineClient : IDisposable
     public JoinAttempt? ConnectedVia { get; private set; }
 
     /// <summary>
-    /// The game's play scene ticks the current round's session with the local input (true while it shows the round);
-    /// otherwise the visit ticks it. The lobby's session is always ticked here.
+    /// True while the game's play scene ticks the current round's session with the local input. Otherwise the visit
+    /// ticks it. The lobby's session is always ticked here.
     /// </summary>
     public bool SessionTickedElsewhere { get; set; }
 
@@ -279,9 +278,8 @@ public sealed partial class OnlineClient : IDisposable
     public string? TravellingTo => State == OnlineClientState.Travelling ? _expectedMap : null;
 
     /// <summary>
-    /// The server's pick among the current map's loading pictures (sent with the travel, or on joining after it), the
-    /// same for every player of the session, so all of them see the same picture of their side; null when the server
-    /// sent none (an older one).
+    /// The server's pick among the current map's loading pictures, the same for every player of the session. Null from
+    /// an older server.
     /// </summary>
     public int? LoadingPictureSeed { get; private set; }
 
@@ -325,7 +323,7 @@ public sealed partial class OnlineClient : IDisposable
     public void SetReady(bool ready) => SendLine(SessionProtocol.Line("ready", ready));
 
     /// <summary>
-    /// A look changed in the Armoury over the lobby (CosmeticLook hex per side): the server keeps what the player
+    /// A look changed in the Armoury over the lobby (CosmeticLook hex per side). The server keeps what the player
     /// unlocks and uses it from the next round. A later reconnect logs in with it too.
     /// </summary>
     public void SetLook(string spyLook, string mercLook, string? offlineSpyLook = null, string? offlineMercLook = null)
@@ -462,8 +460,8 @@ public sealed partial class OnlineClient : IDisposable
     }
 
     /// <summary>
-    /// A travel or a kick arrives inside the session's tick; the session is closed only after its tick returns (by the
-    /// visit, or by the play scene's next call of <see cref="Tick"/>).
+    /// A travel or a kick arrives inside the session's tick. The session is closed only after that tick returns, by the
+    /// visit or by the play scene's next <see cref="Tick"/>.
     /// </summary>
     private void ApplyRequests()
     {
@@ -519,8 +517,8 @@ public sealed partial class OnlineClient : IDisposable
     // ---- reconnecting -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Starts to get back to a round whose connection broke. Not after the server let the player go for a reason of
-    /// its own, except that it had not heard from him.
+    /// Starts to get back to a round whose connection broke. Not after the server let the player go for a reason of its
+    /// own, except that it had not heard from them.
     /// </summary>
     private bool TryReconnect(ClientSession session)
     {
@@ -614,8 +612,8 @@ public sealed partial class OnlineClient : IDisposable
     // ---- connecting ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Starts the join: over UDP every way of the target at once (<see cref="JoinTarget.Plan"/>), so there is one try;
-    /// a caller's own transport is one try as well.
+    /// Starts the join. Over UDP every way of the target is tried at once (<see cref="JoinTarget.Plan"/>), so there is
+    /// one try.
     /// </summary>
     private void NextAttempt()
     {
@@ -787,8 +785,8 @@ public sealed partial class OnlineClient : IDisposable
     }
 
     /// <summary>
-    /// A server nobody vouched for (a typed address) is taken as it is and remembered. When its key changed since the last visit
-    /// the log says so and nothing else happens: most often it was installed anew.
+    /// A server nobody vouched for (a typed address) is taken as it is and remembered. When its key changed since the
+    /// last visit only the log says so: most often it was installed anew.
     /// </summary>
     private void NoteHost(string? fingerprint)
     {
@@ -895,8 +893,8 @@ public sealed partial class OnlineClient : IDisposable
     }
 
     /// <summary>
-    /// The lobby's practice switch on this player's world (an OpenSCCT addition): ammunition, gadget charges and gas
-    /// mask air are spent on the player's own machine, so it needs the practice rules as well as the server.
+    /// OpenSCCT: the lobby's practice switch on this player's world. Ammunition, gadget charges and gas mask air are
+    /// spent on the player's own machine, so it needs the practice rules as well as the server.
     /// </summary>
     private void ApplyPractice()
     {
@@ -1211,8 +1209,8 @@ public sealed partial class OnlineClient : IDisposable
     }
 
     /// <summary>
-    /// Checks the setup's map again and tells the server, after the map was installed while in the lobby (the
-    /// catalog refreshed first). Call from the thread that drives this client.
+    /// Checks the setup's map again and tells the server, after the map was installed in the lobby. Refresh the catalog
+    /// first, and call from the thread that drives this client.
     /// </summary>
     public void RecheckMap()
     {

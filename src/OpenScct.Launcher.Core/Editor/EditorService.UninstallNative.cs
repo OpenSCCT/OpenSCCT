@@ -9,8 +9,10 @@ namespace OpenScct.Launcher.Editor;
 
 public sealed partial class EditorService
 {
-    /// <summary>Opens a Windows file for verification and conditional deletion through the same handle. Package
-    /// files omit delete sharing, so renaming or replacing a path while it is checked is denied.</summary>
+    /// <summary>
+    /// Opens a file for checking and deleting through one handle. Package files are opened without delete sharing, so
+    /// nobody can rename or replace them in between.
+    /// </summary>
     private static FileStream OpenUninstallFile(string path, FileAccess access, FileShare sharing, bool create = false)
     {
         if (!OperatingSystem.IsWindows())
@@ -60,8 +62,9 @@ public sealed partial class EditorService
         }
     }
 
-    /// <summary>Deletes the verified object on handle close, without resolving its path again. Read-only package
-    /// files have that attribute cleared through the same handle after their bytes have matched.</summary>
+    /// <summary>
+    /// Deletes the checked file when the handle closes, without resolving its path again. Clears read-only first.
+    /// </summary>
     private static void MarkForDeletion(SafeFileHandle handle)
     {
         FileAttributes attributes = UninstallFileAttributes(handle);

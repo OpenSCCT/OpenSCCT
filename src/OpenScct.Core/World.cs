@@ -4,8 +4,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Core;
 
 /// <summary>
-/// The simulation facade: one level, its presentation events and its seeded random streams. Hosts (server,
-/// listen server, offline client, tests) create a World and call <see cref="Step()"/> once per fixed tick.
+/// The simulation facade: one level, its presentation events and its random streams. Hosts call <see cref="Step()"/>
+/// once per fixed tick.
 /// </summary>
 public sealed class World
 {
@@ -33,8 +33,7 @@ public sealed class World
     public SimRandom Random { get; }
 
     /// <summary>
-    /// Set while resimulating ticks that were already presented (prediction replay, rollback). Presentation events
-    /// are dropped while it is set.
+    /// Set while resimulating ticks that were already presented. Presentation events are dropped meanwhile.
     /// </summary>
     public bool IsReplaying { get; set; }
 
@@ -45,8 +44,8 @@ public sealed class World
     public float TimeSeconds => Level.TimeSeconds;
 
     /// <summary>
-    /// Creates an independent random stream for (<see cref="MatchSeed"/>, <paramref name="stream"/>,
-    /// <paramref name="purpose"/>). Stream 0 with purpose 0 is the one <see cref="Random"/> uses.
+    /// An independent random stream for this match seed, stream and purpose. Stream 0 with purpose 0 is
+    /// <see cref="Random"/>'s.
     /// </summary>
     public SimRandom CreateRandom(int stream, int purpose) => new(MatchSeed, stream, purpose);
 

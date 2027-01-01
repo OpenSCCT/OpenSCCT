@@ -4,9 +4,8 @@ using System.Threading;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Fixed-size single-producer single-consumer queue of datagrams. Lock-free and allocation-free after
-/// construction: every slot owns a buffer of the largest datagram size. A full ring drops new datagrams, as a
-/// full socket buffer would.
+/// Fixed-size single-producer single-consumer queue of datagrams, lock-free and allocation-free after construction. A
+/// full ring drops new datagrams, as a full socket buffer would.
 /// </summary>
 internal sealed class DatagramRing
 {

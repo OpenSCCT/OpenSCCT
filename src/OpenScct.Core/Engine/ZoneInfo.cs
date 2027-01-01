@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.ZoneInfo: one BSP zone's settings (fog, ambient light, ambient sound, reverb, location name, sky). The
-/// simulation keeps actor zones (<see cref="ZoneRegions"/>) and sends the zone events; fog, light, sound and reverb
-/// are read by the render and audio layers. See spec/devices/zone-info.md.
+/// Engine.ZoneInfo: one BSP zone's settings (spec/devices/zone-info.md). The simulation tracks actor zones
+/// (<see cref="ZoneRegions"/>) and sends the zone events. The render and audio layers read the rest.
 /// </summary>
 public partial class ZoneInfo : Info
 {
@@ -23,8 +22,8 @@ public partial class ZoneInfo : Info
     }
 
     /// <summary>
-    /// SkyZone: the forced sky zone when set, else the last SkyZoneInfo in the level, then the last one allowed by the
-    /// detail mode (low: neither high nor super-high detail; high: not super-high; super-high: any).
+    /// SkyZone: the forced sky zone when set, else the last SkyZoneInfo in the level, then the last one the detail mode
+    /// allows (low: neither high nor super-high detail; high: not super-high; super-high: any).
     /// </summary>
     [Uc("Engine.ZoneInfo.LinkToSkybox", Sha1 = "6dbf3050902a8a812c6d0ff41d49c0a1ca495ed8")]
     [PortOf("uc:Engine.ZoneInfo:LinkToSkybox", Spec = "spec/devices/zone-info.md#rules")]
@@ -92,8 +91,7 @@ public partial class ZoneInfo : Info
     public void eventActorLeaving(Actor Other) => ActorLeaving(Other);
 
     /// <summary>
-    /// The live actors of <typeparamref name="T"/> whose zone is this one, in actor list order (ZoneInfo.ZoneActors,
-    /// native 308).
+    /// The live actors of <typeparamref name="T"/> in this zone, in actor list order (ZoneInfo.ZoneActors, native 308).
     /// </summary>
     [UcNative("AZoneInfo::execZoneActors")]
     [PortOf("nat:Engine.ZoneInfo.ZoneActors", Spec = "spec/devices/zone-info.md#rules")]

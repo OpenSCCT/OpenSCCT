@@ -37,7 +37,7 @@ public sealed class MapSpotLightBudget(int capacity)
         _wanted.Clear();
         for (int i = 0; i < _ranked.Count && i < capacity; i++) _wanted.Add(_ranked[i].Index);
 
-        // Bound individual steps after a hitch; a budget change must still pass through intermediate brightness.
+        // Limit the step after a hitch, so a budget change still fades.
         float step = float.IsFinite(delta) ? Math.Clamp(delta, 0f, 0.05f) / FadeSeconds : 0f;
         _previous.Clear();
         _previous.AddRange(_active.Keys);

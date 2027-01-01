@@ -5,11 +5,8 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// Presentation side effects of the combat and equipment ports (pad rumble, HUD overlays, screen effects, camera
-/// modes, local messages), raised as <see cref="SimEventKind.Notify"/> events named after the original function. The
-/// three float parameters travel in <see cref="SimEvent.Location"/>, an int parameter in <see cref="SimEvent.Slot"/>.
-/// Views read them; the simulation never reads them back. Two are also applied here, on the machine that raises them
-/// (the owner runs the combat states itself): <see cref="HeadCamera"/> and <see cref="FirstPersonView"/>.
+/// Effects of combat and equipment for the views, raised as <see cref="SimEventKind.Notify"/> events named after the
+/// original function. The simulation never reads them back.
 /// </summary>
 public static class CombatFx
 {
@@ -30,17 +27,13 @@ public static class CombatFx
     public static readonly Name SetBallisticValue = new("SetBallisticValue");
     public static readonly Name LocalMessage = new("LocalMessage");
     /// <summary>
-    /// SetWeirdEffect(factor), 1 on, 0 off. Not a screen effect: the native (game 0x10a25c00, editor 0x11187510)
-    /// passes the factor to the audio subsystem (XLevel.Engine.Audio, vtable +0xfc in the game). No listener yet.
+    /// SetWeirdEffect(factor), 1 on, 0 off. An audio effect (game 0x10a25c00, editor 0x11187510). No listener yet.
     /// </summary>
     public static readonly Name WeirdEffect = new("WeirdEffect");
     public static readonly Name OverlayFade = new("OverlayFade");
     public static readonly Name CrossEyeBlur = new("CrossEyeBlur");
     public static readonly Name SmokeBlur = new("SmokeBlur");
-    /// <summary>
-    /// m_camera.AttachCamToBone on 'B Head': attached when Slot is not 0 or the offset (A, B, C) is not zero, the
-    /// camera offset being (A, B, C); detached otherwise (no parameters). Applied by <see cref="Notify"/>.
-    /// </summary>
+    /// <summary>m_camera.AttachCamToBone on 'B Head' with (A, B, C) as the offset. All zeros detach.</summary>
     public static readonly Name HeadCamera = new("HeadCamera");
 
     /// <summary>bBehindView = false (A not 0) or true (A = 0). Applied by <see cref="Notify"/>.</summary>
@@ -57,7 +50,6 @@ public static class CombatFx
     public static readonly Name ThirdPersonMuzzle = new("ClientFireMuzzle");
     public static readonly Name FireTrace = new("SFireTrace");
 
-    /// <summary>Raises <paramref name="What"/> for <paramref name="Source"/>.</summary>
     public static void Notify(Actor? Source, Name What, float A = 0f, float B = 0f, float C = 0f, int Slot = 0)
     {
         if (Source?.XLevel is not { } level)

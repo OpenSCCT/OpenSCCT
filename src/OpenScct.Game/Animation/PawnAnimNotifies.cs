@@ -11,16 +11,13 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The script notifies (AnimNotify_Script) of a level: NotifyName to the owner's function. The footstep notifies of
-/// the walk cycles run SBasePawn.PlayFootStepLeft and PlayFootStepRight by default; other areas register the ports
-/// of their notifies (for example the quick draw NotifyDrawUndrawWeapon) once their own call sites no longer stand in
-/// for them. Installed as a level service; without one only the defaults run.
+/// The script notifies (AnimNotify_Script) of a level, a level service. Only footsteps run by default.
 /// </summary>
 public sealed class AnimNotifyHandlers
 {
     private readonly Dictionary<Name, Action<Actor>> _handlers = new();
 
-    /// <summary>Runs <paramref name="handler"/> for the script notify <paramref name="notifyName"/> (replaces a default).</summary>
+    /// <summary>Runs <paramref name="handler"/> for a script notify. Replaces a default.</summary>
     public AnimNotifyHandlers Register(Name notifyName, Action<Actor> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -28,7 +25,6 @@ public sealed class AnimNotifyHandlers
         return this;
     }
 
-    /// <summary>True when a handler ran for <paramref name="notifyName"/>.</summary>
     public bool TryRun(Actor owner, Name notifyName)
     {
         if (!_handlers.TryGetValue(notifyName, out Action<Actor>? handler))
@@ -55,9 +51,8 @@ public sealed class AnimNotifyHandlers
 }
 
 /// <summary>
-/// The notifies of the pawn clips: read from the converted <c>svm.anim/1</c> sequences, and fired by the channel
-/// update (spec/native/ANSWERS-anim.md A2.6): sounds and stopped sounds at the owner, script notifies to the owner's
-/// function by name.
+/// The notifies of the pawn clips (spec/native/ANSWERS-anim.md A2.6), read from the converted <c>svm.anim/1</c>
+/// sequences.
 /// </summary>
 public static class PawnAnimNotifies
 {
@@ -65,7 +60,6 @@ public static class PawnAnimNotifies
     private static readonly Name PlayFootStepRight = new("PlayFootStepRight");
     private static readonly Name Spine1 = new("B Spine1");
 
-    /// <summary>Fires one notify of <paramref name="owner"/>'s channel <paramref name="channel"/>.</summary>
     [UcNative("UAnimNotify::Notify")]
     [PortOf("eng:USkeletalMeshInstance::UpdateAnimation", Spec = "spec/native/ANSWERS-anim.md#a2-updateanimation-0x111056c0-complete")]
     [Provenance(ProvenanceKind.Estimated, "AnimNotify_Script calls the owner's function NotifyName; AnimNotify_StopSound stops the sound on the owner (the native bodies are not decoded)")]
@@ -79,14 +73,14 @@ public static class PawnAnimNotifies
             case UAnimNotify_Sound sound when owner is SPawnAttaque spy &&
                 channel == SBasePawn.DRAWCHANNEL && spy.PawnAnim[channel].StartBone == Spine1 &&
                 sound.Sound.Path?.StartsWith("Sound_Persos.FootSteps.", StringComparison.Ordinal) == true:
-                // DrawStSpBg2 includes footsteps from its authored full-body motion. Walking draws it only
-                // above the spine; the leg channels already supply footsteps when the pawn actually moves.
+                // DrawStSpBg2 is a full-body clip with its own footsteps. Walking plays it only above the spine, where
+                // the leg channels already supply the footsteps.
                 break;
             case UAnimNotify_Sound sound when owner is SBasePawn pawn &&
                 pawn.PawnAnim[channel].Sequence.ToString().StartsWith("Relo", StringComparison.Ordinal) &&
                 sound.Sound.Path?.StartsWith("Armes_impacts.Armes.", StringComparison.Ordinal) == true:
-                // These body-animation handling cues accompany the third-person reload. The
-                // first-person owner already has the weapon's complete reload recording.
+                // Handling sounds of the third-person reload. In first person the weapon's own reload sound has them
+                // all.
                 var pc = pawn.Level.GetLocalPlayerController();
                 if (pc is { bBehindView: false } && ReferenceEquals(pc.Pawn, pawn) &&
                     ReferenceEquals(pc.ViewTarget ?? pc.Pawn, pawn)) break;
@@ -94,8 +88,7 @@ public static class PawnAnimNotifies
                     sound.Radius, 1f, true, sound.BoneName);
                 break;
             case UAnimNotify_Sound sound when owner is SBasePawn pawn:
-                // The autonomous owner runs its own notifies. Simulated proxies use the
-                // server sound stream, so only other listeners need the server's copy.
+                // The owner runs its own notifies. Other players hear the server's sound.
                 pawn.PlayOwnedSound(sound.Sound, ESoundSlot.SLOT_None, sound.Volume, false,
                     sound.Radius, 1f, true, sound.BoneName);
                 break;

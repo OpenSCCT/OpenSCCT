@@ -5,13 +5,11 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Replication of <see cref="CubeWalker"/>, a runtime-only class: the generated Engine.Pawn layout plus hand-written
-/// members. The walker sends Location, Rotation, Velocity and Physics to every client on every change in
-/// 1/16 uu and full rotator precision (clients interpolate them), and accepts one server function, ServerMove,
-/// carrying the newest moves (up to <see cref="K.MoveResendCount"/>) so each move survives the loss of a few
-/// packets.
-/// <para>Wire form of ServerMove: count-1 (2 bits), the newest TimeStamp (32 bits), then per move from the
-/// oldest: Forward and Strafe (8 bits each), ViewYaw (16 bits), Buttons (8 bits). TimeStamps are consecutive.</para>
+/// Replication of <see cref="CubeWalker"/>: the generated Engine.Pawn layout plus hand-written members. Location,
+/// Rotation, Velocity and Physics go to every client on every change in 1/16 uu and full rotator precision. ServerMove
+/// carries the newest moves (up to <see cref="K.MoveResendCount"/>), so each survives the loss of a few packets.
+/// <para>Wire form of ServerMove: count-1 (2 bits), the newest TimeStamp (32 bits), then per move from the oldest:
+/// Forward and Strafe (8 bits each), ViewYaw (16 bits), Buttons (8 bits). TimeStamps are consecutive.</para>
 /// </summary>
 public static class CubeWalkerNet
 {

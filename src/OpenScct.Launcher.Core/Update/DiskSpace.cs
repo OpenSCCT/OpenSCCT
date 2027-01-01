@@ -7,10 +7,10 @@ namespace OpenScct.Launcher.Update;
 internal static class DiskSpace
 {
     /// <summary>
-    /// Throws <see cref="UpdateRejectedException"/> when the drive of <paramref name="path"/> has less than
-    /// <paramref name="needed"/> bytes free. Skipped when the free space cannot be read.
+    /// Throws <see cref="UpdateRejectedException"/> when the drive of <paramref name="path"/> has too little space.
+    /// Skipped when the free space cannot be read.
     /// </summary>
-    /// <param name="probe">Test hook: the free bytes of a path's drive, or null when unknown; null uses the drive's.</param>
+    /// <param name="probe">Test hook for the free bytes of a path's drive. Null asks the drive.</param>
     public static void Ensure(string path, long needed, Func<string, long?>? probe = null)
     {
         long? free = (probe ?? Free)(path);

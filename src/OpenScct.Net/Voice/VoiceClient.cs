@@ -11,7 +11,7 @@ namespace OpenScct.Net.Voice;
 /// <param name="IsLocal">The local player's own microphone.</param>
 /// <param name="Speaking">Transmitting (local) or being heard (remote).</param>
 /// <param name="Channel">The channel of the transmission.</param>
-/// <param name="Muted">The local player muted this talker, or (local) muted his microphone.</param>
+/// <param name="Muted">The local player muted this talker, or (local) muted their microphone.</param>
 public readonly record struct VoiceActivity(ushort Talker, bool IsLocal, bool Speaking, EVoiceChannel Channel, bool Muted);
 
 /// <summary>Counters of one voice client.</summary>
@@ -39,16 +39,13 @@ public sealed class VoiceClientStats
 }
 
 /// <summary>
-/// A player's voice chat: microphone frames in (any rate, resampled to 48 kHz), gain, the transmit gate and keys
-/// (<see cref="VoiceGate"/>), Opus encoding and Up packets to the server; Down packets out to one
-/// <see cref="VoiceTalker"/> per remote talker, which the audio output reads frame by frame. The client also tells the
-/// server it takes part and which talkers it muted (Join, repeated every <see cref="VoiceK.JoinRefreshMs"/>), and raises
-/// <see cref="ActivityChanged"/> for the HUD's speaking indicators.
-/// <para>Single-threaded: capture, <see cref="Update"/>, the talkers and the transport callbacks all run on the
-/// client's thread (the Godot main thread in the game). No allocation per frame after the first frames of a talker.
-/// The microphone clean-up (<see cref="VoiceDsp"/>: echo, noise, automatic gain) runs before the gain and the gate, on
-/// that thread or, with <see cref="UseVoiceThread"/>, on the voice thread; the cleaned frames then come back to the
-/// client's thread in the next <see cref="SubmitCapture"/> or <see cref="Update"/>.</para>
+/// A player's voice chat: microphone frames in (any rate), clean-up (<see cref="VoiceDsp"/>), gain, the transmit gate
+/// and keys (<see cref="VoiceGate"/>), and Opus packets to the server. Packets from the server go to one
+/// <see cref="VoiceTalker"/> per remote talker, which the audio output reads. The client repeats its Join with the
+/// muted talkers every <see cref="VoiceK.JoinRefreshMs"/>.
+/// <para>Single-threaded: everything runs on the client's thread (the Godot main thread in the game), except the
+/// clean-up with <see cref="UseVoiceThread"/>. Its frames come back in the next <see cref="SubmitCapture"/> or
+/// <see cref="Update"/>.</para>
 /// </summary>
 [PortOf("rl:voice.activation", Spec = "spec/reloaded/FEATURES.md#rlvoiceactivation---push-to-talk-and-voice-activation-gate")]
 [PortOf("rl:voice.mix", Spec = "spec/reloaded/FEATURES.md#rlvoicemix---volume-mute-indicators-and-per-player-control")]
@@ -126,8 +123,8 @@ public sealed class VoiceClient : IVoiceEndpoint, IDisposable
     }
 
     /// <summary>
-    /// Run the microphone clean-up on the voice thread (an MMCSS "Pro Audio" thread on Windows) instead of the
-    /// client's own. The game sets it; tests leave it off, so a submitted frame is gated at once.
+    /// Run the microphone clean-up on the voice thread instead of the client's own. The game sets it. Tests leave it
+    /// off, so a submitted frame is gated at once.
     /// </summary>
     public bool UseVoiceThread { get; set; }
 
@@ -243,8 +240,8 @@ public sealed class VoiceClient : IVoiceEndpoint, IDisposable
     }
 
     /// <summary>
-    /// What the voice output is playing (48 kHz mono, the mix of every talker as it is handed to the output): the echo
-    /// canceller's reference. Ignored while echo cancellation is off.
+    /// What the voice output is playing (48 kHz mono, the mix of every talker): the echo canceller's reference. Ignored
+    /// while echo cancellation is off.
     /// </summary>
     public void SubmitPlayback(ReadOnlySpan<float> mono)
     {
@@ -323,7 +320,9 @@ public sealed class VoiceClient : IVoiceEndpoint, IDisposable
 
     public bool IsMuted(ushort talker) => _muted.Contains(talker);
 
-    /// <summary>Mutes or unmutes a talker for this player (and asks the server to stop or resume sending him).</summary>
+    /// <summary>
+    /// Mutes or unmutes a talker for this player (and asks the server to stop or resume sending them).
+    /// </summary>
     public void SetMuted(ushort talker, bool muted)
     {
         if (talker == 0 || muted == _muted.Contains(talker))
@@ -433,8 +432,8 @@ public sealed class VoiceClient : IVoiceEndpoint, IDisposable
     }
 
     /// <summary>
-    /// A whole microphone frame: through the clean-up, here or on the voice thread. The thread is started when the
-    /// clean-up is wanted, and used until it has no frame left, so frames never overtake each other.
+    /// A whole microphone frame: through the clean-up, here or on the voice thread. Once started, the thread is used
+    /// until it has no frame left, so frames never overtake each other.
     /// </summary>
     private void CleanFrame()
     {

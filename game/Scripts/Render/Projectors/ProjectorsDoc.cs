@@ -11,11 +11,10 @@ namespace OpenScctGame.Render.Projectors;
 public sealed record ProjectorFlipbook(string Texture, int Cols, int Rows, int Frames, float Fps);
 
 /// <summary>
-/// One texture projector of render/projectors.json (Projector, DynamicProjector; docs/RENDERING.md#projectors).
-/// Scale is DrawScale x DrawScale3D, Size the texture's USize and VSize, the blend ops are EProjectorBlending
-/// (0 PB_None, 1 PB_Modulate, 2 PB_AlphaBlend, 3 PB_Add). UvMatrix is a static TexScaler / TexRotator over the
-/// texture (null for none), applied to the projected coordinates. ProjectStaticMesh is bProjectStaticMesh (false: static
-/// meshes do not receive the projection; 39 placed, the Mission bunker signs among them).
+/// One texture projector of render/projectors.json (docs/RENDERING.md#projectors). Scale is DrawScale x DrawScale3D and
+/// Size the texture's USize and VSize. Blend ops are EProjectorBlending: 0 PB_None, 1 PB_Modulate, 2 PB_AlphaBlend, 3
+/// PB_Add. UvMatrix is a static TexScaler or TexRotator, or null. Without ProjectStaticMesh (39 placed) static meshes
+/// do not receive it.
 /// </summary>
 public sealed record ProjectorEntry(
     string Name,
@@ -44,7 +43,7 @@ public static class ProjectorsDoc
 {
     public const string File = "render/projectors.json";
 
-    /// <summary>The map's projectors, or null when the content has no projectors.json.</summary>
+    /// <summary>The map's projectors, or null when it has no projectors.json.</summary>
     public static List<ProjectorEntry>? Load(string mapFolder)
     {
         string path = Path.Combine(mapFolder, File);

@@ -3,9 +3,8 @@ using Godot;
 namespace OpenScctGame.Controls;
 
 /// <summary>
-/// The one place the game takes or frees the mouse pointer. In a test run (<see cref="Detached"/>) nothing touches the
-/// real pointer: the requested mode is only remembered, so code and checks that read it behave as when playing, while
-/// the person at the machine keeps their mouse. Tests feed their input as Godot events, which need no captured pointer.
+/// The one place that takes or frees the mouse pointer. In a test run (<see cref="Detached"/>) the mode is only
+/// remembered, so the person at the machine keeps their mouse.
 /// </summary>
 public static class Pointer
 {
@@ -34,8 +33,8 @@ public static class Pointer
     public static bool IsCaptured => Mode == Input.MouseModeEnum.Captured;
 
     /// <summary>
-    /// How far the mouse itself moved. An event's Relative is in picture pixels: a picture stretched over the window
-    /// (Render/WindowPicture) would turn the view slower one way than the other. Events made by tests may carry Relative only.
+    /// How far the mouse itself moved. An event's Relative is in picture pixels, which a stretched picture
+    /// (Render/WindowPicture) distorts. Events made by tests may carry Relative only.
     /// </summary>
     public static Vector2 Moved(InputEventMouseMotion motion)
     {

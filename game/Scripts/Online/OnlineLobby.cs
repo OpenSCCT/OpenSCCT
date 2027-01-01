@@ -260,9 +260,7 @@ public sealed class OnlineLobby : IOnlineLobbySession
     private int _generation = ContentPacks.Generation;
 
     /// <summary>
-    /// The line under the lobby status when the local player lacks the setup's map (or has another version): the map
-    /// from OpenSCCT-Content (docs/CONTENT-PACKS.md) whose content hash is the host's, with a Download button and the
-    /// download's progress, or why there is none to download.
+    /// The download offer for the host's map, its progress, or why there is none (docs/CONTENT-PACKS.md).
     /// </summary>
     public LobbyMapFetch? MapFetch
     {
@@ -309,10 +307,9 @@ public sealed class OnlineLobby : IOnlineLobbySession
     }
 
     /// <summary>
-    /// The setup's map as OpenSCCT-Content has it, when downloading it would give the host's version: the index's
-    /// copy has the host's content hash, and a copy converted from the player's own install (which wins over a
-    /// download) does not stand in the way. Otherwise <paramref name="why"/> says what the player can do, or is null
-    /// while the index is still loading.
+    /// True when downloading the map from OpenSCCT-Content would give the host's version. A copy converted from the
+    /// player's install wins over a download, so it must not be in the way. <paramref name="why"/> is null while the
+    /// index loads.
     /// </summary>
     private bool Downloadable(out ContentMap? pack, out string? why)
     {

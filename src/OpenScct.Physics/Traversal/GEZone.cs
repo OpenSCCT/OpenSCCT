@@ -7,9 +7,8 @@ namespace OpenScct.Physics.Traversal;
 public readonly record struct GEZone(FVector Offset, float Radius)
 {
     /// <summary>
-    /// The sphere's centre for a pawn at <paramref name="location"/> facing <paramref name="rotation"/>, turned by the
-    /// yaw (the feet zones' rule; the arms zones turn with the full rotation, which equals it for an upright pawn,
-    /// and add the PrePivot change: <see cref="Movement.PhysicsDriver.ArmsZonePoint"/>).
+    /// The sphere's centre for a pawn, turned by the yaw only. That is the feet zones' rule. Arms zones turn with the
+    /// full rotation and add the PrePivot change (<see cref="Movement.PhysicsDriver.ArmsZonePoint"/>).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Zone points (spec/native/physics-ge-queries.md Data)")]
     public FVector CenterFor(FVector location, FRotator rotation)

@@ -5,9 +5,8 @@ using Godot;
 namespace OpenScctGame.Diagnostics;
 
 /// <summary>
-/// Always-on map load timing: one <c>SVM_LOAD</c> line per load phase, from the player starting a load to the first
-/// frame he controls his pawn. Calls outside a load do nothing. Marks may come from other threads; the Godot
-/// monitors are read on the thread that began the load only.
+/// Prints one <c>SVM_LOAD</c> line per map load phase, up to the first frame the player controls their pawn. Marks may
+/// come from any thread. The Godot monitors are read only on the thread that began the load.
 /// </summary>
 public static class LoadTimer
 {
@@ -80,9 +79,9 @@ public static class LoadTimer
     }
 
     /// <summary>
-    /// Adds the time since <paramref name="since"/> (a <see cref="Stopwatch.GetTimestamp"/>) to the load's total for
-    /// <paramref name="what"/>: work done in many small calls across phases. Each <see cref="Mark"/> prints, as
-    /// <c>SVM_LOAD sum</c> lines, the totals gathered since the mark before it.
+    /// Adds the time since <paramref name="since"/> (a <see cref="Stopwatch.GetTimestamp"/>) to a total for
+    /// <paramref name="what"/>, for work done in many small calls. The next <see cref="Mark"/> prints it as <c>SVM_LOAD
+    /// sum</c>.
     /// </summary>
     public static void Add(string what, long since)
     {

@@ -9,10 +9,10 @@ using OpenScct.Game.AI;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Reads what the bots need to know of a map's EMF picture: the EMFOpacity of its still scenery (the instances of
-/// <c>render/world.glb</c>) by collider, and the translucent materials (<c>render/materials.json</c>). The collision
-/// data names each collider's source actor in its CSRC chunk. A server without the render part, or a map converted
-/// without that chunk, gets <see cref="AiEmfView.Solid"/>.
+/// Reads what the bots need to know of a map's EMF picture: the EMFOpacity of its still scenery
+/// (<c>render/world.glb</c>) by collider, and the translucent materials (<c>render/materials.json</c>). The collision
+/// data's CSRC chunk names each collider's source actor. Without the render part or that chunk:
+/// <see cref="AiEmfView.Solid"/>.
 /// </summary>
 public static class MapEmfView
 {

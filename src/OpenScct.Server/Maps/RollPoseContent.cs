@@ -11,9 +11,8 @@ using OpenScct.Core;
 namespace OpenScct.Server;
 
 /// <summary>
-/// Renderer-independent character animation sampling. The historical roll-only loader remains available;
-/// all-clips loading retains animation tracks for general hit-zone poses. Mesh and texture data are discarded.
-/// Matrices use System.Numerics row vectors in glTF model space (metres, Y up), including ancestor transforms.
+/// Renderer-independent character animation sampling. Loads the roll clips only, or all clips for general hit-zone
+/// poses. Matrices use System.Numerics row vectors in glTF model space (metres, Y up), including ancestor transforms.
 /// Pawn placement, mesh offsets and conversion to Unreal coordinates belong to the caller.
 /// </summary>
 public sealed class RollPoseContent
@@ -136,7 +135,7 @@ public sealed class RollPoseContent
 
     /// <summary>
     /// <see cref="Load"/>, kept for the process while the file is unchanged (same length and write time). The content
-    /// never changes after it is read (samplers keep their own history), so every session and world can share it.
+    /// never changes after it is read, so every session and world can share it.
     /// </summary>
     public static RollPoseContent? LoadShared(string path, bool allClips = false)
     {
@@ -186,9 +185,9 @@ public sealed class RollPoseContent
     }
 
     /// <summary>
-    /// Samples [0,1] from the first to the last stored frame. UE2 AnimFrame's last frame is 1 - 1/N, so callers
-    /// using that clock must divide by its last-frame value first. On success replaces the named-node transforms.
-    /// An unknown clip returns false without changing the destination. Values outside [0,1] clamp to the endpoints.
+    /// Samples [0,1] from the first to the last stored frame, clamped. UE2 AnimFrame's last frame is 1 - 1/N, so
+    /// callers using that clock must divide by it first. An unknown clip returns false and leaves the destination
+    /// alone.
     /// </summary>
     public bool TrySample(string clipName, float normalizedTime, IDictionary<string, Matrix4x4> transforms)
     {
@@ -205,9 +204,9 @@ public sealed class RollPoseContent
     }
 
     /// <summary>
-    /// Blends local translations/scales and shortest-arc rotations in channel order, then accumulates the hierarchy.
-    /// Mirrored layers reflect skeleton-space bases, exchange left/right bones, then blend in local space.
-    /// Tween history belongs to the caller. Unknown active clips or start bones leave the destination unchanged.
+    /// Blends local translations, scales and shortest-arc rotations in channel order, then accumulates the hierarchy.
+    /// Mirrored layers reflect skeleton-space bases, exchange left and right bones, then blend in local space. Unknown
+    /// active clips or start bones leave the destination alone.
     /// </summary>
     public bool TrySampleLayers(ReadOnlySpan<Layer> layers, IDictionary<string, Matrix4x4> transforms, PoseHistory? history = null)
     {
@@ -613,8 +612,8 @@ public sealed class RollPoseContent
             meshScale = new FVector(scale.X, scale.Y, scale.Z);
         }
         var content = new RollPoseContent(nodes, order.ToArray(), clips, rotOrigin, meshScale);
-        // BoneMirrors indexes the mesh's reference skeleton, retained in the skin joints. Animation packages
-        // omit mesh-only helper bones, so their timing JSON's bone order cannot be used for this table.
+        // BoneMirrors indexes the mesh's reference skeleton, kept in the skin joints. Animation packages omit mesh-only
+        // helper bones, so their bone order does not fit this table.
         if (root.TryGetProperty("skins", out JsonElement skins) && skins.GetArrayLength() > 0)
             content._packageBones = skins[0].GetProperty("joints").EnumerateArray().Select(joint =>
             {

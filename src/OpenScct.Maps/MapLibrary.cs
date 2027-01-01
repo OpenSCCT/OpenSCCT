@@ -40,8 +40,8 @@ public sealed class InstalledMap
     public DateTimeOffset InstalledAt { get; set; }
 
     /// <summary>
-    /// Whether the packages the map imports were looked for when it was downloaded (false for maps downloaded before
-    /// that existed: the Maps window offers them as an update).
+    /// Whether the packages the map imports were looked for when it was downloaded. The Maps window offers older
+    /// downloads as an update.
     /// </summary>
     [JsonPropertyName("dependenciesChecked")]
     public bool DependenciesChecked { get; set; }
@@ -55,9 +55,8 @@ public sealed class InstalledMap
 public sealed record MapDownloadProgress(long Received, long Total, string File);
 
 /// <summary>
-/// What a map download brought: the packages fetched from other folders of the repository because the install
-/// lacks them, and the packages the map needs that were found nowhere (it plays with missing textures, objects or
-/// sounds).
+/// The packages a download took from other folders of the repository, and the needed ones found nowhere. The map plays
+/// without those, with missing textures, objects or sounds.
 /// </summary>
 public sealed record MapInstallResult(IReadOnlyList<string> Added, IReadOnlyList<string> Missing)
 {
@@ -79,9 +78,9 @@ public sealed record MapInstallResult(IReadOnlyList<string> Added, IReadOnlyList
 /// downloads\       files being downloaded
 /// </code>
 /// The player's own install is never written. The content builder reads <c>game\</c> next to the install
-/// (<c>--addons</c>), and the install's files always win, so a map that ships its own copy of a stock package
-/// cannot change the stock maps. Maps share files (community maps share <c>community/_shared</c>): a file is
-/// downloaded once and removed with the last map that uses it.
+/// The player's own install is never written. Its files win over <c>game\</c> in the content build (<c>--addons</c>),
+/// so a map's own copy of a stock package cannot change the stock maps. A file that several maps share is downloaded
+/// once and removed with the last of them.
 /// </summary>
 public sealed class MapLibrary
 {
@@ -130,8 +129,8 @@ public sealed class MapLibrary
     public InstalledMap? Find(string id) => Installed().FirstOrDefault(m => m.Id == id);
 
     /// <summary>
-    /// What the content build depends on from here: changes when a map is downloaded, updated or removed (empty
-    /// when there are none), so the launcher knows the game files need preparing again.
+    /// Changes when a map is downloaded, updated or removed, so the launcher knows to prepare the game files again.
+    /// Empty when there are none.
     /// </summary>
     public string Fingerprint()
     {
@@ -145,8 +144,8 @@ public sealed class MapLibrary
     public bool HasMaps => Installed().Count > 0 && Directory.Exists(Path.Combine(GameFolder, "Packages", "Maps"));
 
     /// <summary>
-    /// The map codes of <paramref name="map"/> that the player's install already has (Packages\Maps\&lt;code&gt;.sdc):
-    /// the install's copy is the one the game uses, so downloading those adds nothing.
+    /// The codes of <paramref name="map"/> that the install already has. The game uses the install's copy, so
+    /// downloading those adds nothing.
     /// </summary>
     public static IReadOnlyList<string> CodesInInstall(MapPackage map, string? gamePath)
     {
@@ -160,15 +159,12 @@ public sealed class MapLibrary
     }
 
     /// <summary>
-    /// Downloads <paramref name="map"/> (or brings an older download up to date): every file it lists that is not
-    /// here with the same content is downloaded, checked and put in place, then the map is recorded. Files the map
-    /// no longer lists are removed unless another map uses them.
+    /// Downloads <paramref name="map"/> or brings an older download up to date. Files it no longer lists are removed
+    /// unless another map uses them.
     /// <para>
-    /// With the catalogue (<paramref name="index"/>) and the player's install (<paramref name="gamePath"/>), the
-    /// packages the map's files import are looked for too, and again for each package that brings: one the install
-    /// has is used from there, one another downloaded map brought is shared, and any other is downloaded from the
-    /// repository folder that carries it (<see cref="MapIndex.Packages"/>). The result names those, and the ones found
-    /// nowhere.
+    /// With <paramref name="index"/> and <paramref name="gamePath"/>, packages that the map's files import are resolved
+    /// too, recursively: from the install, then other downloaded maps, then <see cref="MapIndex.Packages"/>. The result
+    /// names the ones downloaded and the ones found nowhere.
     /// </para>
     /// </summary>
     public async Task<MapInstallResult> InstallAsync(MapPackage map, MapRepository repository, IProgress<MapDownloadProgress>? progress,
@@ -316,10 +312,7 @@ public sealed class MapLibrary
         }
     }
 
-    /// <summary>
-    /// The packages a file imports; none for files that are not packages (sound banks, text) or cannot be read (they
-    /// are then used as they are).
-    /// </summary>
+    /// <summary>The packages a file imports. None for a file that is not a package or cannot be read.</summary>
     private static IReadOnlyList<string> ImportsOf(string path)
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();
@@ -339,8 +332,7 @@ public sealed class MapLibrary
     }
 
     /// <summary>
-    /// The names of the packages an install has: every file under Packages (any folder) and the script packages of
-    /// System (<c>System\_PC_\*.u</c>), without their extensions.
+    /// The names of an install's packages without extensions: every file under Packages and <c>System\_PC_\*.u</c>.
     /// </summary>
     public static HashSet<string> PackageNames(string gamePath)
     {

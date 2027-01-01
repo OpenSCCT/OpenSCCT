@@ -7,10 +7,8 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// Optional depth-based contact shading of the opaque scene. It runs after the opaque pass and before the sky and
-/// every blended surface, as one full-screen draw that multiplies the frame's own colour target (the multisampled one
-/// with MSAA, so the later resolve keeps it). Smoke, gas, glass and other blended surfaces are drawn afterwards, over
-/// the shaded scene: run after them, it darkened them by the shapes behind them, which showed through a cloud.
+/// Optional contact shading of the opaque scene from its depth, multiplied into the frame (the multisampled target with
+/// MSAA). It runs before the sky and blended surfaces: after them, shapes would show through smoke.
 /// </summary>
 public partial class AmbientOcclusionEffect : CompositorEffect
 {
@@ -139,7 +137,7 @@ public partial class AmbientOcclusionEffect : CompositorEffect
             f.Projection.X, f.Projection.Y, f.Projection.Z, f.Projection.W,
             f.Near, f.Far, .25f, 60f];
         MemoryMarshal.AsBytes(constants).CopyTo(_push);
-        // The target the later passes go on drawing into; the depth read is the resolved one either way.
+        // Draw into the target later passes use. The depth read is always the resolved one.
         bool msaa = buffers.GetMsaa3D() != RenderingServer.ViewportMsaa.Disabled;
         for (uint view = 0; view < buffers.GetViewCount(); view++)
         {
@@ -167,7 +165,7 @@ public partial class AmbientOcclusionEffect : CompositorEffect
         long format = rd.FramebufferGetFormat(framebuffer);
         if (_pipelines.TryGetValue(format, out Rid pipeline)) return pipeline;
         using RDTextureFormat colorFormat = rd.TextureGetFormat(color);
-        // Frame x shade; the frame's alpha is left as it is.
+        // Frame x shade, leaving the alpha.
         var attachment = new RDPipelineColorBlendStateAttachment
         {
             EnableBlend = true, WriteA = false,

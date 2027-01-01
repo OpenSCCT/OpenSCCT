@@ -12,13 +12,10 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Net;
 
 /// <summary>
-/// One place in an object that a replicated value lives in: the C# member of a script property, an element of a
-/// static array, and a chain of struct fields below it. Compiles typed getters and setters on first use, so the
-/// replication pass reads and writes fields without reflection or boxing.
-/// <para>
-/// <c>Actor.Owner</c> and <c>Actor.Base</c> are set through <see cref="Actor.SetOwner"/> and
-/// <see cref="Actor.SetBase"/>, as the engine's PostNetReceive applies them (spec/native/net-replication.md rule 24).
-/// </para>
+/// One place in an object that a replicated value lives in: the C# member of a script property, an element of a static
+/// array, and a chain of struct fields below it. Compiles typed accessors on first use, without reflection or boxing.
+/// <c>Actor.Owner</c> and <c>Actor.Base</c> go through <see cref="Actor.SetOwner"/> and <see cref="Actor.SetBase"/>, as
+/// in the engine's PostNetReceive (spec/native/net-replication.md rule 24).
 /// </summary>
 public sealed class PropertyPath
 {
@@ -26,9 +23,9 @@ public sealed class PropertyPath
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
     /// <summary>
-    /// The compiled accessors of the process. A subclass replicates its base classes' members too, and a client and a
-    /// server beside it each have their own layouts: without sharing, one member was compiled dozens of times, in the
-    /// middle of a match. A null value is a member that cannot be written.
+    /// The compiled accessors of the process, shared because every layout has its base classes' members too. Otherwise
+    /// one member is compiled dozens of times in the middle of a match. A null value is a member that cannot be
+    /// written.
     /// </summary>
     private static readonly ConcurrentDictionary<AccessorKey, Delegate?> Accessors = new();
 
@@ -162,9 +159,8 @@ public sealed class PropertyPath
     /// <summary>A setter, or null when the leaf cannot be written (a property without a setter, a read-only field).</summary>
     public Action<UObject, T>? Setter<T>()
     {
-        // Layouts (and so their paths) are shared by drivers on different threads. The setter is stored before the
-        // built flag is published: a thread that saw the flag first used to get a null setter and never wrote the
-        // property (a client whose own walker kept the simulated proxy role).
+        // Drivers on different threads share layouts. Store the setter before publishing the built flag, or a thread
+        // that sees the flag first gets a null setter and never writes the property.
         if (Volatile.Read(ref _setterBuilt))
         {
             return _setter as Action<UObject, T>;
@@ -283,10 +279,9 @@ public sealed class PropertyPath
 }
 
 /// <summary>
-/// Reads script properties by name for replication conditions and relevancy tests: the property of a class
-/// (looked up through <see cref="UcClassInfo.FindProperty"/>, so subclasses inherit it) as a
-/// <see cref="RepValue"/>. Readers are compiled once per property and cached; the cache is shared by every layout
-/// of a registry and only grows.
+/// Reads script properties by name for replication conditions and relevancy tests
+/// (<see cref="UcClassInfo.FindProperty"/>, so subclasses inherit them). Readers are compiled once per property. Every
+/// layout of a registry shares the cache, which only grows.
 /// </summary>
 public sealed class PropertyReaders
 {

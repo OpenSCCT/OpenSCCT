@@ -39,8 +39,8 @@ public enum RepExprKind : byte
 }
 
 /// <summary>
-/// The values a replication condition reads from the net driver rather than from plain properties: the roles as
-/// the replicating side sees them, the per-connection flags and the level's net mode.
+/// What a replication condition reads from the net driver rather than from plain properties. Roles are as the
+/// replicating side sees them.
 /// </summary>
 public enum RepNetVar : byte
 {
@@ -55,9 +55,8 @@ public enum RepNetVar : byte
 }
 
 /// <summary>
-/// A replication condition as data: an immutable expression tree of property references, net inputs, literals
-/// and boolean and comparison operators. The generator builds these from the replication blocks; an interpreter
-/// (OpenScct.Net) evaluates them. <c>And</c> and <c>Or</c> short-circuit, as in UnrealScript.
+/// A replication condition as an immutable expression tree. The generator builds it from the replication blocks and
+/// OpenScct.Net evaluates it. <c>And</c> and <c>Or</c> short-circuit, as in UnrealScript.
 /// </summary>
 public sealed class RepExpr
 {

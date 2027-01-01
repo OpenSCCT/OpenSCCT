@@ -64,15 +64,14 @@ public sealed class PresentationClock
         {
             long step = (localTick - _lastAdvance) * NetTimeline.Fraction;
             long error = desired - (_time + step);
-            // Scene loading can stop client ticks while the server keeps running. Slewing a seconds-long gap
-            // at 1/8 tick per tick would show stale poses and interaction targets for eight times that pause.
-            // Recover forward discontinuities immediately; ordinary jitter still slews and time never rewinds.
-            // The other way (the server stalled or runs slow) displayed time is ahead of the data: nothing new can
-            // be shown, so it waits for the server instead of running on at 7/8 speed for seconds.
+            // Loading can stop client ticks while the server keeps running. Slewing a gap of seconds at 1/8 tick per
+            // tick shows stale poses for eight times that pause, so jump forward at once. Ordinary jitter still slews,
+            // and time never rewinds. When the server stalls or runs slow, displayed time is ahead of the data, so it
+            // waits instead of running on at 7/8 speed.
             long slowest = error < -AheadDistance ? -step : -step / 8;
             long next = error > ResyncDistance ? desired : _time + step + Math.Clamp(error, slowest, step / 8);
-            // While the server is silent nothing is drawn past the extrapolation limit. Time that ran on regardless
-            // would have to stand still afterwards for as long as the silence lasted.
+            // While the server is silent nothing is drawn past the extrapolation limit. Time that ran on would have to
+            // stand still afterwards for as long as the silence lasted.
             if (_lastServer >= 0)
             {
                 long limit = (_lastServer + maxExtrapolationTicks) * NetTimeline.Fraction;

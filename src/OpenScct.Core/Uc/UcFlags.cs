@@ -105,7 +105,7 @@ public enum UcFunctionFlags : uint
 
     /// <summary>
     /// SCCT addition: a replicated function sent to every client the actor is relevant to, not only its owner
-    /// (spec/objectives/messages.md, spec/objectives/missions.md). Always set together with FUNC_Net.
+    /// (spec/objectives/messages.md, missions.md). Always set together with FUNC_Net.
     /// </summary>
     FUNC_NetAllClients = 0x01000000,
 }

@@ -18,10 +18,9 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// A merc's balaclavas on a pawn as another player's game draws him: from his replicated look, over the plain armour, a finish
-/// and the skeleton, which has a face of its own. Each cut must change the face alone. The usual one must be the retail
-/// material. In heat vision the covered parts must be as cool as the cloth: each cut has a heat skin of its own. With a window it also takes pictures from the front, from the
-/// side and at 3 metres (SVM_PLAY_SHOTS).
+/// A merc's balaclavas as another player's game draws them, over plain armour, a finish and the skeleton. Each cut must
+/// change only the face, the usual one must be the retail material, and covered parts must be as cool as cloth in heat
+/// vision. Saves pictures with SVM_PLAY_SHOTS.
 /// </summary>
 public sealed class MercHeadwearSmoke : SmokeTest
 {
@@ -131,7 +130,7 @@ public sealed class MercHeadwearSmoke : SmokeTest
         model.Light(light);
 
         Aabb bounds = model.Meshes.Select(m => m.GlobalTransform * m.GetAabb()).Aggregate((a, b) => a.Merge(b));
-        // The turn of the idle pose: this is where he looks.
+        // The turn of the idle pose, which is where the merc looks.
         float angle = Mathf.DegToRad(view.Angle);
         var head = new Vector3(bounds.GetCenter().X, bounds.End.Y - (bounds.Size.Y * 0.09f), bounds.GetCenter().Z);
         int bone = Enumerable.Range(0, model.Skeleton.GetBoneCount()).FirstOrDefault(b => model.Skeleton.GetBoneName(b).ToString().EndsWith("Head", StringComparison.OrdinalIgnoreCase), -1);

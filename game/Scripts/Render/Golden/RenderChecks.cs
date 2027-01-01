@@ -7,12 +7,8 @@ using OpenScct.Core;
 namespace OpenScctGame.Render.Golden;
 
 /// <summary>
-/// Frame checks of the vision passes, the spot shadow light, laser beams and emitters, run one after another on an
-/// <see cref="OffscreenView"/> from one camera (the render smoke test calls <see cref="Step"/> once a frame until it
-/// returns a result). Each check renders a few frames and reads the picture back: thermal must lead in blue over green
-/// (the table's cold end), EMF must be blue, motion must carry the ramp's red, the torch must light the frame it
-/// points at, a laser beam must show in thermal and stay hidden in normal vision, and the map's always-on emitters
-/// must have live particles.
+/// Frame checks of the vision passes, spot shadow light, laser beams and emitters, from one camera on an
+/// <see cref="OffscreenView"/>. Call <see cref="Step"/> once a frame until it returns a result.
 /// docs/RENDERING.md#smoke-checks.
 /// </summary>
 public sealed class RenderChecks
@@ -39,7 +35,7 @@ public sealed class RenderChecks
     /// <summary>True once every check failed none.</summary>
     public bool Passed => _failures.Count == 0;
 
-    /// <summary>One frame of the checks: null while running, else the summary ("checks=ok(...)" or "checks=FAIL(...)").</summary>
+    /// <summary>One frame of the checks. Null while running, else "checks=ok(...)" or "checks=FAIL(...)".</summary>
     public string? Step()
     {
         switch (_stage)

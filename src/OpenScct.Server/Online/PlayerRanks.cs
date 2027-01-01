@@ -9,7 +9,7 @@ public static class PlayerRanks
 {
     /// <summary>
     /// The rank from the master's ticket (or the listen host's own account) with <paramref name="titleId"/> when that
-    /// account has unlocked it, packed; 0 for guests.
+    /// account has unlocked it, packed. 0 for guests.
     /// </summary>
     public static int Checked(string? titleId, PlayerTicket? ticket, HostAccount? host = null)
     {

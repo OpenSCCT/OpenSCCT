@@ -8,10 +8,9 @@ using LiteNetLib;
 namespace OpenScct.Net.Discovery;
 
 /// <summary>
-/// A host's LAN beacon: a UDP socket on the fixed LAN port (<see cref="BuildInfo.DefaultLanPort"/>) that answers
-/// server info queries, broadcast or direct, with the host's current <see cref="ServerInfo"/>. The socket is bound
-/// with address reuse, so several hosts on one machine can listen (each LAN broadcast reaches all of them).
-/// Call <see cref="Poll"/> from the host's thread.
+/// A host's LAN beacon: answers server info queries on the fixed LAN port (<see cref="BuildInfo.DefaultLanPort"/>). The
+/// socket is bound with address reuse, so several hosts on one machine can listen and each broadcast reaches all of
+/// them. Call <see cref="Poll"/> from the host's thread.
 /// </summary>
 public sealed class LanBeacon : IDisposable
 {
@@ -42,8 +41,8 @@ public sealed class LanBeacon : IDisposable
     public long Answered { get; private set; }
 
     /// <summary>
-    /// Opens the beacon on <paramref name="port"/>, or returns null with the reason when the port cannot be bound (a
-    /// host still runs without LAN discovery). With <paramref name="loopbackOnly"/> it binds 127.0.0.1 and ::1 only.
+    /// Opens the beacon on <paramref name="port"/>, or returns null with the reason. A host still runs without LAN
+    /// discovery. With <paramref name="loopbackOnly"/> it binds 127.0.0.1 and ::1 only.
     /// </summary>
     public static LanBeacon? TryStart(int port, Func<ServerInfo> info, bool loopbackOnly, out string? error)
     {
@@ -105,12 +104,10 @@ public sealed class LanBeacon : IDisposable
 public sealed record ServerQueryResult(IPEndPoint From, IPEndPoint GameEndPoint, ServerInfo Info, int PingMs, bool FromLan, string? Tag);
 
 /// <summary>
-/// The browser's query socket: searches the LAN (a broadcast to the LAN port, plus the local machine) and asks
-/// single servers (from the master's list, the manual server list or a typed address) for their info, timing each
-/// answer for the ping column. Unanswered queries are sent again up to <see cref="Attempts"/> times, one second apart.
-/// Answers are timed on the socket's receive thread as they arrive (not when the browser's frame polls), and a
-/// server's ping is the lowest of its last <see cref="PingSamples"/> answers, so a slow frame or a server tick does
-/// not show as a spike. Call <see cref="Poll"/> from the browser's thread.
+/// The browser's query socket: searches the LAN and asks single servers for their info. Unanswered queries go again up
+/// to <see cref="Attempts"/> times, one second apart. Answers are timed on the receive thread, and a server's ping is
+/// the lowest of its last <see cref="PingSamples"/>, so a slow frame does not show as a spike. Call <see cref="Poll"/>
+/// from the browser's thread.
 /// </summary>
 public sealed class ServerQuery : IDisposable
 {
@@ -286,8 +283,8 @@ public sealed class ServerQuery : IDisposable
                 continue;
             }
 
-            // A query sent to one server is only answered by that server: the nonces of a socket follow each other,
-            // so another listed server could otherwise answer in its place and put its own address on that row.
+            // A query sent to one server is only answered by that server. The nonces of a socket follow each other, so
+            // another listed server could guess one and put its own address on that row.
             if (!p.Lan && !from.Address.MapToIPv6().Equals(p.Target.Address.MapToIPv6()))
             {
                 break;

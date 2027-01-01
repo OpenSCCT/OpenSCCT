@@ -52,8 +52,8 @@ internal static class NetViewPoint
             }
         }
 
-        // The render-only camera solver moves the client controller. The server controller can remain at the
-        // map origin, so it cannot supply the ordinary view source (nearby gas and remote cameras then disappear).
+        // The camera solver only moves the client's controller. The server's can stay at the map origin, so it cannot
+        // be the view source: nearby gas and remote cameras would disappear.
         return ActorForConnection(connection)?.Location ?? default;
     }
 }

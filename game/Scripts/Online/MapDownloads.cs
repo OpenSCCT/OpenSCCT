@@ -14,9 +14,8 @@ using OpenScctGame.Controls;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Maps from the SCCT-Maps repository in the game: where the launcher keeps them (<c>--svm-map-downloads=</c>), where a
-/// hosted map came from (told to players with the setup), and where the content builder is, so a player can fetch
-/// the map a lobby picks (<see cref="MapFetch"/>; docs/LAUNCHER.md "Downloaded maps", docs/ONLINE.md).
+/// Maps from the SCCT-Maps repository: where the launcher keeps them, where a hosted map came from, and where the
+/// content builder is (docs/LAUNCHER.md "Downloaded maps", docs/ONLINE.md). <see cref="MapFetch"/> fetches them.
 /// </summary>
 public static class MapDownloads
 {
@@ -45,10 +44,7 @@ public static class MapDownloads
         _repoRoot = parent is not null && Directory.Exists(Path.Combine(parent, "content", "svmbuild")) ? parent : null;
     }
 
-    /// <summary>
-    /// Where the host's <paramref name="map"/> came from: the downloaded map that brought it, unless the install has
-    /// the map itself (the install's copy is the one converted then). Null for every other map.
-    /// </summary>
+    /// <summary>The download <paramref name="map"/> came from. Null when the install has its own copy.</summary>
     public static MapSourceInfo? SourceOf(string map)
     {
         if (string.IsNullOrEmpty(map) || File.Exists(Path.Combine(GameRoot, "Packages", "Maps", map + ".sdc")))

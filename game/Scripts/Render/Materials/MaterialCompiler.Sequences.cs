@@ -66,8 +66,8 @@ public sealed partial class MaterialCompiler
             clock = new(sequence.Items.Select(item => item.Timing).ToArray(), sequence.Loop, sequence.Paused);
             _sequenceClocks[sequence.Source] = clock;
         }
-        // Surface lighting survives a selected frame, but the first frame's own unlit/SI flag must not force
-        // every later frame to fullbright. An actor's explicit bUnlit is encoded by the exporter suffix.
+        // The first frame's own unlit flag must not make every later frame fullbright. The exporter's suffix marks an
+        // actor's bUnlit.
         if (owner.Name.EndsWith("__unlit", StringComparison.Ordinal)) light = LightSource.None;
         ShaderMaterial[] frames = sequence.Items.Select(item =>
         {
@@ -79,7 +79,7 @@ public sealed partial class MaterialCompiler
         material.SetMeta(Projectors.MovingProjectorReceivers.LiveParameterMeta, true);
         if (sky)
         {
-            // The frames' shaders are swapped in below; the priority stays this material's own (GetSky).
+            // The frames' shaders are swapped in below. The priority stays this material's own (GetSky).
             material.RenderPriority = (int)Material.RenderPriorityMin;
         }
         var binding = new SequenceStateBinding(material, frames, clock);
@@ -131,7 +131,7 @@ public sealed partial class MaterialCompiler
         material.SetShaderParameter(prefix + "_flip", fb is null ? new Vector4(1f, 1f, 1f, 0f) : new Vector4(fb.Cols, fb.Rows, fb.Frames, fb.Fps));
     }
 
-    /// <summary>MaterialTrigger actions use the source material path; shared variants advance on the same clock.</summary>
+    /// <summary>Runs a MaterialTrigger action by source material path. Shared variants use the same clock.</summary>
     public void TriggerSequence(string source, int action)
     {
         if (_sequenceClocks.TryGetValue(source, out MaterialSequenceClock? clock)) clock.Trigger(action);

@@ -6,12 +6,11 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// What a bot asks of its side, and the little it says about itself: help, healing, a refill, a boost, what it goes for,
-// that it comes, thanks (docs/AI.md, "What they ask for"). It asks only for what it knows itself. The words go to the
-// people of its side, and to an enemy person who has tapped the bot. The other bots answer without them.
+// What a bot asks of its side and says about itself (docs/AI.md, "What they ask for"). It only uses what it knows
+// itself. The words go to people on its side and to an enemy who has tapped it. Other bots respond without them.
 public sealed partial class AiController
 {
-    /// <summary>The words' own random numbers: the other choices of a seeded match keep theirs.</summary>
+    /// <summary>A separate random stream, so words do not shift the other choices of a seeded match.</summary>
     private SimRandom Words => _words ??= World.Level.World.CreateRandom(1000 + Index, 82);
 
     private SimRandom? _words;
@@ -23,10 +22,10 @@ public sealed partial class AiController
     private bool _wasDown;
     private int _healthThen;
 
-    /// <summary>Requests made in the match, by <see cref="AiRequest"/>, whether anybody was there to read them or not (diagnostics).</summary>
+    /// <summary>Requests made in the match, by <see cref="AiRequest"/>, read by anybody or not (diagnostics).</summary>
     internal int[] Requested { get; } = new int[AiRequestK.Kinds];
 
-    /// <summary>Twice a second: what the bot needs now, and what others asked of it.</summary>
+    /// <summary>Checks twice a second what the bot needs and what others asked of it.</summary>
     private void SeeToRequests(SBasePawn pawn, float now)
     {
         if (World.FreeForAll || Route is not null || Held || Stopped || Difficulty.Teamwork <= 0f) return;
@@ -46,7 +45,7 @@ public sealed partial class AiController
 
         int team = Team & 1;
         float health = pawn.Health / (float)Math.Max(1, SHealMateInteraction.DefaultHealth(pawn));
-        // In the classic voice mode nobody hears the ones who are down.
+        // In the classic voice mode downed players cannot be heard.
         bool mute = Controller.GameReplicationInfo is { VoiceChatMode: EVoiceChatMode.VCM_Classic };
         bool grabbed = InGrab();
         if (Needs(AiRequest.Down, down && !mute ? pawn : null, now)) Ask(AiRequest.Down, pawn, pawn.Location, null, AiMark.Place);
@@ -66,7 +65,7 @@ public sealed partial class AiController
         bool heal = quiet && health < AiRequestK.HurtHealth && Brain?.Errand != AiErrand.Health && !StationNear(pawn, now) && HealerLives(pawn) && !TeamPlay.HealerComes(pawn);
         if (Needs(AiRequest.Heal, heal ? pawn : null, now)) Ask(AiRequest.Heal, pawn, pawn.Location, null, MarkForPerson(pawn));
 
-        // Only a person has to be asked: a bot is walked up to.
+        // Only people need to be asked. A bot can simply be walked up to.
         SBasePawn? pack = quiet ? TeamPlay.PersonWithRefill(pawn) : null;
         if (Needs(AiRequest.Refill, pack, now)) Ask(AiRequest.Refill, pack!, pawn.Location, null, MarkForPerson(pawn));
 
@@ -74,7 +73,7 @@ public sealed partial class AiController
         if (Needs(AiRequest.Going, going, now) && World.Teams[team].Requests.MayAsk(this, AiRequest.Going, going!, now) &&
             World.Teams[team].Requests.Quiet(now, AiK.TalkTeamSeconds))
         {
-            // Not every time: a player does not call out every step either.
+            // Not every time: players do not announce every step either.
             if (Words.FRand() < 0.35f + (0.5f * MathF.Min(1f, Teamwork))) Ask(AiRequest.Going, going!, going!.Location, going, null);
             else World.Teams[team].Requests.Add(this, AiRequest.Going, going!, now, said: false);
         }
@@ -85,10 +84,7 @@ public sealed partial class AiController
     private SObjectiveTrigger? _tapGoing;
     private float _tapGoingNext = -100f;
 
-    /// <summary>
-    /// "Going for it" with only an enemy to read it. The side's list of requests does not hear of it: an entry there would
-    /// hold back what the bots ask of each other.
-    /// </summary>
+    /// <summary>Says "going for it" when only an enemy can read it. Not put on the side's request list.</summary>
     private void SayGoingToTap(SBasePawn pawn, float now)
     {
         if (now < _tapGoingNext || TeamPlay.Goal != TeamGoal.None || !World.Teams[Team & 1].Requests.Quiet(now, AiK.TalkTeamSeconds) ||
@@ -100,7 +96,7 @@ public sealed partial class AiController
 
     // ---- needs --------------------------------------------------------------------------------------------------------
 
-    /// <summary>True once the need <paramref name="about"/> (null for none) has stood long enough to be brought up.</summary>
+    /// <summary>True once <paramref name="about"/> (null for none) has been needed long enough to mention.</summary>
     private bool Needs(AiRequest kind, object? about, float now)
     {
         int k = (int)kind;
@@ -123,7 +119,7 @@ public sealed partial class AiController
             !state.Contains("Released", StringComparison.Ordinal);
     }
 
-    /// <summary>The enemy he sees near him, who is the one hurting him.</summary>
+    /// <summary>The visible enemy nearby who is probably hurting the bot.</summary>
     private Pawn? Attacker()
     {
         foreach (AiContact c in Memory.Contacts)
@@ -133,7 +129,7 @@ public sealed partial class AiController
 
     private bool EnemyInSight() => Attacker() is not null;
 
-    /// <summary>Anybody of his side alive to hear him.</summary>
+    /// <summary>True when a living teammate could hear the bot.</summary>
     private bool MateLives(SBasePawn pawn)
     {
         foreach (SBasePawn mate in World.Level.DynamicActors<SBasePawn>())
@@ -165,10 +161,7 @@ public sealed partial class AiController
         return false;
     }
 
-    /// <summary>
-    /// An alarm or an armed bomb, as his HUD shows it, that this merc cannot see to: far off, in a fight, or on his way to
-    /// another one. Nobody else of the side is near it, as his radar shows.
-    /// </summary>
+    /// <summary>An alarm or armed bomb that this merc cannot reach in time, with no teammate near it.</summary>
     private SObjectiveTrigger? OutOfReach(SBasePawn pawn)
     {
         if (Brain is not MercAi merc) return null;
@@ -188,7 +181,7 @@ public sealed partial class AiController
         return null;
     }
 
-    /// <summary>The objective he has set out for, while he is still some way off. A person who goes there himself knows.</summary>
+    /// <summary>The objective the bot is still some way from. None when a person is going there too.</summary>
     private SObjectiveTrigger? GoesFor(SBasePawn pawn)
     {
         SObjectiveTrigger? to = Brain switch
@@ -201,7 +194,7 @@ public sealed partial class AiController
             (to.Location - pawn.Location).SizeSquared() > AiRequestK.GoingRange * AiRequestK.GoingRange ? to : null;
     }
 
-    /// <summary>A mark helps when no person is near enough to see him.</summary>
+    /// <summary>Marks the bot only when no person is close enough to see it.</summary>
     private AiMark? MarkForPerson(SBasePawn pawn) =>
         World.PersonNear(Team, pawn.Location, AiRequestK.MarkRange) is { } near && World.LineOpen(near.Location, pawn.Location) ? null : AiMark.Place;
 
@@ -211,10 +204,7 @@ public sealed partial class AiController
     internal bool Request(AiRequest kind, object about, FVector? at, SObjectiveTrigger? objective, AiMark? mark = null) =>
         Pawn is { } pawn && Ask(kind, about, at ?? pawn.Location, objective, mark);
 
-    /// <summary>
-    /// Brings it up with the side: a bot may take it on, and the people read it. False when it was brought up lately, or the
-    /// side has just read something else.
-    /// </summary>
+    /// <summary>Makes a request to the side. False when it is too soon after another message.</summary>
     private bool Ask(AiRequest kind, object about, FVector at, SObjectiveTrigger? objective, AiMark? mark)
     {
         float now = World.Now;
@@ -222,7 +212,7 @@ public sealed partial class AiController
         AiRequestBoard board = World.Teams[team].Requests;
         if (Pawn is not { } pawn || World.FreeForAll || Difficulty.Teamwork <= 0f || !board.MayAsk(this, kind, about, now)) return false;
         bool heard = World.HumanListens(team);
-        // The words of a climb that is under way come at once or never.
+        // A climb in progress cannot wait for its words.
         bool move = kind is AiRequest.Boost or AiRequest.Hoist or AiRequest.Lift;
         bool quiet = move || board.Quiet(now, kind is AiRequest.Thanks ? AiRequestK.AnswerLineSeconds : AiRequestK.Urgent(kind) ? AiRequestK.UrgentLineSeconds : AiK.TalkTeamSeconds);
         if (heard && !quiet) return false;
@@ -231,8 +221,8 @@ public sealed partial class AiController
         if (World.HelperFor(this, pawn, kind, about, now) is { } helper) entry.TakeBy(helper, now);
         if (!heard)
         {
-            // Only words for the enemy who tapped him, and no mark. A line that has to wait is dropped, so the bots ask each
-            // other at the same moments with him and without him.
+            // Only for the enemy who tapped the bot, so no mark. Drop a line that has to wait, so the tap never changes
+            // when bots ask each other.
             if (!quiet || !World.IsTapped(this)) return true;
             entry.Overheard = true;
             Write(Wording(kind, pawn, at, objective));
@@ -246,7 +236,7 @@ public sealed partial class AiController
 
     private string Wording(AiRequest kind, SBasePawn pawn, FVector at, SObjectiveTrigger? objective)
     {
-        // Where he is he names as he sees it on his own screen, by the zone he stands in.
+        // The bot names its own place by zone, as its screen does.
         string? place = World.PlaceName(at, kind == AiRequest.Boost ? null : pawn);
         bool spy = pawn is SPawnAttaque;
         string[] lines = kind == AiRequest.Going && objective is not null
@@ -263,7 +253,7 @@ public sealed partial class AiController
         World.Say(this, line);
     }
 
-    /// <summary>One of the lines, not the one he used last.</summary>
+    /// <summary>A random line other than the last one used.</summary>
     private string Pick(string[] lines)
     {
         string line = lines[Words.Rand(lines.Length)];
@@ -285,7 +275,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>He has taken something on: one short word to the people who read the question.</summary>
+    /// <summary>Tells the people who read the request that the bot is coming.</summary>
     private void SayComing(float now)
     {
         AiRequestBoard board = World.Teams[Team & 1].Requests;
@@ -293,7 +283,7 @@ public sealed partial class AiController
         AiSpyPlays plays = World.Teams[Team & 1].Plays;
         foreach (AiRequestBoard.Entry e in board.Entries)
         {
-            // Who draws a guard off is settled a little after the question.
+            // Who draws a guard off is settled shortly after the request.
             if (e.Kind == AiRequest.Guarded && e.Helper is null && now - e.Time < AiRequestK.AnswerLateSeconds &&
                 ReferenceEquals(plays.Helper, this) && ReferenceEquals(plays.Objective, e.About)) e.TakeBy(this, now);
         }
@@ -309,7 +299,7 @@ public sealed partial class AiController
         Write(Pick(open.Kind == AiRequest.Guarded ? AiLines.ForDiversion : AiLines.For(AiRequest.Answer, spy: false, named: false)));
     }
 
-    /// <summary>A person got him up or healed him.</summary>
+    /// <summary>Thanks a person who revived or healed the bot.</summary>
     private void NoteHelp(SBasePawn pawn, bool down, float now)
     {
         if (down)
@@ -328,7 +318,7 @@ public sealed partial class AiController
         else if (pawn.Health > _healthThen && pawn.Health >= SHealMateInteraction.DefaultHealth(pawn) && Brain?.Errand != AiErrand.Health &&
             World.PersonNear(Team, pawn.Location, SMateInteraction.MateRange + 60f) is { } healer && !ReferenceEquals(healer, pawn))
         {
-            // He stands before him: whoever healed him had to.
+            // A healer has to stand in front of the bot.
             if (((pawn.Location - healer.Location).SafeNormal() | healer.Rotation.Vector()) > 0.6f) Thank(healer);
         }
 
@@ -336,7 +326,7 @@ public sealed partial class AiController
         _healthThen = pawn.Health;
     }
 
-    /// <summary>A short thanks now and then, to a person only.</summary>
+    /// <summary>A short thanks now and then, only to people.</summary>
     internal void Thank(SBasePawn mate)
     {
         if (!World.IsPerson(mate) || !World.HumanListens(Team & 1)) return;

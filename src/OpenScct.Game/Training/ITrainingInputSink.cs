@@ -7,7 +7,7 @@ public enum TrainingInputSource : byte { Remote, Bot, Local }
 public enum TrainingInputKind : byte { Movement, Buttons }
 public enum TrainingActionKind : byte { Native, Exec }
 
-/// <summary>Stable input names, independent of engine property offsets. Null means buttons were not transmitted.</summary>
+/// <summary>Stable input names, independent of engine property offsets. Null means the buttons were not sent.</summary>
 [Flags]
 public enum TrainingButtons : uint
 {
@@ -20,10 +20,8 @@ public enum TrainingButtons : uint
 }
 
 /// <summary>
-/// Applied input, before simulation consumes it. All fields are primitives; missing wire data remains null.
-/// Movement acceleration is in game units, not the protocol's scaled integer representation.
-/// Angles retain the game's units (65536 per turn). ServerTick identifies the authority step, InputTick the
-/// client's command clock; they can differ while the server catches up. This is not a raw packet log.
+/// The input applied, before the simulation consumes it. Null fields were not sent. Acceleration is in game units and
+/// angles are 65536 per turn. ServerTick and InputTick can differ while the server catches up.
 /// </summary>
 public readonly record struct TrainingInput
 {
@@ -55,9 +53,8 @@ public readonly record struct TrainingInput
 }
 
 /// <summary>
-/// A native action passed to the pawn after the server's admission checks, or a known local/bot exec dispatched
-/// to its controller. Dispatch does not assert that the game allowed an effect (for example firing without ammo).
-/// Outcomes belong to the separate gameplay events. No engine object is serialized in this record.
+/// An action passed to the pawn after the server's checks, or a local or bot exec. It may have had no effect, such as
+/// firing without ammunition.
 /// </summary>
 public readonly record struct TrainingAction
 {
@@ -74,9 +71,8 @@ public readonly record struct TrainingAction
 }
 
 /// <summary>
-/// Optional authority-level recording tap. The controller is supplied only for mapping to stable recording IDs;
-/// implementations must serialize the primitive records, never the controller. Sink failures must be contained
-/// by the implementation so recording cannot alter gameplay. No sink is installed during ordinary play.
+/// Optional recorder of inputs on the server. Use the controller only to find a stable recording ID. An implementation
+/// must catch its own failures so recording cannot alter gameplay.
 /// </summary>
 public interface ITrainingInputSink
 {
@@ -86,7 +82,7 @@ public interface ITrainingInputSink
 
 public static class TrainingInputCapture
 {
-    /// <summary>Reads local/bot buttons after assignment, before execs and movement consume them.</summary>
+    /// <summary>Reads local and bot buttons after they are set, before execs and movement consume them.</summary>
     public static TrainingInput Buttons(SPlayerController pc, TrainingInputSource source) => new()
     {
         Source = source, Kind = TrainingInputKind.Buttons,

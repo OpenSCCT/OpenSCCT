@@ -40,8 +40,7 @@ public sealed class LauncherSettings
     public bool UnrealCheckOnStart { get; set; } = true;
 
     /// <summary>
-    /// The GitHub repository ("owner/name") the Unreal build's releases come from, or null for the built-in one. An
-    /// invalid value is ignored (<see cref="Unreal.UnrealService.IsValidRepository"/>).
+    /// The GitHub repository ("owner/name") of the Unreal build's releases. Null or invalid uses the built-in one.
     /// </summary>
     public string? UnrealRepository { get; set; }
 

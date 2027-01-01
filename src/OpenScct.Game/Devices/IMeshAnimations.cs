@@ -7,20 +7,18 @@ using OpenScct.Core.Uc;
 namespace OpenScct.Game.Devices;
 
 /// <summary>
-/// The animation sequences a mesh can play: frame count, rate and notifies. Animated props (SAnimatedMesh) read it
-/// as the level service <c>Level.GetService&lt;IMeshAnimations&gt;()</c>; the content side fills it from the
-/// converted animation packages. Without the service, or for an unknown sequence, PlayAnim does nothing.
+/// The animation sequences a mesh can play. A level service. Without it animated props (SAnimatedMesh) stand still.
 /// </summary>
 public interface IMeshAnimations
 {
-    /// <summary>The sequence <paramref name="Sequence"/> of the animations <paramref name="Mesh"/> uses, or null.</summary>
+    /// <summary>A sequence of the animations <paramref name="Mesh"/> uses, or null.</summary>
     MeshAnimSequence? FindSequence(AssetRef Mesh, Name Sequence);
 }
 
-/// <summary>One notify of a sequence: its normalized time in [0, 1] over the frame count, and the notify object.</summary>
+/// <summary>One notify of a sequence. Time is normalized to [0, 1] over the frame count.</summary>
 public readonly record struct MeshAnimNotify(float Time, UAnimNotify Notify);
 
-/// <summary>An animation sequence: <see cref="NumFrames"/> frames played at <see cref="Rate"/> frames per second.</summary>
+/// <summary>An animation sequence. <see cref="Rate"/> is in frames per second.</summary>
 public sealed class MeshAnimSequence
 {
     public MeshAnimSequence(Name name, int numFrames, float rate, IReadOnlyList<MeshAnimNotify>? notifies = null)
@@ -48,7 +46,7 @@ public sealed class MeshAnimSequence
     /// <summary>Frames per second at play rate 1.</summary>
     public float Rate { get; }
 
-    /// <summary>Notifies in package order (firing follows time; ties keep this order).</summary>
+    /// <summary>Notifies in package order. They fire by time and ties keep this order.</summary>
     public IReadOnlyList<MeshAnimNotify> Notifies { get; }
 }
 

@@ -6,16 +6,15 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The replicated classes of this build: every concrete actor class of the Core, Engine and SBase packages with
-/// its generated layout, the net layer's hand-written members of original classes (the combat calls on
-/// SPlayerController, the device events on LevelInfo), then the runtime-only classes. Server and client must build
-/// the same list.
+/// The replicated classes of this build: every concrete actor class of Core, Engine and SBase with its generated
+/// layout, the net layer's hand-written members, then the runtime-only classes. Server and client must build the same
+/// list.
 /// </summary>
 public static class NetClasses
 {
     /// <summary>
-    /// A new registry. It can be shared by every driver of a process (its caches are thread safe), which saves
-    /// building the layouts once per driver.
+    /// A new registry. Share it between the drivers of a process to build the layouts only once (its caches are thread
+    /// safe).
     /// </summary>
     public static NetClassRegistry Create(RepConditionSource conditions = RepConditionSource.Native)
     {
@@ -40,8 +39,8 @@ public static class NetClasses
                 var ps2Objective = new RepExtension();
                 ps2Objective.Properties.Add(new(nameof(SObjectiveTrigger.bPS2Objective), nameof(SObjectiveTrigger.bPS2Objective), RepLeafKind.Bool));
                 ps2Objective.Properties.Add(new(nameof(SObjectiveTrigger.Ps2Computer), nameof(SObjectiveTrigger.Ps2Computer), RepLeafKind.Object));
-                // A PS2 map instance can be replaced by a dynamic channel. Its
-                // localized label must follow the authored instance, not the PC factory.
+                // A dynamic channel can replace a PS2 map instance. Its localized label must follow the authored
+                // instance, not the PC factory.
                 var ps2Initial = RepCondition.Bind(RepConditionParser.Parse("bNetInitial && bPS2Objective"),
                     SObjectiveTrigger.UcMeta.Class, registry.Readers);
                 ps2Objective.Properties.Add(new("Ps2TriggerName", nameof(SObjectiveTrigger.TriggerName), RepLeafKind.String, ps2Initial));
@@ -51,8 +50,8 @@ public static class NetClasses
             }
             if (typeof(SProjGrenade).IsAssignableFrom(type))
             {
-                // Their authored Projectile default is a disposable one-shot. Losing that datagram makes a
-                // damaging grenade invisible. Keep normal channels until authoritative destruction instead.
+                // The authored Projectile default is a disposable one-shot. Losing that datagram makes a damaging
+                // grenade invisible, so keep a normal channel until the server destroys it.
                 registry.Extend(type, new RepExtension { PersistentActorChannel = true });
             }
             if (typeof(OpenScct.Core.Engine.GameReplicationInfo).IsAssignableFrom(type))
@@ -100,9 +99,9 @@ public static class NetClasses
             }
             if (typeof(SInteractObject).IsAssignableFrom(type))
             {
-                // The script property list omits UsableBy. Startup copies the initial team from the
-                // owner; map managers can change it later. Our spawned client entries need the
-                // authority's live value, including U_NO_ONE, before presenting adjacent team variants.
+                // The script property list omits UsableBy. Startup copies the initial team from the owner, and map
+                // managers can change it later. Client entries need the server's live value, including U_NO_ONE, before
+                // they show adjacent team variants.
                 var interaction = new RepExtension();
                 interaction.Properties.Add(new("InteractionOwner", nameof(SInteractObject.Owner), RepLeafKind.Object));
                 interaction.Properties.Add(new(nameof(SInteractObject.UsableBy), nameof(SInteractObject.UsableBy), RepLeafKind.Enum));

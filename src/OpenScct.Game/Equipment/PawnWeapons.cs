@@ -8,21 +8,14 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The pawn functions of the weapons and pad-up gadgets: the merc's torch and laser (default gadgets, the pad-up
-/// switch, the laser flag), and the body animation notifies that draw and holster each side's weapon. They are
-/// SPAWNDEFENSE and SPawnAttaque units kept with the equipment port.
-/// </summary>
+/// <summary>The merc's torch and laser switches and the notifies that draw and holster weapons.</summary>
 public static class PawnWeapons
 {
     private static readonly ClassRef TorcheClass = new("SBase.SGadTorche");
     private static readonly ClassRef TorcheLaserClass = new("SBase.SGadTorcheLaser");
     private static readonly Name NAME_s_InteractWithObject = new("s_InteractWithObject");
 
-    /// <summary>
-    /// The merc's pad-up gadgets (merc-flashlight.md rule 1): a torch and a laser spawned at the pawn on the server
-    /// and given to it.
-    /// </summary>
+    /// <summary>The server spawns a torch and a laser for the merc (merc-flashlight.md rule 1).</summary>
     [Uc("SBase.SPAWNDEFENSE.AddDefaultGadgets", Sha1 = "742717eb1f6b196be08b366104a9101cc79bbc85")]
     [PortOf("uc:SBase.SPAWNDEFENSE:AddDefaultGadgets", Spec = "spec/equipment/merc-flashlight.md#rules")]
     public static void AddDefaultGadgets(SPAWNDEFENSE Merc)
@@ -41,9 +34,8 @@ public static class PawnWeapons
     }
 
     /// <summary>
-    /// The merc's pad-up switch (merc-flashlight.md rule 3, merc-laser.md rule 2): the torch is refused while
-    /// interacting or in a vision mode (motion and EMF hand over to the torch), the laser while scoped or interacting
-    /// (motion and EMF are reset first); the other pad-up gadget goes off.
+    /// The merc's pad-up switch (merc-flashlight.md rule 3, merc-laser.md rule 2). Motion and EMF vision hand over to
+    /// either light. The other pad-up gadget goes off.
     /// </summary>
     [Uc("SBase.SPAWNDEFENSE.PadUpGadgetSwitch", Sha1 = "5ae4dec7c9fa3850ffceac41d375a2d717746853")]
     [PortOf("uc:SBase.SPAWNDEFENSE:PadUpGadgetSwitch", Spec = "spec/equipment/merc-flashlight.md#rules")]
@@ -110,7 +102,6 @@ public static class PawnWeapons
     [PortOf("uc:SBase.SPAWNDEFENSE:LaserON", Spec = "spec/equipment/merc-laser.md#rules")]
     public static void LaserON(SPAWNDEFENSE Merc) => Merc.bLaserOn = true;
 
-    /// <summary>The merc's laser flag off.</summary>
     [Uc("SBase.SPAWNDEFENSE.LaserOFF", Sha1 = "d4c256fd2c54aa692c0df8a0068b1e6007341287")]
     [PortOf("uc:SBase.SPAWNDEFENSE:LaserOFF", Spec = "spec/equipment/merc-laser.md#rules")]
     public static void LaserOFF(SPAWNDEFENSE Merc) => Merc.bLaserOn = false;
@@ -168,7 +159,7 @@ public static class PawnWeapons
         }
     }
 
-    /// <summary>The spy's quick draw or holster: update the pistol and, in a split jump, the brace's armed or bare-hand aim clips.</summary>
+    /// <summary>The spy's quick draw or holster. In a split jump it also changes the aim clips.</summary>
     [Uc("SBase.SPawnAttaque.NotifyDrawUndrawWeapon", Sha1 = "fcd12440aaa6f1549cb4aedfb621c8fda328e690")]
     [PortOf("uc:SBase.SPawnAttaque:NotifyDrawUndrawWeapon", Spec = "spec/equipment/spy-shocker.md#rules")]
     public static void SpyNotifyDrawUndrawWeapon(SPawnAttaque Spy)
@@ -186,18 +177,17 @@ public static class PawnWeapons
             }
         }
 
-        // This is part of SPawnAttaque.NotifyDrawUndrawWeapon, not a separate notify in SpltStSpBg1.
+        // Part of SPawnAttaque.NotifyDrawUndrawWeapon. SpltStSpBg1 has no notify of its own for it.
         if (Spy.Physics == EPhysics.PHYS_Vandamme)
         {
             Spy.ChangeAnimsForDrawUndrawSplitJump();
         }
     }
 
-    /// <summary>The spy's other-hand notify: the pistol swaps between the aiming (2) and other hand (7) positions.</summary>
+    /// <summary>The spy's other-hand notify swaps the pistol between positions 2 (aiming) and 7 (other hand).</summary>
     [Uc("SBase.SPawnAttaque.NotifyChangeHandWeapon", Sha1 = "cfc857ddb53051ff5ac5a177a66a67060b06f12f")]
     [PortOf("uc:SBase.SPawnAttaque:NotifyChangeHandWeapon", Spec = "spec/equipment/spy-shocker.md#rules")]
     public static void NotifyChangeHandWeapon(SPawnAttaque Spy) => (Spy.MyWeapon as SWeaponAttaque)?.ChangeHandWeapon();
 
-    /// <summary>The level's combat ports for a pawn.</summary>
     internal static ICombatPorts Ports(Actor a) => CombatServices.Ports(a);
 }

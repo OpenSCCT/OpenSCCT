@@ -8,10 +8,9 @@ namespace OpenScct.Physics.Movement;
 public sealed partial class PhysicsDriver
 {
     /// <summary>
-    /// The held pawn follows its grabber (m_AttackedBy): the grabber's pitch and roll are zeroed, the pawn goes to
-    /// the grabber's location plus the pawn's own vGrabOffset turned by the grabber's rotation, takes the grabber's
-    /// rotation and base, and its velocity is the move over the step (zero below 2 uu/s). Called at most once per
-    /// level time (the fLastRootMotionTimeCalled guard); a pawn with no grabber does not move.
+    /// The held pawn follows its grabber (m_AttackedBy): it takes the grabber's yaw and base, at vGrabOffset in the
+    /// grabber's frame. Velocity is the move over the step, zero below 2 uu/s. Runs at most once per level time
+    /// (fLastRootMotionTimeCalled).
     /// </summary>
     [UcNative("AActor::physFollow", Exe = 0x10ad2750, Editor = 0x111fcd90)]
     [PortOf("eng:AActor::physFollow", Spec = "spec/combat/spy-grab.md#holding-spy-s_grabbingplayer-merc-s_grabbedbyplayer")]

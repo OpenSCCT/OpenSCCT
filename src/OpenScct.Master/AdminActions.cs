@@ -18,8 +18,8 @@ internal readonly record struct AdminResult(bool Ok, string Message, bool NotFou
 }
 
 /// <summary>
-/// The admin actions shared by the command line (<see cref="AdminCommands"/>) and the web portal: finding accounts,
-/// bans, names and cosmetics. Callers set who acts with <see cref="AccountStore.ActingAs"/> for the audit log.
+/// The admin actions shared by <see cref="AdminCommands"/> and the web portal. Callers set who acts with
+/// <see cref="AccountStore.ActingAs"/> for the audit log.
 /// </summary>
 internal sealed class AdminActions(AccountStore store)
 {

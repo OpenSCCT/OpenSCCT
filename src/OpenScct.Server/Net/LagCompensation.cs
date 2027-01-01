@@ -12,14 +12,13 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// Server-side lag compensation (Reloaded's rl:net.lagcomp, spec/net/lag-compensation.md, docs/NETCODE.md "Lag
-/// compensation"). After every world tick the server records each pawn's hit pills (and where it stood); a combat call
-/// from a client carries the server time that client was showing other players (<see cref="ClientSession.ViewTimeFixed"/>),
-/// and while the call runs the bone traces it makes (the merc guns, the spy pistol, the shotgun's pellets) see the
-/// other pawns at that time, never further back than <see cref="CeilingMs"/>. Nothing is moved: the trace only reads the
-/// recorded pills. Doors, lifts and other movers stand where the client showed them while a bone trace runs and are back
-/// before anything else looks at them.
-/// <para>Enabled by default through <see cref="ServerSettings.LagCompensation"/>; configurable with the console's
-/// <c>lagcomp</c> and the chat command <c>!lagcomp</c>.</para>
+/// compensation"). The server records each pawn's hit pills after every world tick. A client's combat call carries the
+/// server time that client was showing (<see cref="ClientSession.ViewTimeFixed"/>), and its bone traces see the other
+/// pawns at that time, at most <see cref="CeilingMs"/> back. Pawns are not moved: the trace reads the recorded pills.
+/// Doors, lifts and other movers stand where the client showed them while a bone trace runs, and are back before
+/// anything else looks at them.
+/// <para>On by default (<see cref="ServerSettings.LagCompensation"/>). The console's <c>lagcomp</c> and the chat
+/// command <c>!lagcomp</c> change it.</para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Our design of Reloaded's server-side lag compensation; only its switch, its ceiling and its messages are observed")]
 public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHistory
@@ -88,7 +87,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
     }
 
     /// <summary>
-    /// The longest rewind for the network's part, in milliseconds (0 to <see cref="MaxCeilingMs"/>; 0 rewinds nothing).
+    /// The longest rewind for the network's part, in milliseconds (0 to <see cref="MaxCeilingMs"/>, 0 rewinds nothing).
     /// The client's presentation delay, up to <see cref="PresentationTicks"/>, comes on top.
     /// </summary>
     public int CeilingMs
@@ -114,8 +113,8 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
         : "lagcomp: off";
 
     /// <summary>
-    /// Runs a <c>lagcomp</c> command (<c>on</c>, <c>off</c>, <c>reset</c> for the default ceiling, or a ceiling in ms,
-    /// which also turns it on); an empty argument only reports. Returns the line to show, or null for a bad argument.
+    /// Runs a <c>lagcomp</c> command: <c>on</c>, <c>off</c>, <c>reset</c> for the default ceiling, or a ceiling in ms,
+    /// which also turns it on. An empty argument only reports. Returns the line to show, or null for a bad argument.
     /// </summary>
     public string? Command(string argument)
     {
@@ -219,7 +218,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
         if (_moverFixed < 0) return;
         foreach ((Mover mover, MoverTrack track) in _movers)
         {
-            // The shooter's own place is live, so the lift that carries him is too.
+            // The shooter's own place is live, so the lift that carries them is too.
             if (mover.bDeleteMe || !track.TryGet(_moverFixed, out FVector location, out FRotator rotation) ||
                 Carries(mover, Shooter)) continue;
             _moved.Add((mover, mover.Location, mover.Rotation));
@@ -260,10 +259,10 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
 
     /// <summary>
     /// Starts a client's call: its traces see the pawns at <paramref name="ViewTimeFixed"/> (server ticks times
-    /// <see cref="NetTimeline.Fraction"/>), at most <see cref="CeilingMs"/> and the presentation delay
-    /// back. Off, without a view time or with nothing to rewind, the live pose applies. Movers have no presentation
-    /// delay on the client, so they are shown <paramref name="MoverLead"/> later than the pawns.
-    /// <paramref name="WaitedTicks"/> is how long the call has waited here for its movement command.
+    /// <see cref="NetTimeline.Fraction"/>), at most <see cref="CeilingMs"/> and the presentation delay back. Without a
+    /// view time the live pose applies. Movers have no presentation delay on the client, so they are shown
+    /// <paramref name="MoverLead"/> later than the pawns. <paramref name="WaitedTicks"/> is how long the call has
+    /// waited here for its movement command.
     /// </summary>
     public void BeginShot(long ViewTimeFixed, long MoverLead = 0, long WaitedTicks = 0)
     {
@@ -274,8 +273,8 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
             return;
         }
 
-        // Owner combat calls execute inside the movement command's clock. Its input tick starts when that
-        // client joined, while view times and recorded pills use the server's lifetime clock.
+        // Owner combat calls run inside the movement command's clock, whose input tick starts when that client joined.
+        // View times and recorded pills use the server's lifetime clock.
         long nowFixed = _level.WorldTickCount * NetTimeline.Fraction;
         long ceilingFixed = CeilingFixed + Math.Max(0, WaitedTicks) * NetTimeline.Fraction;
         ceilingFixed = Math.Min(ceilingFixed, (Frames - 2) * NetTimeline.Fraction);

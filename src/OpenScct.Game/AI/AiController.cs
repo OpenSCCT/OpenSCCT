@@ -8,7 +8,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What a brain wants this tick: the view to turn to, the keys, the stance.</summary>
+/// <summary>What a brain wants this tick: view, keys and stance.</summary>
 public struct AiPlan
 {
     /// <summary>The view yaw and pitch (65536 a turn) to turn to, when set.</summary>
@@ -16,13 +16,10 @@ public struct AiPlan
 
     public int? Pitch;
 
-    /// <summary>Largest view error (65536 a turn) at which the movement keys still apply; beyond it the bot turns first.</summary>
+    /// <summary>Largest view error (65536 a turn) at which the movement keys still apply.</summary>
     public int Tolerance;
 
-    /// <summary>
-    /// The direction to move in (yaw), when the view looks elsewhere (<see cref="Yaw"/>): the forward key becomes the
-    /// camera-relative keys for that direction, as a player strafes while watching a point.
-    /// </summary>
+    /// <summary>Yaw to move in when the view looks elsewhere. Becomes camera-relative keys.</summary>
     public int? MoveYaw;
 
     public AiInput Keys;
@@ -32,11 +29,8 @@ public struct AiPlan
 }
 
 /// <summary>
-/// One server-side bot: a player controller logged in like any player, whose input bytes, view and key presses are
-/// written by this class before each world tick. It perceives through <see cref="AiSight"/> and
-/// <see cref="AiNoiseBoard"/> into an <see cref="AiMemory"/>, lets its side's brain choose and act, and turns the view
-/// no faster than its difficulty's turn rate. Godot-free and deterministic: its random stream is seeded from the world's
-/// match seed and the bot's index.
+/// One server-side bot: a normal logged-in player whose input is written here before each world tick. Deterministic,
+/// seeded from the match seed and the bot's index.
 /// </summary>
 public sealed partial class AiController
 {
@@ -75,7 +69,7 @@ public sealed partial class AiController
 
     private AiDifficulty _difficulty;
 
-    /// <summary>The knobs the bot plays with, its own traits among them.</summary>
+    /// <summary>The bot's settings, including its own traits.</summary>
     public AiDifficulty Difficulty
     {
         get => _difficulty;
@@ -86,7 +80,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>What the host set for this bot beside its skill and style.</summary>
+    /// <summary>Traits the host set for this bot.</summary>
     public AiTraits Traits => _difficulty.Traits;
 
     /// <summary>A scripted route the bot walks instead of playing (<see cref="RouteAi"/>), or null.</summary>
@@ -98,15 +92,15 @@ public sealed partial class AiController
 
     private readonly SimRandom _tastes;
 
-    /// <summary>What the bot likes in this life (<see cref="AiTaste"/>); drawn anew with each pawn.</summary>
+    /// <summary>What the bot prefers in this life (<see cref="AiTaste"/>). Drawn again with each pawn.</summary>
     public AiTaste Taste { get; private set; }
 
-    /// <summary>The style's leanings, with the bot's own traits in their place where the host set them.</summary>
+    /// <summary>The style's leanings, overridden by traits the host set.</summary>
     public AiPersonality Personality { get; private set; }
 
     private AiPersonality _born;
 
-    /// <summary>Another style from now on, with the traits this bot would have had with it from the start.</summary>
+    /// <summary>Switches to another style, with the traits the bot would have had from the start.</summary>
     public void PlayAs(AiStyle style)
     {
         if (style == _born.Style) return;
@@ -118,12 +112,12 @@ public sealed partial class AiController
     public float ReactionTime => Difficulty.ReactionTime * Personality.Reaction;
     public float Utility => Difficulty.GadgetUse * Personality.Utility;
 
-    /// <summary>The will to help: the difficulty's knob times the personality's.</summary>
+    /// <summary>Willingness to help: the difficulty's value times the personality's.</summary>
     public float Teamwork => Difficulty.Teamwork * Personality.Teamwork;
 
     public AiMemory Memory { get; } = new();
 
-    /// <summary>The brain of the current pawn's side (made when the pawn arrives).</summary>
+    /// <summary>The brain for the current pawn's side. Made when the pawn arrives.</summary>
     public AiBrain? Brain { get; private set; }
 
     public SBasePawn? Pawn => _pawn;
@@ -137,23 +131,18 @@ public sealed partial class AiController
     /// <summary>Ticks the bot had a pawn.</summary>
     public long ThinkTicks { get; private set; }
 
-    /// <summary>What the bot decided and ran into lately (<see cref="AiEventLog"/>).</summary>
+    /// <summary>Recent decisions and failures (<see cref="AiEventLog"/>).</summary>
     public AiEventLog Events { get; } = new();
 
     /// <summary>Last time the pawn lost health.</summary>
     public float HurtAt { get; private set; } = -100f;
 
-    /// <summary>
-    /// When something last called for a look (mercs), and where: a team mate fired within earshot or went down.
-    /// </summary>
+    /// <summary>When and where a teammate last fired within earshot or went down (mercs).</summary>
     public float MateAlertAt { get; private set; } = -100f;
 
     public FVector MateAlertPosition { get; private set; }
 
-    /// <summary>
-    /// When the HUD last named a switch that is being hacked to this merc, and where (<see cref="AiObjectiveTap"/>). The
-    /// team answers it as an alarm (<see cref="AiWorld.RaiseAlarm"/>).
-    /// </summary>
+    /// <summary>When and where the HUD last showed this merc a switch being hacked.</summary>
     public float HudAlertAt { get; private set; } = -100f;
 
     public FVector HudAlertPosition { get; private set; }
@@ -167,10 +156,7 @@ public sealed partial class AiController
     private SimRandom? _aloneRandom;
     private float _aloneUntil = -100f, _aloneDraw;
 
-    /// <summary>
-    /// He goes his own way for a while instead of sharing the work out: always with the least will to help (Easy), never
-    /// from Normal up, and in between the more often the less of it he has.
-    /// </summary>
+    /// <summary>True while the bot ignores shared work: always on Easy, never from Normal up.</summary>
     internal bool PlaysAlone(float now)
     {
         if (now >= _aloneUntil || now < _aloneUntil - AiK.AloneSeconds)
@@ -185,11 +171,7 @@ public sealed partial class AiController
     private float _mercAlertsAt = -100f;
     private readonly HashSet<SBasePawn> _matesDown = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>
-    /// What a merc's HUD and radar tell him twice a second: a presence detector that has caught a spy (the radar alarm
-    /// marks the detector, so the spy is believed there), and a team mate who has just gone down (the kill feed and
-    /// the radar).
-    /// </summary>
+    /// <summary>Reads a merc's HUD and radar twice a second for caught spies and downed teammates.</summary>
     private void MercAlerts(SBasePawn pawn, float now)
     {
         if (now - _mercAlertsAt < 0.5f && now >= _mercAlertsAt)
@@ -235,25 +217,22 @@ public sealed partial class AiController
     }
 
 
-    /// <summary>
-    /// Held by a test: the bot writes idle input (no keys, the view kept) and neither perceives nor decides until
-    /// released.
-    /// </summary>
+    /// <summary>Set by tests: the bot writes idle input and does not perceive or decide.</summary>
     public bool Held { get; set; }
 
-    /// <summary>Practice stop: release actions, stand up where possible, and keep future pawns idle.</summary>
+    /// <summary>Practice stop: release all actions, stand up where possible and keep future pawns idle.</summary>
     public bool Stopped { get; set; }
 
-    /// <summary>The bot's team play (revive, heal, unspy, co-op moves), asked before the brain.</summary>
+    /// <summary>Team play (revive, heal, unspy, co-op moves). Asked before the brain.</summary>
     public TeamAi TeamPlay { get; }
 
-    /// <summary>A spy bot's play around the merc's motion tracker (Evasion.cs), applied after the brain.</summary>
+    /// <summary>A spy's play around the merc's motion tracker (Evasion.cs). Applied after the brain.</summary>
     public SpyEvasion Evasion { get; }
 
-    /// <summary>A spy bot's gadgets: smoke, flash-bang, chaff, heartbeat, sticky cam (SpyGadgets.cs), after the brain.</summary>
+    /// <summary>A spy's gadgets (SpyGadgets.cs). Applied after the brain.</summary>
     public SpyGadgets Gadgets { get; }
 
-    /// <summary>A merc bot's motion tracking: what its goggle tracker shows (AiPerception.cs).</summary>
+    /// <summary>What a merc's motion tracker shows (AiPerception.cs).</summary>
     public AiMotionSense Motion { get; } = new();
     public MercGasProtection GasProtection { get; } = new();
 
@@ -262,7 +241,7 @@ public sealed partial class AiController
     /// <summary>A one-line state for diagnostics.</summary>
     public string Status => Brain is null ? "no pawn" : $"{Personality.Style} | " + (TeamPlay.Goal == TeamGoal.None ? Brain.Status : TeamPlay.Status + " | " + Brain.Status);
 
-    /// <summary>The bot's part of a tick: perceive, decide, write the input. Call before the world steps.</summary>
+    /// <summary>Perceives, decides and writes the input. Call before the world steps.</summary>
     public void Tick()
     {
         World.BeginTick();
@@ -316,7 +295,7 @@ public sealed partial class AiController
             }
             else if (Brain is null || (pawn is SPawnAttaque) != (Brain is SpyAi))
             {
-                // A changed side leaves the old brain behind: what it had borrowed goes back.
+                // The side changed: the old brain returns what it borrowed.
                 Brain?.Reset();
                 Brain = pawn is SPawnAttaque ? new SpyAi(this) : new MercAi(this);
             }
@@ -335,8 +314,7 @@ public sealed partial class AiController
         ThinkTicks++;
         Perceive(pawn, now, dt);
         var plan = new AiPlan { Tolerance = 9000 };
-        // Team play first (TeamAi.cs): while it helps a mate the side's brain waits, and plans afresh after. A route
-        // walker only walks.
+        // While team play helps a mate the brain waits. A bot on a scripted route only walks.
         bool climbing = pawn.Physics is EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder;
         if (Route is null && TeamPlay.Think(now, ref plan))
         {
@@ -358,7 +336,7 @@ public sealed partial class AiController
             if (TeamPlay.OrderRequester is null || Gadgets.Active != SpyGadgetAct.None)
                 Gadgets.Apply(ref plan, now);
             Evasion.Apply(ref plan, now);
-            // Through a proximity mine's or a tracker's range at a creep, unless running from fire.
+            // Creep through a mine's or tracker's range unless under fire.
             if (Brain is SpyAi spyBrain && plan.Keys.Moving && now - HurtAt > 2f && spyBrain.Security.MustCreep(this, plan))
             {
                 plan.Keys.FastSpeed = false;
@@ -366,7 +344,7 @@ public sealed partial class AiController
                 plan.Crouched = true;
             }
 
-            // Let a run stand up after a vent or a sneak, once the tactical layers have had their say.
+            // Stand up again after a vent or a sneak, unless a tactical layer asked for a stance.
             if (Brain is SpyAi && plan.Keys.Moving && plan.Keys.FastSpeed && plan.Crouched is null)
                 plan.Crouched = false;
         }
@@ -389,10 +367,7 @@ public sealed partial class AiController
         GoggleClip(now);
     }
 
-    /// <summary>
-    /// The life is over, or the bot leaves the round: everything it holds of what the bots share goes back (claims, a
-    /// reserved cloud, a route search under way), and no team goal is carried on.
-    /// </summary>
+    /// <summary>Returns everything shared (claims, a reserved cloud, a route search) at death or on leaving.</summary>
     internal void Retire()
     {
         Brain?.Reset();
@@ -404,7 +379,7 @@ public sealed partial class AiController
 
     private void RecoverFromIdleHang(SBasePawn pawn, float now, ref AiPlan plan)
     {
-        // Combat and team orders can take over before the follower gets to steer an accidental grab.
+        // Combat or team orders can interrupt the follower and leave the pawn on a ledge it grabbed by accident.
         if (pawn.Physics != EPhysics.PHYS_Ledge || !Controller.IsInState(MovementStateNames.OnLedge) ||
             TeamPlay.Goal is TeamGoal.OfferBoost or TeamGoal.ClimbHoist or TeamGoal.ClimbBoost or TeamGoal.OfferHoist)
         {
@@ -419,7 +394,7 @@ public sealed partial class AiController
         }
         if (now - _stillOnLedgeSince < 2.5f) return;
 
-        // Try the ordinary forward input once. If the top is blocked (or a prior order still failed), let go.
+        // Try to climb up once. Let go when the top is blocked or an earlier try failed.
         bool canClimb = !_attemptedLedgeExit && Controller.TestTopLedge(false) != 0;
         _attemptedLedgeExit = true;
         plan = new AiPlan { Tolerance = 65536 };
@@ -429,10 +404,7 @@ public sealed partial class AiController
 
     private float _scopeKeyAt = -10f;
 
-    /// <summary>
-    /// The scope key, pressed when the scope is not as the brain wants it this tick: up for a far shot or a watch, down
-    /// for everything else (a walk, a team goal, a traversal). The key only asks: the controller's own rules decide.
-    /// </summary>
+    /// <summary>Presses the scope key when needed. The controller's own rules still decide.</summary>
     private void ScopeKey(float now, ref AiPlan plan, bool wanted)
     {
         if (Controller.bBinocularVision == wanted || now - _scopeKeyAt < 0.5f)
@@ -444,7 +416,7 @@ public sealed partial class AiController
         plan.Keys.Press(AiCommand.SwitchBinocularVision);
     }
 
-    /// <summary>How much larger the screen shows the scene than the default view: 1, or the scope's magnification.</summary>
+    /// <summary>Magnification of the screen: 1, or the scope's.</summary>
     private float Zoom()
     {
         float fov = Controller.FovAngle;
@@ -458,11 +430,7 @@ public sealed partial class AiController
     private static readonly Name NameGoggleDown = new("GoggleDown");
     private float _goggleWaitSince = -1f;
 
-    /// <summary>
-    /// The goggle clip's notify. A mode starts when the clip that lowers the goggles reaches its notify
-    /// (AnimEvent_GoggleSwitchDown) and ends at the raise clip's (AnimEvent_GoggleSwitchUp); the port raises no
-    /// animation notifies yet, so for a bot the notify comes <see cref="AiK.GoggleClipSeconds"/> after the switch.
-    /// </summary>
+    /// <summary>Replaces the goggle clips' notifies (AnimEvent_GoggleSwitchDown and Up), which bots lack.</summary>
     private void GoggleClip(float now)
     {
         if (Controller.Goggle is not { } goggle)
@@ -499,11 +467,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>
-    /// The goggles a player's own machine spawns for its controller (vision-goggles.md rule 1). A bot's machine is the
-    /// server, where the game spawns none on a dedicated host; without them the goggle keys do nothing, so the bot's
-    /// controller gets them here, as a listen host's own player has them.
-    /// </summary>
+    /// <summary>Spawns the bot's goggles (vision-goggles.md rule 1). Without them the goggle keys do nothing.</summary>
     private void EnsureGoggle(SBasePawn pawn)
     {
         if (Controller.Goggle is { } own)
@@ -537,7 +501,7 @@ public sealed partial class AiController
 
     // ---- perception ------------------------------------------------------------------------------------------
 
-    /// <summary>The living enemy pawns (their existence is public: the scoreboard lists the players).</summary>
+    /// <summary>The living enemy pawns. The scoreboard shows players that they exist.</summary>
     public List<Pawn> Enemies
     {
         get
@@ -546,7 +510,7 @@ public sealed partial class AiController
             bool spy = _pawn is SPawnAttaque;
             foreach (SBasePawn p in World.Level.DynamicActors<SBasePawn>())
             {
-                // A merc takes a clone for a spy until it is gone; a spy knows his own side's.
+                // A merc takes a clone for a spy. A spy knows their own side's clones.
                 if (p is Svm.SpyClone ? !spy && !p.bDeleteMe
                     : !p.bDeleteMe && p.Health > 0 && !ReferenceEquals(p, _pawn) && (World.FreeForAll || (p is SPawnAttaque) != spy))
                 {
@@ -558,7 +522,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>Where the third-person camera of a spy who looks along <paramref name="view"/> is: behind him, before a wall there.</summary>
+    /// <summary>Position of the third-person camera of a spy looking along <paramref name="view"/>.</summary>
     private FVector SpyCamera(FVector eye, FRotator view)
     {
         FVector at = eye - view.Vector() * AiK.SpyCameraDistance;
@@ -568,17 +532,17 @@ public sealed partial class AiController
     private void Perceive(SBasePawn pawn, float now, float dt)
     {
         FVector eye = AiSight.Eye(pawn);
-        // A killed enemy is no longer hunted, searched for or shot at: the kill feed told everyone.
+        // The kill feed told everyone.
         Memory.ForgetDead();
         bool look = now >= _nextSight;
         if (look)
         {
             _nextSight = now + AiK.SightSeconds;
             AiVisionMode mode = AiSight.ModeOf(Controller);
-            // Through a sticky cam the screen shows the cam's picture: the spy sees from the cam, not its eye.
+            // Through a sticky cam the spy sees from the cam.
             FVector sightEye = eye;
             FRotator sightView = Controller.Rotation;
-            // A spy's screen shows the picture of the camera behind him: past corners, and what is beside him.
+            // Otherwise a spy sees from the camera behind them, which shows past corners.
             FVector behind = pawn is SPawnAttaque ? SpyCamera(eye, sightView) : eye;
             if (pawn is SPawnAttaque && Gadgets.CamView(out FVector camEye, out FRotator camView))
             {
@@ -586,7 +550,7 @@ public sealed partial class AiController
                 sightView = camView;
             }
 
-            // So does a merc in the camera network; a camera that was shot out shows nothing.
+            // A merc in the camera network sees from that camera. A destroyed one shows nothing.
             bool network = false, blind = false;
             if (Brain is MercAi watcher && watcher.CameraView(out FVector netEye, out FRotator netView, out blind))
             {
@@ -595,7 +559,7 @@ public sealed partial class AiController
                 network = true;
             }
 
-            // A flash-bang or a shot clone in his face: white for a few seconds.
+            // Blinded for a few seconds by a flash-bang or a shot clone.
             if (pawn is SPAWNDEFENSE && now - Controller.FlashedAt < AiK.FlashedSeconds) blind = true;
             float zoom = pawn is SPAWNDEFENSE ? Zoom() : 1f;
             foreach (Pawn enemy in Enemies)
@@ -629,7 +593,7 @@ public sealed partial class AiController
             ReadMarks(now);
         }
 
-        // In a deathmatch no radar tells of spies and nobody is a mate.
+        // A deathmatch has no radar for spies and no teammates.
         bool free = World.FreeForAll;
         if (pawn is SPAWNDEFENSE && !free)
         {
@@ -637,12 +601,12 @@ public sealed partial class AiController
             HearSnares(eye, now);
         }
 
-        // Hearing: every noise of the last tick that reaches this pawn and is not its own side's.
+        // Every noise of the last tick that reaches this pawn and is not from its own side.
         IReadOnlyList<AiNoise> noises = World.Noise.Noises;
         for (int i = 0; i < noises.Count; i++)
         {
             AiNoise noise = noises[i];
-            // A team mate's rifle within earshot: something is going on there.
+            // A teammate's rifle within earshot is an alert.
             if (pawn is SPAWNDEFENSE && !free && noise.Instigator is SPAWNDEFENSE { Health: > 0 } firing && !ReferenceEquals(firing, pawn) &&
                 !noise.FromMakeNoise && noise.Radius >= AiK.MateFireRadius && (noise.Location - eye).SizeSquared() < noise.Radius * noise.Radius)
             {
@@ -650,7 +614,7 @@ public sealed partial class AiController
                 MateAlertPosition = firing.Location;
             }
 
-            // The snares are heard on their own account (HearSnares).
+            // HearSnares handles the snares.
             if (noise.Source is SNoiseEmitter || noise.Instigator is not { } who || ReferenceEquals(who, pawn) || who.Health <= 0 || !free && (who is SPawnAttaque) == (pawn is SPawnAttaque))
             {
                 continue;
@@ -659,8 +623,7 @@ public sealed partial class AiController
             float heard = AiNoiseBoard.Heard(World, in noise, eye, Difficulty);
             if (heard > 0f)
             {
-                // A heard noise gives a position as good as the ear: blurred with distance.
-                // The ear places a sound roughly, and more roughly the farther it is, however loud.
+                // Hearing gives a rough position, less exact with distance however loud the noise is.
                 float distance = (noise.Location - eye).Size();
                 float blur = SvmMath.Max(SvmMath.Min(300f, distance * 0.15f) * (1f - heard), distance * AiK.HearingBlur);
                 FVector guess = noise.Location + new FVector(Random.RandRange(-blur, blur), Random.RandRange(-blur, blur), 0f);
@@ -668,7 +631,7 @@ public sealed partial class AiController
             }
         }
 
-        // Teammates' callouts arrive with the teamwork knob's weight.
+        // Teammates' callouts count by the teamwork setting.
         if (Difficulty.Teamwork > 0f)
         {
             IReadOnlyList<AiTeamBoard.Callout> calls = World.Teams[Team & 1].Callouts;
@@ -695,10 +658,10 @@ public sealed partial class AiController
     private AiInput Turn(AiPlan plan, float dt)
     {
         AiInput input = plan.Keys;
-        // In a cam view the mouse turns the cam, from where it points; no key given leaves it there.
+        // In a cam view the mouse turns the cam. Without input it stays.
         var cam = SteeredCam(Controller);
         FRotator view = cam is not null ? new FRotator(cam.iPitch, cam.iYaw, 0) : Controller.Rotation;
-        // The scoped aim is slow (merc-scope.md rule 6): the bot turns it no faster than a player's scope does.
+        // Scoped aim is slow (merc-scope.md rule 6), for bots as well.
         float turnRate = Controller.bBinocularVision && _pawn is SPAWNDEFENSE
             ? SvmMath.Min(Difficulty.TurnRateDegrees, AiK.ScopeTurnDegrees)
             : Difficulty.TurnRateDegrees;
@@ -724,14 +687,12 @@ public sealed partial class AiController
             pitch = cur + Math.Clamp(-cur, -maxStep / 2, maxStep / 2);
         }
 
-        // The pitch is written signed, as a player's view has it: the rifle's recoil clamps the pitch to +-13000
-        // (ApplyWeaponJump), and a view looking 2 degrees down written as 65172 was thrown to 13000 (71 degrees up)
-        // by every shot.
+        // Write the pitch signed, as a player's view has it. ApplyWeaponJump clamps it to +-13000, so an unsigned 65172
+        // (2 degrees down) would jump to 71 degrees up with every shot.
         var newView = new FRotator(pitch, yaw, 0);
         input.View = newView;
         input.Aim = newView;
-        // A spy who has to turn far goes off at once with the keys that point the way, as a player does: standing while
-        // the view comes round costs him the step that takes him out of a merc's sight.
+        // A spy with a long turn to make starts moving at once with the keys that point the way.
         int? off = plan.Yaw is { } way && plan.Tolerance == WalkTolerance && _pawn is SPawnAttaque { Physics: EPhysics.PHYS_Walking, IsCrawling: false } &&
             NavFollower.YawError(yaw, way) > WalkTolerance ? way : null;
         if ((plan.MoveYaw ?? off) is { } move && input.BT_Up != 0)
@@ -756,7 +717,7 @@ public sealed partial class AiController
         return input;
     }
 
-    /// <summary>The camera this controller's mouse turns now: a sticky cam or a network camera it controls, else null.</summary>
+    /// <summary>The sticky cam or network camera this controller's mouse turns, or null.</summary>
     internal static SOrientableObject? SteeredCam(SPlayerController controller) =>
         OpenScct.Game.Equipment.GadgetStates.InStickyCamViewState(controller) && controller.SBPawn is { UsedObject: SOrientableObject cam } pawn &&
         (cam is not SCamNetwork shared || ReferenceEquals(shared.aUsedByPawn, pawn)) ? cam : null;
@@ -770,17 +731,15 @@ public sealed partial class AiController
             return;
         }
 
-        // The crouch key flips the controller's crouch latch (ComputeCrouchOrRoll) and the walking state turns the latch
-        // into the stance when it can (ProcessCrouch). The bot compares the latch, which it knows as a player knows
-        // what he pressed: pressing again because the body has not followed yet would flip the latch back, which left
-        // mercs standing up and crouching again around a mine placement.
+        // The crouch key flips a latch (ComputeCrouchOrRoll) that the walking state later turns into the stance
+        // (ProcessCrouch). Compare the latch and not the stance, or a second press flips it back.
         if (crouched is not { } want || pawn.Physics != EPhysics.PHYS_Walking || Controller.bCrouchWithRoll == want ||
             now - _crouchAt < 0.6f)
         {
             return;
         }
 
-        // The crouch key toggles: hold it three ticks.
+        // The key toggles. Hold it for three ticks.
         _crouchAt = now;
         _crouchFrames = 2;
         input.bCrouch = 1;

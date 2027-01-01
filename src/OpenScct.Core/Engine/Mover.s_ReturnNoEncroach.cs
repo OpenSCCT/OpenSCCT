@@ -8,9 +8,9 @@ public partial class Mover
     private const int s_ReturnNoEncroach_Begin = 1;
 
     /// <summary>
-    /// Return-on-encroach: go back to the key the leg left, wait 1 s, send the group's opening or closing event (a
-    /// leader only), then return to the remembered state without a label, so the mover rests there with no state
-    /// code until it is triggered again. Triggers are ignored meanwhile; nothing blocks the way back.
+    /// Return-on-encroach: goes back to the key the leg left, waits 1 s and sends the group's event (a leader only). It
+    /// then rests in the remembered state until triggered again. Ignores triggers meanwhile, and nothing blocks the way
+    /// back.
     /// </summary>
     [Uc("Engine.Mover.s_ReturnNoEncroach")]
     public class s_ReturnNoEncroach : MoverState, IEncroachingOn

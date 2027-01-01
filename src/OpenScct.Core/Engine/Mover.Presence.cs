@@ -14,8 +14,8 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Authority only: every detector that has triggered this door participates, including entries received
-    /// while opening. Clients only interpolate the server's legs; they never decide whether a door may close.
+    /// Authority only: whether any detector that triggered this door is still occupied, including ones that triggered
+    /// it while it was opening. Clients follow the server's legs and never decide this.
     /// </summary>
     private bool HasActivePresence()
     {

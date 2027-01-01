@@ -4,9 +4,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render.SoftBodies;
 
 /// <summary>
-/// The level's 2D gradient noise the soft-body wind samples (0x1099e1f0 in the game): Perlin's noise2 over a 256 entry
-/// permutation and gradient table, inputs offset by 4096, s-curve 3t^2 - 2t^3. The original fills its tables with
-/// random values when the level starts, so these come from a fixed seed. Output is about -0.7 to 0.7.
+/// The 2D gradient noise of the soft-body wind (game 0x1099e1f0): Perlin's noise2 over 256 entry tables, inputs offset
+/// by 4096, s-curve 3t^2 - 2t^3, output about -0.7 to 0.7. The original fills its tables at random when the level
+/// starts. Here the seed is fixed.
 /// </summary>
 [Provenance(ProvenanceKind.Decoded, "0x1099e1f0: noise2 with +4096 offset, & 0xff wrap, t*t*(3 - 2t) blend")]
 [Provenance(ProvenanceKind.Estimated, "The permutation and gradient tables (random per level in the original) come from a fixed seed")]

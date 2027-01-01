@@ -6,8 +6,8 @@ using System.Text.Unicode;
 namespace OpenScct.Content.Json;
 
 /// <summary>
-/// Strict SVMap JSON reader (conventions.md): RFC 8259, UTF-8 without a byte order mark, no duplicate keys, no
-/// comments or trailing commas, finite floats rounded to binary32.
+/// Strict SVMap JSON reader (conventions.md): UTF-8 without a byte order mark, no duplicate keys, comments or trailing
+/// commas. Floats are rounded to binary32.
 /// </summary>
 public static class SvJson
 {

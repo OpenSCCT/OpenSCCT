@@ -13,13 +13,12 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Uploads authoritative smoke extinction and coordinates visual flow/lighting. Surface materials integrate
-/// the atlas at their own fragment depth, so glass, cloaks and particles compose like ordinary fog.
-/// Camera entries use SurfaceFogRegistry's slots; a security camera cannot borrow the player's origin or mode.
+/// Uploads the smoke's extinction and drives its flow and lighting. Surface materials sample it at their own depth.
+/// Cameras use SurfaceFogRegistry's slots, so a security camera never borrows the player's view.
 /// </summary>
 public static class ResponsiveSmokeRenderer
 {
-    /// <summary>Temporary editor/command-line preference; never saved into the player's display settings.</summary>
+    /// <summary>A temporary editor or command-line preference. Never saved to the player's settings.</summary>
     public static ResponsiveSmokeQuality? LaunchQuality { get; set; }
     public static ResponsiveSmokeQuality Quality => LaunchQuality ?? SettingsStore.Current.SmokeQuality;
     public static bool SceneShadows { get; set; }
@@ -55,8 +54,7 @@ public static class ResponsiveSmokeRenderer
     private sealed record ViewBinding(Camera3D Camera, RenderMap? Map, SmokeRenderFrame? ExplicitFrame, int Mode);
     private sealed class FieldBinding((uint, uint) stamp) { public (uint, uint) ContentStamp = stamp; public int Address; }
 
-    // Keep a common one-cloud upload size and one larger size, rather than uploading an eight-cloud reserve
-    // for every single grenade. Rare exceptionally large packets are released at the next idle boundary.
+    // Keep a common single-cloud size and one larger size. Very large entries are released when idle.
     private sealed class AtlasPool(int width, int baseHeight, int retainedHeight, Image.Format format, int bytesPerPixel)
     {
         internal sealed class Entry(ImageTexture texture, byte[] bytes, int height)
@@ -86,8 +84,7 @@ public static class ResponsiveSmokeRenderer
         }
         public int UploadIfChanged(Entry entry)
         {
-            // Retain the last submitted bytes with this texture identity. Equal data needs no transfer
-            // or texture transition; changed light values, layout and newly allocated resources upload immediately.
+            // Keep the last bytes submitted to this texture. Equal data needs no upload.
             if (entry.Uploaded is { } old && entry.Bytes.AsSpan().SequenceEqual(old)) return 0;
             using Image image = Image.CreateFromData(width,entry.Height,false,format,entry.Bytes);
             entry.Texture.Update(image);
@@ -118,10 +115,10 @@ public static class ResponsiveSmokeRenderer
     public static double LastPrefixQueueMilliseconds { get; private set; }
     public static double LastProfiledMilliseconds => LastFlowQueueMilliseconds+LastFieldMilliseconds+LastGrowthMilliseconds
         +LastLightingMilliseconds+LastFramePackingMilliseconds+LastFrameUploadMilliseconds+LastPrefixQueueMilliseconds;
-    /// <summary>Cumulative field/shape texture creations or capacity changes; ordinary updates do not count.</summary>
+    /// <summary>Field and shape textures created or resized so far. Ordinary updates do not count.</summary>
     public static long FieldAllocationCount { get; private set; }
     public static int LastBoundViewCount { get; private set; }
-    /// <summary>Current cameras whose viewport is not explicitly disabled/hidden; WhenVisible may still be unsampled.</summary>
+    /// <summary>Cameras whose viewport is not disabled or hidden. A WhenVisible one may still not be sampled.</summary>
     public static int LastActiveViewCount { get; private set; }
     public static int LastCacheViewCount { get; private set; }
     /// <summary>Sum of dispatched view-grid width x height x depth slices, not inner integration steps.</summary>
@@ -259,7 +256,7 @@ public static class ResponsiveSmokeRenderer
     {
         if (slot <= 0 || slot >= Views.Length - 1) return;
         EnsureGlobals();
-        // Fixtures without a map publish here; normal gameplay publishes once after each client tick.
+        // Fixtures without a map publish here. In play, smoke is published once after each client tick.
         SmokeRenderFrame? frame = explicitLevel is null ? null : SmokeRenderCache.Capture(explicitLevel);
         if (frame is null && Views[slot] is { ExplicitFrame: null } previous && previous.Camera == camera && previous.Map == map
             && previous.Mode == mode) return;
@@ -341,8 +338,7 @@ public static class ResponsiveSmokeRenderer
 
     private static void Flush()
     {
-        // The play scene is explicitly covered by its loading UI until the private warm view is ready.
-        // Do not make this frame perform the cold lattice initialization on the presentation thread.
+        // The loading UI covers the scene until the warm view is ready. Do not build the cold lattice on this thread.
         if (Preparing && s_shape is null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         Live.Clear();
@@ -386,14 +382,13 @@ public static class ResponsiveSmokeRenderer
         ResponsiveSmokeVisualFlow.Queue(FlowInputs,Quality);
         if (Profile) { LastFlowQueueMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(stage).TotalMilliseconds; stage = System.Diagnostics.Stopwatch.GetTimestamp(); }
         AllocateFields();
-        // Shaders built without smoke draw it as inactive, so they must have it before it turns on. A match sets this
-        // at load; this covers any other world with smoke rules.
+        // Shaders built without smoke draw none. A match switches them at load. This covers other worlds.
         Materials.ResponsiveSmokeShaders.Use(true);
         SetActive(true);
         if (changed)
         {
             Fields.Clear(); FieldData.Clear();
-            // Address zero is deliberately empty, so a retired/corrupt index never points into a real field.
+            // Address zero stays empty, so a stale index never points into a real field.
             Add(FieldData, 0, 0, 0, 0);
             foreach (SmokeRenderCloud field in Live)
             {
@@ -406,13 +401,12 @@ public static class ResponsiveSmokeRenderer
         if (Profile) { LastFieldMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(stage).TotalMilliseconds; stage = System.Diagnostics.Stopwatch.GetTimestamp(); }
 
         FrameData.Clear();
-        // Two bilinear samples reconstruct trilinear growth in the shader. This atlas contains exactly the
-        // analytic per-cell activation ramp; radial falloff, occupancy and carves still use shared field rules.
+        // The per-cell growth ramp. The shader rebuilds trilinear growth from two bilinear samples.
         AtlasPool.Entry growthAtlas = GrowthPool.Get(Math.Max(27, Live.Count * 27));
         int growthHeight = growthAtlas.Height;
         BindTexture(ref s_growth,growthAtlas.Texture,"svm_smoke_growth"); s_growthBytes = growthAtlas.Bytes;
-        // Keep each layer's owning frame clock. A replay/auxiliary view can have a different time; the last
-        // binding of a shared identity retains the same selection order as the original atlas writer.
+        // Each layer keeps its own clock, as a replay or auxiliary view can have a different time. The last binding
+        // wins.
         foreach (ViewBinding? view in Views)
         {
             if (view is null || FrameOf(view) is not { Enabled: true } frame) continue;
@@ -461,8 +455,7 @@ public static class ResponsiveSmokeRenderer
         var sceneFields = new HashSet<object>(ReferenceEqualityComparer.Instance);
         foreach (object identity in new List<object>(SceneHistory.Keys))
             if (!Live.Exists(cloud => ReferenceEquals(cloud.Identity, identity))) SceneHistory.Remove(identity);
-        // Reserve shared light-transmission tiles before the per-camera fog slices. A cloud's result can be
-        // reused by every camera and by receivers outside its box, without tracing at every surface pixel.
+        // Reserve the shared light-transmission tiles first. Every camera can then reuse them.
         int sceneCount = SceneShadows ? Math.Min(Live.Count, SceneShadowCapacity) : 0;
         int prefixWidth = sceneCount > 0 ? SceneShadowGrid * 8 : 1, prefixHeight = sceneCount * SceneShadowGrid * SceneShadowRows;
         for (int slot = 1; slot < Views.Length - 1; slot++)
@@ -517,8 +510,7 @@ public static class ResponsiveSmokeRenderer
             Set(FrameData, row + 4, forward.X, forward.Y, forward.Z, camera.Far * UeSpace.UnitsPerMetre);
             Vector2I pixels = (Vector2I)camera.GetViewport().GetVisibleRect().Size;
             int quality = (int)Quality;
-            // Filter scattering at this internal resolution; bullet apertures still resolve at full pixel
-            // resolution, and surface-depth correction integrates just the remaining depth interval.
+            // Only scattering is filtered at this lower resolution. Bullet holes resolve at full pixel resolution.
             int scale = quality == 0 ? 12 : 8;
             int gridWidth = Math.Max(1, (pixels.X + scale - 1) / scale), gridHeight = Math.Max(1, (pixels.Y + scale - 1) / scale);
             int slices = quality == 0 ? 24 : quality == 1 ? 32 : 48;
@@ -595,8 +587,7 @@ public static class ResponsiveSmokeRenderer
                     }
                 if (active != bullets.Count || unique.Count != active) { sharedBullets = false; break; }
             }
-            // Factoring is valid only for identical received event sets. New clouds and delayed updates retain
-            // their individual carve lists; a shot never retroactively clears a newly-created cloud.
+            // Sharing carves is valid only for identical received events. A shot must not clear a cloud made after it.
             FrameData[(row + 6) * 4 + 3] = sharedBullets ? 1 : 0;
             foreach (SmokeRenderCarve carve in bullets.Values)
             {
@@ -618,8 +609,8 @@ public static class ResponsiveSmokeRenderer
                 prefixHeight += gridHeight * ((slices + 7) / 8);
             }
         }
-        // One 6x4 tile holds ambient, direct/distance and direction as three pairs of bilinear XY planes.
-        // Z blends the two planes in the shader; filtering never crosses into an adjacent cloud's tile.
+        // A 6x4 tile holds ambient, direct with distance, and direction as three pairs of XY planes. The shader blends
+        // each pair for Z.
         AtlasPool.Entry probeAtlas = ProbePool.Get(Math.Max(4,probeSets.Count*4));
         probeAtlas.Bytes.AsSpan().Clear();
         Span<float> probeValues = MemoryMarshal.Cast<byte,float>(probeAtlas.Bytes.AsSpan());

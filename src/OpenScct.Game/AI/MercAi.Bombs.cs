@@ -15,34 +15,29 @@ public sealed partial class MercAi
     private float _bombPressAt;
     private FVector _bombFloor;
 
-    /// <summary><see cref="_bombFloor"/> is a place to shoot the charge from, not the spot it is removed at.</summary>
+    /// <summary>True when <see cref="_bombFloor"/> is a place to shoot from and not to defuse at.</summary>
     private bool _bombStand;
 
-    /// <summary>Where the charge is. A modem hangs on a wall somewhere round its target, and he aims at its front.</summary>
+    /// <summary>Where the charge is. A modem hangs on a wall near its target, and the merc aims at its front.</summary>
     private FVector At(SBombTargetObjectiveTrigger bomb) =>
         World.ChargeOn(bomb) is Ps2Modem modem ? modem.Location + (modem.Rotation.Vector() * 4f) : bomb.Location;
 
     /// <summary>The route cost to <see cref="_bombFloor"/>.</summary>
     private float _bombWay;
 
-    /// <summary>
-    /// The planted charge nearest to him by the way he walks, with where he goes for it: the spot it is removed at, or
-    /// a place he can shoot it from when that is nearer or the spot is out of his reach. One in his line of fire from
-    /// where he stands comes first.
-    /// </summary>
+    /// <summary>The planted charge with the shortest walk. One already in the line of fire comes first.</summary>
     private SBombTargetObjectiveTrigger? ArmedBomb()
     {
         if (World.FreeForAll) return null;
         SBombTargetObjectiveTrigger? best = null;
         float distance = float.MaxValue;
-        // Planted bombs announce their location to defenders, just as the objective HUD does.
+        // The objective HUD shows defenders where bombs are planted.
         foreach (SBombTargetObjectiveTrigger bomb in World.Level.AllActors<SBombTargetObjectiveTrigger>())
         {
             if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || World.ChargeOn(bomb).InteractionObj is not { } entry || !TakenIn(bomb)) continue;
             if (WholeGraphCosts() is not { } costs)
             {
-                // The sweep is under way: the charge it already went for stays, a new one is taken up when it ends,
-                // unless he can shoot it here and now.
+                // Until the sweep ends keep the current charge. Take a new one only if it can be shot from here.
                 if (_bomb is { bDeleteMe: false, bActive: true, bTriggering: true }) return _bomb;
                 if (!CanShootBomb(bomb)) continue;
                 (_bombFloor, _bombStand, _bombWay) = (Feet, true, 0f);
@@ -70,13 +65,10 @@ public sealed partial class MercAi
         return best;
     }
 
-    /// <summary>The seconds a merc takes over the alarm of a new charge, and how far he hits one from, by skill.</summary>
+    /// <summary>Time to react to a new charge's alarm (s), and farthest shot at one (uu), by skill.</summary>
     private static readonly float[] BombTakenIn = [4.5f, 3.5f, 2.5f, 1.8f], BombShotRange = [700f, 1000f, 1400f, 1900f];
 
-    /// <summary>
-    /// He has heard the alarm, read which site it is and turned to it. Sooner for one he looks at. What was on the fuse
-    /// when it started tells how long ago that was, so nothing is kept.
-    /// </summary>
+    /// <summary>True once the merc has noticed the alarm and found the site. Sooner when looking at it.</summary>
     private bool TakenIn(SBombTargetObjectiveTrigger bomb)
     {
         if (World.ChargeOn(bomb).TimerRate <= 0f || ReferenceEquals(bomb, _bomb)) return true;
@@ -86,7 +78,7 @@ public sealed partial class MercAi
         return World.ChargeOn(bomb).TimerCounter >= need;
     }
 
-    /// <summary>The nearest floor the charge can be removed from by hand.</summary>
+    /// <summary>The nearest floor from which the charge can be removed by hand.</summary>
     private bool RemovalSpot(SInteractObject entry, float[] costs, out FVector floor, out float way)
     {
         floor = default;
@@ -112,10 +104,7 @@ public sealed partial class MercAi
     private int _standLooked;
     private readonly List<int> _standNodes = [];
 
-    /// <summary>
-    /// The nearest place, by the way he walks, that has a line of fire to the charge. The lines are traced nearest first,
-    /// a few a decision; what was found stays until he has been there and cannot shoot after all.
-    /// </summary>
+    /// <summary>The nearest place with a line of fire to the charge. Traces a few lines per decision.</summary>
     private bool BombStand(SBombTargetObjectiveTrigger bomb, float[] costs, out FVector floor, out float way)
     {
         NavGraph graph = Follower.Graph;
@@ -125,8 +114,8 @@ public sealed partial class MercAi
             _standNode = -1;
             _standLooked = 0;
             _standNodes.Clear();
-            // The lookup keeps to 120 uu of height: three of them take in a gallery above and a floor below.
-            // Close to it first: on the way there he shoots from the first place that shows it.
+            // The lookup covers 120 uu of height, so three of them include a gallery above and a floor below. Near
+            // places first: the merc shoots from the first one on the way.
             for (int ring = 0; ring < 2; ring++)
             {
                 List<int> found = [];
@@ -137,7 +126,7 @@ public sealed partial class MercAi
                             (ring == 0 || far > AiK.BombStandNear * AiK.BombStandNear)) found.Add(node);
                 }
 
-                // The graph's floors are a step apart: a sample of them shows every place worth going to.
+                // Floors are one grid step apart, so a sample of them is enough.
                 int stride = Math.Max(1, found.Count / AiK.BombStandSample), kept = _standNodes.Count;
                 for (int i = 0; i < found.Count; i += stride) _standNodes.Add(found[i]);
                 _standNodes.Sort(kept, _standNodes.Count - kept, Comparer<int>.Create((a, b) => costs[a] != costs[b] ? costs[a].CompareTo(costs[b]) : a.CompareTo(b)));
@@ -159,7 +148,7 @@ public sealed partial class MercAi
         return way < float.MaxValue;
     }
 
-    /// <summary>A bullet from <paramref name="from"/> hits the charge: the bullet's own trace, at the middle and beside it.</summary>
+    /// <summary>True when a bullet from <paramref name="from"/> hits the charge.</summary>
     private bool HitsBomb(SBombTargetObjectiveTrigger bomb, FVector from, out FVector aim)
     {
         FVector to = At(bomb) - from;
@@ -179,7 +168,7 @@ public sealed partial class MercAi
             FVector end = aim + ((aim - from).SafeNormal() * 40f);
             if (!World.Collision.LineCheck(out FCheckResult hit, Pawn, end, from, default, Combat.TraceHitZones.WorldFlags) || !(ReferenceEquals(hit.Actor, World.ChargeOn(bomb)) || OnBomb(hit)))
             {
-                // A wall far short of it stops every one of them.
+                // A wall far in front stops every line.
                 if (hit.Actor is not null && (hit.Location - At(bomb)).SizeSquared() > 100f * 100f) return false;
                 continue;
             }
@@ -195,11 +184,7 @@ public sealed partial class MercAi
     private float FuseLeft(SBombTargetObjectiveTrigger bomb) =>
         World.ChargeOn(bomb) is { TimerRate: > 0f } charge ? charge.TimerRate - charge.TimerCounter : float.MaxValue;
 
-    /// <summary>
-    /// The charge is this merc's to deal with: it has a bullet line to it from where it stands, or no other merc
-    /// bot on its feet and free to go is clearly nearer. The others keep to what they were doing, so one bomb does not
-    /// empty every other objective. With the fuse nearly out everybody who may still make it goes.
-    /// </summary>
+    /// <summary>True when this merc should go: it has a line, or no free merc bot is clearly closer.</summary>
     private bool BombIsMine(SBombTargetObjectiveTrigger bomb)
     {
         if (Bot.PlaysAlone(World.Now) || CanShootBomb(bomb)) return true;
@@ -227,10 +212,7 @@ public sealed partial class MercAi
     private bool _bombLine;
     private FVector _bombAim;
 
-    /// <summary>
-    /// A bullet from the rifle reaches the charge from here (any damage defuses it), within the rifle's range. A few
-    /// shots that did nothing end it until he stands somewhere else.
-    /// </summary>
+    /// <summary>True when the rifle reaches the charge from here. Any damage defuses it.</summary>
     internal bool CanShootBomb(SBombTargetObjectiveTrigger bomb)
     {
         if (Pawn.MyWeapon is not SWeaponDefense { ClipAmmo: var clip, Ammo: var ammo } || clip <= 0 && ammo <= 0 ||
@@ -257,16 +239,11 @@ public sealed partial class MercAi
     private SBombTargetObjectiveTrigger? _bombWatched;
     private bool _bombWatching;
 
-    /// <summary>
-    /// A charge a mate deals with: this merc, when he is near enough, covers the place from the other side.
-    /// </summary>
+    /// <summary>True when a teammate deals with the charge and this merc is close enough to cover it.</summary>
     private bool WatchesBomb(SBombTargetObjectiveTrigger bomb) =>
         !Bot.PlaysAlone(World.Now) && (At(bomb) - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
 
-    /// <summary>
-    /// The spies come back to guard their charge: he stands off it where he sees it, on the side the mate does not come
-    /// from, and watches the ways to it with a glance at the charge.
-    /// </summary>
+    /// <summary>Guards a charge a teammate is removing, from the other side.</summary>
     private void WatchBomb(float now, ref AiPlan plan)
     {
         if (_bomb is not { } bomb) return;
@@ -293,7 +270,7 @@ public sealed partial class MercAi
         WatchLines(now, At(bomb), ref plan);
     }
 
-    /// <summary>Counts a shot at the charge that is planted at <paramref name="bomb"/> now.</summary>
+    /// <summary>Counts a shot at the charge planted at <paramref name="bomb"/>.</summary>
     internal void NoteBombShot(SBombTargetObjectiveTrigger bomb)
     {
         if (!ReferenceEquals(bomb, _bombShotAt) || (Pawn.Location - _bombShotFrom).SizeSquared() >= 200f * 200f) _bombShots = 0;
@@ -302,14 +279,10 @@ public sealed partial class MercAi
         _bombShots++;
     }
 
-    /// <summary>
-    /// Shooting the charge: stand, aim at it, through the scope when it is far and the rifle has one, and fire single
-    /// shots once the aim has been on it for the bot's reaction time. After a few shots that did not defuse it the
-    /// merc walks to it instead.
-    /// </summary>
+    /// <summary>Shoots the charge with single shots, then walks to it when that has no effect.</summary>
     private void ShootBomb(SBombTargetObjectiveTrigger bomb, float now, ref AiPlan plan)
     {
-        // Once a charge, not until the first shot at it is counted: that kept the aim from ever settling.
+        // Reset once per charge. Resetting until the first shot would keep the aim from settling.
         if (!ReferenceEquals(bomb, _bombAimFor)) _smallAimSince = -1f;
         _bombAimFor = bomb;
         Follower.Clear();
@@ -333,13 +306,10 @@ public sealed partial class MercAi
         if (scope) ScopedShots++;
     }
 
-    /// <summary>
-    /// A charge into the bomb, which takes the blow and is off (melee-elbow-charge-berserk.md rule 19: any gameplay object
-    /// he runs into): when the rifle cannot do it now, or the last seconds leave no time to walk up to it.
-    /// </summary>
+    /// <summary>Charges into the bomb, which defuses it (melee-elbow-charge-berserk.md rule 19).</summary>
     private bool ChargeBomb(SBombTargetObjectiveTrigger bomb, float now, ref AiPlan plan)
     {
-        // A modem does not stop a merc who runs into it.
+        // A modem does not stop a charging merc.
         if (bomb.bPS2Objective || Difficulty.MeleeUse <= 0f || Pawn is not SPAWNDEFENSE { bIsCrouched: false } merc || merc.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal)) return false;
         FVector to = At(bomb) - merc.Location;
@@ -368,7 +338,7 @@ public sealed partial class MercAi
         {
             if (ReferenceEquals(Pc.IManager?.GetCurrentInteraction(), entry))
             {
-                // Release Use on Remove bomb; the normal interaction validates and defuses it.
+                // Releasing Use on "Remove bomb" defuses it through the normal interaction.
                 plan.Keys.bUsing = 0;
                 _bombMenuDown = false;
             }
@@ -403,7 +373,7 @@ public sealed partial class MercAi
                 if (ReferenceEquals(item, entry)) { listed = true; break; }
         if (!listed || !entry.CanUse(Pc))
         {
-            // Close the remaining gap at walking speed without abandoning the urgent objective.
+            // Close the remaining gap at walking speed.
             if (AimErrorTo(At(bomb)) < 15f) plan.Keys.BT_Up = 1;
             return;
         }

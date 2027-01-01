@@ -6,9 +6,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-failure-exit</c>: Escape leaves for the main menu when a match fails before it has a session,
-/// and when the map load fails later or the connection of a loaded match closes. A checkout without the native audio
-/// library takes the late load failure, any other the closed connection.
+/// <c>--svm-smoke=play-failure-exit</c>: Escape reaches the main menu when a match fails before it has a session, and
+/// when its load fails later or its connection closes. Which late failure is tested depends on the native audio library
+/// being there.
 /// </summary>
 public sealed class PlayFailureExitSmoke : SmokeTest
 {

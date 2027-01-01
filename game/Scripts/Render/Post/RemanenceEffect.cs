@@ -6,9 +6,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// The flash-bang after-image (spec/equipment/flash-bang.md rule 5): the viewport's post-render captures the frame
-/// when PlayerController.bCaptureRemanence is set and, while RemanenceBlendFactor is above 0.0039, draws the capture
-/// over every frame by that factor. Runs after the display-space pass, so it sees the frame as shown.
+/// The flash-bang after-image (spec/equipment/flash-bang.md rule 5): captures the frame on
+/// PlayerController.bCaptureRemanence and draws it over later ones while RemanenceBlendFactor is above 0.0039. Runs
+/// after the display-space pass.
 /// </summary>
 [PortOf("eng:Render.Remanence", Spec = "spec/equipment/flash-bang.md#rules")]
 public partial class RemanenceEffect : CompositorEffect
@@ -61,10 +61,8 @@ public partial class RemanenceEffect : CompositorEffect
     }
 
     /// <summary>
-    /// The U offsets of the two copies of the picture the original draws for PlayerController.CrossEyedFactor
-    /// <paramref name="factor"/> at viewport time <paramref name="seconds"/>: the first copy shows U 0 to 1 - X across
-    /// the screen, the second U Y to 1, and the two are averaged. Each offset swings between 25/640 and 75/640 of the
-    /// picture's width at factor 1.
+    /// The U offsets X and Y of the original's double vision. It averages two copies of the picture: U 0 to 1 - X and U
+    /// Y to 1, each stretched across the screen. At factor 1 each swings between 25/640 and 75/640.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10966010: (20 cos(1.8849557 t) + 5 cos(4.826743 t) + 50) x CrossEyedFactor x 0.0015625 and (20 cos(2.8274334 t) + 5 cos(4.826743 (t + 0.13)) + 50) x CrossEyedFactor x 0.0015625, t the viewport's time (double at +0x130); quad U 0..1-a on stage 0 and b..1 on stage 1; pixel shader 0x10c4ebd4 tex t0, tex t1, add_d2 r0, t0, t1")]
     [Provenance(ProvenanceKind.Estimated, "The viewport's time is taken as wall-clock seconds")]
@@ -106,7 +104,6 @@ public partial class RemanenceEffect : CompositorEffect
         base._Notification(what);
     }
 
-    /// <summary>Frees the GPU resources on the render thread.</summary>
     public void Release()
     {
         if (_released || _rd is not { } rd)

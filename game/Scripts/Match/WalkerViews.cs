@@ -6,10 +6,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.Match;
 
-/// <summary>
-/// Draws the walkers a client has replicated: one box per live walker, placed from the client's actor through
-/// <see cref="UeSpace"/>. Reads sim state only, never writes it.
-/// </summary>
+/// <summary>Draws one box per replicated live walker. Only reads the simulation.</summary>
 public partial class WalkerViews : Node3D
 {
     private static readonly Color LocalColour = new(0.3f, 0.55f, 1f);

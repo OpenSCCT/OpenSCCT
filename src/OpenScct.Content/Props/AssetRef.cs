@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace OpenScct.Content;
 
 /// <summary>
-/// A property value naming a non-actor object: a mesh, material, sound... as <c>Package.Group.Name</c> with every
-/// group level. An asset whose package is the map id lives in the map's own <c>render/</c> library.
+/// A property value naming a non-actor object as <c>Package.Group.Name</c> with every group level. An asset whose
+/// package is the map id lives in the map's own <c>render/</c> library.
 /// </summary>
 public sealed class AssetRef
 {
@@ -81,10 +81,7 @@ public sealed class AssetRef
     }
 }
 
-/// <summary>
-/// Resolves asset references to loaded objects on first use and remembers them. The loader decides what an asset
-/// becomes (a render mesh, a sound, a collision shape); paths match ignoring ASCII case.
-/// </summary>
+/// <summary>Loads asset references on first use and remembers them. Paths match ignoring ASCII case.</summary>
 public sealed class AssetResolver<T>
     where T : class
 {

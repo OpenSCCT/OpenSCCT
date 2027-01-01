@@ -8,8 +8,8 @@ public sealed partial class PawnAnimation
 {
     private AuthoredChange TrackAuthoredChange(int channel, bool phase = false, bool procedural = false)
     {
-        // The walk blender's copies and continuous cycle/rate edits are reconstructed from snapshots.
-        // Explicit plays, clears and descriptor changes on those same channels still enter the journal.
+        // The walk blender's own changes are rebuilt from snapshots. Explicit plays, clears and clip changes on those
+        // channels still go in the journal.
         if (!IsValidChannel(channel) || (procedural && channel is >= 2 and <= 13) ||
             Owner is not SBasePawn pawn || pawn.XLevel is not { } level || level.World.IsReplaying ||
             level.GetService<IPawnAnimationTransitions>() is not { } observer) return default;

@@ -12,8 +12,8 @@ using OpenScctGame.Render.Materials;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Visible DT_Sprite Light actors, including sky moons and Stee's crane lamps. LT_None disables illumination,
-/// not sprite drawing. These use the authored texture material and ordinary depth testing, unlike coronas.
+/// Visible DT_Sprite Light actors, such as sky moons and Stee's crane lamps. LT_None turns off the light, not the
+/// sprite.
 /// </summary>
 public sealed class MapLightSprites
 {
@@ -30,7 +30,7 @@ public sealed class MapLightSprites
 
     public IReadOnlyDictionary<string, MeshInstance3D> Nodes => _nodes;
 
-    /// <summary>Texture references absent from an older render pack; updated preparation exports sprite materials.</summary>
+    /// <summary>Texture references an older render pack lacks. Newly prepared maps export sprite materials.</summary>
     public List<string> Missing { get; } = [];
 
     public void SetPlace(string id, FVector location)
@@ -55,8 +55,7 @@ public sealed class MapLightSprites
 
         light.TryGetProperty("sprite", out JsonElement sprite);
         string? uri = Text(sprite, "texture_uri");
-        // Existing packs already contain the crane's texture for the merc torch. Newly prepared maps carry
-        // every visible sprite's resolved texture/material, including the custom-map sky textures.
+        // Older packs have the crane's texture for the merc torch. Newly prepared maps carry every sprite's own.
         if (uri is null && (map.Pack?.TextureUri(source) ?? map.Pack?.TextureUri(RenderPack.ShortPath(source))) is { } shared)
         {
             uri = Path.Combine(map.Pack!.Root, shared);
@@ -90,8 +89,7 @@ public sealed class MapLightSprites
             Name = "LightSprite_" + id,
             Source = source,
             Texture = uri,
-            // Native DrawSprite supplies neutral vertex colour, even when bUnlit is false. Mesh lighting
-            // would make the authored GAR_Moon sprites black in their zero-ambient sky zones.
+            // Native DrawSprite ignores lighting even when bUnlit is false. Lit, the GAR_Moon sprites would be black.
             Unlit = true,
             TwoSided = true,
             ListBlend = blend,
@@ -117,7 +115,7 @@ public sealed class MapLightSprites
             Mesh = new QuadMesh { Size = size },
             MaterialOverride = map.Compiler.Build(entry, LightSource.None, billboard: true, sky: sky),
             Position = UeSpace.ToGodot(location),
-            // The shader rotates the quad to the view; its unrotated zero-depth AABB must cover every orientation.
+            // The shader turns the quad to the view. Its flat AABB must cover every orientation.
             ExtraCullMargin = size.Length() * .5f,
             Layers = sky ? RenderLayers.Sky : RenderLayers.Effects,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,

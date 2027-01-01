@@ -5,28 +5,24 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Svm;
 
 /// <summary>
-/// One item riding a conveyor at some moment: where it is on the surface, the belt's direction there (yaw of travel
-/// and pitch of the climb), the item's own seeded turn about the belt's up, its size (0 when faded out), and its mesh:
-/// an index into the <see cref="Conveyor.ItemMeshes"/> of <paramref name="Origin"/>, the conveyor it came from.
+/// One item riding a conveyor. Belt is the belt's direction there, Spin the item's own turn and Scale 0 when faded out.
+/// Mesh indexes the <see cref="Conveyor.ItemMeshes"/> of <paramref name="Origin"/>, where the item came from.
 /// </summary>
 public readonly record struct ConveyorItemPlace(FVector Location, FRotator Belt, int Spin, float Scale, int Mesh, Conveyor Origin);
 
 /// <summary>
-/// The parts of a conveyor's look the map builder and the game both need to agree on
-/// (spec/additions/conveyors.md#look): the names and texture scales of the moving parts the editor builds into
-/// render/world.glb, and how many items a conveyor starts with. <see cref="ConveyorItemFlow"/> moves the items and
-/// <see cref="ConveyorSteps"/> the escalator steps, for the game, every client and the editor's preview alike.
+/// What the map builder and the game must agree on about a conveyor's look (spec/additions/conveyors.md#look).
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: design values, spec/additions/conveyors.md#look")]
 public static class ConveyorLayout
 {
-    /// <summary>Instance name suffix of the belt surface (frame and treadmill looks); its texture V runs along the path.</summary>
+    /// <summary>Instance name suffix of the belt surface. Its texture V runs along the path.</summary>
     public const string BeltPart = ".Belt";
 
-    /// <summary>Instance name suffix of the steps (escalator look); V runs along the path.</summary>
+    /// <summary>Instance name suffix of the steps (escalator look). V runs along the path.</summary>
     public const string StepsPart = ".Steps";
 
-    /// <summary>Instance name suffix of the drums at a frame's open ends; U runs once round each drum.</summary>
+    /// <summary>Instance name suffix of the drums at a frame's open ends. U runs once round each drum.</summary>
     public const string RollersPart = ".Rollers";
 
     /// <summary>uu of belt one texture repeat covers along the path.</summary>
@@ -36,12 +32,11 @@ public static class ConveyorLayout
     public const float StepLength = 40f;
 
     /// <summary>
-    /// Highest rise of one escalator step the editor's map check accepts without a warning (a 30 degree slope). Steps
-    /// are always <see cref="StepLength"/> long, so a steeper escalator gets taller steps.
+    /// Highest step rise the editor accepts without a warning (a 30 degree slope). Step length is fixed.
     /// </summary>
     public const float StepRise = 20f;
 
-    /// <summary>Radius of a frame's end drums: half of <see cref="FrameDepth"/>, so a drum closes the frame's end.</summary>
+    /// <summary>Radius of a frame's end drums. Half of <see cref="FrameDepth"/> closes the frame's end.</summary>
     public const float RollerRadius = 16f;
 
     /// <summary>Height of the frame's side walls above the belt.</summary>
@@ -52,10 +47,8 @@ public static class ConveyorLayout
     /// <summary>Depth of the frame under the belt surface.</summary>
     public const float FrameDepth = 32f;
 
-    /// <summary>Height of the treadmill's low edges.</summary>
     public const float EdgeHeight = 4f;
 
-    /// <summary>Height of an escalator's balustrades.</summary>
     public const float BalustradeHeight = 96f;
 
     /// <summary>The number of items a conveyor starts with, spread along it (none without meshes).</summary>
@@ -69,7 +62,7 @@ public static class ConveyorLayout
         return SvmMath.Max(1, SvmMath.Floor(path.Length / conveyor.ItemSpacing));
     }
 
-    // A small integer hash (no RNG state): the same items on every machine and in the editor.
+    // A small integer hash, so items are the same on every machine and in the editor.
     internal static uint Hash(uint a, uint b)
     {
         uint x = (a * 0x9E3779B1u) ^ (b + 0x7F4A7C15u + (a << 6) + (a >> 2));

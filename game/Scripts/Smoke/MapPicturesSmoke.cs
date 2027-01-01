@@ -10,10 +10,10 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=map-pictures</c> (windowed, docs/SCDA-MAPS.md): draws maps from given places, without a match, a player
-/// or a HUD, and saves the pictures in the folder <c>SVM_PLAY_SHOTS</c> names. <c>SVM_PICTURES</c> names a text file with
-/// one view a line: map folder, picture name, X, Y, Z (uu), yaw and pitch (degrees), split by tabs.
-/// <c>SVM_PICTURES_SIZE</c> is the size (1280x720) and <c>SVM_PICTURES_FRAMES</c> how long each view settles (30).
+/// <c>--svm-smoke=map-pictures</c> (windowed, docs/SCDA-MAPS.md): saves pictures of maps from given places in
+/// <c>SVM_PLAY_SHOTS</c>. <c>SVM_PICTURES</c> names a text file with one view a line, split by tabs: map folder,
+/// picture name, X, Y, Z (uu), yaw and pitch (degrees). <c>SVM_PICTURES_SIZE</c> is the size (1280x720),
+/// <c>SVM_PICTURES_FRAMES</c> the frames a view settles (30).
 /// </summary>
 public sealed class MapPicturesSmoke : SmokeTest
 {

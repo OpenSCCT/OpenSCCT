@@ -6,8 +6,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScct.Master;
 
 /// <summary>
-/// The master's ticket key: an ECDsa P-256 private key in a PEM file, made on the first start. Servers check
-/// <see cref="PlayerTicket"/>s with its public half (<see cref="PublicKey"/>, sent with every heartbeat answer).
+/// The master's ticket key: an ECDsa P-256 private key in a PEM file, made on the first start. Every heartbeat answer
+/// carries <see cref="PublicKey"/>, which servers check <see cref="PlayerTicket"/>s with.
 /// </summary>
 internal sealed class TicketSigner : IDisposable
 {

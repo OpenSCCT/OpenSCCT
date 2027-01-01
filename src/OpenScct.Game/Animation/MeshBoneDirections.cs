@@ -5,22 +5,16 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The bone direction controllers a skeletal mesh instance keeps (Actor.SetBoneDirection, spec/native/aim-ik.md
-/// rule 5): per bone, a world rotation the pose build gives the bone in place of its animated one, by an alpha. A
-/// controller stays until the script sets it again or releases it (alpha 0). The simulation sets them (TurnHead's arm
-/// cases, <see cref="ArmAim"/>); the view applies them when it poses the mesh.
+/// The bone direction controllers of a skeletal mesh instance (Actor.SetBoneDirection, spec/native/aim-ik.md rule 5): a
+/// world rotation per bone that replaces its animated one. <see cref="ArmAim"/> sets them.
 /// </summary>
 public sealed class MeshBoneDirections
 {
     private readonly List<BoneDirection> _controls = new(4);
 
-    /// <summary>The bones under control now.</summary>
     public IReadOnlyList<BoneDirection> All => _controls;
 
-    /// <summary>
-    /// Actor.SetBoneDirection in world space (space 1): <paramref name="bone"/> is drawn with the world rotation
-    /// <paramref name="rotation"/> at <paramref name="alpha"/>; alpha 0 releases the bone to its animation.
-    /// </summary>
+    /// <summary>Actor.SetBoneDirection in world space (space 1). Alpha 0 releases the bone to its animation.</summary>
     [Provenance(ProvenanceKind.Estimated, "SetBoneDirection space 1 read as the bone's world frame (its X axis down the bone, as the SPerso skeletons have it) set to the rotator's axes; the native (1109) is not decoded")]
     public void SetBoneDirection(Name bone, FRotator rotation, float alpha)
     {
@@ -60,7 +54,6 @@ public sealed class MeshBoneDirections
         return false;
     }
 
-    /// <summary>Releases every bone.</summary>
     public void Clear() => _controls.Clear();
 
     private int IndexOf(Name bone)
@@ -77,5 +70,5 @@ public sealed class MeshBoneDirections
     }
 }
 
-/// <summary>One bone direction controller: the bone, its world rotation and the alpha it is laid over the pose by.</summary>
+/// <summary>One bone direction controller. Alpha blends the world rotation over the animated pose.</summary>
 public readonly record struct BoneDirection(Name Bone, FRotator Rotation, float Alpha);

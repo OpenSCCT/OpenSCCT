@@ -16,15 +16,9 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=play-motion</c>: the merc's motion tracking as a player uses it (spec/equipment/motion-tracking.md).
-/// SteeE offline as the merc with one spy bot, the listen server on its own thread as the launcher runs it. The bot is
-/// held on the server (its keys written by the test, the way its own brain would) about 900 uu in front of the merc.
-/// The merc's motion vision goes on with the key bound to <c>SwitchHeadset 1</c> (KeyPilot: a Godot key event through
-/// PlayInput and the client). Then, on the merc's own machine (the client): a spy standing still is not locked; a
-/// running spy (423.5 uu/s) is locked by the client's goggle tracker, its bracket corners are drawn on the HUD around
-/// the spy's projection and the detect sound plays; a creeping spy (crouched, slow: 88.5 uu/s) is not locked once
-/// the earlier lock has run out (about 2 s); a running spy that stops keeps its bracket about 2 s and loses it; the
-/// key again turns the vision and the tracker off. With a window and SVM_PLAY_SHOTS, each step saves the window.
+/// <c>--svm-smoke=play-motion</c>: the merc's motion tracking (spec/equipment/motion-tracking.md) with a spy bot about
+/// 900 uu ahead. A running spy (423.5 uu/s) must be locked with a bracket and a sound. A still or creeping one (88.5
+/// uu/s) must not. The lock must end about 2 s after a stop. SVM_PLAY_SHOTS saves each step.
 /// </summary>
 public sealed class PlayMotionSmoke : SmokeTest
 {
@@ -394,10 +388,7 @@ public sealed class PlayMotionSmoke : SmokeTest
 
     // ---- the server side ------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// On the server thread before each world tick: the spy bot is held and placed in front of the merc once, then
-    /// its keys are written after its own (idle) input, as its brain would write them.
-    /// </summary>
+    /// <summary>Before each world tick on the server thread: places the spy bot once and sets its input.</summary>
     private void DriveSpy(PlaySession session)
     {
         if (_mode == SpyMode.Free)
@@ -421,9 +412,8 @@ public sealed class PlayMotionSmoke : SmokeTest
         bot.Held = true;
         if (!_placed)
         {
-            // Setup: the spy stays where it stands (a teleported bot's proxy does not follow on the client, see the
-            // report); the merc, the local player, is moved to a spot in sight of it with room for the spy to run
-            // toward and away along the line between them, as the sandbox captures placed the players.
+            // Setup: the spy stays where it stands, because a teleported bot's proxy does not follow on the client. The
+            // merc is moved to a spot in sight, with room for the spy to run along the line between them.
             if (spy.Physics != EPhysics.PHYS_Walking)
             {
                 return;
@@ -532,11 +522,9 @@ public sealed class PlayMotionSmoke : SmokeTest
     }
 
     /// <summary>
-    /// Spots for the merc 300 to 1500 uu from the spy with a clear line between them at both pawns' heights and a
-    /// floor, and 250 uu of room for the spy each way along that line; those that see more of the corridor the spy
-    /// runs in first (<see cref="CorridorSight"/>), then the farthest. A spot whose only clear line grazed a wall
-    /// corner lost the spy as soon as its run drifted a few units aside, and the tracker (which needs sight) never
-    /// locked: that failed the run about 1 time in 5, depending on where the bot had wandered before it was held.
+    /// Spots for the merc 300 to 1500 uu from the spy, with a floor, a clear line at both heights and 250 uu of room
+    /// each way. Those that see most of the spy's corridor come first (<see cref="CorridorSight"/>), then the farthest.
+    /// A line that grazes a corner would lose the running spy.
     /// </summary>
     private static IEnumerable<(FVector At, int YawAway, int Sight)> MercSpots(SBasePawn spy, SBasePawn merc)
     {
@@ -575,9 +563,8 @@ public sealed class PlayMotionSmoke : SmokeTest
     private static bool Blocked(Actor source, FVector a, FVector b) => GadgetWorld.Line(source, b, a, ETraceFlags.TRACE_World, out _);
 
     /// <summary>
-    /// How many of 15 points of the corridor the standing spy runs in the merc's centre at <paramref name="mercAt"/>
-    /// sees: 250 uu each way along <paramref name="dir"/> and 40 uu to either side (a run drifted 37 uu aside in
-    /// 200). The creeping spy is crouched, but it must not be locked, so its sight does not count.
+    /// How many of 15 points of the spy's corridor the merc sees from <paramref name="mercAt"/>: 250 uu each way along
+    /// <paramref name="dir"/>, 40 uu to either side. A run drifts about 37 uu aside in 200.
     /// </summary>
     private static int CorridorSight(SBasePawn spy, SBasePawn merc, FVector mercAt, FVector dir)
     {

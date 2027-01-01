@@ -71,9 +71,8 @@ public sealed class TraversalMirrorSmoke : SmokeTest
                     headChecks += 2;
                 }
 
-                // The right corner tweens from an unmirrored hang into a mirrored clip and back again.
-                // Check both directions through each tween, as a bad helper rotation can move the visible head
-                // far from B Head even while the animated B Head bone itself passes every reflection check.
+                // The right corner tweens from an unmirrored hang into a mirrored clip and back. Check both directions:
+                // a bad helper rotation can move the visible head while the B Head bone passes every reflection check.
                 AnimClip hold = source.Sampler.Find("LedgStAlNt0") ?? throw new InvalidOperationException("Missing ledge hold");
                 foreach (bool mirror in new[] { false, true })
                 {

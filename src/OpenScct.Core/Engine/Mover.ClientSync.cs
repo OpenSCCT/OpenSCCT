@@ -6,10 +6,9 @@ namespace OpenScct.Core.Engine;
 public partial class Mover
 {
     /// <summary>
-    /// The server's Rotation of a spinning mover (PHYS_Rotating with bFixedRotationDir), sampled about once a second
-    /// and sent to clients. The original sends nothing: every machine turns its own copy from its own ticks, so a
-    /// client that started later or dropped ticks in a long frame stays out of phase for the rest of the round, and
-    /// a player walking on the deck is corrected to a spot turned by that phase.
+    /// The server's Rotation of a spinning mover (PHYS_Rotating with bFixedRotationDir), sent about once a second. The
+    /// original sends nothing, so a client that joins late or drops ticks stays out of phase, and a player on the deck
+    /// is corrected to the wrong spot.
     /// </summary>
     public FRotator SpinSample;
 
@@ -51,12 +50,9 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Client: a new <see cref="SpinSample"/> arrived. An axis further from it than a few ticks of spin is turned onto
-    /// it, with a mover move, so whoever stands on the deck is carried round with it. The sample is as old as the
-    /// network delay, so the client's copy ends up that much behind the server's, as its keyed movers are.
-    /// A sample that was lost and sent again arrives later still and reads as a deck far behind (10 ticks of spin on
-    /// a link with 120 ms ping and 2% loss, 36 uu for a rider at the rim, undone by the next sample a second later).
-    /// So a spinning copy is turned only when two samples in a row ask for the same turn.
+    /// Client: a new <see cref="SpinSample"/> arrived. Turns an axis that is more than a few ticks of spin off, with a
+    /// mover move, so riders are carried along. A sample that was lost and sent again arrives late and reads as a large
+    /// error, so a spinning copy only turns when two samples in a row ask for the same turn.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original never corrects a spinning mover on a client")]
     public void ClientSyncSpin()
@@ -99,12 +95,10 @@ public partial class Mover
     }
 
     /// <summary>
-    /// Client: whether the leg the server just announced, from key <paramref name="previous"/> to key
-    /// <paramref name="target"/>, is one this mover already runs: it reached the key before on its own and carried
-    /// on (KeyFrameReached), and the server's start of the same leg arrives a network delay later. Starting it again
-    /// from SimOldPos would pull the mover, and its riders, back by that delay every leg. The leg is kept when it has
-    /// the same start and rate and is no more than <see cref="MoverK.ClientLegLeadSeconds"/> ahead of the announced
-    /// alpha; a client behind the server, or on another leg, starts the server's.
+    /// Client: whether this mover already runs the leg the server just announced. It can reach a key and carry on by
+    /// itself, a network delay before the server's start arrives. Restarting from SimOldPos would pull the mover and
+    /// its riders back every leg. Keeps the leg when start and rate match and it is at most
+    /// <see cref="MoverK.ClientLegLeadSeconds"/> ahead.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original restarts the leg on every changed SimInterpolate (editor 0x110b3020)")]
     public bool ClientAlreadyOnLeg(int previous, int target)

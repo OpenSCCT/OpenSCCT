@@ -5,10 +5,8 @@ using Godot;
 namespace OpenScctGame;
 
 /// <summary>
-/// Reloaded's process switches (rl:gfx.system): <c>--priority=</c> and <c>--affinity=</c> on the command line (read by
-/// OpenScct.Server.ProcessOptions, which the dedicated server shares), and the Windows power throttling opt-out
-/// (<c>throttle_stop</c>), which keeps Windows from running the game on efficiency cores or at low clock speed when its
-/// window is not in front.
+/// Reloaded's process switches (rl:gfx.system): <c>--priority=</c>, <c>--affinity=</c> and <c>throttle_stop</c>. The
+/// last one keeps Windows from slowing the game down when its window is not in front.
 /// </summary>
 public static class ProcessTuning
 {
@@ -17,10 +15,7 @@ public static class ProcessTuning
         OpenScct.Server.ProcessOptions.Apply(priority, affinity, done => GD.Print("SVM_SYSTEM " + done), problem => GD.PushWarning(problem));
 
 
-    /// <summary>
-    /// Windows 10 and later: SetProcessInformation(ProcessPowerThrottling) with execution speed throttling controlled
-    /// and off. Nothing elsewhere.
-    /// </summary>
+    /// <summary>Turns execution speed throttling off. Windows 10 and later only.</summary>
     public static void StopPowerThrottling()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299))

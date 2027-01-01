@@ -3,9 +3,8 @@ using System;
 namespace OpenScct.Net;
 
 /// <summary>
-/// Plays a demo into a client (docs/DEMOS.md): a transport whose only remote is the recording. It hands out the
-/// recorded packets whose server tick is at or before <see cref="ReleasedTick"/>, in order, and drops whatever the
-/// client sends (its Hello, moves and acks: the recording never needed them).
+/// Plays a demo into a client (docs/DEMOS.md): a transport whose only remote is the recording. Hands out the packets up
+/// to <see cref="ReleasedTick"/> in order and drops whatever the client sends.
 /// </summary>
 public sealed class DemoPlaybackTransport : ITransport
 {
@@ -49,8 +48,7 @@ public sealed class DemoPlaybackTransport : ITransport
     public bool Send(EndpointId to, ReadOnlySpan<byte> datagram) => !_disposed;
 
     /// <summary>
-    /// Once all bootstrap packets have been delivered, restore the original stream's receive state before
-    /// requesting more packets.
+    /// Once all bootstrap packets are delivered, restore the original stream's receive state before requesting more.
     /// </summary>
     public bool TryTakeCheckpointContinuation(out ReadOnlyMemory<byte> continuation)
     {

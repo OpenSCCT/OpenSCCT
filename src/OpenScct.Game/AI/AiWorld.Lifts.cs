@@ -15,13 +15,13 @@ public sealed partial class AiWorld
     /// <summary>The lifts the side can ride.</summary>
     public IReadOnlyList<NavLift> Lifts(bool spy) => _lifts[spy ? 0 : 1];
 
-    /// <summary>The links of the side's graph that are lift rides: left out by a walker that rides none (<see cref="NavFollower.RidesLifts"/>).</summary>
+    /// <summary>Lift rides of the side's graph, left out for walkers that ride none.</summary>
     public IReadOnlySet<int> LiftLinks(bool spy) => _liftLinks[spy ? 0 : 1];
 
     /// <summary>The ride a link stands for, or null.</summary>
     public NavLiftRide? RideOf(bool spy, int link) => _rides[spy ? 0 : 1].GetValueOrDefault(link);
 
-    /// <summary>Takes the rides added to the side's graph (<see cref="NavLifts.Add"/>).</summary>
+    /// <summary>Installs the rides that <see cref="NavLifts.Add"/> added to the side's graph.</summary>
     public void SetLifts(bool spy, IReadOnlyList<NavLiftRide> rides)
     {
         ArgumentNullException.ThrowIfNull(rides);
@@ -50,7 +50,7 @@ public sealed partial class AiWorld
         }
     }
 
-    /// <summary>The lift is out of use for the side for a while: it did not come, or it is blocked.</summary>
+    /// <summary>Leaves the lift out of use for the side for a while: it did not come, or it is blocked.</summary>
     public void MarkBadLift(bool spy, NavLift lift)
     {
         foreach (NavLiftRide ride in _rides[spy ? 0 : 1].Values)
@@ -59,10 +59,7 @@ public sealed partial class AiWorld
 
     private readonly List<(int Side, NavLift Lift, Mover Door, int Key)> _shutLifts = [];
 
-    /// <summary>
-    /// A door that nobody on the side has a switch for stands before the cabin: the lift is out of use until the door
-    /// moves (an event of the map opens it).
-    /// </summary>
+    /// <summary>Leaves the lift out of use until <paramref name="door"/>, which blocks the cabin, moves.</summary>
     public void MarkShutLift(bool spy, NavLift lift, Mover door)
     {
         ArgumentNullException.ThrowIfNull(door);
@@ -76,7 +73,7 @@ public sealed partial class AiWorld
         }
     }
 
-    /// <summary>Lifts whose door has moved since are open to the side again.</summary>
+    /// <summary>Opens lifts to the side again once their door has moved.</summary>
     private void FollowLiftDoors()
     {
         for (int i = _shutLifts.Count - 1; i >= 0; i--)
@@ -93,11 +90,7 @@ public sealed partial class AiWorld
         }
     }
 
-    /// <summary>
-    /// A lift that <paramref name="bot"/> hears run, within <paramref name="hearing"/> uu of the cabin, with nobody of
-    /// his own side aboard: whoever rides it steps out at <paramref name="exit"/>. A player hears the same motor and
-    /// knows the map's floors. False when there is none.
-    /// </summary>
+    /// <summary>Finds a lift that <paramref name="bot"/> hears running with no teammate aboard.</summary>
     public bool LiftHeard(AiController bot, float hearing, out NavLift? lift, out FVector exit)
     {
         ArgumentNullException.ThrowIfNull(bot);

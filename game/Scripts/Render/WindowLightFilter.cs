@@ -4,8 +4,7 @@ using Godot;
 
 namespace OpenScctGame.Render;
 
-/// <summary>Optical sheets for live lights. Geometry and tint change only when panes are edited, broken or reset;
-/// the shader filters each light's current colour, so pulses and switches need no lightmap uploads.</summary>
+/// <summary>Window panes that tint live lights in the shader. Only a changed pane needs an upload.</summary>
 public sealed class WindowLightFilter
 {
     public sealed record Pane(string Id, Color Tint, Vector3[] Triangles);

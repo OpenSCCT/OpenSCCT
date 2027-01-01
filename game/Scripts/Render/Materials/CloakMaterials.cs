@@ -42,8 +42,8 @@ public sealed class CloakMaterials
                 int start = code.IndexOf("render_mode ", StringComparison.Ordinal);
                 int end = code.IndexOf(';', start);
                 string cull = code[start..end].Contains("cull_disabled", StringComparison.Ordinal) ? "cull_disabled" : "cull_back";
-                // All surfaces write their own nearest depth, including split cosmetics and attachments. Sampling
-                // the screen puts this in the transparent pass; ALPHA=1 prevents a second blend with the body.
+                // Every surface writes its nearest depth. Reading the screen puts this in the transparent pass, where
+                // ALPHA=1 prevents a second blend with the body.
                 code = code[..start] + $"render_mode unshaded, fog_disabled, {cull}, blend_mix, depth_draw_always" + code[end..];
                 code = code.Replace("#include", "#define SVM_CLOAK\n#include", StringComparison.Ordinal);
                 variant = MaterialCompiler.SharedShader(code, shader.ResourceName + " cloak");
@@ -55,8 +55,8 @@ public sealed class CloakMaterials
         }
         else
         {
-            // Imported materials without Faithful metadata still cloak as a whole, rather than keeping an
-            // opaque base pass. Converted game characters use the full actor-lit variant above.
+            // Imported materials without Faithful metadata cloak as a whole. Converted characters use the actor-lit
+            // variant above.
             cloak = new ShaderMaterial { Shader = ResponsiveSmokeShaders.Load(ShaderPath) };
             if (material is BaseMaterial3D imported)
             {

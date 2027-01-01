@@ -25,10 +25,8 @@ public sealed class SavedMove
 }
 
 /// <summary>
-/// The client's saved moves (spec/native/net-moves.md rule 5): one per send. New moves are created until there are
-/// 100, then the list closes into a ring and each send overwrites the oldest in place. Moves are never freed
-/// (CleanOutSavedSMoves is a no-op, move-protocol.md rule 22). <see cref="FirstSMove"/> is the oldest,
-/// <see cref="LastSMove"/> the newest.
+/// The client's saved moves (spec/native/net-moves.md rule 5), one per send. At 100 the list closes into a ring and
+/// each send overwrites the oldest. Moves are never freed (CleanOutSavedSMoves is a no-op, move-protocol.md rule 22).
 /// </summary>
 [UcNative("ASPlayerController::GetFreeSMove", Editor = 0x111e7160)]
 public sealed class SavedMoveList

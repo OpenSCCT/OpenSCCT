@@ -8,10 +8,8 @@ using OpenScctGame.Render.Particles;
 namespace OpenScctGame.Render.Rd;
 
 /// <summary>
-/// Simple blended geometry in the own frame (the options' Fast renderer): triangles with a position, two UVs and a colour at each
-/// vertex, one texture a draw, blended by one of the particle draw styles. The rain sheets and the sprite particles
-/// are drawn this way, with the rules of svm_rain.gdshaderinc and svm_particle.gdshaderinc; the frame's vertices are
-/// gathered on the main thread and handed over whole every frame.
+/// Simple blended triangles in the own frame (the Fast renderer): rain sheets and sprite particles, by the rules of
+/// svm_rain.gdshaderinc and svm_particle.gdshaderinc. Gathered on the main thread and handed over whole every frame.
 /// </summary>
 internal static class RdSheets
 {
@@ -29,14 +27,14 @@ internal static class RdSheets
         public Vector4 Pan;
         /// <summary>Blend to the second UV's texel by the vertex alpha (particles between texture cells).</summary>
         public bool BlendCells;
-        /// <summary>Texels at or under this alpha are cut; negative: no alpha test.</summary>
+        /// <summary>Texels at or under this alpha are cut. Negative: no alpha test.</summary>
         public float AlphaRef;
         public bool DepthTest, Repeat;
         /// <summary>The emitter's HeatOpacity: how much of its alpha a particle keeps in thermal vision (1 for everything else).</summary>
         public float HeatOpacity;
         /// <summary>
-        /// A light beam's slices (svm_light_beam.gdshader): Pan holds what a slice adds (rgb) and the light's spot
-        /// shadow slot (w, negative: no cut); the first UV's x runs along the beam.
+        /// A light beam's slices (svm_light_beam.gdshader). Pan is what a slice adds (rgb) and the light's spot shadow
+        /// slot (w, negative: no cut). The first UV's x runs along the beam.
         /// </summary>
         public bool Beam;
     }
@@ -47,7 +45,7 @@ internal static class RdSheets
     private static readonly List<Draw> s_draws = [];
     private static readonly Dictionary<ShaderMaterial, Draw> s_particleMaterials = [];
 
-    /// <summary>Starts a frame's gathering; the particles collected since the last frame stay (they were built this frame).</summary>
+    /// <summary>The vertices and draws gathered so far for this frame.</summary>
     public static (List<byte> Vertices, List<Draw> Draws) Frame => (s_vertices, s_draws);
 
     /// <summary>A new map: what was found in the last one and kept by material or mesh is let go.</summary>
@@ -79,15 +77,11 @@ internal static class RdSheets
     }
 
     /// <summary>
-    /// A particle layer's quads of this frame (ParticleSystemView, as it fills its own mesh): two triangles a quad,
-    /// drawn with the layer's material rules.
-    /// </summary>
-    /// <summary>
-    /// Set while a renderer takes the frame's sheets (the own frame drawing the normal view): nothing is collected
-    /// otherwise (menus, a map Godot's renderer draws, a vision mode), so nothing piles up unread.
+    /// Set while a renderer takes the frame's sheets. Otherwise nothing is collected, so that nothing piles up.
     /// </summary>
     public static bool Active { get; set; }
 
+    /// <summary>Takes a particle layer's quads of this frame, as two triangles each.</summary>
     public static void CollectParticles(ShaderMaterial? material, List<SpriteQuad> quads)
     {
         if (!Active || material is null || quads.Count == 0) return;
@@ -113,10 +107,7 @@ internal static class RdSheets
 
     private static readonly Dictionary<Mesh, (Vector3[] Positions, Vector2[] Uvs)> s_emitterMeshes = [];
 
-    /// <summary>
-    /// A mesh emitter's particles of this frame (ParticleSystemView.FillMeshes): the emitter's mesh placed by each
-    /// particle here, in the particle's colour, drawn with the layer's material rules.
-    /// </summary>
+    /// <summary>Takes a mesh emitter's particles of this frame, each placed and coloured here.</summary>
     public static void CollectMeshes(ShaderMaterial? material, Mesh? mesh, List<MeshInstance> meshes, int count)
     {
         if (!Active || material is null || mesh is null || count <= 0) return;
@@ -291,8 +282,8 @@ internal static class RdSheets
         """;
 
     /// <summary>
-    /// A light beam's slices: each adds boost x (1 - along) x what its light throws there (the cookie where the light
-    /// reaches, nothing outside its frustum or behind an occluder), dimmed by the fog. svm_light_beam.gdshader.
+    /// A light beam's slices: each adds boost x (1 - along) where its light reaches, dimmed by the fog
+    /// (svm_light_beam.gdshader).
     /// </summary>
     public const string BeamFragmentShader = Common + """
         layout(set = 2, binding = 0) uniform sampler2D svm_spots;
@@ -361,12 +352,11 @@ internal static class RdSheets
         s_beamBoost = "beam_boost", s_beamSlot = "beam_slot", s_beamVisibility = "beam_visibility";
 
     /// <summary>
-    /// The light beams shown this frame (the LightBeams node's meshes, MapLightBeams): each slice mesh stretched along
-    /// its light here as the beam shader's vertex stage does it, and added as one draw.
+    /// Takes this frame's light beams (MapLightBeams), stretched as in the beam shader's vertex stage.
     /// </summary>
     public static void CollectBeams(Node scene)
     {
-        // Looked for again now and then while there is none: a map builds its beams once, before or after this starts.
+        // Search again now and then: a map may build its beams after this starts.
         if (!s_beamSearched || (s_beamRoot is null && ++s_beamWait >= 120) || (s_beamRoot is not null && !GodotObject.IsInstanceValid(s_beamRoot)))
         {
             s_beamWait = 0;

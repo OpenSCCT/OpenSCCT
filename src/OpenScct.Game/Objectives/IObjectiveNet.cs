@@ -7,15 +7,13 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Objectives;
 
 /// <summary>
-/// The calls the objective and interaction port sends to other machines (spec/objectives/messages.md#network). The
-/// net layer implements it and installs it with <see cref="Level.SetService{T}"/>; without one,
-/// <see cref="ObjectiveNetLocal"/> treats every player as local.
+/// The calls the objective code sends to other machines (spec/objectives/messages.md#network). Without a network layer
+/// <see cref="ObjectiveNetLocal"/> is used.
 /// <list type="bullet">
-/// <item>Multicasts: the SCCT "to all clients" functions (function flag 0x01000000). The caller has already run the
-/// function on this machine; the implementation sends it to every client, where the net layer calls the same C#
-/// method on the client's copy (it runs there with Role below Authority and does not send again).</item>
-/// <item>Owner-client functions and localized messages: the implementation runs the body on this machine when the
-/// receiving player is local, and sends it to the player's connection otherwise.</item>
+/// <item>Multicasts (function flag 0x01000000): the caller has already run the function here. Send it to every client,
+/// where it runs with Role below Authority and is not sent again.</item>
+/// <item>Owner-client functions and localized messages: run them here for a local player, else send them to the
+/// player.</item>
 /// </list>
 /// </summary>
 public interface IObjectiveNet
@@ -32,10 +30,7 @@ public interface IObjectiveNet
     /// <summary>Multicast <c>SFlag.SetFlagCarrier(taken)</c>.</summary>
     void SetFlagCarrier(SFlag Flag, bool taken);
 
-    /// <summary>
-    /// Multicast <c>SBombTargetInteraction.Update(Remove)</c> (spec/objectives/bomb-target.md rule 15). Without a
-    /// network there is no other machine to reach.
-    /// </summary>
+    /// <summary>Multicast <c>SBombTargetInteraction.Update(Remove)</c> (bomb-target.md rule 15).</summary>
     void UpdateBombInteraction(SBombTargetInteraction Interaction, bool Remove)
     {
     }
@@ -46,18 +41,13 @@ public interface IObjectiveNet
     /// <summary>Reliable owner-client <c>SInteractionManager.RemoveInteractionObjOnClient(Object)</c>.</summary>
     void RemoveInteractionObjOnClient(SInteractionManager Manager, SInteractObject? Object);
 
-    /// <summary>
-    /// Reliable owner-client <c>PlayerController.ReceiveLocalizedMessage(class'SGameMessages', Switch, None, None,
-    /// OptionalObject)</c>. The receiving machine builds the text from the switch and the object.
-    /// </summary>
+    /// <summary>Reliable owner-client ReceiveLocalizedMessage(SGameMessages). The receiver builds the text.</summary>
     void ReceiveLocalizedMessage(PlayerController Receiver, int Switch, Actor? OptionalObject);
 }
 
 /// <summary>
-/// <see cref="IObjectiveNet"/> until the net layer installs its own: multicasts have no other machine to reach,
-/// owner-client functions run here (the owner is taken to be local), and a localized message goes out as the game
-/// rules send theirs, a <c>ReceiveLocalizedMessage</c> <see cref="GameCall"/> through the level's
-/// <see cref="IGameHost"/>.
+/// The <see cref="IObjectiveNet"/> used when none is installed: multicasts go nowhere and owner-client functions run
+/// here. Localized messages go to the level's <see cref="IGameHost"/>.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Local delivery of SCCT client functions; the real routing belongs to OpenScct.Net")]
 public sealed class ObjectiveNetLocal : IObjectiveNet

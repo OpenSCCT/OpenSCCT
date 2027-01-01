@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Camera;
 
 /// <summary>
-/// The 35 camera modes as InitCamParam leaves them (spec/native/camera.md, Data: the resolved table, each mode
-/// copied from its parent and then overridden). Only entry 0 of offset and Distance is decoded; the solver resets
-/// m_volSize to 0 before every solve, so entries 1 to 3 are never read and repeat entry 0 here.
+/// The 35 camera modes as InitCamParam leaves them (spec/native/camera.md, Data). Only entry 0 of offset and Distance
+/// is decoded. The solver never reads the others, which repeat it.
 /// </summary>
 public static class CamParamTable
 {

@@ -8,29 +8,27 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>One floor of a lift: the key the cabin stands at there, where a body stands in it then (its feet), and
-/// the graph nodes in front of its doors, the nearest first and one for each side it opens to.</summary>
+/// <summary>One floor of a lift. Landings are the nodes before its doors: nearest first, one a side.</summary>
 public sealed record NavLiftStop(int Key, FVector Inside, int[] Landings)
 {
-    /// <summary>The switches outside that bring the cabin here, each with the node to press it from.</summary>
+    /// <summary>The switches outside that call the cabin here, each with the node to press it from.</summary>
     public IReadOnlyList<(SInterrupteur Button, int Node)> Calls { get; init; } = [];
 
-    /// <summary>The landing doors while they are shut.</summary>
+    /// <summary>The boxes of the landing doors while they are shut.</summary>
     internal IReadOnlyList<NavLift.Box> Shut { get; init; } = [];
 }
 
 /// <summary>
-/// A cabin that carries a pawn between floors: an <see cref="SLift"/>, or a plain <see cref="Mover"/> with a floor to
-/// stand on that a switch sends up and down. Its floors and landings are found from its shape once a match
-/// (<see cref="Find"/>); where the cabin is and which switches it takes are read when asked.
+/// An <see cref="SLift"/> or a plain <see cref="Mover"/> that a switch moves up and down with pawns on it (docs/AI.md,
+/// "Lifts"). Floors and landings are found once a match.
 /// </summary>
 public sealed class NavLift
 {
-    /// <summary>The least height between two floors for a mover to be a lift (uu): less is a step or a table.</summary>
+    /// <summary>Smallest height between two floors of a lift (uu). Less is a step or a table.</summary>
     private const float LeastRise = 130f;
     private const float Sample = 16f;
 
-    /// <summary>How far from the cabin's walls a landing may lie, and how many are kept per floor.</summary>
+    /// <summary>Farthest landing from the cabin's walls (uu), and how many are kept per floor.</summary>
     private const float LandingReach = 130f;
     private const int MostLandings = 2;
 
@@ -50,7 +48,7 @@ public sealed class NavLift
 
     private FVector _middle, _size;
 
-    /// <summary>A floor point in the shaft: under the cabin, or where it would be, at one of the floors.</summary>
+    /// <summary>True for a floor point under the cabin or at one of its stops.</summary>
     public bool InShaft(FVector floor)
     {
         if (!Over(floor, _middle, _size, 0f)) return false;
@@ -64,19 +62,19 @@ public sealed class NavLift
         return floor.Z > low - PitDepth && floor.Z < high + 60f;
     }
 
-    /// <summary>How far under the lowest stop a pit is looked for (uu).</summary>
+    /// <summary>How far below the lowest stop to look for a pit (uu).</summary>
     private const float PitDepth = 300f;
 
     /// <summary>Every switch that sends the cabin somewhere.</summary>
     public IReadOnlyList<SInterrupteur> Switches { get; }
 
-    /// <summary>The cabin is between two floors.</summary>
+    /// <summary>True while the cabin is between floors.</summary>
     public bool Moving => Cabin.CurrentKey != Cabin.PreviousKey || Cabin.bInterpolating;
 
-    /// <summary>The cabin moves, or a press is being carried out: its doors shut or open.</summary>
+    /// <summary>True while the cabin moves or its doors open or shut after a press.</summary>
     public bool Busy => Moving || Cabin.bDelaying || Cabin is SLift && !ReferenceEquals(Cabin.StateNode, ActorState.None);
 
-    /// <summary>The floor the cabin stands at or goes to, or -1 while it stops at none of them.</summary>
+    /// <summary>Index of the stop where the cabin stands or is going, or -1.</summary>
     public int StopNow
     {
         get
@@ -88,29 +86,29 @@ public sealed class NavLift
         }
     }
 
-    // A plain mover runs on through its keys to the last one.
+    // A plain mover runs through its keys to the last one.
     private int Heading() => !Moving || Cabin is SLift ? Cabin.CurrentKey : Cabin.CurrentKey > Cabin.PreviousKey ? Stops[^1].Key : Stops[0].Key;
 
-    /// <summary>Where a body stands in the cabin as it is now (its feet).</summary>
+    /// <summary>Where a body's feet stand in the cabin at its present place.</summary>
     public FVector InsideNow => Cabin.Location + _inside;
 
     private FVector _inside;
 
-    /// <summary>Where a body can stand in the cabin, from its origin.</summary>
+    /// <summary>Places to stand in the cabin, relative to its origin.</summary>
     private FVector[] _spots = [];
     private float _radius;
     private float _half;
 
-    /// <summary>A spot in the cabin while it stands at <paramref name="stop"/> (feet), for each index below <see cref="SpotCount"/>.</summary>
+    /// <summary>A place to stand (feet) with the cabin at <paramref name="stop"/>.</summary>
     public FVector Spot(int stop, int index) => Stops[stop].Inside + _spots[index] - _inside;
 
     public int SpotCount => _spots.Length;
 
-    /// <summary>The switch is within a body's reach from spot <paramref name="index"/> while the cabin stands at <paramref name="stop"/>.</summary>
+    /// <summary>True when the switch is in reach from a spot with the cabin at <paramref name="stop"/>.</summary>
     public bool Reaches(int stop, int index, SInterrupteur button) =>
         InReach(button, Spot(stop, index), _half, _radius, Aboard(button) ? Stops[stop].Inside - _inside - Cabin.Location : default);
 
-    /// <summary>The side's switch that sends the cabin from <paramref name="from"/> to <paramref name="to"/> and is pressed from inside, or null.</summary>
+    /// <summary>The side's switch in the cabin that sends it from one floor to another, or null.</summary>
     public SInterrupteur? Sender(bool spy, int from, int to, bool now = false)
     {
         foreach (SInterrupteur button in Switches)
@@ -140,13 +138,13 @@ public sealed class NavLift
     /// <summary>How far inside a switch's reach a body is placed (uu).</summary>
     private const float ReachMargin = 10f;
 
-    /// <summary>The seconds of the ride from floor <paramref name="from"/> to floor <paramref name="to"/>, doors aside.</summary>
+    /// <summary>Ride time between two floors, without the doors (s).</summary>
     public float RideSeconds(int from, int to) => Cabin.LongestLegTime * Math.Abs(Stops[from].Key - Stops[to].Key);
 
     /// <summary>True when the switch rides in the cabin.</summary>
     public bool Aboard(SInterrupteur button) => ReferenceEquals(button.Base, Cabin);
 
-    /// <summary>The floor a press of <paramref name="button"/> sends the cabin to from where it stands, or -1.</summary>
+    /// <summary>The floor where a press of <paramref name="button"/> sends the cabin now, or -1.</summary>
     public int SendsTo(SInterrupteur button)
     {
         if (Cabin is SLift lift)
@@ -160,7 +158,7 @@ public sealed class NavLift
         return now < 0 ? -1 : now == 0 ? Stops.Count - 1 : 0;
     }
 
-    /// <summary>The lifts of the level that a body of the graph's side can stand in and that have a landing on two floors or more.</summary>
+    /// <summary>The level's lifts that this side can use, with landings on at least two floors.</summary>
     public static List<NavLift> Find(Level level, CollisionWorld world, NavGraph graph, bool spy)
     {
         ArgumentNullException.ThrowIfNull(level);
@@ -211,7 +209,7 @@ public sealed class NavLift
     {
         public Box At(FVector shift) => new(Min + shift, Max + shift);
 
-        /// <summary>The segment passes within <paramref name="radius"/> of the box, seen from above.</summary>
+        /// <summary>True when the segment passes near the box, seen from above.</summary>
         public bool Crosses(FVector a, FVector b, float radius)
         {
             float from = 0f, to = 1f;
@@ -229,14 +227,10 @@ public sealed class NavLift
         }
     }
 
-    /// <summary>A mover that may be a landing door, with the box of its colliders where it is now.</summary>
+    /// <summary>A mover that may be a landing door, and the box of its colliders now.</summary>
     private readonly record struct Leaf(Mover Door, Box Now);
 
-    /// <summary>
-    /// Where the landing doors of the floor at <paramref name="key"/> are while they are shut and while they are open.
-    /// An SLift lists them: key 1 is shut. The doors of a plain lift are the movers right there: open now if the cabin
-    /// stands at the floor, shut now if it is away.
-    /// </summary>
+    /// <summary>The landing doors of a floor, shut and open. A plain lift's doors are the movers there.</summary>
     private static void DoorsAt(Mover cabin, int key, List<int> keys, List<Leaf> leaves, FVector inside, FVector half, NavProfile body,
         out List<Box> shut, out List<Box> open)
     {
@@ -264,11 +258,11 @@ public sealed class NavLift
             open.Add(now.At(door.KeyPosition(openKey) - origin));
         }
 
-        // A door that rises out of the way is over a body's head.
+        // A door that rises out of the way is above a body's head.
         open.RemoveAll(b => b.Min.Z > inside.Z + 2f * body.StandingHeight || b.Max.Z < inside.Z + body.StepUp);
     }
 
-    /// <summary>The colliders of every mover but the cabin, and those that may be landing doors: they open when it is there.</summary>
+    /// <summary>The colliders of all other movers, and those that may be landing doors.</summary>
     private static void OtherMovers(Level level, CollisionWorld world, Mover cabin, List<int> others, List<Leaf> leaves)
     {
         var colliders = new List<int>();
@@ -291,7 +285,7 @@ public sealed class NavLift
         }
     }
 
-    /// <summary>The keys the cabin stops at, or null when the mover is no lift.</summary>
+    /// <summary>The keys the cabin stops at, or null when the mover is not a lift.</summary>
     private static List<int>? KeysOf(Mover mover)
     {
         var keys = new List<int>();
@@ -317,7 +311,7 @@ public sealed class NavLift
         return high - low >= LeastRise ? keys : null;
     }
 
-    /// <summary>The middle of the lowest floor of the mover where a standing body fits, as it is placed now.</summary>
+    /// <summary>The middle of the mover's lowest floor where a standing body fits, at its present place.</summary>
     private static bool Standing(CollisionWorld world, NavProfile body, Mover mover, out List<FVector> spots, out FVector inside, out FVector middle, out FVector half)
     {
         spots = new List<FVector>();
@@ -364,10 +358,7 @@ public sealed class NavLift
         return true;
     }
 
-    /// <summary>
-    /// The nodes from which a standing body walks straight into the cabin at one of its floors. The cabin itself is
-    /// tested where it stands now, the level at the floor.
-    /// </summary>
+    /// <summary>The nodes from which a standing body can walk straight into the cabin at one floor.</summary>
     private static int[] Landings(CollisionWorld world, NavGraph graph, FVector inside, FVector middle, FVector shift, FVector half,
         List<Box> shut, List<Box> open)
     {
@@ -394,7 +385,8 @@ public sealed class NavLift
             fits.Add(n);
         }
 
-        // Clear of the cabin wherever a walk to the place ends, outside the shut doors, on a line past the open ones, as far as the place allows.
+        // Prefer places clear of the cabin wherever a walk may end, outside the shut doors, on a line past the open
+        // ones.
         Keep(n => !Over(graph.Node(n).Floor, middle, half, body.Radius + ArrivalSlack));
         Keep(n => shut.Exists(b => b.Crosses(graph.Node(n).Floor, inside, 0f)) && !InDoor(shut, graph.Node(n).Floor, body.Radius));
         Keep(n => !open.Exists(b => b.Crosses(graph.Node(n).Floor, inside, body.Radius - 4f)));
@@ -422,11 +414,11 @@ public sealed class NavLift
         return false;
     }
 
-    /// <summary>A body on <paramref name="floor"/> would be under or over the cabin, or in its doors.</summary>
+    /// <summary>True when a body on <paramref name="floor"/> would be under, over or in the doors.</summary>
     private static bool Over(FVector floor, FVector middle, FVector half, float radius) =>
         MathF.Abs(floor.X - middle.X) < half.X + radius && MathF.Abs(floor.Y - middle.Y) < half.Y + radius;
 
-    /// <summary>The side's switches outside the cabin that bring it to floor <paramref name="stop"/>.</summary>
+    /// <summary>The side's switches outside the cabin that call it to floor <paramref name="stop"/>.</summary>
     private static List<(SInterrupteur, int)> Calls(CollisionWorld world, NavGraph graph, Mover cabin, List<SInterrupteur> switches,
         List<NavLiftStop> stops, int stop, FVector middle, FVector half, bool spy)
     {
@@ -446,7 +438,7 @@ public sealed class NavLift
             {
                 FVector floor = graph.Node(n).Floor;
                 if (!graph.Node(n).Standing) continue;
-                // On a landing's side of the doors and on its level if there is such a place, and in reach without a step.
+                // Prefer a place on a landing's side of the doors, on its level and in reach without a step.
                 float away = float.MaxValue;
                 foreach (int l in at.Landings)
                 {
@@ -481,9 +473,9 @@ public sealed class NavLift
     /// <summary>How far from its goal a walk may end (uu).</summary>
     private const float ArrivalSlack = 20f;
 
-    /// <summary>What a step toward a switch adds to a body's reach (uu): the graph has no node at every wall.</summary>
+    /// <summary>Extra reach from one step toward a switch (uu). The graph does not have a node at every wall.</summary>
     private const float OneStep = 22f;
 
-    /// <summary>How far from the landing a switch may be that calls the cabin to it (uu).</summary>
+    /// <summary>Farthest switch from the landing that it calls the cabin to (uu).</summary>
     private const float CallReach = 500f;
 }

@@ -11,13 +11,12 @@ using OpenScct.Game.SBase;
 namespace OpenScct.TestBots;
 
 /// <summary>
-/// One line for each life of a spy bot: how and where a merc first noticed him, the first hit, how near he came to an
-/// objective, the hacks, and what ended it. It looks into both sides' heads, so it belongs to the test matches and
-/// never to the bots (docs/AI.md, "Goal endings").
+/// Writes one line per life of a spy bot. Reads both sides' memories, so only test matches use it (docs/AI.md, "Goal
+/// endings").
 /// </summary>
 public sealed class AiLifeTrace
 {
-    /// <summary>A merc this sure of a spy has noticed him.</summary>
+    /// <summary>Confidence from which a merc counts as having noticed the spy.</summary>
     private const float Noticed = 0.5f;
 
     private sealed class Life
@@ -48,10 +47,10 @@ public sealed class AiLifeTrace
 
     public AiLifeTrace(AiBotMatch match) => _match = match ?? throw new ArgumentNullException(nameof(match));
 
-    /// <summary>The lives that are over, in the order they ended.</summary>
+    /// <summary>The finished lives, in the order they ended.</summary>
     public List<string> Lines { get; } = new();
 
-    /// <summary>After each tick of the match.</summary>
+    /// <summary>Call after each tick of the match.</summary>
     public void Step()
     {
         if (_match.Bots.World is not { } world) return;
@@ -79,7 +78,7 @@ public sealed class AiLifeTrace
         }
     }
 
-    /// <summary>The round is over: the lives still going are written too.</summary>
+    /// <summary>Ends the trace with the round and writes the lives still in progress.</summary>
     public void Finish()
     {
         foreach ((AiController bot, Life life) in _lives) End(bot, (SpyAi)bot.Brain!, life, _match.Bots.World!.Now, "alive");
@@ -116,7 +115,7 @@ public sealed class AiLifeTrace
         if (pawn.Health < life.Health)
         {
             life.Hits++;
-            // The dead state clears the list, so what hit him last is remembered here.
+            // The dead state clears the list, so keep the last hit here.
             life.LastHitBy = $"{bot.Controller.LastDamages[0].DamageType}";
             if (life.HitAt < 0f)
             {
@@ -146,7 +145,7 @@ public sealed class AiLifeTrace
             $"by={contact.Source} merc={MercAi.GoalName(by.Brain!.Goal).Replace(' ', '_')} d={distance:F0} light={world.LightAround(pawn.Location - new FVector(0f, 0f, pawn.CollisionHeight)):F2} v={pawn.Velocity.Size():F0} cr={(pawn.bIsCrouched ? 1 : 0)} phys={pawn.Physics} goal={SpyAi.GoalName(spy.Goal)} objective={objective:F0} sound={Sound(world, pawn, by)} knew={(mine is { Confidence: > 0.3f } ? mine.Visible ? "sees" : "believes" : "no")} at=({pawn.Location.X:F0},{pawn.Location.Y:F0},{pawn.Location.Z:F0})");
     }
 
-    /// <summary>The loudest noise of the spy that merc hears this tick.</summary>
+    /// <summary>The loudest noise of the spy that the merc hears this tick.</summary>
     private static string Sound(AiWorld world, SBasePawn pawn, AiController by)
     {
         string what = "-";

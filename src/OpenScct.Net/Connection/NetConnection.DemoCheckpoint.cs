@@ -44,8 +44,7 @@ public sealed partial class NetConnection
         return true;
     }
 
-    // Include closed channel indices with nonzero reliable sequences. If a later actor reuses that index,
-    // its opening bunch continues the old sequence rather than starting again at one.
+    // Include closed channels with a nonzero reliable sequence. A later actor on that index continues the old sequence.
     internal byte[] WriteDemoContinuation()
     {
         int count = 0;
@@ -112,8 +111,8 @@ public sealed partial class NetConnection
             if (open) openChannels++;
         }
 
-        // Control and actor channels are the only supported types. A missing bootstrap actor or a partial open
-        // would make the succeeding original delta stream unsafe to apply.
+        // Only control and actor channels are supported. A missing bootstrap actor or a partial open makes the rest of
+        // the original delta stream unsafe to apply.
         if (ControlChannel is null || openChannels != ActorChannelList.Count + 1) return false;
         sequences.CopyTo(InReliable);
         _inSeq = BinaryPrimitives.ReadUInt16LittleEndian(data[4..]);

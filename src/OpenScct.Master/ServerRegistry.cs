@@ -40,8 +40,8 @@ internal sealed class ServerRecord
     public bool ProbeOk { get; set; }
 
     /// <summary>
-    /// Where a probe got through: the address players are given. It is not always the public address with the
-    /// server's own port, since a router may forward another outside port.
+    /// The address where a probe got through. Its port can differ from the server's own, since a router may forward
+    /// another.
     /// </summary>
     public IPEndPoint? ProbeTarget { get; set; }
 
@@ -76,8 +76,7 @@ internal sealed class ServerRecord
 }
 
 /// <summary>
-/// A client's punch request, valid for a minute. The client repeats it until the punch gets through, since each of the
-/// packets of an introduction can be lost.
+/// A client's punch request. The client repeats it until the punch gets through, because any packet can be lost.
 /// </summary>
 internal sealed record PunchTicket(string ServerId, double Expires)
 {
@@ -122,8 +121,8 @@ internal sealed class RelaySession
 }
 
 /// <summary>
-/// The master's state: servers by id and host token, punch tickets and relay sessions, under one lock (the HTTP
-/// handlers and the UDP services share it). Times are seconds on the master's monotonic clock.
+/// The master's state: servers, punch tickets and relay sessions, under one lock shared by the HTTP handlers and the
+/// UDP services. Times are seconds on the master's monotonic clock.
 /// </summary>
 internal sealed class ServerRegistry
 {
@@ -195,8 +194,8 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// Whether an address a host names is handed to players: an IPv4 address must be the one the host comes from, so
-    /// nobody can send players' games knocking at someone else's door. An IPv6 address must be a public one.
+    /// Whether an address a host names may be handed to players. An IPv4 address must be the one the host comes from,
+    /// or a host could send players' games to a stranger. An IPv6 address must be public.
     /// </summary>
     public static bool IsOwnCandidate(string text, IPAddress publicIp)
     {
@@ -212,8 +211,8 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// Applies a heartbeat from <paramref name="from"/>: a new record (null id) or an update of the record the id and
-    /// host token name. Returns null with an error when the id is unknown, the token is wrong or a limit is reached.
+    /// Applies a heartbeat from <paramref name="from"/>: a new record for a null id, else an update. Returns null with
+    /// an error for an unknown id, a wrong token or a reached limit.
     /// </summary>
     public ServerRecord? Heartbeat(HeartbeatRequest request, IPAddress from, out string? error, out int status)
     {
@@ -332,9 +331,8 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// How the record's host can be reached now: a probe got through (direct); a fresh introducer registration whose
-    /// mapping the relay saw on the same port (or no relay to compare with) means a punch should work; a relay
-    /// registration alone means relay only.
+    /// How the host can be reached now. A punch needs the introducer and the relay to see the same outside mapping,
+    /// because a different one per destination cannot be punched. With only a relay registration it is relay only.
     /// </summary>
     public Reachability Classify(ServerRecord r)
     {
@@ -395,8 +393,7 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// A relay session for one client of <paramref name="serverId"/> asking from <paramref name="asker"/>, or null when
-    /// the relay, the server's share or the address's share is full.
+    /// Opens a relay session for one client. Null when the relay, the server's share or the address's share is full.
     /// </summary>
     public RelaySession? OpenRelay(string serverId, IPAddress asker)
     {
@@ -414,8 +411,8 @@ internal sealed class ServerRegistry
                 return null;
             }
 
-            // A full relay makes room by dropping the oldest session nobody has used yet: asking to join costs
-            // nothing, so sessions that were only asked for must not keep the players who do connect out.
+            // A full relay drops the oldest session nobody has used. Asking to join is free, so unused sessions must
+            // not keep real players out.
             if (_relayByToken.Count >= Options.MaxRelaySessions && !DropOldestUnusedRelay(null, address) && !DropOldestUnusedRelay(null))
             {
                 return null;
@@ -465,8 +462,8 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// True when a client at <paramref name="from"/> may take a session: tokens asked for from many addresses must not
-    /// all be used from one.
+    /// Whether a client at <paramref name="from"/> may take a session. Stops tokens asked for from many addresses from
+    /// all being used from one.
     /// </summary>
     public bool MayUseRelay(RelaySession session, IPAddress from)
     {
@@ -506,8 +503,7 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
-    /// What the per-address limits count by: the address itself, or for IPv6 its /64, since one subscriber holds
-    /// all of it and would otherwise pass every limit by changing the low bits.
+    /// What the per-address limits count by: the address, or its /64 for IPv6, since one subscriber holds all of that.
     /// </summary>
     public static IPAddress AddressKey(IPAddress address)
     {

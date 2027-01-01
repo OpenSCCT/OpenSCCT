@@ -9,7 +9,7 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What a bot goes off to do with an object of the map between its real jobs (docs/AI.md, "Errands").</summary>
+/// <summary>Small jobs with map objects between the real goals (docs/AI.md, "Errands").</summary>
 public enum AiErrand : byte
 {
     None,
@@ -23,68 +23,68 @@ public enum AiErrand : byte
     /// <summary>Heal at a health station.</summary>
     Health,
 
-    /// <summary>Take back an own mine, to place it somewhere else (mercs).</summary>
+    /// <summary>Pick up an own mine to place it elsewhere (mercs).</summary>
     LiftMine,
 }
 
-/// <summary>Tuning of the errands (choices of the bots, not game values).</summary>
+/// <summary>Tuning of the errands. These are bot choices, not game values.</summary>
 public static class AiErrandK
 {
-    /// <summary>A bot looks for something to do this often while nothing happens (s, times its tempo).</summary>
+    /// <summary>How often an idle bot looks for an errand (s, times its tempo).</summary>
     public const float LookSeconds = 9f;
 
-    /// <summary>Need of ammo or health is looked at this often (s).</summary>
+    /// <summary>How often the need for ammo or health is checked (s).</summary>
     public const float NeedSeconds = 2f;
 
-    /// <summary>A thing the bot could not use is left alone this long (s).</summary>
+    /// <summary>How long an object the bot could not use is left alone (s).</summary>
     public const float FailedSeconds = 60f;
 
-    /// <summary>A thing the bot was called away from is left alone this long (s): no walking to and fro.</summary>
+    /// <summary>How long an object is left alone after the bot was called away from it (s).</summary>
     public const float InterruptedSeconds = 20f;
 
-    /// <summary>Switches one bot goes to press in one life at most.</summary>
+    /// <summary>Most switches one bot presses in one life.</summary>
     public const int DevicesPerLife = 3;
 
-    /// <summary>The longest walk to a switch, by the graph's cost: a merc's, and a spy's (his is a detour from the objective).</summary>
+    /// <summary>Longest walk to a switch (graph cost). Shorter for spies, who leave their objective for it.</summary>
     public const float MercDeviceCost = 4500f, SpyDeviceCost = 2500f;
 
-    /// <summary>The longest walk to a crate, a health station, or an own mine.</summary>
+    /// <summary>Longest walk to a crate, a health station or an own mine, as graph cost.</summary>
     public const float CrateCost = 7000f, StationCost = 4500f, MineCost = 2500f;
 
-    /// <summary>A merc fills up below this share of his rounds, and drops the patrol for it below the second.</summary>
+    /// <summary>Ammo share below which a merc refills, and below which the refill outranks the patrol.</summary>
     public const float AmmoLow = 0.4f, AmmoUrgent = 0.12f;
 
-    /// <summary>A bot heals at a station below this share of its health, urgently below the second.</summary>
+    /// <summary>Health share below which a bot heals at a station, and below which it is urgent.</summary>
     public const float HealthLow = 0.6f, HealthUrgent = 0.35f;
 
-    /// <summary>No errand to a place with an enemy believed this near it (uu), nor this long after a hit (s).</summary>
+    /// <summary>No errand this close to a believed enemy (uu), nor this soon after a hit (s).</summary>
     public const float EnemyKeepOut = 900f, AfterHurtSeconds = 8f;
 
-    /// <summary>The chance, times the bot's gadget sense, that a merc moves one mine in a life.</summary>
+    /// <summary>Chance, times the bot's gadget sense, that a merc moves one mine in a life.</summary>
     public const float LiftChance = 0.35f;
 
-    /// <summary>The same for a mine left at an objective that is already gone, where it guards nothing.</summary>
+    /// <summary>The same for a mine at an objective that is already gone.</summary>
     public const float LiftStaleChance = 0.8f;
 
-    /// <summary>A mine stays at least this long where it was placed (s).</summary>
+    /// <summary>Shortest time a mine stays where it was placed (s).</summary>
     public const float MineRestSeconds = 60f;
 
-    /// <summary>After lifting a mine the walls this near its old place are left out (uu) for this long (s).</summary>
+    /// <summary>After lifting a mine, walls this close to its old place (uu) are left out for this long (s).</summary>
     public const float ReplaceKeepOut = 320f, ReplaceSeconds = 150f;
 
-    /// <summary>The walk, then each step of the press, gives up after this long (s).</summary>
+    /// <summary>Time limits for the walk and for each step of the press (s).</summary>
     public const float WalkSeconds = 40f, FaceSeconds = 3.5f, PressSeconds = 1f, MenuSeconds = 4f, UseSeconds = 15f, ResultSeconds = 1.5f;
 
-    /// <summary>The speed (uu/s) a long walk is given time for: a spy sneaks and waits on the way.</summary>
+    /// <summary>Speed assumed when timing a long walk (uu/s). Low because a spy sneaks and waits.</summary>
     public const float SlowWalk = 120f;
 
-    /// <summary>An errand the bot has not set out on by then is forgotten (s).</summary>
+    /// <summary>An errand not started within this time is forgotten (s).</summary>
     public const float UnchosenSeconds = 3f;
 
-    /// <summary>Presses that open nothing before the thing is left alone.</summary>
+    /// <summary>Failed presses before the object is left alone.</summary>
     public const int Tries = 3;
 
-    /// <summary>Approach places traced at most, cheapest walk first.</summary>
+    /// <summary>Most approach places traced, cheapest walk first.</summary>
     public const int ApproachChecks = 24;
 }
 
@@ -110,24 +110,24 @@ public abstract partial class AiBrain
     private float _errandNeedAt;
     private int _errandDevices;
 
-    /// <summary>What the bot is off to do, or None.</summary>
+    /// <summary>The current errand, or None.</summary>
     public AiErrand Errand { get; private set; }
 
-    /// <summary>Errands that did what they were for, by kind.</summary>
+    /// <summary>Errands completed, by kind.</summary>
     public int[] ErrandsDone { get; } = new int[(int)AiErrand.LiftMine + 1];
 
-    /// <summary>Errands set out on, by kind.</summary>
+    /// <summary>Errands started, by kind.</summary>
     public int[] ErrandsBegun { get; } = new int[(int)AiErrand.LiftMine + 1];
 
     public string ErrandText => $"{ErrandsDone[1]}/{ErrandsBegun[1]} devices {ErrandsDone[2]}/{ErrandsBegun[2]} ammo {ErrandsDone[3]}/{ErrandsBegun[3]} heals {ErrandsDone[4]}/{ErrandsBegun[4]} lifts";
 
-    /// <summary>The bot stands at the thing and is pressing or using it: no gadget, no dodge, no other choice but danger.</summary>
+    /// <summary>True while the bot presses or uses the object. Only danger may interrupt.</summary>
     public bool ErrandAtWork => Errand != AiErrand.None && _errandPhase is ErrandPhase.Press or ErrandPhase.Menu or ErrandPhase.Use;
 
-    /// <summary>The errands' own random numbers: the other choices of a seeded match keep theirs.</summary>
+    /// <summary>A separate random stream, so errands do not shift the other choices of a seeded match.</summary>
     private protected SimRandom ErrandRandom => _errandRandom ??= World.Level.World.CreateRandom(1000 + Bot.Index, 81);
 
-    /// <summary>True on the first ask of a new life, whose limits and rolls start afresh.</summary>
+    /// <summary>True on the first call of a new life, when limits and rolls reset.</summary>
     private protected bool NewErrandLife(float now)
     {
         if (ReferenceEquals(_errandLife, Bot.Pawn)) return false;
@@ -139,14 +139,14 @@ public abstract partial class AiBrain
         return true;
     }
 
-    /// <summary>The errand is chosen: its walk starts now.</summary>
+    /// <summary>The errand was chosen: its walk starts now.</summary>
     private protected void SetOutOnErrand(float now) => _errandPhaseAt = now;
 
     private protected void LookForErrandsNow(float now) => (_errandLookAt, _errandNeedAt) = (now, now);
 
     private protected void PutOffErrands(float until) => _errandLookAt = MathF.Max(_errandLookAt, until);
 
-    /// <summary>Something better came up on the way.</summary>
+    /// <summary>Drops the errand for something better.</summary>
     private protected void LeaveErrand(float now)
     {
         if (Errand != AiErrand.None && _errandEntry is { } entry) _errandFailed[entry] = now + AiErrandK.InterruptedSeconds;
@@ -164,12 +164,12 @@ public abstract partial class AiBrain
 
     // ---- choosing ------------------------------------------------------------------------------------------------
 
-    /// <summary>The score of the errand under way or of a new one, or 0. Called while nothing else needs the bot.</summary>
+    /// <summary>Score of the current or a new errand, or 0. Called while nothing else needs the bot.</summary>
     private protected float ErrandChoice(float now)
     {
         if (Errand != AiErrand.None)
         {
-            // One that lost to something better for a while is forgotten, with its claim.
+            // An errand that lost to something better for a while is dropped with its claim.
             bool waiting = Goal != (Spy ? SpyAi.GErrand : MercAi.GErrand) && now - _errandPhaseAt > AiErrandK.UnchosenSeconds;
             if (!waiting && _errandEntry is { bDeleteMe: false } entry && (ErrandAtWork || !EnemyBelievedNear(entry.Location))) return _errandScore;
             DropErrand();
@@ -182,7 +182,7 @@ public abstract partial class AiBrain
             if (score > 0f) return score;
         }
 
-        // The walks were still being measured when it last looked.
+        // The last look was still waiting for the walk costs.
         if (_errandRolled) return Look(now);
         if (now < _errandLookAt) return 0f;
         _errandLookAt = now + (AiErrandK.LookSeconds * Bot.Personality.Tempo * (0.75f + (0.5f * ErrandRandom.FRand())));
@@ -201,13 +201,13 @@ public abstract partial class AiBrain
         return found ?? 0f;
     }
 
-    /// <summary>A side's own errands, asked after the devices: 0 with none, null while the walks are being measured.</summary>
+    /// <summary>Score of the side's own errands. 0 for none, null while the walks are being measured.</summary>
     private protected virtual float? LookForMore(float now) => 0f;
 
-    /// <summary>Ammo and health. Null while the sweep of the graph it reads is under way.</summary>
+    /// <summary>Ammo and health. Null while the walks are being measured.</summary>
     private float? Need(float now)
     {
-        // A merc with every spy down has the time to fill up before he has to.
+        // With every spy down a merc has time to refill early.
         float quiet = Spy ? 0f : World.QuietSeconds;
         float spare = (quiet + DowntimeK.SlackSeconds) * DowntimeK.Pace;
         float health = Pawn.Health / (float)Math.Max(1, SHealMateInteraction.DefaultHealth(Pawn));
@@ -249,12 +249,12 @@ public abstract partial class AiBrain
         return 0f;
     }
 
-    /// <summary>He has nothing left to plant and something to plant it at.</summary>
+    /// <summary>True when the bot has a use for a charge and none left.</summary>
     private protected virtual bool NeedsCharge => false;
 
     private readonly List<SInteractObject> _errandCandidates = new();
 
-    /// <summary>The share of his rounds a merc has left, in the clip and out of it.</summary>
+    /// <summary>Share of a merc's rounds left, in the clip and in reserve.</summary>
     private float AmmoShare() => Pawn.MyWeapon is SWeaponDefense { bDeleteMe: false, MaxAmmo: > 0 } gun
         ? (gun.Ammo + gun.ClipAmmo) / (float)(gun.MaxAmmo + gun.ClipMaxAmmo) : 1f;
 
@@ -273,7 +273,7 @@ public abstract partial class AiBrain
         return false;
     }
 
-    /// <summary>Sets out to the candidate with the shortest walk. 0 with none in reach, null while the walks are being measured.</summary>
+    /// <summary>Starts the nearest candidate. 0 with none in reach, null while the walks are being measured.</summary>
     private float? Nearest(AiErrand kind, float maxCost, float score, float now)
     {
         _errandCandidates.RemoveAll(e => !ErrandOpen(e, now));
@@ -307,7 +307,7 @@ public abstract partial class AiBrain
         return score;
     }
 
-    /// <summary>The switch worth most for the walk, or 0. Null while the walks are being measured.</summary>
+    /// <summary>Score of the switch most worth its walk, or 0. Null while the walks are being measured.</summary>
     private float? LookForDevice(float now)
     {
         if (_errandDevices >= AiErrandK.DevicesPerLife) return 0f;
@@ -334,10 +334,10 @@ public abstract partial class AiBrain
         return Begin(AiErrand.Device, best.TriggerInteraction!, best, bestFloor, 0.95f, now);
     }
 
-    /// <summary>Asked on the walk to a switch: the press still does what the bot goes there for.</summary>
+    /// <summary>Checked on the walk to a switch: is the press still useful?</summary>
     private protected virtual bool StillWorthPressing(SInterrupteur button) => WorthPressing(button);
 
-    /// <summary>The press helps the bot's side, and nobody of it stands in what it would switch on.</summary>
+    /// <summary>The press helps the bot's side and no teammate stands in what it would switch on.</summary>
     private bool WorthPressing(SInterrupteur button)
     {
         World.ChargeWork(AiK.TraceWork);
@@ -347,10 +347,7 @@ public abstract partial class AiBrain
             (!effect.Passing || AiDevices.EnemyBelievedIn(Bot.Memory, effect.Hazards));
     }
 
-    /// <summary>
-    /// The cheapest floor to walk to from which the server takes a use of <paramref name="entry"/>
-    /// (<see cref="InteractionReach"/>). A computer walks its user to its own spot, so that spot is the place.
-    /// </summary>
+    /// <summary>The cheapest floor from which the server accepts a use of <paramref name="entry"/>.</summary>
     private protected bool Approach(SInteractObject entry, float[] costs, float maxCost, out FVector floor, out float cost, SInterrupteur? button = null)
     {
         floor = default;
@@ -379,8 +376,7 @@ public abstract partial class AiBrain
             return true;
         }
 
-        // The graph's samples are a step apart and none may lie in a small reach (a mine's is 90 uu): the floor right
-        // in front, when a body fits there.
+        // A small reach (90 uu for a mine) may contain no graph sample. Try the floor right in front.
         FVector front = new FRotator(0, entry.Rotation.Yaw, 0).Vector(), side = new(-front.Y, front.X, 0f);
         foreach ((float ahead, float aside) in FrontSteps)
         {
@@ -396,7 +392,7 @@ public abstract partial class AiBrain
 
         return false;
 
-        // Right in front rather than at the edge of the reach, where a step aside loses the entry.
+        // Prefer the middle of the reach. At its edge one step aside loses the entry.
         float ApproachCost(int n) => costs[n] + NavFollower.Horizontal(graph.Node(n).Floor - entry.Location);
     }
 
@@ -423,7 +419,7 @@ public abstract partial class AiBrain
 
     // ---- acting --------------------------------------------------------------------------------------------------
 
-    /// <summary>One tick of the errand: the walk, then the Use key and the menu as a player works them.</summary>
+    /// <summary>One tick of the errand: the walk, then the Use key and the menu.</summary>
     private protected void RunErrand(float now, ref AiPlan plan, bool sneak)
     {
         if (_errandEntry is not { } entry || Errand == AiErrand.None) return;
@@ -434,7 +430,7 @@ public abstract partial class AiBrain
                 if (entry.bDeleteMe || !entry.bUsable || t > _errandWalkSeconds ||
                     Errand == AiErrand.Device && _errandSwitch is { } button && !StillWorthPressing(button))
                 {
-                    // Gone, used by somebody else, or no longer needed.
+                    // Gone, used by someone else, or no longer needed.
                     EndErrand(false, now, failed: t > _errandWalkSeconds);
                     return;
                 }
@@ -465,12 +461,12 @@ public abstract partial class AiBrain
 
                 if (!listed && t > 0.6f && NavFollower.Horizontal(entry.Location - Pawn.Location) > Pawn.CollisionRadius + 14f)
                 {
-                    // Not in its reach, or a spy's body still turned away: a slow step toward it.
+                    // Out of reach, or a spy still turned away: step slowly toward it.
                     plan.Keys.BT_Up = 1;
                     plan.Keys.FastSpeed = false;
                 }
 
-                // A merc's Use with nothing under it is the elbow: pressed only when the entry is on offer.
+                // Use with nothing under it is a merc's elbow strike, so press only when the entry is offered.
                 if (listed && t > 0.3f && NavFollower.Horizontal(Pawn.Velocity) < 5f && AimErrorTo(entry.Location) < 9f &&
                     Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal))
                 {
@@ -525,7 +521,7 @@ public abstract partial class AiBrain
                 return;
 
             case ErrandPhase.Use:
-                // The hack, the button and the take states own the pawn: a move would cut them short.
+                // These states own the pawn. A move would cut them short.
                 plan.Keys = default;
                 plan.Crouched = null;
                 plan.Yaw = null;
@@ -565,7 +561,7 @@ public abstract partial class AiBrain
 
     private void EnterErrand(ErrandPhase phase, float now)
     {
-        // Counted once the bot stands at the thing: a walk called off by a fight is no errand.
+        // Counted once the bot stands at the object, so a walk cut short by a fight is no errand.
         if (phase == ErrandPhase.Face && _errandPhase == ErrandPhase.Walk)
         {
             ErrandsBegun[(int)Errand]++;

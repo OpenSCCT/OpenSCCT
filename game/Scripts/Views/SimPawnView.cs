@@ -14,12 +14,9 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// Draws one simulated pawn: its character mesh (spy SPerso.ATT_01, merc SPerso.DEF_01) placed at the pawn's
-/// location and yaw (interpolated between the last two ticks) with UE2 placement, posed every frame by the
-/// <see cref="ChannelPoseApplier"/> from all 25 of the pawn's animation channels as the simulation keeps them (the
-/// actions' clips, the walk blender's channels 1 to 15, the overlays on their start bones, the root lock of a
-/// root-motion move), with the weapons on their bones (<see cref="PawnAttachments"/>), and lit by the map's actor
-/// lighting. It reads the simulation and never writes it.
+/// Draws one simulated pawn between the last two ticks: its mesh posed by the <see cref="ChannelPoseApplier"/> from all
+/// 25 animation channels, its weapons (<see cref="PawnAttachments"/>) and the map's actor lighting. Only reads the
+/// simulation.
 /// </summary>
 public partial class SimPawnView : Node3D
 {
@@ -44,10 +41,7 @@ public partial class SimPawnView : Node3D
     /// <summary>The body origin used by the current rendered pose, including network correction and interpolation.</summary>
     public FVector DrawnLocation { get; private set; }
 
-    /// <summary>
-    /// How far to raise a walking pawn's mesh so its feet rest on what is drawn under them (escalator treads), from its
-    /// feet and radius; null when the map has nothing such.
-    /// </summary>
+    /// <summary>How far to raise a walking pawn's mesh onto escalator treads, from its feet and radius.</summary>
     public Func<FVector, float, float>? FeetLift { get; set; }
 
     // Per second: how fast the drawn lift follows a new tread (a step taken walking up or down is not a jump).
@@ -98,10 +92,7 @@ public partial class SimPawnView : Node3D
     /// <summary>OpenSCCT's world-space shock-protection cue (merc bodies only).</summary>
     public MercShockImmunityView? ShockImmunity => _shockImmunity;
 
-    /// <summary>
-    /// Loads the mesh for <paramref name="pawn"/>, dressed in the map's outfit for its team; false when the shared
-    /// packs do not have the team's mesh.
-    /// </summary>
+    /// <summary>Loads the pawn's mesh with the map's outfit. False when the shared packs lack it.</summary>
     public bool Bind(SBasePawn pawn, string? sharedRoot)
     {
         Pawn = pawn ?? throw new ArgumentNullException(nameof(pawn));
@@ -120,8 +111,8 @@ public partial class SimPawnView : Node3D
         _glb = _dressed.Glb;
         AddChild(_model.Root);
         _stickySkins = StickySkins.For(root);
-        // BoneMirrors counts the team's stock skeleton; the bone names in that order find the drawn model's bones (an
-        // outfit model has its own order, or another team's skeleton).
+        // BoneMirrors counts the team's stock skeleton. Bone names in that order find the drawn model's bones, because
+        // an outfit model has its own order.
         _applier = new ChannelPoseApplier(_model.Skeleton, pawn.BoneMirrors, SkeletalModel.PackageBonesOf(glb));
         _attachments = new PawnAttachments(this, root) { Map = Map };
         _goggleGlow = new GoggleGlowView(this, root, bone => (TryGetBone(bone, out Transform3D world), world))
@@ -148,10 +139,9 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// The skins over the body: the Stickess shaders while bStickySkinned (BeginStickySkin), else the wet skins while
-    /// bWet (BeginWetSkin; RestoreSkins puts them back after a shock), else the own skins. The wet skins differ from the
-    /// own ones only in thermal and EMF here (their normal-vision materials are not converted, docs/EFFECTS.md), so in
-    /// normal vision the own skins stay, with the player's camo.
+    /// The skins over the body: Stickess shaders while bStickySkinned, else the wet skins while bWet, else its own. Wet
+    /// skins differ only in thermal and EMF here, because their normal-vision materials are not converted
+    /// (docs/EFFECTS.md).
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Entering rain during a shock keeps the Stickess skin until RestoreSkins (the original's BeginWetSkin would replace it)")]
     private void DrawSkins(SBasePawn pawn)
@@ -208,9 +198,8 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// The camo suit: the pawn's GlassEffect (ramped and flickered on this machine, spy-energy.md rule 7a) on the body
-    /// and its attachments, in normal and night vision. Thermal and EMF retain their revealing materials, and motion
-    /// vision has its own visibility rule below. The goggle glow is its own actor and keeps drawing.
+    /// The camo suit: GlassEffect (spy-energy.md rule 7a) on the body and attachments in normal and night vision.
+    /// Thermal and EMF still show the spy. The goggle glow is its own actor and keeps drawing.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "scene traversal 0x10a395d2 / 0x10a39c3a / 0x10a3f1ff: an actor with GlassEffect != 0 goes to the glass list only when RendMap == 5")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT also keeps the cloak in night vision so switching the spy's own goggles does not expose its body")]
@@ -225,9 +214,8 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// Reloaded's camo fix for motion vision (rl:fix.camo_detection): a spy whose suit is fully on (GlassEffect 255)
-    /// is not drawn at all while this machine's view is in motion tracking, as an actor hidden in normal vision is
-    /// not. Only the body: the gun and the goggle glow are their own actors in the original and keep drawing.
+    /// Reloaded's camo fix for motion vision (rl:fix.camo_detection): a fully cloaked spy (GlassEffect 255) is not
+    /// drawn in motion tracking. Only the body: the gun and the goggle glow are their own actors.
     /// </summary>
     [PortOf("rl:fix.camo_detection", Spec = "spec/native/reloaded-hooks.md#direct-code-patches")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001a5b0 / 0x1001a580 at game 0x10a3d6a4: an SPawnAttaque with GlassEffect 255 while the local RendMap is 37 takes the bHideInNormalVision branch (0x10a3d6af), which draws only in RendMap 36 and 38")]
@@ -291,9 +279,8 @@ public partial class SimPawnView : Node3D
     public bool ShadowOnly => _shadowOnly;
 
     /// <summary>
-    /// The pawn is seen from its own eyes: its meshes leave the world layer for <see cref="RenderLayers.ShadowOnly"/>,
-    /// so the main view does not draw them but the flares' shadow cameras do (the merc's whole shadow, not the
-    /// first-person arms). Newly added descendant geometry follows through the scene-tree notification.
+    /// For a pawn seen from its own eyes: moves its meshes to <see cref="RenderLayers.ShadowOnly"/>, which only the
+    /// flares' shadow cameras draw. Geometry added later follows.
     /// </summary>
     public void SetShadowOnly(bool on)
     {
@@ -329,9 +316,8 @@ public partial class SimPawnView : Node3D
     private Vector4? _visionDrawn;
 
     /// <summary>
-    /// The pawn's live vision values (HeatIntensity, HeatOpacity, EMF glow, EMFOpacity; replicated from the server's
-    /// SetEMF / UnSetEMF) on the body, when they change: a spy is drawn in EMF only while EMF visible (vision-goggles.md
-    /// rule 12). docs/RENDERING.md#vision-modes.
+    /// Updates the pawn's vision values on the body when they change (HeatIntensity, HeatOpacity, EMF glow,
+    /// EMFOpacity). See vision-goggles.md rule 12 and docs/RENDERING.md#vision-modes.
     /// </summary>
     private void DrawVision(SBasePawn pawn)
     {
@@ -415,8 +401,8 @@ public partial class SimPawnView : Node3D
             _previousPhysics == OpenScct.Core.Engine.EPhysics.PHYS_Falling && alpha < 1f;
         FVector location = _prevLocation + (_location - _prevLocation) * alpha;
         DrawnLocation = location;
-        // The mesh is drawn at Location + PrePivot. A crouch or stand-up moves the cylinder and changes PrePivot by the
-        // same amount in one tick (the mesh stays put), so both are interpolated together.
+        // Interpolate Location and PrePivot together. A stance change moves both by the same amount in one tick, so the
+        // mesh stays put.
         FVector prePivot = _prevPrePivot + (_prePivot - _prevPrePivot) * alpha;
         int yaw = _prevYaw + (int)(FRotator.NormalizeAxis(_yaw - _prevYaw) * alpha);
         float lift = _physics == EPhysics.PHYS_Walking && FeetLift is { } feetLift
@@ -452,9 +438,8 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// The local spy's view as drawn this frame (the controller's rotation plus the mouse turn not yet simulated), or
-    /// null: the arm aims at it (MeshAimIK.DrawnFullPair) instead of the last tick's step, so the drawn pistol and its
-    /// laser keep up with the camera as in the original. Set by <see cref="PawnViews.Draw"/> before each draw.
+    /// The local spy's view as drawn this frame, mouse turn not yet simulated included, or null. The arm aims at it
+    /// (MeshAimIK.DrawnFullPair), so the pistol and its laser keep up with the camera. Set before each draw.
     /// </summary>
     public FRotator? DrawnView { get; set; }
 
@@ -478,9 +463,7 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// The upper-body aim of this draw: the mesh instance's AAFULL pair (yaw, pitch) turns B Spine2 (bone 4) by the
-    /// pitch about the horizontal axis across the pawn's facing (Z x facing), then by the yaw about the vertical
-    /// (0x11102160: two axis-angle coords applied to the bone's transposed space base).
+    /// Turns B Spine2 (bone 4) by the AAFULL pitch about Z x facing, then the yaw about Z (0x11102160).
     /// </summary>
     private void SetAim(SBasePawn pawn, int yaw, float alpha)
     {
@@ -562,9 +545,8 @@ public partial class SimPawnView : Node3D
     }
 
     /// <summary>
-    /// The bone direction controllers the simulation holds (TurnHead's arm aim, aim-ik.md rule 5): each world rotation
-    /// (UE axes) taken into the skeleton's space for the applier. Remote arms interpolate between ticks; the local
-    /// corner firing arm includes the same pending mouse turn as the camera and laser target.
+    /// Gives the applier the simulation's bone directions (TurnHead's arm aim, aim-ik.md rule 5). Remote arms
+    /// interpolate between ticks. The local arm also takes the pending mouse turn, like the camera.
     /// </summary>
     private void SetDirections(SBasePawn pawn, float alpha)
     {
@@ -644,9 +626,8 @@ public partial class SimPawnView : Node3D
             }
 
             (float frame, float clipFrame) = Interpolated(c, ch, alpha);
-            // Ending an overlay clears its bone mask with its weight. While the outgoing weight still
-            // contributes between ticks, keep its mask too: a draw/holster clip's root and legs must
-            // never replace the grounded pose during the last rendered frames of an upper-body draw.
+            // Ending an overlay clears its bone mask with its weight. Keep the mask while the old weight still fades
+            // between ticks, or a draw clip's legs would replace the grounded pose.
             Name startBone = sameSequence && _cur[c].Alpha == 0f ? _prev[c].StartBone : ch.StartBone;
             int start = BoneIndex(startBone);
             _channels[c] = new ChannelPose
@@ -693,10 +674,8 @@ public partial class SimPawnView : Node3D
 
     /// <summary>
     /// The locked root's offset in skeleton space (coop.md rule 24, anim.md rule 3.4): R(lock) - R(t) of channel 0 at
-    /// the drawn frame (the backward forms for a backward play), in the mesh's axes; null when the mesh is not locked
-    /// yet or the clip has no root data (the root is then pinned). With lock bit 2 also the turn that takes the yaw
-    /// the root motion carried since the lock back out of the root (position and rotation), so the body stays where the
-    /// move put it while the actor turns.
+    /// the drawn frame. Null when not locked or without root data. Lock bit 2 also gives the turn to take back out of
+    /// the root.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "pose build game 0x109ba4f0 at 0x109bcbac: with lock bit 2 bone 0's position and rotation are turned back by the root yaw since the lock (yaw of field 0x250 minus 0x1f0 with the GetRootRotationDelta sign rules: the root turn the actor carried, not other turns of the actor)")]
     private void RootLockOf(SBasePawn pawn, PawnAnimChannel c0, out Vector3? offset, out Quaternion? turn)
@@ -730,10 +709,8 @@ public partial class SimPawnView : Node3D
     private int _drawYaw;
 
     /// <summary>
-    /// A channel's frame between the last two ticks: interpolated while the same clip moves forward (no new play), and
-    /// across the wrap of a loop (the frame went past 1 and came back near 0), else the last tick's. The walk channels
-    /// loop all the time; without the wrap case each loop drew one tick ahead and then held that frame for a whole tick
-    /// (a hitch every cycle, worst at walking speed where a cycle is about a second).
+    /// A channel's frame between the last two ticks: interpolated while the clip moves forward and across a loop's
+    /// wrap, else the last tick's. Without the wrap case every loop of a walk would hitch for a tick.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Draws between ticks interpolate the channel frame; the original draws once per tick")]
     private (float Frame, float ClipFrame) Interpolated(int c, PawnAnimChannel ch, float alpha)
@@ -750,8 +727,7 @@ public partial class SimPawnView : Node3D
             return (prev.Frame + ((cur.Frame - prev.Frame) * alpha), prev.ClipFrame + ((cur.ClipFrame - prev.ClipFrame) * alpha));
         }
 
-        // A loop's wrap: the frame fell by more than half a cycle in one tick. Anything else going back (a frame set
-        // by hand, a new play of the same clip) shows the last tick's frame as before.
+        // A loop's wrap drops the frame by more than half a cycle. Any other step back shows the last tick's frame.
         if (!ch.bLoop || prev.Frame < 0f || prev.Frame - cur.Frame < 0.5f)
         {
             return (ch.Frame, ch.ClipFrame);

@@ -61,10 +61,9 @@ public sealed record HostRequest
 }
 
 /// <summary>
-/// A listen server from the game (docs/ONLINE.md, "Hosting from the game"): the dedicated server's online session on
-/// its own thread, taking the host's own player over loopback and everyone else over UDP (and through the master's
-/// introducer and relay when it is listed), the router's port mapped with PCP, NAT-PMP or UPnP. The host's player joins like any
-/// other through <see cref="LocalTarget"/> with <see cref="HostKey"/>, which makes it the lobby's host.
+/// A listen server from the game (docs/ONLINE.md, "Hosting from the game"): the dedicated server's session on its own
+/// thread. The host's own player joins over loopback through <see cref="LocalTarget"/>, and <see cref="HostKey"/> makes
+/// it the lobby's host.
 /// </summary>
 public sealed class ListenHost : IDisposable
 {
@@ -118,10 +117,7 @@ public sealed class ListenHost : IDisposable
 
     public int Port => Udp.LocalPort;
 
-    /// <summary>
-    /// Opens the UDP port and the session (the lobby with <paramref name="request"/>'s setup) and starts the host thread.
-    /// Throws <see cref="InvalidOperationException"/> with a readable reason (the port is in use, the map is missing).
-    /// </summary>
+    /// <summary>Opens the port and session and starts the host thread. Throws with a readable reason.</summary>
     public static ListenHost Start(HostRequest request, MapCatalog maps, NetClassRegistry classes)
     {
         ArgumentNullException.ThrowIfNull(request);

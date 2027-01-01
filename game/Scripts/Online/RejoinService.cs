@@ -11,9 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// The round this game was last playing, kept in <c>user://rejoin.cfg</c> from the moment the round loads until the
-/// visit is back in a lobby, so that after a crash, a lost connection or a quit the game can offer to rejoin it
-/// (docs/ONLINE.md, "Rejoining a round"). Smoke runs never write it.
+/// The round this game was last playing (<c>user://rejoin.cfg</c>), so the game can offer to rejoin it (docs/ONLINE.md,
+/// "Rejoining a round"). Smoke runs never write it.
 /// </summary>
 public sealed record RejoinRecord
 {
@@ -88,12 +87,9 @@ public sealed record RejoinRecord
 public sealed record RejoinChoice(string ServerName, string Map, string? MasterId, string? Address, string? Password);
 
 /// <summary>
-/// Offers to rejoin a round the player dropped out of (docs/ONLINE.md, "Rejoining a round"): a node under the scene
-/// tree's root that follows the online visit (<see cref="Follow"/>: the round is remembered while it is played), and
-/// when the main menu shows, checks that the remembered round's server is still playing it (the master's entry, or a
-/// server query for a typed address). A signed-in player is also offered the round his account dropped out of on any
-/// PC: the master's account answer carries it (<see cref="AccountInfo.Rejoin"/>). Rejoin joins the server again; the
-/// server puts the player back on his side with the score and lives he left with.
+/// Offers to rejoin a round the player dropped out of (docs/ONLINE.md, "Rejoining a round"), once its server is known
+/// to still play it. A signed-in player also gets the round their account dropped out of on another PC
+/// (<see cref="AccountInfo.Rejoin"/>).
 /// </summary>
 public partial class RejoinService : Node
 {
@@ -166,10 +162,7 @@ public partial class RejoinService : Node
         }
     }
 
-    /// <summary>
-    /// Follows the visit's state: a round (loading, match, results) is remembered with how to reach its server; the
-    /// lobby forgets it (the round is over). A kick forgets it, and so does a rejoin the server refused.
-    /// </summary>
+    /// <summary>Remembers a round and its server. The lobby, a kick and a refused rejoin forget it.</summary>
     public void Follow(OnlineClient client, OnlineClientState state, string? masterId, string? password)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -215,7 +208,7 @@ public partial class RejoinService : Node
         }
     }
 
-    /// <summary>The player left the visit himself: the round is not offered again until the game starts next.</summary>
+    /// <summary>The player chose to leave: do not offer the round again until the next start.</summary>
     public void LeftByChoice()
     {
         if (Record is not null)

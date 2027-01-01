@@ -8,11 +8,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>
-/// The receiving side of the gadget calls (<see cref="GadgetNet"/>): the combat receivers hand over the calls they do
-/// not know. Each returns true when it ran the call. Owner-to-server calls on another actor were already checked for
-/// ownership by the combat receiver.
-/// </summary>
+/// <summary>The receiving side of <see cref="GadgetNet"/>. Each method returns true when it ran the call.</summary>
 [Provenance(ProvenanceKind.Estimated, "Replicated function dispatch of the gadget port (the netcode spec owns the transport)")]
 public static class GadgetNetReceive
 {
@@ -89,7 +85,7 @@ public static class GadgetNetReceive
         return false;
     }
 
-    // A camera shot to pieces while the call was under way is null or on its way out: nothing to do.
+    // A camera destroyed while the call was under way is null or being deleted.
     private static bool OwnsView(SPlayerController pc, Actor? camera) => camera is { bDeleteMe: false } &&
         (OwnerGadgetCalls.Uses(pc.SBPawn, camera) || OwnerCallGuard.Refuse(pc, OwnerCheck.Camera));
 

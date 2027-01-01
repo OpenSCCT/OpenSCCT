@@ -91,8 +91,8 @@ public sealed partial class PawnSoundReplication
         viewer.Listener = listener;
         var key = (source.ActorId, e.What);
         viewer.Sounds.TryGetValue(key, out SoundState state);
-        // State entries often stop a traversal loop which this listener never heard. Such stops must not build
-        // an unbounded backlog in a crowd, or prevent the visible players from being initialized.
+        // State entries often stop a traversal loop this listener never heard. Such stops must not build a backlog in a
+        // crowd or hold up the first state of visible players.
         if (e.Kind == SimEventKind.StopSound && !e.What.IsNone && (state.Kind == SimEventKind.StopSound ||
             (!state.Sent && state.Kind != SimEventKind.PlaySound))) return true;
         if (viewer.Count == Capacity) Compact(viewer, tick);

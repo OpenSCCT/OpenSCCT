@@ -126,8 +126,8 @@ public sealed class RoundScoreboardTracker(ServerHost host)
         foreach (var p in _players)
         {
             if (!p.Left) Capture(p);
-            // Already-applied poison retains its instigator and can still credit this stats object after logout.
-            // Keep the departed player's public fields frozen; a reconnect replaces Pri with the restored one.
+            // Poison already applied keeps its instigator and can still credit this stats object after logout. Keep the
+            // departed player's public fields frozen. A reconnect replaces Pri with the restored one.
             else p.Row = p.Row with { Stats = RoundStatCounters.Read(p.Pri) };
         }
     }
@@ -162,8 +162,8 @@ public sealed class RoundScoreboardTracker(ServerHost host)
     private RoundScoreboard Build(SGameInfo game, bool final, bool completed)
     {
         int mode = (int)(game.MatchInfo?.GameMode ?? EGameMode.GM_Undefined);
-        // The HUD's mission counters. Unused objectives and inactive stages also carry ObjectiveTaken, so counting
-        // that flag over a mission's list reports more objectives than the round asks for.
+        // The HUD's mission counters. Unused objectives and inactive stages also carry ObjectiveTaken, so counting that
+        // flag gives more objectives than the round asks for.
         int needed = Math.Max(0, game.GameReplicationInfo?.NumObjectives ?? 0);
         int taken = Math.Clamp(needed - OpenScct.Game.Objectives.MissionRules.GetObjectivesLeft(host.World.Level), 0, needed);
         double elapsed = Math.Max(0, (_now - _start) / 1_000_000d);

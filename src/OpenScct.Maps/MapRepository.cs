@@ -11,9 +11,9 @@ using System.Threading.Tasks;
 namespace OpenScct.Maps;
 
 /// <summary>
-/// The SCCT-Maps repository (github.com/OpenSCCT/SCCT-Maps), read without a token: one API call for the file
-/// tree (pinned to its commit), then raw files and release assets, which are not rate limited. Every download is
-/// checked against its size and Git blob id from that tree.
+/// The SCCT-Maps repository (github.com/OpenSCCT/SCCT-Maps), read without a token. One API call gets the file tree,
+/// pinned to its commit. Raw files and release assets are not rate limited. Every download is checked against its
+/// listed size and hash.
 /// </summary>
 public sealed class MapRepository
 {
@@ -31,8 +31,8 @@ public sealed class MapRepository
     }
 
     /// <summary>
-    /// The maps of the repository's newest commit (or of the commit <paramref name="reference"/>, which a host
-    /// names so players fetch its exact version), with the original maps' names and the released ports.
+    /// The maps of the repository's newest commit, or of <paramref name="reference"/>. A host names that so players
+    /// fetch its exact version.
     /// </summary>
     public async Task<MapIndex> FetchCatalogAsync(CancellationToken cancel, string reference = Branch)
     {
@@ -86,8 +86,8 @@ public sealed class MapRepository
     public Task<string?> NotesAsync(MapPackage map, CancellationToken cancel) => RawTextAsync(map.Commit, map.NotesPath, 1024 * 1024, cancel);
 
     /// <summary>
-    /// Downloads one file to <paramref name="target"/> (created new), stopping at more bytes than listed, then checks
-    /// its size and Git blob id. A file that fails a check is deleted.
+    /// Downloads one file to <paramref name="target"/>, which must not exist, and checks its size and hash. Stops when
+    /// more bytes arrive than listed. Deletes a file that fails a check.
     /// </summary>
     public async Task DownloadAsync(MapPackage map, MapFile file, string target, IProgress<long>? received, CancellationToken cancel)
     {

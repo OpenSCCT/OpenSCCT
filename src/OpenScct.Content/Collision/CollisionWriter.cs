@@ -8,9 +8,7 @@ using OpenScct.Core;
 namespace OpenScct.Content.Collision;
 
 /// <summary>
-/// Writes <c>sim/collision.bin</c> 1.0: the file header and exactly the ten 1.0 chunks in order, zero padded to
-/// 16 bytes, reserved fields 0. Output is byte-identical to the pipeline's writer for the same data. Unknown
-/// chunks are not written.
+/// Writes <c>sim/collision.bin</c> 1.0, byte-identical to the pipeline's writer. Unknown chunks are not written.
 /// </summary>
 public static class CollisionWriter
 {

@@ -6,19 +6,19 @@ using OpenScct.Provenance;
 namespace OpenScct.Core;
 
 /// <summary>
-/// The runtime level (UE2 ULevel): the ordered actor list, the fixed-step clock, spawning and destroying, the tag
-/// index used by events, and the per-tick update. Create it through <see cref="World"/>.
+/// The runtime level (UE2 ULevel): the ordered actor list, the fixed-step clock, and the per-tick update. Create it
+/// through <see cref="World"/>.
 /// <para>Rules:</para>
 /// <list type="bullet">
-/// <item>Actors tick in list order (spawn order). An actor whose Owner or Base has not ticked yet this tick waits
-/// until after the main pass (UE2 owner-first rule, extended to Base).</item>
-/// <item>Spawning during a tick creates the actor and runs its spawn events at once, but it joins the list (and
-/// the tag index) at the end of the tick, so it first ticks on the next tick. Outside a tick it joins at once.</item>
-/// <item>Destroying marks the actor (bDeleteMe) and runs its Destroyed event at once; it leaves the list at the end
-/// of the tick (or at the start of the next one when destroyed between ticks). References other actors hold to it
-/// are then cleared, as UE2 does after a destroy.</item>
-/// <item>Between <see cref="BeginLoad"/> and <see cref="EndLoad"/> spawns join the list at once and their
-/// begin-play events wait for EndLoad, which runs them pass by pass over the whole list like a map load.</item>
+/// <item>Actors tick in spawn order. One whose Owner or Base has not ticked yet waits until after the main pass (UE2's
+/// owner-first rule, extended to Base).</item>
+/// <item>An actor spawned during a tick runs its spawn events at once. It joins the list and the tag index at the end
+/// of the tick, so it first ticks on the next one.</item>
+/// <item>Destroying sets bDeleteMe and runs the Destroyed event at once. The actor leaves the list at the end of the
+/// tick, or at the start of the next one when destroyed between ticks. Other actors' references to it are then
+/// cleared.</item>
+/// <item>Between <see cref="BeginLoad"/> and <see cref="EndLoad"/> spawns join the list at once. EndLoad runs their
+/// begin-play events pass by pass over the whole list, like a map load.</item>
 /// </list>
 /// </summary>
 public sealed class Level
@@ -73,9 +73,9 @@ public sealed class Level
     public long WorldTickCount => _clockDepth == 0 ? TickCount : _worldTick;
 
     /// <summary>
-    /// Map events caused by a movement command run on the world's clock. Their timers and latent code are
-    /// subsequently advanced by world ticks, so a client's older input timestamp cannot set their deadlines.
-    /// Nested command scopes retain the outermost world clock. Prediction replay keeps its replay clock.
+    /// Map events caused by a movement command run on the world's clock, because world ticks advance their timers and a
+    /// client's older input time must not set their deadlines. Nested scopes keep the outermost world clock. Prediction
+    /// replay keeps its own.
     /// </summary>
     internal ReplayClock WorldEventTime() => _clockDepth == 0 || World.IsReplaying
         ? default : new(this, _worldTick, _worldSeconds, _worldDelta);
@@ -114,7 +114,7 @@ public sealed class Level
 
     /// <summary>
     /// The per-level service of type <typeparamref name="T"/>, or null. Services are hooks one library installs for
-    /// another it does not reference (the net layer for gameplay ports, for example). Lookup only, never iterated.
+    /// another it does not reference.
     /// </summary>
     public T? GetService<T>()
         where T : class => _services.TryGetValue(typeof(T), out object? service) ? (T)service : null;
@@ -176,8 +176,8 @@ public sealed class Level
     public ActorIterator<T> DynamicActors<T>(Name tag)
         where T : Actor => tag.IsNone ? new(ActorsOfType<T>(), Name.None, true) : new(_tagIndex.GetValueOrDefault(tag), tag, true);
 
-    // Membership depends only on the managed class. Mutable flags (including bStatic and bDeleteMe) are still
-    // checked by the iterator, so a flag change during a tick takes effect at the same point as a full scan.
+    // Cached by class only. The iterator still checks mutable flags (bStatic, bDeleteMe), so a change during a tick
+    // takes effect at the same point as in a full scan.
     private List<Actor> ActorsOfType<T>() where T : Actor
     {
         if (typeof(T) == typeof(Actor)) return _actors;
@@ -195,9 +195,9 @@ public sealed class Level
     // ---- spawn and destroy ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// Creates a T and spawns it. Returns null when the spawn fails (bStatic or bNoDelete outside a load, or the
-    /// actor destroyed itself during its spawn events). The tag defaults to the class name; a given tag is applied
-    /// after the spawn events, as UnrealScript Spawn does.
+    /// Creates a T and spawns it. Null when the spawn fails: bStatic or bNoDelete outside a load, or the actor
+    /// destroyed itself in its spawn events. The tag defaults to the class name. A given tag is applied after the spawn
+    /// events, as in UnrealScript.
     /// </summary>
     public T? Spawn<T>(FVector location = default, FRotator rotation = default, Actor? owner = null,
         Pawn? instigator = null, Name tag = default)
@@ -213,10 +213,9 @@ public sealed class Level
     }
 
     /// <summary>
-    /// Spawns an already constructed actor (UE2 ULevel::SpawnActor). Map loaders set properties on the instance
-    /// before or after this call (begin-play waits for EndLoad while loading). Replicated spawns on clients pass
-    /// <paramref name="bRemoteOwned"/>, which skips PostNetBeginPlay (the net code calls it after the initial
-    /// properties arrive).
+    /// Spawns an already constructed actor (UE2 ULevel::SpawnActor). While loading, properties may also be set after
+    /// this call. Replicated spawns on clients pass <paramref name="bRemoteOwned"/>, which leaves PostNetBeginPlay to
+    /// the net code.
     /// </summary>
     [UcNative("ULevel::SpawnActor")]
     [Provenance(ProvenanceKind.Estimated, "UE2 SpawnActor event order: SetOwner, Spawned, PreBeginPlay, BeginPlay, PostBeginPlay, SetInitialState, PostNetBeginPlay")]
@@ -311,8 +310,8 @@ public sealed class Level
     }
 
     /// <summary>
-    /// Destroys an actor (UE2 ULevel::DestroyActor): Destroyed event, detach from base and attached actors, end
-    /// touches, drop the owner, then mark it deleted. False for bStatic or bNoDelete actors.
+    /// UE2 ULevel::DestroyActor: Destroyed event, detach, end touches, drop the owner, then mark it deleted. False for
+    /// bStatic or bNoDelete actors.
     /// </summary>
     [UcNative("ULevel::DestroyActor")]
     [Provenance(ProvenanceKind.Estimated, "UE2 DestroyActor order; to be confirmed in the game exe")]
@@ -375,8 +374,8 @@ public sealed class Level
     }
 
     /// <summary>
-    /// Ends a map load: runs PreBeginPlay, BeginPlay, PostBeginPlay, SetInitialState and PostNetBeginPlay as
-    /// separate passes over the loaded actors in list order, then sets LevelInfo.bBegunPlay.
+    /// Ends a map load: runs PreBeginPlay, BeginPlay, PostBeginPlay, SetInitialState and PostNetBeginPlay as separate
+    /// passes in list order, then sets LevelInfo.bBegunPlay.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "UE2 map load runs each begin-play event as a pass over all actors; exact pass order to be confirmed")]
     public void EndLoad()
@@ -386,9 +385,8 @@ public sealed class Level
             throw new InvalidOperationException("EndLoad without BeginLoad.");
         }
 
-        // A converted map may carry the editor's saved LevelInfo.TimeSeconds. Begin-play code schedules
-        // deadlines against this field (for example, schooling fish refresh their pilot target), so it must
-        // already use the simulation clock rather than jump backwards on the first tick.
+        // A converted map may carry the editor's saved TimeSeconds. Begin-play code schedules deadlines against it, so
+        // it must already be on the simulation clock.
         Info.TimeSeconds = TimeSeconds;
         _inBeginPlayPasses = true;
         try
@@ -440,8 +438,8 @@ public sealed class Level
     }
 
     /// <summary>
-    /// Reorders the list like UE2 ULevel::SortActorList: LevelInfo, then static actors, then dynamic actors that
-    /// do not replicate, then replicated ones, each group keeping its order. Call it at the end of a map load.
+    /// Reorders the list like UE2 ULevel::SortActorList: LevelInfo, static actors, dynamic actors that do not
+    /// replicate, then replicated ones, each group in order. Call it at the end of a map load.
     /// </summary>
     [UcNative("ULevel::SortActorList")]
     [Provenance(ProvenanceKind.Estimated, "Stock UE2 SortActorList grouping; whether and when SCCT calls it is to be confirmed")]
@@ -500,8 +498,8 @@ public sealed class Level
     // ---- events --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Calls Trigger on every live, non-static actor tagged <paramref name="EventName"/>, in list order
-    /// (UnrealScript TriggerEvent, which walks DynamicActors). Actors spawned this tick are not in the index yet.
+    /// UnrealScript TriggerEvent: calls Trigger on every live, non-static actor tagged <paramref name="EventName"/>, in
+    /// list order. Actors spawned this tick are not in the index yet.
     /// </summary>
     [Uc("Actor.TriggerEvent")]
     [Provenance(ProvenanceKind.Estimated, "Stock UE2 TriggerEvent walks DynamicActors; to be checked against the decompiled Engine.u")]
@@ -528,7 +526,7 @@ public sealed class Level
             for (int i = 0; i < snapshot.Count; i++)
             {
                 Actor a = snapshot[i];
-                // OpenSCCT: an actor the match-size rules left out of the round ignores events
+                // OpenSCCT: an actor left out by the match-size rules ignores events
                 // (spec/additions/match-size-rules.md).
                 if (a.bDeleteMe || a.bStatic || a.Tag != eventName || a.MatchExcluded)
                 {
@@ -570,10 +568,9 @@ public sealed class Level
     // ---- tick ----------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Advances one fixed tick: clock (and a fresh SimEvents buffer), then every actor's native tick (Tick event,
-    /// state code, timer, LifeSpan, physics) in list order with owners and bases first, then queued spawns and
-    /// destroys. Actors the match-size rules left out of the round (<see cref="Actor.MatchExcluded"/>) do not tick.
-    /// Hosts normally call <see cref="World.Step()"/>, which also feeds the event sink.
+    /// Advances one fixed tick: the clock, every actor's native tick, then queued spawns and destroys. Actors left out
+    /// by the match-size rules (<see cref="Actor.MatchExcluded"/>) do not tick. Hosts normally call
+    /// <see cref="World.Step()"/>, which also feeds the event sink.
     /// </summary>
     [UcNative("ULevel::Tick")]
     public void Tick()

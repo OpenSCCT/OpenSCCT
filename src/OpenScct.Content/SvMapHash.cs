@@ -29,9 +29,9 @@ public sealed class SvMapHashes
 }
 
 /// <summary>
-/// SVMap hashes (conventions.md, "Canonical sim hash"). File digests are SHA-256 of the canonical bytes for
-/// <c>sim/*.json</c> and of the raw bytes otherwise; a group hash is SHA-256 of the <c>sha256sum</c>-style listing
-/// of its files sorted by UTF-8 path. Client and server compare the sim hash in the handshake.
+/// SVMap hashes (conventions.md, "Canonical sim hash"). <c>sim/*.json</c> files are hashed in canonical form, others as
+/// raw bytes. A group hash covers the <c>sha256sum</c>-style listing of its files sorted by UTF-8 path. Client and
+/// server compare the sim hash in the handshake.
 /// </summary>
 public static class SvMapHash
 {
@@ -114,8 +114,7 @@ public static class SvMapHash
     }
 
     /// <summary>
-    /// Hashes a whole map folder: every file digest and size, and the hash of each non-empty group. Files outside
-    /// the four group folders are an error, as in the pipeline.
+    /// Hashes a whole map folder. Files outside the four group folders are an error, as in the pipeline.
     /// </summary>
     public static SvMapHashes HashMap(string mapRoot)
     {

@@ -8,9 +8,8 @@ using OpenScct.Net.Discovery;
 namespace OpenScctGame;
 
 /// <summary>
-/// Crash reports (rl:ac.crash): an exception nothing caught writes <c>crash-&lt;utc&gt;.log</c> next to the settings
-/// (the user data folder) with the managed stack, the build, and the map and mode being played. Exceptions inside
-/// Godot's callbacks are caught and printed by Godot itself; native crashes keep Godot's own handler.
+/// Writes <c>crash-&lt;utc&gt;.log</c> to the user data folder for an exception nothing caught (rl:ac.crash). Godot
+/// itself prints exceptions inside its callbacks and handles native crashes.
 /// </summary>
 public static class CrashLog
 {

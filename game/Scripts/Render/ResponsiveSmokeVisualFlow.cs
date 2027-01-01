@@ -12,9 +12,8 @@ internal readonly record struct SmokeFlowInput(SmokeRenderCloud Cloud, float Cur
 internal readonly record struct SmokeFlowReadback(int GridSize, int Capacity, byte[] RgbaHalf, long Dispatches, long Impulses);
 
 /// <summary>
-/// Persistent smoke-local visual transport. This does not supply extinction or any gameplay query: the renderer
-/// uses its advected detail for scattering only, then applies the authoritative density and carve masks.
-/// All RenderingDevice resources belong to the global render thread. Main-thread packets contain immutable data.
+/// The smoke's visual flow, for scattering detail only. Density and carve masks stay authoritative. All RenderingDevice
+/// resources belong to the render thread.
 /// </summary>
 internal static class ResponsiveSmokeVisualFlow
 {
@@ -62,7 +61,7 @@ internal static class ResponsiveSmokeVisualFlow
         s_pipeline.IsValid || s_shader.IsValid || s_sampler.IsValid || s_cells.IsValid || s_impulses.IsValid || s_exportImage.IsValid;
     public static Texture3D StateTexture => s_gpuGrid > 0 && s_export is not null ? s_export : s_empty!;
     internal static ImageTexture3D EmptyTexture => s_empty!;
-    /// <summary>Render-thread only; resolved after this frame's queued simulation dispatch.</summary>
+    /// <summary>Render thread only. Resolved after this frame's queued simulation dispatch.</summary>
     public static Rid StateRid => s_exportImage.IsValid ? s_exportImage : RenderingServer.TextureGetRdTexture(s_empty!.GetRid());
     public static int GetSlot(object identity) => Entries.TryGetValue(identity, out Entry? entry) ? entry.Slot : -1;
 
@@ -294,8 +293,8 @@ internal static class ResponsiveSmokeVisualFlow
             s_read = 1-s_read;
         }
         rd.ComputeListEnd();
-        // The simulation keeps ping-ponging, but map materials keep one stable RenderingServer texture.
-        // TextureRdRid reassignment recreates that texture and dirties every material using the global sampler.
+        // Map materials keep one stable texture. Reassigning TextureRdRid would recreate it and dirty every material
+        // that uses it.
         Godot.Error copied = rd.TextureCopy(State[s_read],s_exportImage,Vector3.Zero,Vector3.Zero,new(grid,grid,grid*Capacity),0,0,0,0);
         rd.CaptureTimestamp("SmokeFlowEnd");
         if (copied != Godot.Error.Ok)
@@ -308,7 +307,7 @@ internal static class ResponsiveSmokeVisualFlow
         ShaderGlobals.Set("svm_smoke_flow_ready",true);
     }
 
-    /// <summary>Diagnostic readback only; never called during ordinary rendering or performance measurements.</summary>
+    /// <summary>Diagnostic readback. Never call it in normal rendering or performance measurements.</summary>
     public static void Capture(Action<SmokeFlowReadback> receive)
     {
         RenderingServer.CallOnRenderThread(Callable.From(() =>
@@ -342,7 +341,7 @@ internal static class ResponsiveSmokeVisualFlow
 
     public static void Release()
     {
-        // A pending warmup/Draw can allocate after this call, so cleanup must always follow it in the queue.
+        // A pending warm-up or draw can allocate after this call, so queue the cleanup behind it.
         Entries.Clear(); Array.Clear(Slots); Live.Clear(); Gone.Clear();
         if (!s_globals) return;
         ShaderGlobals.Set("svm_smoke_flow_ready",false);

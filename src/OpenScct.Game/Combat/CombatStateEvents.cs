@@ -7,15 +7,12 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.Combat;
 
 /// <summary>
-/// The combat side of controller functions that several areas share. The state interfaces themselves live on
-/// <see cref="SPlayerController"/> (the movement port declares IPlayerMove, INotifyBump, ICanBeGrabbed and the other
-/// permission predicates); the combat states implement them. The routers here ask the current state when it defines
-/// the function, else the state tables of the combat specs (so states no port has defined yet answer as the
-/// original), else the ports.
+/// Routes controller functions that several areas share: first the current state, then <see cref="CombatDispatch"/>,
+/// then the ports.
 /// </summary>
 public static class CombatStateEvents
 {
-    /// <summary>A state version of DoInteraction (the Use key's interaction step; grab and terminate states refuse it).</summary>
+    /// <summary>A state's version of DoInteraction (the Use key). Grab and terminate states refuse it.</summary>
     public interface IDoInteraction
     {
         bool DoInteraction(SPlayerController self);
@@ -27,7 +24,7 @@ public static class CombatStateEvents
         void ReceiveAnEvent(SPlayerController self, SentEventType_ Event);
     }
 
-    /// <summary>The current state's DoInteraction. <paramref name="handled"/> is false when no combat state defines it.</summary>
+    /// <summary>The current state's DoInteraction. <paramref name="handled"/> is false when it has none.</summary>
     public static bool DoInteraction(SPlayerController pc, out bool handled)
     {
         handled = pc.StateNode is IDoInteraction;
@@ -74,9 +71,8 @@ public static class CombatStateEvents
     }
 
     /// <summary>
-    /// The current state's treatment of <paramref name="Function"/> from the class metadata, for states another area
-    /// ports without that function: the state chain's ignores, an empty override, or a defined body (whose hash
-    /// <paramref name="UnportedSha1"/> lets the caller run a shared port of that body).
+    /// How the current state treats <paramref name="Function"/>. <paramref name="UnportedSha1"/> is the hash of a body
+    /// nobody ported, so the caller can run a shared port of it.
     /// </summary>
     public static StateFunction Lookup(Actor Self, string Function, out string? UnportedSha1)
     {

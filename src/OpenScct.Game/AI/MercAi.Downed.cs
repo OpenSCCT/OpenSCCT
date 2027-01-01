@@ -6,7 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>A downed spy is shot from where the merc stands when the shot is clear, instead of being walked up to.</summary>
+/// <summary>Shoots a downed spy from where the merc stands when the shot is clear, instead of walking up.</summary>
 public sealed partial class MercAi
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: nearer than this the finishing move is as quick as bullets")]
@@ -21,7 +21,7 @@ public sealed partial class MercAi
     /// <summary>Ticks spent shooting a downed spy from a distance (diagnostics).</summary>
     public int GunFinishes { get; private set; }
 
-    /// <summary>The body is in reach of the rifle, with bullets in it and nobody and nothing in the line.</summary>
+    /// <summary>True when the body is in rifle range with rounds left and nothing in the line.</summary>
     private bool FinishesByGun(AiObservedPose spy)
     {
         float d = (spy.Body - AiSight.Eye(Pawn)).Size();
@@ -35,7 +35,7 @@ public sealed partial class MercAi
     private float _roundSince = -10f, _roundAt = -10f;
     private bool _roundLeft;
 
-    /// <summary>Sideways round the body in front of him, the other way when that has not opened the line.</summary>
+    /// <summary>Steps sideways around the body in front. Changes direction when that does not open the line.</summary>
     private void StepRound(float now, ref AiPlan plan)
     {
         if (now - _roundAt > 0.5f) _roundSince = now;
@@ -52,10 +52,7 @@ public sealed partial class MercAi
         plan.Keys.BT_Right = _roundLeft ? (byte)0 : (byte)1;
     }
 
-    /// <summary>
-    /// Another spy is on his feet in sight. If he is far off and looks elsewhere, the lying one is a sure kill first.
-    /// Otherwise the one who can hit back is.
-    /// </summary>
+    /// <summary>True when a downed spy should be shot before one who stands far away and looks elsewhere.</summary>
     private bool ShootsDownedFirst(SBasePawn downed, AiContact standing, float now)
     {
         if (now - Bot.HurtAt < 2f || (standing.Position - Pawn.Location).Size() < StandingThreatRange || standing.Pose is not { } up ||

@@ -9,11 +9,9 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Cameras;
 
 /// <summary>
-/// Puts the simulation's camera on the screen: the calc view of the last two client ticks (vCamLocation,
-/// rCamRotation and FovAngle, from <see cref="PlaySession.PreviousView"/> and <see cref="PlaySession.View"/>)
-/// interpolated by how far the clock is into the next tick (<see cref="ViewBlend"/>), plus the mouse turn the
-/// simulation has not drawn yet (<see cref="LookAhead"/>), handed to the <see cref="FaithfulView"/>. The first view,
-/// and a jump further than <see cref="ViewBlend.CutDistance"/> (a respawn, a change of view source), is a cut.
+/// Draws the simulation's camera: the last two client ticks interpolated (<see cref="ViewBlend"/>) plus the mouse turn
+/// not simulated yet (<see cref="LookAhead"/>). The first view and a jump over <see cref="ViewBlend.CutDistance"/> are
+/// cuts.
 /// </summary>
 public sealed class PlayCamera
 {
@@ -37,7 +35,7 @@ public sealed class PlayCamera
 
     /// <summary>
     /// Places the view between <paramref name="previous"/> and <paramref name="current"/>, turned further by
-    /// <paramref name="look"/> (the mouse turn not yet drawn); false before the first view.
+    /// <paramref name="look"/>. False before the first view.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Render interpolation between the last two simulated views (the original renders each frame's own view)")]
     public bool Apply(ViewSample previous, ViewSample current, float alpha, FRotator look = default, float orbit = 0f,
@@ -72,9 +70,8 @@ public sealed class PlayCamera
                     camera = (OpenScct.Animation.StudioSpace.ToUe(view.Transform.Position), OpenScct.Animation.StudioSpace.ToUe(view.Transform.Rotation), view.FieldOfView ?? camera.Fov);
                     cinematic = true; cut = true; break;
                 }
-        // Recheck the final rendered location: interpolation and reconciliation can cross a corner even
-        // when both simulation samples were clear. The volume encloses every near-plane corner at this FOV.
-        // Also protect the return to third person, including its pending mouse orbit.
+        // Check the final location: interpolation can cross a corner even when both simulated views were clear. The
+        // volume holds every near-plane corner at this FOV. This also covers the return to third person.
         if (!cinematic && (current.SpyFirstPerson || previous.SpyFirstPerson) && controller?.Pawn is SPawnAttaque pawn
             && ReferenceEquals(controller.ViewTarget, pawn)
             && PlayerCalcView.SourceOf(controller) == PlayerCalcView.EViewSource.Default

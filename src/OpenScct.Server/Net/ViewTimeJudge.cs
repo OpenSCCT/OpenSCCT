@@ -7,8 +7,8 @@ namespace OpenScct.Server;
 
 /// <summary>
 /// Whether one client's view times fit its link (spec/net/lag-compensation.md rule 3). A call arrives one round trip
-/// plus the client's presentation delay after the moment it shows. The server measures the first part itself and
-/// learns the second from the calls. A view time outside that window is moved to its edge, never refused.
+/// plus the client's presentation delay after the moment it shows. The server measures the first and learns the second
+/// from the calls. A view time outside that window is moved to its edge, never refused.
 /// </summary>
 internal sealed class ViewTimeJudge
 {
@@ -51,8 +51,8 @@ internal sealed class ViewTimeJudge
 
     /// <summary>
     /// The view time to use for a call that arrived at server time <paramref name="now"/>. <paramref name="stall"/> is
-    /// how long the server itself has just stood still. A call older than <paramref name="ceiling"/> is the ceiling's
-    /// business and is not counted here.
+    /// how long the server itself has just stood still. A call older than <paramref name="ceiling"/> is cut by the
+    /// ceiling and not counted here.
     /// </summary>
     public long Judge(long view, long now, long micros, long stall, long ceiling, NetStats link, NetGuardStats guards)
     {

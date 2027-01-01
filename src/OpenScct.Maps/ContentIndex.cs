@@ -100,8 +100,8 @@ public sealed record ContentMap
 }
 
 /// <summary>
-/// The OpenSCCT-Content index (docs/CONTENT-PACKS.md): the shared packs and the converted maps, each one a release
-/// asset with its size and SHA-256.
+/// The OpenSCCT-Content index (docs/CONTENT-PACKS.md): shared packs and converted maps as release assets with their
+/// size and SHA-256.
 /// </summary>
 public sealed record ContentIndex
 {
@@ -140,9 +140,9 @@ public sealed record ContentIndex
     };
 
     /// <summary>
-    /// The map of <paramref name="code"/> (case-insensitive), or null. Two categories may hold the same code (a
-    /// community map and its recovered version): the one whose <paramref name="contentHash"/> matches wins, else the
-    /// first by <see cref="CategoryRank"/>, so a player and a server asking for a code get the same map.
+    /// The map of <paramref name="code"/> (case-insensitive), or null. Two categories may hold the same code. The one
+    /// whose <paramref name="contentHash"/> matches wins, else the first by <see cref="CategoryRank"/>, so player and
+    /// server get the same map.
     /// </summary>
     public ContentMap? FindMap(string code, string? contentHash = null)
     {
@@ -185,9 +185,9 @@ public sealed record ContentIndex
     public static string ListedCategory(string category) => category == "original" ? "community" : category;
 
     /// <summary>
-    /// The group a map is listed in, told from its code and title as well. The index files every map of the PC game's
-    /// updates and map packs under stock: only the launch maps stay there, the enhanced maps and their 3v3 versions have a
-    /// group of their own, and players find the rest under community. It files the Double Agent maps under ports.
+    /// The group a map is listed in. The index files every map of the PC updates and map packs under stock. Here only
+    /// the launch maps stay there: enhanced maps have their own group and the rest are community. Double Agent maps are
+    /// ports in the index.
     /// </summary>
     public static string ListedCategory(string category, string code, string title)
     {
@@ -243,8 +243,8 @@ public sealed record ContentIndex
     }
 
     /// <summary>
-    /// Reads an index. Throws <see cref="InvalidDataException"/> for one this game cannot read (another format, a
-    /// newer major version); a map or pack with a bad field is left out, not the whole index.
+    /// Reads an index. Throws <see cref="InvalidDataException"/> for another format or a newer major version. A map or
+    /// pack with a bad field is left out.
     /// </summary>
     public static ContentIndex Parse(string json, Uri? downloadOrigin = null)
     {
@@ -406,8 +406,8 @@ public sealed record ContentIndex
         }
 
         string url = Str(d, "url");
-        // Browser mirrors use paths on their own HTTPS origin. Desktop indexes remain HTTPS-only as before.
-        // The only plaintext exception is an explicitly supplied loopback origin for the local browser lab.
+        // Browser mirrors use paths on their own HTTPS origin. Plain HTTP is only allowed for an explicit loopback
+        // origin.
         bool local = false;
         if (downloadOrigin is not null && url.StartsWith("/", StringComparison.Ordinal) && !url.StartsWith("//", StringComparison.Ordinal) &&
             Uri.TryCreate(downloadOrigin, url, out Uri? resolved) && resolved.GetLeftPart(UriPartial.Authority) == downloadOrigin.GetLeftPart(UriPartial.Authority))

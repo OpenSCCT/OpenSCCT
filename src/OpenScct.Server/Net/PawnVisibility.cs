@@ -13,8 +13,8 @@ namespace OpenScct.Server;
 /// <summary>
 /// Whether an enemy's body can be on a player's screen before the next word of it could arrive (docs/NETCODE.md,
 /// "Enemies out of sight"). Only the level's own solid, drawn walls hide anything. Doors, glass, meshes, gas and
-/// everything uncertain count as clear, and one clear line from anywhere the player could be by then to anywhere the
-/// enemy could be is enough.
+/// everything uncertain count as clear. One clear line from anywhere the player could be by then to anywhere the enemy
+/// could be is enough.
 /// </summary>
 public sealed class PawnVisibility
 {

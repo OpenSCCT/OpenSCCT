@@ -7,8 +7,7 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// Extra command line options of the render smoke tests, read from the user arguments next to the ones
-/// <see cref="LaunchOptions"/> knows: <c>--svm-render-map=SteeE</c>, <c>--svm-golden-in=dir</c>,
+/// Extra options of the render smokes: <c>--svm-render-map=SteeE</c>, <c>--svm-golden-in=dir</c>,
 /// <c>--svm-golden-out=dir</c>, <c>--svm-golden-only=a,b</c>, <c>--svm-lightmap-scale=2.5</c>,
 /// <c>--svm-glow-gate=0|1</c>, <c>--svm-golden-frames=n</c>.
 /// </summary>

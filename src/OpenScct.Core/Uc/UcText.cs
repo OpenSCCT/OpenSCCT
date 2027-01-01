@@ -6,15 +6,12 @@ using System.Text.Json;
 namespace OpenScct.Core.Uc;
 
 /// <summary>
-/// The game's localized text (the <c>.int</c> strings of its script classes), read from the content the player built
-/// from their own install: <c>shared/classes.json</c>, whose class defaults hold that text in the chosen language.
-/// The repository does not hold the original text. OpenSCCT's neutral replacements live in NeutralPlayerText.
-/// The generated SetDefaults methods ask for each localized string
-/// property here (<see cref="Get(string, string, string)"/>) and keep the inherited value when the table has none.
+/// The game's localized text, read from the player's own converted content (<c>shared/classes.json</c>). The repository
+/// does not hold the original text. OpenSCCT's neutral replacements live in NeutralPlayerText. The generated
+/// SetDefaults methods ask for each localized property here and keep the inherited value when there is none.
 /// <para>
-/// The file is found on first use: the path given to <see cref="Use"/> (an installed build: the launcher's content),
-/// else the checkout's <c>.content/shared/classes.json</c> above the running program. With neither, every lookup
-/// returns its fallback, so localized strings stay empty.
+/// The file is found on first use: the path given to <see cref="Use"/>, else the checkout's
+/// <c>.content/shared/classes.json</c> above the running program. With neither, localized strings stay empty.
 /// </para>
 /// </summary>
 public static class UcText
@@ -51,8 +48,8 @@ public static class UcText
             return fallback;
         }
 
-        // SVMap 1.1 preserves a static array's sparse element updates inside this wrapper. Its localized values
-        // are still indexed strings; treating the wrapper itself as the array left gadget-menu labels blank.
+        // SVMap 1.1 wraps a static array's sparse elements in this object. Its localized values are still indexed
+        // strings.
         if (v.ValueKind == JsonValueKind.Object && v.TryGetProperty("$elements", out JsonElement elements))
         {
             v = elements;
@@ -70,8 +67,8 @@ public static class UcText
     }
 
     /// <summary>
-    /// Replaces <paramref name="list"/> with a localized dynamic array of strings; leaves it as it is (the inherited
-    /// value) when the table has none.
+    /// Replaces <paramref name="list"/> with a localized dynamic array of strings. Keeps the inherited value when there
+    /// is none.
     /// </summary>
     public static void Fill(List<string> list, string classPath, string property)
     {

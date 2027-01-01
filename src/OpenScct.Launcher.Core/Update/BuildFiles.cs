@@ -7,18 +7,16 @@ using System.Text.Json.Serialization;
 namespace OpenScct.Launcher.Update;
 
 /// <summary>
-/// The file list of a game build (release asset <c>OpenSCCT-&lt;version&gt;-files.json</c>, written by
-/// tools/release/New-Release.ps1): every file of the build with its size and SHA-256, and the release asset that
-/// holds it, gzipped and named by its hash. A file that did not change keeps pointing at the release that first
-/// uploaded it, so a release only uploads what changed and the launcher only downloads what it does not have.
-/// <code>
+/// The file list of a build (<c>OpenSCCT-&lt;version&gt;-files.json</c>, written by tools/release/New-Release.ps1):
+/// each file's size, SHA-256 and gzipped release asset. An unchanged file keeps pointing at the release that first
+/// uploaded it, so only changes are uploaded and downloaded.
 /// { "format": 1, "version": "0.6.0", "commit": "cbae4ce...",
 ///   "files": [ { "path": "OpenSCCT.pck", "size": 21733120, "sha256": "9c5a...",
 ///                "blob": { "tag": "v0.6.0", "name": "9c5a....gz", "size": 8012233 } } ] }
 /// </code>
 /// A big file that changed may also list binary patches (<see cref="BuildPatch"/>) from older versions of it, so a
-/// launcher that has one of those versions downloads the small patch instead of the whole file. Older launchers ignore
-/// the field, so the format stays 1.
+/// A file may also list binary patches (<see cref="BuildPatch"/>) from older versions of it. Older launchers ignore
+/// that field, so the format stays 1.
 /// </summary>
 public sealed class BuildFiles
 {
@@ -122,8 +120,7 @@ public sealed class BuildFile
 }
 
 /// <summary>
-/// A binary patch (OSCTDIF1, see <see cref="BinaryPatch"/>) from the file with SHA-256 <see cref="From"/> to the file
-/// that lists it: a release asset, usually named <c>&lt;from&gt;-&lt;to&gt;.osdiff</c>.
+/// An OSCTDIF1 patch (<see cref="BinaryPatch"/>) from the file with hash <see cref="From"/> to the one that lists it.
 /// <code>
 /// "patches": [ { "from": "a613...", "fromSize": 167849984, "tag": "unreal-files-1", "name": "a613...-5aa4....osdiff", "size": 7746667 } ]
 /// </code>
@@ -163,8 +160,8 @@ public sealed class BlobRef
     public long Size { get; set; }
 
     /// <summary>
-    /// For a small file: its entry in the asset, a zip pack of the release's new small files (named by their SHA-256),
-    /// so a release stays under GitHub's asset limit. Null for a file that is its own gzipped asset.
+    /// The file's entry (its SHA-256) in a zip pack of small files, which keeps a release under GitHub's asset limit.
+    /// Null for a file with its own asset.
     /// </summary>
     [JsonPropertyName("member")]
     public string? Member { get; set; }

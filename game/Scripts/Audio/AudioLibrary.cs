@@ -47,11 +47,7 @@ public sealed class SoundDef
     public bool IsList => Kind is "random" or "switch" or "sequence";
 }
 
-/// <summary>
-/// The sounds a client can play: the shared library (<c>.content/shared/audio</c>) with the map's own table
-/// (<c>svmap/&lt;Map&gt;/audio</c>) on top, which supplies the map's streamed sounds. Loads the audio files on first
-/// use and keeps them.
-/// </summary>
+/// <summary>The shared sounds with the map's own table and streams on top. Files load on first use.</summary>
 public sealed class AudioLibrary
 {
     private readonly Dictionary<string, SoundDef> _sounds = new(StringComparer.OrdinalIgnoreCase);
@@ -123,10 +119,7 @@ public sealed class AudioLibrary
         return lib;
     }
 
-    /// <summary>
-    /// Crouched and walking steps make no sound. The versus game's own Sound_Persos.uax has neither of them, and players
-    /// and bots rely on it. The packages of a Steam copy do have them, so a library made from those must not bring them in.
-    /// </summary>
+    /// <summary>Crouched and walking steps are silent in versus, though a Steam copy's packages have them.</summary>
     private static readonly string[] SilentSteps =
         ["Sound_Persos.FootSteps.SW_FootCrouch", "Sound_Persos.FootSteps.SW_FootWalk"];
 

@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Camera;
 
 /// <summary>
-/// The movement port's camera calls answered by the camera port: SetCameraMode becomes the controller camera's
-/// SetMode, CameraSmooth its ActivateSmooth (the script's m_camera.SetMode and m_camera.ActivateSmooth). Every other
-/// call is passed on. Install it as (or under) the level's <see cref="MovementService.Hooks"/>.
+/// Sends the movement code's camera calls to the controller's camera and passes every other call on. Install it in
+/// <see cref="MovementService.Hooks"/>.
 /// </summary>
 public sealed class CameraMovementHooks : IMovementHooks
 {

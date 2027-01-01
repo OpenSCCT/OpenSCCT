@@ -4,12 +4,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Core;
 
 /// <summary>
-/// Deterministic UE2-style math for the simulation. Every function here gives bit-identical results on every
-/// platform: only IEEE basic operations, sqrt and exact helpers are used, never the C runtime transcendentals.
+/// UE2-style math with bit-identical results on every platform. Uses only IEEE basic operations, sqrt and exact
+/// helpers, never the C runtime transcendentals.
 /// <para>
-/// Angles: <see cref="Sin(int)"/> and <see cref="Cos(int)"/> take UE2 rotator units (65536 per turn) and read the
-/// 16384-entry table like GMath.SinTab/CosTab. The float overloads take radians and match the C runtime functions
-/// UE2 called (appSin, appAtan2...) to the nearest float.
+/// <see cref="Sin(int)"/> and <see cref="Cos(int)"/> take rotator units (65536 per turn) and read the 16384-entry table
+/// like GMath.SinTab/CosTab. The float overloads take radians and match the C runtime functions UE2 called (appSin,
+/// appAtan2...) to the nearest float.
 /// </para>
 /// </summary>
 public static class SvmMath
@@ -142,8 +142,7 @@ public static class SvmMath
     // ---- UE2 integer conversions (x87 behaviour) ----------------------------------------------------------
 
     /// <summary>
-    /// UE2 appRound: round to nearest, ties to even (x87 fistp in the default mode).
-    /// Out of range and NaN give int.MinValue (the x87 integer indefinite value).
+    /// UE2 appRound: to nearest, ties to even (x87 fistp in the default mode). Out of range and NaN give int.MinValue.
     /// </summary>
     public static int Round(float F) => ToIntOrIndefinite(Math.Round((double)F, MidpointRounding.ToEven));
 
@@ -204,8 +203,8 @@ public static class SvmMath
     // ---- double kernels (deterministic) -------------------------------------------------------------------
 
     /// <summary>
-    /// Reduces <paramref name="x"/> to r in about [-pi/4, pi/4] with x = r + k * pi/2, returning k mod 4.
-    /// Accurate for |x| below about 1e5; larger arguments still give deterministic (if coarse) results.
+    /// Reduces <paramref name="x"/> to r in about [-pi/4, pi/4] with x = r + k * pi/2, and returns k mod 4. Accurate
+    /// for |x| below about 1e5, coarse but still deterministic beyond.
     /// </summary>
     private static int ReducePiO2(double x, out double r)
     {

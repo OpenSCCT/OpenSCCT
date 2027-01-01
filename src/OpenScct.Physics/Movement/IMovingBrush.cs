@@ -4,9 +4,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Physics.Movement;
 
 /// <summary>
-/// The Mover fields PHYS_MovingBrush reads and writes. A mover port implements this (explicitly, since the Mover
-/// class has fields of the same names); the driver's physMovingBrush moves it along the current leg with
-/// encroachment checks. The actor's own bInterpolating field says whether a leg is in progress.
+/// The Mover fields PHYS_MovingBrush reads and writes, for a mover the driver moves. Implement it explicitly, because
+/// the Mover class has fields of the same names.
 /// </summary>
 public interface IMovingBrush
 {

@@ -25,13 +25,13 @@ internal static class ResponsiveSmokeLighting
     }
     internal static long ProjectionBuilds { get; private set; }
 
-    /// <summary>Each probe is ambient RGB, direct RGB/distance uu, and incident direction in UE coordinates.</summary>
+    /// <summary>Each probe is ambient RGB, direct RGB with distance (uu), and incident direction (UE axes).</summary>
     public static Vector4[] Capture(RenderMap? map, SmokeRenderCloud cloud)
     {
         if (map is null) return [];
         ProbePositions cached = Positions.GetValue(cloud.Identity, static _ => new());
-        // Fast bullet updates replace immutable frames but do not change reachable geometry. A newer reliable
-        // baseline can change cells even with an older common revision, so key this cache by SnapshotRevision.
+        // Bullet updates do not change reachable geometry. A reliable baseline can, even under an older common
+        // revision.
         if (cached.Points is null || cached.SnapshotRevision != cloud.SnapshotRevision ||
             cached.Origin != cloud.Origin || cached.Center != cloud.Center)
         {
@@ -44,8 +44,7 @@ internal static class ResponsiveSmokeLighting
         for (int probe = 0; probe < ProbeCount; probe++)
         {
             FVector point = positions[probe];
-            // A point probe chooses its own zone and nearby lights. Sampling a cloud-sized sphere here would
-            // admit lights which do not reach this region, defeating the spatial lighting field.
+            // Each probe picks its own zone and lights. A cloud-sized sphere would let in lights that do not reach it.
             ActorLightSet lights = map.LightSmoke(point, 0);
             Vector3 direct = Vector3.Zero, moment = Vector3.Zero;
             float weightedDistance = 0, energy = 0;
@@ -59,18 +58,15 @@ internal static class ResponsiveSmokeLighting
                 energy += weight;
             }
             Vector3 incident = energy > .00001f ? moment / energy : Vector3.Zero;
-            // Authored SCCT rooms can have zero zone ambient and use nearby baked lights instead. The existing
-            // actor-volume fit supplies bounded neighboring irradiance for indirect support; preserve the exact
-            // point selection above for direct light. Only excess neighboring light contributes, avoiding a
-            // second copy of bright local light, and the cap preserves color without flooding a bright region.
+            // Rooms can have zero zone ambient and rely on nearby baked lights, so use a wider radius for indirect
+            // light. Only the excess over local light counts, capped so bright regions are not flooded.
             ActorLightSet nearby = map.LightSmoke(point,IndirectRadius);
             Vector3 broad = Vector3.Zero;
             for (int i = 0; i < nearby.Count; i++) broad += Evaluate(nearby.Lights[i],UeSpace.ToGodot(point)).Radiance;
             broadSamples[probe] = broad;
             float localPeak = Math.Max(direct.X,Math.Max(direct.Y,direct.Z));
             float broadPeak = Math.Max(broad.X,Math.Max(broad.Y,broad.Z));
-            // Subtract a scalar energy budget, not RGB channels independently: channel subtraction can turn
-            // red local illumination into an artificial blue diffuse term from a neighboring blue light.
+            // Subtract a scalar: per-channel subtraction could turn red local light into a false blue term.
             Vector3 indirect = broad*(Math.Max(0,broadPeak-localPeak)/Math.Max(broadPeak,.00001f)*IndirectGain);
             float peak = Math.Max(indirect.X,Math.Max(indirect.Y,indirect.Z));
             if (peak > IndirectMaximum) indirect *= IndirectMaximum/peak;
@@ -139,8 +135,7 @@ internal static class ResponsiveSmokeLighting
             if (x is >= 0 and < 25 && y is >= 0 and < 25 && z is >= 0 and < 25 &&
                 cells[index] != 0 && activation[index] != ushort.MaxValue)
             { points[probe] = target; continue; }
-            // A probe in a wall must not pick that wall's unrelated room ambient. Project into the nearest
-            // reachable cell from the immutable authoritative snapshot; no render-thread collision queries.
+            // A probe in a wall must not pick up that wall's ambient. Move it into the nearest reachable cell.
             float nearest = float.PositiveInfinity;
             FVector chosen = cloud.Center;
             for (int i = 0; i < cells.Length; i++)

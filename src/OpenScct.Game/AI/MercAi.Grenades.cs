@@ -10,16 +10,13 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class MercAi
 {
-    /// <summary>The chance of a roll for a frag at a contact: the gadget use, or more where grenades are what the host asked for.</summary>
+    /// <summary>Chance of a frag at a contact: the gadget use, or more when the host chose grenades.</summary>
     internal float FragChance => FragsChosen && Difficulty.GadgetUse > 0f ? MathF.Max(Bot.Utility, AiK.FragOnlyChance * FragWish) : Bot.Utility;
 
-    /// <summary>Gadget use set low by hand counts for grenades chosen for him as well.</summary>
+    /// <summary>A low gadget use set by the host also applies to grenades chosen for the merc.</summary>
     private float FragWish => Traits[AiTrait.Gadgets] is { } set ? SvmMath.Min(1f, set / (float)AiTraits.Middle) : 1f;
 
-    /// <summary>
-    /// Frags are his only gadget because the host wanted that: chosen for this bot, or the one gadget the match allows
-    /// the mercs. The usual kit of a map with one slot is a frag as well, and is no such wish.
-    /// </summary>
+    /// <summary>True when the host made frags the only gadget. One-slot standard kits do not count.</summary>
     internal bool FragsChosen
     {
         get
@@ -57,7 +54,7 @@ public sealed partial class MercAi
 
         int floor = Follower.Graph.NearestNode(contact.Position, 0f, 300f);
         if (floor < 0) return false;
-        // Aim to land near the observed/reported position, rather than passing its chest and bouncing beyond it.
+        // Aim at the floor below the position, so the grenade does not bounce past it.
         target = new FVector(contact.Position.X, contact.Position.Y, Follower.Graph.Node(floor).Floor.Z + 8f);
         float range = (target - Pawn.Location).Size();
         return range is > 600f and < 1600f && GrenadeBlastClear(target) && GrenadeAim(target, out _);
@@ -83,7 +80,7 @@ public sealed partial class MercAi
         return true;
     }
 
-    /// <summary>From the decision to the bang: the launcher up, and the 2 s fuse that the throw starts.</summary>
+    /// <summary>Seconds from the decision to the blast: raising the launcher plus the 2 s fuse.</summary>
     private const float FragFlightAndFuse = 2.8f;
 
     private const float FragGravity = 750f;
@@ -93,9 +90,8 @@ public sealed partial class MercAi
     private static readonly (float Forward, float Height)[] ElevatedArcs =
         [(0f, 100f), (0f, 195f), (-130f, 80f), (-130f, 165f), (230f, 75f), (230f, 155f), (230f, 250f)];
 
-    // The sweep of arcs for a frag at a hacked terminal. It ran whole in one decision (up to 55 arcs, each a
-    // flight traced through the level: 40 ms); now AdvanceObjectiveArcs traces a few arcs a tick, as the tick's
-    // budget allows, and the decision takes what the sweep found.
+    // Searches arcs for a frag at a hacked terminal. All 55 arcs at once take about 40 ms, so AdvanceObjectiveArcs
+    // traces a few per tick and the next decision uses the result.
     private SComputerObjectiveTrigger? _arcAlarm;
     private int _arcIndex = -1;
     private FVector _arcUseFloor;
@@ -105,14 +101,10 @@ public sealed partial class MercAi
     private float _arcBegunAt;
     private float _arcFoundBegunAt;
 
-    /// <summary>
-    /// The found arc's sweep began before the goal the merc is at was chosen: the frag was already being weighed
-    /// when that goal won only because the sweep had not ended. It is then weighed as it would have been at that
-    /// decision, not against a goal just committed to.
-    /// </summary>
+    /// <summary>True when the arc's sweep began before the present goal. The frag then gets its old score.</summary>
     private bool ArcWeighedBeforeGoal => GoalSince >= _arcFoundBegunAt;
 
-    /// <summary>A found arc is offered to the decisions of this long (s); the throw traces it again before the key.</summary>
+    /// <summary>How long a found arc is offered to the decisions (s). The throw traces it again first.</summary>
     private const float ArcFoundSeconds = 1f;
 
     private bool ObjectiveGrenadeOpportunity(SComputerObjectiveTrigger alarm, float now, out FVector target)
@@ -133,7 +125,7 @@ public sealed partial class MercAi
             return true;
         }
 
-        // A sweep for this alarm is under way, or the next one is not due yet.
+        // A sweep for this alarm is running, or the next is not due yet.
         if ((_arcIndex >= 0 && ReferenceEquals(_arcAlarm, alarm)) || now < _nextObjectiveFrag) return false;
         _nextObjectiveFrag = now + 1.1f * Bot.Personality.Tempo;
         _arcIndex = -1;
@@ -150,10 +142,7 @@ public sealed partial class MercAi
         return false;
     }
 
-    /// <summary>
-    /// Every tick: traces the next arcs of the sweep under way while the tick's budget lasts. The first whose blast
-    /// reaches the use spot is kept for the next decision (<see cref="ObjectiveGrenadeOpportunity"/>).
-    /// </summary>
+    /// <summary>Traces the next arcs within the tick's budget and keeps the first that reaches the spot.</summary>
     private void AdvanceObjectiveArcs(float now)
     {
         if (_arcIndex < 0) return;
@@ -163,8 +152,7 @@ public sealed partial class MercAi
             return;
         }
 
-        // Try the hack spot and its near side. Different heights and side offsets send the round
-        // through different apertures, while every accepted blast must still reach the use spot.
+        // Try the hack spot and its near side. Different heights and offsets pass through different openings.
         FVector usePoint = _arcUseFloor + new FVector(0, 0, 70f);
         FVector from = usePoint - Feet;
         FVector direction = new FVector(from.X, from.Y, 0).SafeNormal();
@@ -197,8 +185,8 @@ public sealed partial class MercAi
         if (GadgetSlot<SGadFragGrenade>(out var grenade) < 0 || grenade?.ProjectileDefaults is not SProjFrag frag ||
             !SolveFragAim(target, frag, out aim, out FVector position, out FVector velocity, out _)) return false;
 
-        // Carry the arc through the fuse. A round clipping the outside wall, rolling too far,
-        // or landing behind a second partition does not make the objective a valid target.
+        // Trace the arc for the whole fuse. A grenade that clips the outside wall, rolls too far or lands behind
+        // another wall does not count.
         const float step = .04f;
         var gravity = new FVector(0, 0, -FragGravity);
         var extent = new FVector(frag.CollisionRadius + 1f, frag.CollisionRadius + 1f, frag.CollisionHeight + 1f);
@@ -228,14 +216,14 @@ public sealed partial class MercAi
             World.LineOpen(position, usePoint) && GrenadeBlastClear(position);
     }
 
-    /// <summary>A low lob using the actual full-tap launch speed, rejected when the grenade would hit cover en route.</summary>
+    /// <summary>Aims a low lob at full-tap launch speed. False when cover would stop the grenade on the way.</summary>
     private bool GrenadeAim(FVector target, out FRotator aim)
     {
         GadgetSlot<SGadFragGrenade>(out var grenade);
         return LobAim(target, grenade?.ProjectileDefaults, out aim);
     }
 
-    /// <summary>The same for any round of the launcher (a flare flies as a frag does).</summary>
+    /// <summary>The same for any grenade of the launcher. A flare flies like a frag.</summary>
     private bool LobAim(FVector target, SProjGrenade? round, out FRotator aim)
     {
         if (!SolveFragAim(target, round, out aim, out FVector start, out FVector velocity, out float flight))

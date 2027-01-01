@@ -6,10 +6,9 @@ using Godot;
 namespace OpenScctGame.Render.Post;
 
 /// <summary>
-/// Fog data for every live camera, selected by its reserved visibility bits. A material can be shared by main,
-/// sky and auxiliary views without borrowing whichever camera last set a global uniform. No geometry uses these
-/// bits. Slot zero is deliberately unregistered, so independent diagnostic views keep their compositor fallback.
-/// The main view's rows are also global vec4 uniforms (svm_fog.gdshaderinc), so its pixels skip the fetches.
+/// Fog data per live camera, selected by its reserved visibility bits, so a material shared by several views reads the
+/// right one. Slot 0 is unregistered: such views keep the compositor's fog. The main view's rows are also uniforms
+/// (svm_fog.gdshaderinc), which saves its pixels the fetches.
 /// </summary>
 public sealed class SurfaceFogRegistry : IDisposable
 {
@@ -50,8 +49,8 @@ public sealed class SurfaceFogRegistry : IDisposable
 
     private readonly record struct FogState(int Mode, Color Color, float Start, float End, PortalFogFrame? Portal);
 
-    /// <param name="camera">The view's camera; its reserved visibility bits are set to the view's slot.</param>
-    /// <param name="main">The gameplay view: its rows also go to uniforms (the latest main view takes them).</param>
+    /// <param name="camera">Its reserved visibility bits are set to this slot.</param>
+    /// <param name="main">The gameplay view. Its rows also go to uniforms, and the latest main view wins.</param>
     public SurfaceFogRegistry(Camera3D camera, bool main = false)
     {
         ArgumentNullException.ThrowIfNull(camera);
@@ -62,8 +61,8 @@ public sealed class SurfaceFogRegistry : IDisposable
     }
 
     /// <summary>
-    /// A slot without a camera: materials that shade as a camera no longer drawn (the sky zone in the main view,
-    /// FaithfulView) take its <see cref="Layers"/> from a global parameter instead.
+    /// A slot without a camera, for materials that shade as a camera no longer drawn (the sky zone in the main view).
+    /// They take <see cref="Layers"/> from a global parameter.
     /// </summary>
     public SurfaceFogRegistry()
     {
@@ -114,8 +113,7 @@ public sealed class SurfaceFogRegistry : IDisposable
     public void Update(bool fog, Color color, float start, float end, PortalFogFrame? portal = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        // An empty portal frame fogs no pixel, the same as mode 0. Flush writes nothing for mode 0, so its state is
-        // left at default: a moving camera then neither re-uploads the table nor runs the portal shader path.
+        // An empty portal frame fogs nothing, like mode 0, which needs no upload and no portal shader path.
         int mode = portal is { Empty: false } ? 2 : portal is null && fog ? 1 : 0;
         FogState next = mode == 0 ? default : new FogState(mode, color, start, end, portal);
         if (_state == next) return;
@@ -123,9 +121,9 @@ public sealed class SurfaceFogRegistry : IDisposable
         s_dirty = true;
     }
 
-    // Called once immediately before drawing, after every camera has supplied this frame's data. All addresses are
-    // vec4 indices. Table rows are (block, mode, start, end); a block begins with its simple fog colour followed by
-    // the unchanged PortalFogFrame layout. Relative offsets inside a portal frame remain relative to that frame.
+    // Runs once just before drawing, when every camera has given its data. Addresses are vec4 indices. Table rows are
+    // (block, mode, start, end). A block is its fog colour, then the PortalFogFrame with offsets relative to that
+    // frame.
     private static void Flush()
     {
         if (!s_dirty || s_texture is null) return;
@@ -146,8 +144,7 @@ public sealed class SurfaceFogRegistry : IDisposable
             if (state.Mode == 2) values.AddRange(state.Portal!.Data);
         }
 
-        // Camera movement changes candidate counts. Keep texture capacity instead of recreating the GPU image
-        // whenever its last occupied row changes; the table only addresses current data.
+        // Keep the capacity: camera movement changes the row count, and a new size means a new GPU image.
         int height = Math.Max(s_texture.GetHeight(), (values.Count + TextureWidth * 4 - 1) / (TextureWidth * 4));
         int byteCount = checked(TextureWidth * height * 4 * sizeof(float));
         byte[] upload;
@@ -157,8 +154,7 @@ public sealed class SurfaceFogRegistry : IDisposable
             upload = s_upload;
         }
         else upload = new byte[byteCount];
-        // The cleared table makes retired slots and unregistered views transparent. Clear the tail too, so a
-        // smaller current frame cannot expose stale data from the retained capacity.
+        // Zero the whole table. Retired slots and unregistered views then have no fog and no stale rows remain.
         upload.AsSpan().Clear();
         CollectionsMarshal.AsSpan(values).CopyTo(MemoryMarshal.Cast<byte, float>(upload.AsSpan()));
         using var image = Image.CreateFromData(TextureWidth, height, false, Image.Format.Rgbaf, upload);
@@ -173,9 +169,8 @@ public sealed class SurfaceFogRegistry : IDisposable
         s_dirty = false;
     }
 
-    // The main view's rows as uniforms, copied from the floats just uploaded: the texture is 32-bit float, so the
-    // shader reads the same values either way. Set together with the texture, they always describe the table the
-    // frame draws with; no other view's slot matches the main slot, and slot 0 (no main view) matches no view.
+    // Set together with the texture, from the same floats, so both always describe the same frame. Slot 0 matches no
+    // view.
     private static void SetMainRows(List<float> values)
     {
         int slot = s_main is { _disposed: false } main ? main._slot : 0;

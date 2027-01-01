@@ -9,8 +9,7 @@ namespace OpenScctGame.Render.Particles;
 public sealed record ParticleSystemParams(bool AutoDestroy, bool AutoReset, FxRangeVector GlobalOffsetRange, FxRange TimeTillResetRange);
 
 /// <summary>
-/// One Emitter actor's particles: AEmitter::Tick over its sub-emitters (spec/native/emitters.md rules 1 to 4). The
-/// owner's place is given every step. Godot-free.
+/// One Emitter actor's particles: AEmitter::Tick, spec/native/emitters.md rules 1 to 4. Free of Godot.
 /// </summary>
 [PortOf("eng:AEmitter::Tick", Spec = "spec/native/emitters.md#rules")]
 public sealed class ParticleSystemSim
@@ -43,7 +42,6 @@ public sealed class ParticleSystemSim
 
     public IReadOnlyList<ParticleEmitterSim> Emitters => _emitters;
 
-    /// <summary>Seconds simulated.</summary>
     public float Time { get; private set; }
 
     public FVector GlobalOffset { get; private set; }
@@ -51,7 +49,6 @@ public sealed class ParticleSystemSim
     /// <summary>Every sub-emitter's particles are dead and none will spawn more (the Emitter's AutoDestroy point).</summary>
     public bool AllDead { get; private set; }
 
-    /// <summary>Particles alive now in all sub-emitters.</summary>
     public int Alive
     {
         get

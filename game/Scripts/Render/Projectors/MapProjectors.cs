@@ -7,10 +7,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render.Projectors;
 
 /// <summary>
-/// The map's texture projectors (Projector, DynamicProjector; docs/RENDERING.md#projectors): each a box over its
-/// frustum whose shader projects the texture onto whatever the depth buffer holds inside it (world BSP, static
-/// meshes and actors alike), blended into the frame by its FrameBufferBlendingOp as the original's
-/// SetProjectorMaterial does. It replaces the PROJ_ decal meshes the converter clips onto the BSP.
+/// The map's texture projectors: each a box over its frustum whose shader projects the texture onto the depth buffer's
+/// contents, blended by FrameBufferBlendingOp (SetProjectorMaterial). Replaces the converter's PROJ_ decal meshes.
+/// docs/RENDERING.md#projectors.
 /// </summary>
 [PortOf("eng:Render.Projectors", Spec = "docs/RENDERING.md#projectors")]
 public sealed class MapProjectors
@@ -62,8 +61,8 @@ public sealed class MapProjectors
     }
 
     /// <summary>
-    /// The shape of a projector in UE units: half the texture's width and height at the projector (texture size x
-    /// DrawScale x DrawScale3D), and for FOV &gt; 0 the distance behind it where the frustum's sides meet.
+    /// Half the texture's width and height at the projector (size x DrawScale x DrawScale3D, uu). With FOV &gt; 0 also
+    /// how far behind it the frustum's sides meet.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "ortho mapping u = dot(P-L, Y) / (USize x DrawScale x DrawScale3D.Y) + 0.5, checked against the live Projector.Matrix (bridge LIGHTMAPS.md)")]
     [Provenance(ProvenanceKind.Estimated, "perspective: the frustum holds the texture's size at the projector and widens by FOV from an apex behind it, so FOV 1 (ShadD's signs, the spy's laser dot) stays the texture's size")]
@@ -86,10 +85,9 @@ public sealed class MapProjectors
         material.SetShaderParameter("proj_luminance", p.LuminanceTexture is not null);
         material.SetShaderParameter("proj_origin", new Vector4(0f, 0f, 0f, UeSpace.LengthToGodot(p.MaxTrace)) + Pos4(p.Location));
         material.SetShaderParameter("proj_x", UeSpace.DirectionToGodot(x));
-        // u runs along Y with DrawScale3D.Y's sign. v runs down the projector's Z (texture row 0 at +Z) whatever the sign
-        // of DrawScale3D.Z: the Mission bunker signs (DrawScale3D.Z -1) and the TME/GhosS ARGUS logo decals
-        // (DrawScale3D.Z +1) have the same axes (X -X, Y -Y, Z up) and both read upright in the original; with v along
-        // +Z for a positive scale the TME decals above the doors drew upside down (golden TME30 merc-0).
+        // u follows the sign of DrawScale3D.Y. v always runs down the projector's Z, whatever the sign of
+        // DrawScale3D.Z: the Mission bunker signs (-1) and the TME/GhosS ARGUS decals (+1) both read upright in the
+        // original (golden TME30 merc-0).
         material.SetShaderParameter("proj_y", UeSpace.DirectionToGodot(p.Scale.Y < 0f ? y * -1f : y));
         material.SetShaderParameter("proj_z", UeSpace.DirectionToGodot(z * -1f));
         material.SetShaderParameter("proj_shape", new Vector4(UeSpace.LengthToGodot(halfW), UeSpace.LengthToGodot(halfH),
@@ -192,13 +190,13 @@ public sealed class MapProjectors
         return mesh;
     }
 
-    /// <param name="frameBufferBlending">EProjectorBlending of the frame buffer.</param>
-    /// <param name="staticMeshes">bProjectStaticMesh: false skips pixels whose visible surface is a baked static mesh
-    /// (the world template writes <see cref="Materials.MaterialCompiler.StencilStaticMesh"/> there).</param>
+    /// <param name="frameBufferBlending">EProjectorBlending.</param>
+    /// <param name="staticMeshes">bProjectStaticMesh. When false, pixels marked
+    /// <see cref="Materials.MaterialCompiler.StencilStaticMesh"/> are skipped.</param>
     [Provenance(ProvenanceKind.Estimated, "bProjectStaticMesh by the stencil of the visible surface: vertex-lit static meshes are skipped, actor-lit ones (no baked colours) still receive")]
     private static Shader ShaderFor(int frameBufferBlending, bool staticMeshes, bool front)
     {
-        // PB_AlphaBlend and PB_Add blend as named; PB_None and PB_Modulate both modulate 2x (SetProjectorMaterial).
+        // PB_None and PB_Modulate both modulate 2x (SetProjectorMaterial).
         (string define, string blend) = frameBufferBlending switch
         {
             2 => ("PROJ_ALPHA", "blend_mix"),

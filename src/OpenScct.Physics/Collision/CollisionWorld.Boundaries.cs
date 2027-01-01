@@ -10,10 +10,9 @@ public readonly record struct CollisionBoundaryPlane(FVector Normal, float Dista
 public sealed partial class CollisionWorld
 {
     /// <summary>
-    /// Tests an actual world-aligned box and collects the exact geometry planes cutting it. Unlike native
-    /// PointCheck, rotated mesh bounds do not enlarge the box. Overflow returns -1 planes and remains blocked.
-    /// Surface planes are deliberately conservative within the small query box; they are not a replacement
-    /// for full triangle collision. No pulled-back line-hit positions enter the result.
+    /// Tests a world-aligned box and collects the geometry planes that cut it. Unlike native PointCheck, a rotated mesh
+    /// does not enlarge the box. Overflow returns -1 planes and still counts as blocked. The planes are only good
+    /// within the small query box.
     /// </summary>
     public bool BoxBoundaryPlanes(Actor? source, FVector center, FVector extent, ETraceFlags flags,
         Span<CollisionBoundaryPlane> planes, out int count)

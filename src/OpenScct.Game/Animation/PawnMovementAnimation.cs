@@ -7,12 +7,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Animation;
 
 /// <summary>
-/// The walk blender, ASBasePawn::UpdateMovementAnimation (spec/native/ANSWERS-anim.md A6), run in the pawn's post-tick
-/// after physics: it keeps channels 1 to 15 in step with the movement. Moving on the ground it blends the walk set
-/// (ForwardAnim on 5 and 6, RightAnim or LeftAnim on 7 and 8, RunAnim on 4) by the speed in the pawn's frame, keeps
-/// the outgoing clips on 9 to 13 while a set changes, runs channel 5 at the speed's rate and holds every other walk
-/// channel at channel 5's frame. Standing it fades them and turns in place on 2 and 3; it also runs the aim, shimmy,
-/// grabbed and climb blends of the traversal and the blend of a channel into channel 0.
+/// The walk blender, ASBasePawn::UpdateMovementAnimation (spec/native/ANSWERS-anim.md A6), run after physics in the
+/// pawn's post-tick. Channel 4 runs, 5 and 6 walk forward and back, 7 and 8 sideways. Channels 9 to 13 keep the
+/// outgoing clips while a set changes and 2 and 3 turn in place.
 /// </summary>
 public static class PawnMovementAnimation
 {
@@ -66,8 +63,7 @@ public static class PawnMovementAnimation
             pawn.fDistantTurnRate = 0f;
         }
 
-        // The rest of the post-tick (editor 0x11205ef0): the yaw the next turn-in-place test starts from. The pose
-        // build's tween cache follows here for a drawn pawn, else after the next advance (A4).
+        // The rest of the post-tick (editor 0x11205ef0): the yaw the next turn-in-place test starts from.
         pawn.OldRotYaw = pawn.Rotation.Yaw;
         bool drawn = IsDrawn(pawn);
         a.TweenCacheAfterAdvance = !drawn;
@@ -78,21 +74,15 @@ public static class PawnMovementAnimation
     }
 
     /// <summary>
-    /// True when <paramref name="floor"/> is a mover. A mover carries its riders with its own move, so a rider's
-    /// Velocity is already its speed over the mover's floor, and taking the mover's Velocity off it as the decoded
-    /// rule does (V = Velocity - Base.Velocity) made a pawn standing still on a mover that travels sideways count as
-    /// moving: the blender then faded in the walk clips at rate 0 (they are blended by Velocity itself, which is 0),
-    /// and the pawn rode in a frozen walk or crouch-walk frame. The rule's still test reads X and Y only, so it never
-    /// showed on a lift.
+    /// True when <paramref name="floor"/> is a mover. A rider's Velocity is already relative to it, so the decoded rule
+    /// (V = Velocity - Base.Velocity) would freeze a standing rider in a walk frame.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the decoded blender takes Base.Velocity off for every base; kept for bases that are not movers")]
     private static bool CarriedBy(Actor floor) => floor.bIsAMover;
 
     /// <summary>
-    /// A whole-body hit clip (PlayDamage at rest: channel 17 with no start bone) ends as soon as the pawn walks off:
-    /// the channel blends out and the damage action ends as it does at the clip's AnimEnd (IK type restored). PlayDamage
-    /// only picks these clips for a pawn standing exactly still; one that then started to run kept the clip over its
-    /// legs for up to a second and slid across the floor in the pain pose.
+    /// Ends a whole-body hit clip as soon as the pawn walks off. PlayDamage only picks these for a pawn standing still,
+    /// and a pawn that starts to run would slide in the pain pose.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the decoded PlayDamage and AnimEnd have no rule for a pawn that starts moving during a body hit clip")]
     private static void EndBodyHitWhenMoving(SBasePawn pawn, PawnAnimation a, FVector v)
@@ -122,10 +112,8 @@ public static class PawnMovementAnimation
     private const float BodyHitMoveBlendOut = 0.15f;
 
     /// <summary>
-    /// The simulation's part of the script event SBasePawn.TurnHead, which the walk blender runs first: the packed
-    /// view and desired rotations the aim blends read (iYawPitchFromView, iDesiredYawPitch), the IK type history, the
-    /// weapon aim (<see cref="AimWeapon"/>) and the arm cases (<see cref="ArmAim.Control"/>, stepped by the tick's
-    /// <paramref name="dt"/>). The view draws the bone turns they leave on the mesh instance.
+    /// The simulation's part of SBasePawn.TurnHead, which the walk blender runs first: the packed rotations, the IK
+    /// type history, <see cref="AimWeapon"/> and <see cref="ArmAim.Control"/>.
     /// </summary>
     [Uc("SBase.SBasePawn.TurnHead", Sha1 = "fa2992fa34ca759dc05b2b534fbda9b5c59bef60")]
     [PortOf("uc:SBase.SBasePawn:TurnHead", Spec = "spec/native/ANSWERS-anim.md#a6-walk-blender-asbasepawnupdatemovementanimation-0x112008a0-complete")]
@@ -156,9 +144,7 @@ public static class PawnMovementAnimation
     }
 
     /// <summary>
-    /// The IKT_WEAPONLOADED case of TurnHead: with a weapon loaded and no weapon transition, AimAt(AAFULL) toward the
-    /// merc's desired rotation (iDesiredYawPitch) or the spy's view (iYawPitchFromView), keeping the pawn's roll, from
-    /// the pawn's facing, within 90 degrees each way. The arm cases are <see cref="ArmAim"/>.
+    /// The IKT_WEAPONLOADED case of TurnHead: AimAt(AAFULL) toward the merc's desired rotation or the spy's view.
     /// </summary>
     [Uc("SBase.SBasePawn.TurnHead", Sha1 = "fa2992fa34ca759dc05b2b534fbda9b5c59bef60")]
     [PortOf("uc:SBase.SBasePawn:TurnHead", Spec = "spec/native/aim-ik.md#rules")]
@@ -177,8 +163,7 @@ public static class PawnMovementAnimation
     }
 
     /// <summary>
-    /// Whether the pawn's mesh is drawn on this machine (its pose built after the tick): not on a dedicated server,
-    /// and not the local merc seen from his eyes.
+    /// Whether the pawn's mesh is drawn on this machine. Not on a dedicated server, nor the local merc in first person.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "goldens: the local merc's tween cache moves after the advance (merc-jump frame 69), the spy's after the tick (spy-jump-in-place frame 79)")]
     public static bool IsDrawn(SBasePawn pawn)
@@ -196,7 +181,7 @@ public static class PawnMovementAnimation
     /// <summary>Core.Object.PackW: the high word over the low word.</summary>
     private static int PackW(int low, int high) => (high << 16) | (low & 0xffff);
 
-    /// <summary>The main blend; true when the branch taken ends with fDistantTurnRate cleared by the common exit.</summary>
+    /// <summary>The main blend. True when the caller must clear fDistantTurnRate.</summary>
     private static bool Blend(SBasePawn pawn, PawnAnimation a, FVector v, float dt)
     {
         float c5 = a.GetAnimFrame(ForwardChannel);
@@ -340,10 +325,7 @@ public static class PawnMovementAnimation
         return false;
     }
 
-    /// <summary>
-    /// The first call: every walk channel up to 24 exists, 2 to 13 hold AWaitSt0 loops tweened over 0.1 s (the
-    /// backward and side ones reversed), notifies off on 2 to 13 but channel 5 and alpha 0 on all of them.
-    /// </summary>
+    /// <summary>The first call creates the walk channels up to 24 at alpha 0, with waiting loops on 2 to 13.</summary>
     [Provenance(ProvenanceKind.Decoded, "UpdateMovementAnimation 0x112008a0: the init order 2, 3b, 5, 10, 6b, 11b, 8, 13, 7, 12, 4, 9 (7 and 12 backward for the spy)")]
     private static void InitializeChannels(SBasePawn pawn, PawnAnimation a)
     {
@@ -843,7 +825,7 @@ public static class PawnMovementAnimation
         }
     }
 
-    /// <summary>The back-to-wall and ledge shimmy blend (A6.6): RightAnim on 5, LeftAnim on 8 by the side speed.</summary>
+    /// <summary>The back-to-wall and ledge shimmy (A6.6): RightAnim on 5, LeftAnim on 8 by side speed.</summary>
     [UcNative("ASBasePawn::ShimmyBlend", Editor = 0x111ffe80)]
     [Provenance(ProvenanceKind.Decoded, "0x111ffe80: side speed from the facing axis, the corner step 4 dt at BlendChangeTime 20")]
     private static void ShimmyBlend(SBasePawn pawn, PawnAnimation a, float dt)
@@ -906,7 +888,9 @@ public static class PawnMovementAnimation
         a.SetChannelRateScale(5, pawn.Velocity.Size() / pawn.fBlendCoeffWalkAnim);
     }
 
-    /// <summary>The grabbed merc following the spy (A6.7): his step and wait frames are the grabber's, so both bodies move together.</summary>
+    /// <summary>
+    /// The grabbed merc follows the spy (A6.7) on the grabber's frames, so both bodies move together.
+    /// </summary>
     [UcNative("ASBasePawn::FollowParentBlend", Editor = 0x112004b0)]
     [Provenance(ProvenanceKind.Decoded, "0x112004b0: forward or backward weight, side weight on 9 or 8; the frames of 5, 6 and 0 are read from the mesh instance of m_AttackedBy (this+0x630), the pawn's own without one")]
     private static void FollowParentBlend(SBasePawn pawn, PawnAnimation a, float dt)
@@ -982,8 +966,8 @@ public static class PawnMovementAnimation
     }
 
     /// <summary>
-    /// The climb step of the vertical pipe and the ladder (A6.8): ForwardAnim on 5 (up) or 6 (down) at once, its
-    /// frame marking the steps where a climb may stop, and channel 0's mirror following the leading hand.
+    /// The climb step of the vertical pipe and ladder (A6.8): ForwardAnim on 5 (up) or 6 (down). Its frame marks where
+    /// a climb may stop.
     /// </summary>
     [UcNative("ASBasePawn::ClimbStep", Editor = 0x11200140)]
     [Provenance(ProvenanceKind.Decoded, "0x11200140: rest at Velocity.Z 0, restart at clip rate x dt / N (+ 0.5 left), bCanStop at 0.45 and past 0.95, bIsLeftPart and channel 0's mirror on the middle half")]
@@ -1012,8 +996,8 @@ public static class PawnMovementAnimation
         {
             if (ladderPose)
             {
-                // Keep the rung pose that just finished. Dropping the full-body climb layer at once
-                // exposes channel 0's static hold and visibly switches hands after every short climb.
+                // Keep the pose of the rung just finished. Dropping the climb layer at once shows channel 0's static
+                // hold, which visibly switches hands after every short climb.
                 a.SetChannelRateScale(5, 0f);
                 pawn.bIsStopped = true;
                 pawn.bCanStop = true;
@@ -1092,7 +1076,7 @@ public static class PawnMovementAnimation
         a.ZeroMovementAlpha(4, 5, AnimationK.AtOnce);
     }
 
-    /// <summary>SetAnimSequence by name (None empties the channel's sequence).</summary>
+    /// <summary>SetAnimSequence by name. None empties the channel.</summary>
     private static void SetSequence(SBasePawn pawn, PawnAnimation a, int channel, Name sequence)
     {
         if (sequence.IsNone)

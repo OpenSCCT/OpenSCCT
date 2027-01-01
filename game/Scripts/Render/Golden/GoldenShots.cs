@@ -7,8 +7,8 @@ using OpenScct.Core;
 namespace OpenScctGame.Render.Golden;
 
 /// <summary>
-/// One view to render: recorded in the original (tools/golden/capture_game.py, local/golden/game/&lt;Map&gt;/cameras.json),
-/// or asked for by a map picture request (<c>--svm-mapshot</c>, which has no pawn and may name a <see cref="Look"/>).
+/// One view to render: recorded in the original (tools/golden/capture_game.py), or requested with <c>--svm-mapshot</c>,
+/// which has no pawn and may name a <see cref="Look"/>.
 /// </summary>
 public sealed record GoldenShot(
     string Id,
@@ -31,10 +31,7 @@ public sealed record GoldenShot(
     bool HasPawn = true,
     string Look = GoldenShots.PlainLook);
 
-/// <summary>
-/// Reads the camera records the capture tool writes (format svm.golden-cameras/1). Map picture requests use the same
-/// format with <c>pawn</c> left out and an optional <c>look</c> per shot.
-/// </summary>
+/// <summary>Reads camera records (format svm.golden-cameras/1), also used for map picture requests.</summary>
 public static class GoldenShots
 {
     public const string Format = "svm.golden-cameras/1";
@@ -51,7 +48,7 @@ public static class GoldenShots
         _ => null,
     };
 
-    /// <summary>The side the captures were played as ("spy" or "merc"; spy when the file does not say).</summary>
+    /// <summary>The side the captures were played as, "spy" or "merc". Spy when the file does not say.</summary>
     public static string TeamOf(string camerasJson)
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllBytes(camerasJson));

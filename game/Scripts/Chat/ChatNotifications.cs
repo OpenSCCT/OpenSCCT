@@ -7,7 +7,7 @@ namespace OpenScctGame.Chat;
 /// <summary>Maps authoritative server notices and player chat onto the shared transcript.</summary>
 public static class ChatNotifications
 {
-    /// <param name="ownTeam">The local player's team. <see cref="ChatK.NoTeam"/> when he has none or it is not known.</param>
+    /// <param name="ownTeam">The local player's team, or <see cref="ChatK.NoTeam"/> when unknown.</param>
     public static void ReceiveChat(ChatTranscript transcript, ChatLine line, double now, int ownTeam = ChatK.NoTeam)
     {
         bool server = line.SenderId == 0 && line.SenderTeam == ChatK.NoTeam;
@@ -18,8 +18,8 @@ public static class ChatNotifications
     public static void ReceiveNotice(ChatTranscript transcript, string text, double now)
     {
         const string legacyPrefix = "Server: ";
-        // Older servers emit a short server ChatLine followed immediately by this full system copy.
-        // Upgrade that authoritative echo in place; a player merely named Server cannot match it.
+        // Older servers send a short chat line and then this full system copy. Upgrade the first in place. A player who
+        // is merely named Server cannot match it.
         if (text.StartsWith(legacyPrefix, StringComparison.Ordinal) && transcript.Entries.Count > 0)
         {
             ChatEntry last = transcript.Entries[^1];

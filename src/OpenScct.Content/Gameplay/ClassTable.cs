@@ -6,10 +6,9 @@ using OpenScct.Content.Json;
 namespace OpenScct.Content;
 
 /// <summary>
-/// <c>sim/classes.json</c> (SVMap 1.1, optional): the effective class defaults of every class the map's actors use,
-/// with their super chains (<c>{"format": "svm.classes/1", "classes": {path: {"super", "defaults"}}}</c>). An actor's
-/// full state is its class defaults overlaid with its props. Classes match ignoring ASCII case; enumeration keeps
-/// document order. Members other than <c>super</c> and <c>defaults</c> (the shared pack has more) are ignored.
+/// <c>sim/classes.json</c> (SVMap 1.1, optional): the class defaults and super chains of every class the map's actors
+/// use. An actor's full state is its class defaults overlaid with its props. Classes match ignoring ASCII case.
+/// Enumeration keeps document order.
 /// </summary>
 public sealed class ClassTable
 {
@@ -69,8 +68,8 @@ public sealed class ClassTable
     public PropBag? DefaultsOf(string classPath) => Find(classPath)?.Defaults;
 
     /// <summary>
-    /// The effective value of one property of a placed actor: its stored value overlaid on the class default
-    /// (<see cref="Overlay"/>), else the class default; null when neither has one (the value is zero, None or empty).
+    /// The effective value of one property of a placed actor: its stored value overlaid on the class default. Null when
+    /// neither has one, which means zero, None or empty.
     /// </summary>
     public PropValue? Effective(ActorRecord record, string name)
     {
@@ -120,9 +119,8 @@ public sealed class ClassTable
     }
 
     /// <summary>
-    /// UE2 overlay of a stored value on a default (spec/svmap/1.1/README.md): a stored struct overlays the default
-    /// member by member, a stored static array element replaces that element, anything else (a dynamic array
-    /// included) replaces the whole value.
+    /// Overlays a stored value on a default (spec/svmap/1.1/README.md). Structs merge by member and static arrays by
+    /// element. Anything else, dynamic arrays included, is replaced whole.
     /// </summary>
     public static PropValue Overlay(PropValue defaultValue, PropValue stored)
     {

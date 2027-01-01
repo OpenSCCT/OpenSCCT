@@ -8,13 +8,12 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// A player's voice chat for a whole online visit (docs/VOICE.md, docs/MENUS.md): keeps one <see cref="VoiceClient"/>
-/// connected to each map's voice transport as the visit travels (lobby, rounds, lobby again), tells it the local
-/// player's id, and applies the player's own choices for each other player: a volume (0 to 2, Reloaded's "scroll to
-/// adjust") and a mute (rl:voice.mix). Choices are kept by player name, because talker ids change with the map: in the
-/// lobby a talker is the session player id, in a round the PlayerReplicationInfo id (plus one, <see cref="VoiceK.TalkerOf"/>)
-/// that each map's server hands out afresh; names are unique in a session.
-/// <para>Godot-free and single-threaded: the game's front end, the bots and the tests call <see cref="Update"/> once
-/// per frame on the visit's thread, after the visit's tick.</para>
+/// connected to each map's voice transport and applies the player's own volume (0 to 2) and mute for each other player
+/// (rl:voice.mix). Those are kept by player name, which is unique in a session, because talker ids change with the map:
+/// the session player id in the lobby, the PlayerReplicationInfo id plus one in a round
+/// (<see cref="VoiceK.TalkerOf"/>).
+/// <para>Single-threaded: call <see cref="Update"/> once per frame on the visit's thread, after the visit's
+/// tick.</para>
 /// </summary>
 public sealed class OnlineVoice : IDisposable
 {
@@ -109,7 +108,9 @@ public sealed class OnlineVoice : IDisposable
 
     public bool IsMuted(string playerName) => _muted.Contains(playerName ?? string.Empty);
 
-    /// <summary>Mutes or unmutes <paramref name="playerName"/> for this player; the server stops sending him.</summary>
+    /// <summary>
+    /// Mutes or unmutes <paramref name="playerName"/> for this player. The server stops sending them.
+    /// </summary>
     public void SetMuted(string playerName, bool muted)
     {
         ArgumentNullException.ThrowIfNull(playerName);

@@ -6,16 +6,13 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-// Words for a place that a player understands: the map's own name for it, else the nearest objective.
+// Names a place as a player would: by the map's own name for it, or else by the nearest objective.
 public sealed partial class AiWorld
 {
-    /// <summary>"at" an objective, "near" one, and a floor over or under it (uu).</summary>
+    /// <summary>Distances for "at" and "near" an objective, and the height that counts as another floor (uu).</summary>
     private const float PlaceAt = 300f, PlaceNear = 1500f, PlaceFloor = 250f;
 
-    /// <summary>
-    /// Where <paramref name="at"/> is, with its preposition ("near Vault chamber"), or null when the map has nothing to
-    /// name it by. <paramref name="seen"/> is the pawn seen there: the zone or volume he stands in names the place.
-    /// </summary>
+    /// <summary>Name of the place with its preposition ("near Vault chamber"), or null without one.</summary>
     public string? PlaceName(FVector at, Pawn? seen = null)
     {
         if (seen is not null && ZoneName(seen) is { } zone) return "in " + zone;
@@ -28,7 +25,7 @@ public sealed partial class AiWorld
             if (t.bDeleteMe || t is SFlagDropZone) continue;
             float d = (t.Location - at).Size();
             bool named = Named(t.TriggerName);
-            // An unnamed one ("the disk", "a terminal") only serves close by.
+            // An unnamed objective ("the disk", "a terminal") only helps close by.
             if (!named && d > PlaceNear || d >= bestDistance && (bestNamed || !named)) continue;
             if (!named && bestNamed && bestDistance < PlaceNear) continue;
             best = t;
@@ -59,10 +56,7 @@ public sealed partial class AiWorld
         return Named(name) ? name!.Trim() : null;
     }
 
-    /// <summary>
-    /// A name meant for players. Left out: the classes' defaults, and the working names of the maps' makers, which are
-    /// written as one word with capitals, digits or underscores inside ("Lobby2ndGauche").
-    /// </summary>
+    /// <summary>True for a name meant for players, not a class default or a working name ("Lobby2ndGauche").</summary>
     internal static bool Named(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return false;

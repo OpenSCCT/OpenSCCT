@@ -8,9 +8,8 @@ using System.Text.Json;
 namespace OpenScctGame.Render.Gltf;
 
 /// <summary>
-/// A small reader for the binary glTF files the content pipeline writes (render/world.glb): the JSON chunk as a
-/// <see cref="JsonDocument"/> and typed views of accessors in the BIN chunk. It reads geometry only; materials and
-/// textures are named by the map's own JSON files. Values stay in render space; nothing is converted here.
+/// Reads geometry from the content pipeline's binary glTF files (render/world.glb): the JSON chunk and typed views of
+/// the BIN chunk. Values stay in render space.
 /// </summary>
 public sealed class GlbDocument : IDisposable
 {
@@ -160,7 +159,7 @@ public sealed class GlbDocument : IDisposable
         var result = new byte[a.Count * 4];
         if (a.ComponentType == 5121)
         {
-            // Bytes round-trip exactly through byte / 255f * 255f, so they are copied as they are.
+            // Bytes survive byte / 255f * 255f exactly, so copy them.
             for (int i = 0; i < a.Count; i++)
             {
                 result[i * 4 + 3] = 255;

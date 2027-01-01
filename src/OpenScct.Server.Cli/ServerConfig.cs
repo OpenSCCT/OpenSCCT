@@ -39,8 +39,8 @@ internal sealed record RotationEntry
 }
 
 /// <summary>
-/// Alternate Mode for every match of the rotation (docs/ONLINE.md "Dedicated server"): abilities left out keep the
-/// stock value; gadgets are the side's gear numbers 1 to 8 that may be taken (left out: all eight).
+/// Alternate Mode for every match of the rotation (docs/ONLINE.md "Dedicated server"). Abilities left out keep the
+/// stock value. Gadgets are the side's gear numbers 1 to 8 that may be taken, all eight when left out.
 /// </summary>
 internal sealed record AlternateConfig
 {
@@ -207,8 +207,7 @@ internal sealed record DemosConfig
 }
 
 /// <summary>
-/// <c>svm-server.json</c>: what a dedicated online server serves (docs/ONLINE.md, "Dedicated server"). JSON with
-/// comments; every field is optional.
+/// <c>svm-server.json</c> (docs/ONLINE.md, "Dedicated server"): JSON with comments. Every field is optional.
 /// </summary>
 internal sealed record ServerConfig
 {
@@ -248,14 +247,13 @@ internal sealed record ServerConfig
     public int NetRate { get; init; }
 
     /// <summary>
-    /// Network profile of the matches: "enhanced" (the default: every tick, a send budget per client) or "stock" (the
-    /// original's rates and shared send budget); docs/NETCODE.md, "Send rate and budget: Stock and Enhanced".
+    /// "enhanced" (the default) or "stock" (docs/NETCODE.md, "Send rate and budget: Stock and Enhanced").
     /// </summary>
     public string? NetProfile { get; init; }
 
     /// <summary>
-    /// Most one player is sent, bytes per second; 0 (the default) takes the network profile's (Enhanced 100000, Stock
-    /// 20000). docs/NETCODE.md, "Rate control".
+    /// Most one player is sent, in bytes per second. 0 takes the network profile's: Enhanced 100000, Stock 20000
+    /// (docs/NETCODE.md, "Rate control").
     /// </summary>
     public int MaxClientRate { get; init; }
 
@@ -278,9 +276,8 @@ internal sealed record ServerConfig
         OpenScct.Net.NetProfiles.TryParse(NetProfile, out OpenScct.Net.NetProfile p) ? p : OpenScct.Net.NetProfile.Enhanced;
 
     /// <summary>
-    /// Lag compensation (Reloaded's <c>!lagcomp</c>): players' shots are traced against the other players where the
-    /// shooter saw them, at most <see cref="LagCompCeilingMs"/> back. On by default, as in Reloaded; the console's
-    /// <c>lagcomp off</c> and an allowed player's <c>!lagcomp off</c> turn it off while the server runs.
+    /// Lag compensation (Reloaded's <c>!lagcomp</c>): shots are traced against players where the shooter saw them, at
+    /// most <see cref="LagCompCeilingMs"/> back. Can be switched while the server runs.
     /// </summary>
     public bool LagComp { get; init; } = true;
 
@@ -314,21 +311,20 @@ internal sealed record ServerConfig
     public string? BansFile { get; init; } = "bans.json";
 
     /// <summary>
-    /// The match log (rl:qol.matchlog): one JSON line per finished round, relative to the config file. Null or empty
-    /// turns it off.
+    /// The match log (rl:qol.matchlog): one JSON line per round, relative to the config file. Null or empty turns it
+    /// off.
     /// </summary>
     public string? MatchLog { get; init; } = "matches.jsonl";
 
     /// <summary>
     /// Plays a map playlist in turn instead of <see cref="Rotation"/> (rl:qol.lobbymaps): Standard, Extended, Classic,
-    /// 3v3, Merc Deathmatch or All (docs/MAPS.md), each installed map of it once, in the list's order. Null: the rotation.
+    /// 3v3, Merc Deathmatch or All (docs/MAPS.md). Maps that are not installed are skipped. Null plays the rotation.
     /// </summary>
     public string? Playlist { get; init; }
 
     /// <summary>
-    /// The mode of <see cref="Playlist"/>'s matches (Story, DiskHunt, Deathmatch, MercDeathmatch); null takes the
-    /// playlist's own (Merc Deathmatch for its playlist, Story for the others). A map that does not play it takes its
-    /// default mode.
+    /// The mode of <see cref="Playlist"/>'s matches: Story, DiskHunt, Deathmatch or MercDeathmatch. Null takes the
+    /// playlist's own. A map that does not play the mode takes its default.
     /// </summary>
     public string? PlaylistMode { get; init; }
 
@@ -338,8 +334,8 @@ internal sealed record ServerConfig
     public DemosConfig? Demos { get; init; }
 
     /// <summary>
-    /// Only players signed in on the master may join. Null: on when the server is listed on a master, off otherwise.
-    /// Without a master it cannot be on (nobody could have a ticket).
+    /// Only players signed in on the master may join. Null: on when the server is listed on a master. It cannot be on
+    /// without a master, because nobody could have a ticket.
     /// </summary>
     public bool? RequireAccounts { get; init; }
 
@@ -349,7 +345,7 @@ internal sealed record ServerConfig
 
     /// <summary>
     /// Practice server (rl:net.practice): unlimited lives, the shortest respawn, the !heal, !regen, !tank and !kill
-    /// chat commands, and no stats or achievements. The console's <c>practice on|off</c> changes it while running.
+    /// chat commands, no stats or achievements. The console's <c>practice on|off</c> changes it while running.
     /// </summary>
     public bool Practice { get; init; }
 

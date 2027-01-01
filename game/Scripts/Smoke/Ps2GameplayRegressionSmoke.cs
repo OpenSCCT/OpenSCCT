@@ -214,7 +214,8 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
             GD.Print($"PS2_REGRESSION_AIM client={pawn.Location}/{pc.Rotation},eye={pawn.EyeHeight},cr={pawn.bIsCrouched};authority={hostPawn.Location}/{authority.Rotation},eye={hostPawn.EyeHeight},cr={hostPawn.bIsCrouched}");
             Require(pawn.SelectedGadget is SGadBomb client && client.CanUseGadget(), $"Owner modem cannot use source surface: {(pawn.SelectedGadget as SGadBomb)?.WhyCantUse}");
             Require(hostPawn.SelectedGadget is SGadBomb server && server.CanUseGadget(), "Authority modem cannot use source surface");
-            // Raw configured mouse input, including the composite quick-choice binding that used to replace the modem.
+            // Raw configured mouse input, including the composite quick-choice binding, which must not replace the
+            // modem.
             _root.Controls!.Key("RightMouse", true); Next(12, context);
         }
         else if (_phase == 12 && elapsed > .2)

@@ -71,22 +71,22 @@ public sealed class SequencedMoveTransport : IMoveTransport
     private bool _resynchronizationWanted;
 
     /// <summary>
-    /// Late input a server still plays (two thirds of a second: a hitch of half a second with a slow link's jitter). Past it the pawn goes on without input, and the input whose time
-    /// that took is dropped when it arrives.
+    /// Late input a server still plays: two thirds of a second, enough for a hitch of half a second with a slow link's
+    /// jitter. Past it the pawn goes on without input, and the late input is dropped when it arrives.
     /// </summary>
     public const int MaxLateTicks = 40;
 
     private const float InitialCredit = 12f;
 
     /// <summary>
-    /// Real time earns this much simulation time: a client whose clock runs a little fast must not run out of credit in a
-    /// long life.
+    /// Simulation time earned per tick of real time. Above 1 so a client whose clock runs a little fast does not run
+    /// out of credit in a long life.
     /// </summary>
     private const float CreditPerTick = 1.01f;
 
     /// <summary>
-    /// A client gets a new lifetime for the asking this often, and <see cref="ResynchronizationBurst"/> of them at once
-    /// after a quiet time.
+    /// How often a client gets a new lifetime for the asking. After a quiet time it may get
+    /// <see cref="ResynchronizationBurst"/> at once.
     /// </summary>
     public const int ResynchronizationTicks = Sim.Hz;
 
@@ -145,8 +145,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
     public bool Heartbeat { get; set; }
 
     /// <summary>
-    /// Client: the simulation time this tick's commands have not asked for yet. A tick can queue several commands (a
-    /// fall, a landing, a state that moves the pawn without input) and together they are one step.
+    /// Client: the simulation time this tick's commands have not asked for yet. Several commands of one tick (a fall, a
+    /// landing, a state that moves the pawn without input) together are one step.
     /// </summary>
     public float RemainingStep => _driver.World is { } world && _commandTick == world.TickCount
         ? Math.Max(0f, Sim.DeltaTime - _chargedThisTick) : Sim.DeltaTime;
@@ -255,16 +255,16 @@ public sealed class SequencedMoveTransport : IMoveTransport
 
     public void SealPredictionTick()
     {
-        // Keep controls emitted by animation completion after the movement step. Moving them before physics
-        // can restore root motion against the next idle clip at a fence or ledge handoff.
+        // Keep controls sent by animation completion after the movement step. Before physics they can restore root
+        // motion against the next idle clip at a fence or ledge handoff.
         ushort reliable = Channel is { } channel ? (ushort)channel.Connection.OutReliable[channel.ChIndex] : (ushort)0;
         for (uint seq = _sealed + 1; seq <= _sent; seq++)
             _ring[Slot(seq)].CompletedReliable = seq == _sent ? reliable : _ring[Slot(seq)].RequiredReliable;
         if (_sent > _sealed)
         {
-            // Animation/state entries can change the cylinder, physics and placement after PlayerMove queued its
-            // command. Acknowledge against the same completed state stored by prediction, while retaining the
-            // original big-move fields for its action/root handoff semantics.
+            // Animation and state entries can change the cylinder, physics and placement after PlayerMove queued its
+            // command. Acknowledge against the completed state that prediction stores, and keep the original big-move
+            // fields for the action handoff.
             ref Command last = ref _ring[Slot(_sent)];
             Actor? told = last.Frame;
             _frame = MoverFrame.Of(_pawn.Base, _pawn.Physics, _frame);
@@ -286,8 +286,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
     public void PumpClient()
     {
         if (_driver.IsServer || Channel is not { } channel || !channel.Connection.IsNetReady) return;
-        // A lost control call holds every command behind it until it is sent again, a round trip later. The call rides in
-        // the next two packets as well, so one lost packet costs a tick.
+        // A lost control call holds every command behind it for a round trip. Repeat the call in the next two packets,
+        // so one lost packet costs a tick.
         channel.Connection.RepeatReliable(channel);
         if (_sent <= _acknowledged) return;
         Command latest = _ring[Slot(_sent)];
@@ -297,32 +297,30 @@ public sealed class SequencedMoveTransport : IMoveTransport
         bool active = latest.Kind == 3 || !_pawn.Velocity.IsZero() || !latest.Move.InAccel.IsZero() ||
             MovePacking.DiversJump((byte)latest.Move.iDiversInfos) || latest.Move.View != _lastTransmitView ||
             latest.CompletedReliable != _lastTransmitReliable || recovering;
-        // Idle simulation still records every tick. Bundle three unchanged ticks instead of exchanging empty
-        // 60 Hz packets, while movement, aim and action changes are sent immediately.
+        // Bundle three unchanged idle ticks instead of sending empty 60 Hz packets. Movement, aim and action changes go
+        // at once.
         if (!active && _lastTransmitTick >= 0 && tick - _lastTransmitTick < 3) return;
-        // Always repeat the oldest gap, but rotate the other recovery slots through the pending window.
-        // Repeating only its first three entries makes recovery advance by three commands per RTT.
+        // Always repeat the oldest gap, but rotate the other recovery slots through the pending window. Repeating only
+        // its first three entries recovers three commands per round trip.
         Span<uint> selected = stackalloc uint[Batch];
         uint first = _acknowledged + 1;
         while (first < _sent && _ring[Slot(first)].Received) first++;
-        // With a long round trip more commands wait for their acknowledgement than one batch holds, and nearly all
-        // of them are only in flight. Filling every batch with those spent the send budget: batches went out on about
-        // six ticks in ten, so commands reached the server late and in pairs, and one that rode in a single batch
-        // was gone with that packet until an acknowledgement showed the gap. The pawn stood still on the server
-        // meanwhile and then jumped. So when not everything fits, the slots beside the newest commands go only to
-        // what needs them: a command the server is known to miss, or one waiting longer than a round trip.
+        // With a long round trip more commands wait than one batch holds, and nearly all are only in flight. Filling
+        // every batch with those spends the send budget: commands reach the server late and in pairs, and the pawn
+        // stands still there and then jumps. When not everything fits, the slots beside the newest commands only go to
+        // a command the server is known to miss, or one that waits longer than a round trip.
         int pending = 0;
         for (uint seq = first; seq <= _sent && pending <= Batch; seq++) if (!_ring[Slot(seq)].Received) pending++;
         bool all = pending <= Batch;
-        // The oldest pending command is known missing or overdue whenever any other is, so when it needs no slot
-        // nothing is being recovered.
+        // The oldest pending command is missing or overdue whenever any other is. When it needs no slot, nothing is
+        // being recovered.
         bool recovery = all || NeedsSlot(first, all, tick, normalAckTicks);
         int count = 0;
         if (recovery) selected[count++] = first;
         uint end = _sent > Batch / 2 ? _sent - Batch / 2 : _sent;
         if (end < first) end = _sent;
-        // Recover the region blocking simulation before cycling through an entire post-outage window. The
-        // newest commands have their own slots below; distant receipt gaps cannot delay an old stop or action.
+        // Recover the region that blocks simulation before the rest of a window left by an outage. The newest commands
+        // have their own slots below. Distant gaps must not delay an old stop or action.
         end = Math.Min(end, first + Batch * 2u - 1);
         uint cursor = Math.Clamp(_resendCursor, first, end);
         for (uint scanned = 0; recovery && scanned <= end - first && count < Batch / 2; scanned++)
@@ -332,7 +330,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
             if (seq != first && NeedsSlot(seq, all, tick, normalAckTicks)) selected[count++] = seq;
         }
         // The newest three. With nothing to recover the whole batch is theirs: every command since the batch three
-        // sends back, so each still rides in three batches when the budget skipped ticks between them.
+        // sends back, so each still rides in three batches when the budget skipped ticks.
         uint newest = _sent > Batch / 2 ? _sent - Batch / 2 + 1 : 1;
         if (active && !recovery) newest = Math.Max(Math.Min(newest, _batchNewest[2] + 1), _sent + 1 - Batch);
         uint recent = Math.Max(_acknowledged + 1, newest);
@@ -342,8 +340,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
             for (int i = 0; i < count; i++) seen |= selected[i] == seq;
             if (!seen && !_ring[Slot(seq)].Received) selected[count++] = seq;
         }
-        // Acknowledged receipt is independent of simulation progress: a reliable action may temporarily
-        // hold execution while all of its inputs are already buffered. Use any remaining space for gaps.
+        // Receipt does not depend on simulation progress: a reliable action may hold execution while all of its inputs
+        // are buffered. Use any space left for gaps.
         for (uint seq = first + 1; recovery && seq <= _sent && count < Batch; seq++)
         {
             bool seen = false;
@@ -370,9 +368,9 @@ public sealed class SequencedMoveTransport : IMoveTransport
     }
 
     /// <summary>
-    /// Whether a command older than the newest ones gets a slot of a batch: any the server has not reported received
-    /// while they <paramref name="all"/> fit in one batch; otherwise only one the server is known to miss (it already
-    /// holds a newer one) or one that has waited longer than an acknowledgement takes to come back.
+    /// Whether an older command gets a slot of a batch: any not reported received when they <paramref name="all"/> fit
+    /// in one batch. Otherwise only one the server is known to miss (it holds a newer one), or one that waited longer
+    /// than an acknowledgement takes.
     /// </summary>
     private bool NeedsSlot(uint sequence, bool all, long tick, long normalAckTicks)
     {
@@ -440,24 +438,24 @@ public sealed class SequencedMoveTransport : IMoveTransport
         SendPendingReset();
         if (!_hasEpoch || !HasCurrentPawn || Channel is not { } channel) return;
         if (_resynchronizationWanted) TryResynchronize();
-        // Real elapsed ticks, not world ticks: the host's loop drops the ticks of a stall, while the client kept
-        // producing one command a tick through it. On the world's count alone those commands stay behind the input
-        // clock (and outrun the credit) for the rest of the lifetime: every action lands later after each stall.
+        // Real elapsed ticks, not world ticks. The host's loop drops the ticks of a stall, but the client kept
+        // producing one command a tick. On the world's count those commands stay behind the input clock for the rest of
+        // the lifetime, and every action lands later after each stall.
         long tick = HostTick;
         long elapsed = _lastPumpTick >= 0 ? Math.Max(0, tick - _lastPumpTick) : 0;
         _lastPumpTick = tick;
-        // Input that waited through the host's own stall is not late: the allowance grows by the stall and shrinks again
+        // Input that waited through the host's own stall is not late. The allowance grows by the stall and shrinks
         // while the commands of that time are played.
         _stallAllowance = Math.Min(HistoryTicks - MaxLateTicks, Math.Max(0, _stallAllowance - elapsed) + Math.Max(0, _driver.SkippedTicks - _lastSkippedTicks) * 2);
         _lastSkippedTicks = _driver.SkippedTicks;
         long allowed = MaxLateTicks + _stallAllowance;
-        // Credit covers the input the server still plays. Work is bounded as well: eight commands a pump, the input
-        // clock, and one simulation step an input tick.
+        // Credit covers the input the server still plays. Work is bounded too: eight commands a pump, the input clock,
+        // and one simulation step an input tick.
         _simulationCredit = Math.Min(InitialCredit + allowed, _simulationCredit + elapsed * CreditPerTick);
         AdjustInputClock(tick);
         SequencedMoveTransport transport = this;
-        // Bound catch-up work after an outage. A later packet continues the contiguous run. Dropped input costs little
-        // and has a bound of its own, so a run of it does not hold up the input that still counts.
+        // Bound catch-up work after an outage. A later packet continues the run. Dropped input costs little and has its
+        // own bound, so it does not hold up the input that still counts.
         for (int i = 0, dropped = 0; i < 8 && dropped < 64;)
         {
             ref Command next = ref transport!._ring[Slot(transport._applied + 1)];
@@ -475,20 +473,20 @@ public sealed class SequencedMoveTransport : IMoveTransport
                     break;
                 }
             }
-            // One input tick buys one simulation step. A command asking for more is applied with what is left of it, so
-            // it gains no time. Closing the connection for it threw players out of their own offline matches.
+            // One input tick buys one simulation step. Apply a command that asks for more with what is left of it, so
+            // it gains no time. Do not close the connection for it: honest players in offline matches run into this.
             float spent = _applied != 0 && c.InputTick == _appliedInputTick ? _appliedInputDelta : 0f;
             bool overcharged = spent + c.Delta > Sim.DeltaTime + 0.00001f;
             if (overcharged) c.Delta = Math.Max(0f, Sim.DeltaTime - spent);
             float tickDelta = spent + c.Delta;
-            // The stamp never runs ahead of the input ticks. It may fall behind them: a client that dropped ticks after a
-            // stall counts them as input ticks, but its level did not live them.
+            // The stamp never runs ahead of the input ticks. It may fall behind: a client counts the ticks it dropped
+            // in a stall as input ticks, but its level did not live them.
             double stampStep = c.Move.TimeStamp - (double)_appliedStamp;
             if (_applied != 0 && (c.InputTick < _appliedInputTick || stampStep < -(2 * Sim.DeltaTime + 0.005) ||
                 stampStep > (c.InputTick - _appliedInputTick) * (double)Sim.DeltaTime + 2 * Sim.DeltaTime + 0.005))
             { channel.Connection.Close($"Invalid movement input timeline: stamp {_appliedStamp} to {c.Move.TimeStamp}, {DescribeInputClock()}"); break; }
             // The owner sends at most MaxCommandsPerTick commands for one of its ticks (Enqueue). More than that are
-            // not his: commands without time are free, and each big move among them could snap the pawn again.
+            // not theirs: commands without time are free, and each big move among them could snap the pawn again.
             int commandsThisInputTick = _applied != 0 && c.InputTick == _appliedInputTick ? _appliedThisInputTick + 1 : 1;
             if (commandsThisInputTick > MaxCommandsPerTick)
             { channel.Connection.Close($"Too many movement commands for one tick, {DescribeInputClock()}"); break; }
@@ -496,14 +494,13 @@ public sealed class SequencedMoveTransport : IMoveTransport
             float cost = late ? 0f : c.Delta / Sim.DeltaTime;
             if (cost > _simulationCredit + 0.0001f) { _driver.Guards.Count(NetGuard.MoveCreditWait); break; }
             if (NetConnection.ReliableSeqDiff(c.CompletedReliable, channel.Connection.InReliable[channel.ChIndex]) > 0) break;
-            // Anchor the input ticks when a lifetime starts. A small playout cushion absorbs ordinary arrival jitter,
-            // rather than making constant input alternate between zero and two simulation steps per host tick.
-            // AdjustInputClock then follows what the link needs. Commands older than this clock still catch up after an
-            // outage, retaining their individual steps.
+            // Anchor the input ticks when a lifetime starts. A small playout cushion absorbs arrival jitter, or
+            // constant input alternates between zero and two simulation steps per host tick. AdjustInputClock then
+            // follows what the link needs. Commands older than this clock still catch up one step at a time.
             if (!_hasInputClock)
             {
-                // A recovered batch can start with old input. Anchor its newest command to arrival time;
-                // anchoring the oldest makes the startup loss/delay a permanent input-lag penalty.
+                // Anchor the newest command to arrival time. A recovered batch can start with old input, and anchoring
+                // that makes the startup delay a permanent input lag.
                 long newestInputTick = _ring[Slot(_highestReceived)].InputTick;
                 int jitterTicks = (int)Math.Clamp((channel.Connection.Stats.JitterMicros * Sim.Hz + 999_999) / 1_000_000, 0, 4);
                 _inputTickOffset = tick - Math.Max(c.InputTick, newestInputTick) + InputBufferTicks + jitterTicks;
@@ -519,12 +516,12 @@ public sealed class SequencedMoveTransport : IMoveTransport
             try
             {
                 ApplyingCommand = new AppliedCommandContext(epoch, c.Sequence, c.InputTick, c.Move.TimeStamp, (byte)c.Move.iDiversInfos);
-                // Traversal state entries and their latent deadlines belong to the same input clock as physics.
-                // Applying their pre/post controls on receive time makes those deadlines depend on RTT and bursts.
+                // Traversal state entries and their deadlines belong to the same input clock as physics. Applied on
+                // receive time, those deadlines depend on the round trip and bursts.
                 using var commandClock = _driver.World!.Level.CommandTime(c.InputTick, c.Move.TimeStamp, Sim.DeltaTime);
                 ApplyControls?.Invoke(c.RequiredReliable);
-                // A deferred state entry can respawn or explicitly reset the pawn. Never apply or acknowledge
-                // an old lifetime's command after a callback clears the ring and establishes a new epoch.
+                // A deferred state entry can respawn or reset the pawn. Never apply or acknowledge an old lifetime's
+                // command after a callback started a new epoch.
                 if (_epoch != epoch || !HasCurrentPawn) break;
                 if (transport._applied == 0) server.CurrentTimeStamp = c.Move.TimeStamp - c.Delta;
                 BigServerMoveData m = c.Move;
@@ -543,11 +540,10 @@ public sealed class SequencedMoveTransport : IMoveTransport
                 {
                     if (late || transport._pawn is IMoveCommandPawn { CommandSimulationEnabled: false })
                     {
-                        // Knockdowns and held targets belong to the authoritative world clock. A stopped or stalled
-                        // owner must not slow their animation, wake-up timer or paired movement.
-                        // Their commands still carry ordered native actions (notably stand-up). Do not discard those
-                        // with the disabled movement step, or let the following walking state overtake them.
-                        // Input that came too late is taken the same way: its time has passed for this pawn.
+                        // Knockdowns and held targets run on the server's world clock, so a stalled owner does not slow
+                        // their animation, wake-up timer or paired movement. Their commands still carry ordered native
+                        // actions such as stand-up: do not drop those with the disabled movement step, and do not let
+                        // the walking state after them overtake. Input that came too late is taken the same way.
                         if (c.Kind == 3 && Math.Abs(m.MSATime - transport._controller.MirrorStateAcknowledgementTime) < 0.01f)
                             transport._pawn.ExecuteReceivedActions(m.Val0, m.Val1);
                         server.CurrentTimeStamp = m.TimeStamp;
@@ -583,9 +579,9 @@ public sealed class SequencedMoveTransport : IMoveTransport
     }
 
     /// <summary>
-    /// The owner's input is more than <paramref name="allowed"/> ticks late: the pawn runs one step without input, so it
-    /// falls to the floor and brakes instead of standing in the air until the input comes. The step takes the time of the next
-    /// missing input tick. A pawn whose lifetime has no input yet only finishes a fall.
+    /// The owner's input is more than <paramref name="allowed"/> ticks late: the pawn runs one step without input, so
+    /// it falls and brakes instead of standing in the air. The step takes the time of the next missing input tick. A
+    /// pawn whose lifetime has no input yet only finishes a fall.
     /// </summary>
     private void GoOnWithoutInput(ServerMoves server, long tick, long allowed)
     {
@@ -629,8 +625,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
     }
 
     /// <summary>
-    /// After dropped input: the server's pawn and its owner hold different ledges, pipes or ladders (or one of them holds
-    /// none), which a position correction cannot settle.
+    /// After dropped input: the server's pawn and its owner hold different ledges, pipes or ladders, which a position
+    /// correction cannot settle.
     /// </summary>
     private bool LeftOnAnotherTraversal()
     {
@@ -642,10 +638,10 @@ public sealed class SequencedMoveTransport : IMoveTransport
     }
 
     /// <summary>
-    /// Follows the link with the input clock. Input that would wait longer than most needs is played a tick sooner now and
-    /// then; when nearly all of it needs longer, a tick later. When none arrives in time any more (the client stopped for a
-    /// while, its clock slipped, the route grew longer) the clock moves at once, which holds nothing back. The owner's
-    /// moves stay as they are, so none of this corrects him.
+    /// Follows the link with the input clock. Input that would wait longer than most needs is now and then played a
+    /// tick sooner. When nearly all of it needs longer, a tick later. When none arrives in time (the client stopped,
+    /// its clock slipped, the route grew longer) the clock moves at once. The owner's moves stay as they are, so none
+    /// of this corrects them.
     /// </summary>
     private void AdjustInputClock(long tick)
     {
@@ -685,7 +681,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
         uint epoch = _epoch;
         _controller.ReinitPawnBecauseOfDivergences();
         // The reinit is declined for a dead, held, grabbing or lying pawn. The client sends nothing until a new
-        // lifetime starts, so it gets one anyway, or it would stay silent for the rest of that pawn's life.
+        // lifetime starts, so give it one anyway, or it stays silent for the rest of that pawn's life.
         if (epoch == _epoch) ResetLifetime();
     }
 
@@ -704,8 +700,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
             b.Writer.WriteBit(_ring[Slot(_applied + offset)].Sequence == _applied + offset);
         b.Writer.WriteFloat(_appliedStamp);
         FVector reported = _reportedFrame is { bDeleteMe: false } reportedFrame ? MoverFrame.FromFrame(_reportedOffset, reportedFrame) : _reportedLocation;
-        // The pawn went on without input since that command: where it is now says nothing about the command. The next input
-        // that is played or dropped carries the correction.
+        // The pawn went on without input since that command, so where it is now says nothing about the command. The
+        // next input played or dropped carries the correction.
         bool correction = _applied != 0 && !_movedWithoutInput && ((_pawn.Location - reported).SizeSquared() >= MoveK.CorrectionErrorSquared ||
             _pawn.Physics != MovePacking.DiversPhysics(_reportedDivers) || (_pawn.ZoneConfig & 3) != MovePacking.DiversZone(_reportedDivers) ||
             !ReferenceEquals(_pawn.Base, _reportedBase));
@@ -716,8 +712,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
             b.Writer.WriteByte((byte)_pawn.Physics); b.Writer.WriteByte(_pawn.ZoneConfig);
             channel.Connection.WriteObject(b.Writer, _pawn.Base, out _);
             b.Writer.WriteIntPacked((_pawn as IMovePrediction)?.PredictionInputRevisionAt(_pawn.Location) ?? 0u);
-            // The pose of what the pawn stands on, or of the mover it jumped from while it is in the air: the
-            // client compares and replays in that actor's frame.
+            // The pose of what the pawn stands on, or of the mover it jumped from while in the air. The client compares
+            // and replays in that actor's frame.
             _frame = MoverFrame.Of(_pawn.Base, _pawn.Physics, _frame);
             Actor? basis = _pawn.Base is { bWorldGeometry: false, bStatic: false } ? _pawn.Base : _frame;
             bool based = basis is not null;
@@ -815,13 +811,12 @@ public sealed class SequencedMoveTransport : IMoveTransport
     private static int Slot(uint seq) => (int)(seq & (Capacity - 1));
     private static void Vec(FBitWriter w, FVector v) { w.WriteFloat(v.X); w.WriteFloat(v.Y); w.WriteFloat(v.Z); }
     private static FVector Vec(FBitReader r) => new(r.ReadFloat(), r.ReadFloat(), r.ReadFloat());
-    // Repeated fields are relative only to the previous command in this same datagram. Every batch is
-    // independently decodable, including resends and reordered/lost packets. Keep timestamps and command
-    // identities exact; this removes redundant payload without changing simulation or quantization.
+    // Repeated fields are relative only to the previous command in this datagram, so every batch decodes by itself.
+    // Keep time stamps and command identities exact.
     private static void Write(FBitWriter w, in Command c, in Command previous, NetConnection map)
     {
         BigServerMoveData m = c.Move;
-        // The usual command follows the one before it by one tick; only the first of a batch and the far side of a gap
+        // A command usually follows the one before it by one tick. Only the first of a batch and the far side of a gap
         // need their numbers.
         bool follows = c.Sequence == previous.Sequence + 1 && previous.Sequence != 0;
         w.WriteBit(follows); if (!follows) w.WriteIntPacked(c.Sequence);

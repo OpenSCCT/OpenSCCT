@@ -39,8 +39,8 @@ public partial class GameReplicationInfo
     }
 
     /// <summary>
-    /// Once both teams and their icons exist, marks the symbols as updated. Not ported here: the SetGRI call on every
-    /// actor (HUD and minimap code).
+    /// Once both teams and their icons exist, marks the symbols as updated. The SetGRI call on every actor (HUD and
+    /// minimap code) is not ported here.
     /// </summary>
     [Uc("Engine.GameReplicationInfo.TeamSymbolNotify", Sha1 = "96e83b74810d50663236c0967b30dad9a66120c6")]
     [PortOf("uc:Engine.GameReplicationInfo:TeamSymbolNotify", Spec = "spec/game/replication-info.md#rules")]
@@ -67,8 +67,8 @@ public partial class GameReplicationInfo
     }
 
     /// <summary>
-    /// Counts at most one second per call: when a game second has passed since the last count, ElapsedTime goes up
-    /// and, unless stopped, RemainingTime goes down (seeded once from RemainingMinute).
+    /// Counts at most one second per call: ElapsedTime goes up and, unless stopped, RemainingTime goes down.
+    /// RemainingTime is seeded once from RemainingMinute.
     /// </summary>
     [Uc("Engine.GameReplicationInfo.Timer", Sha1 = "9cac26ab3858ad5a34a7a2b9846ecbde9a2961c7")]
     [PortOf("uc:Engine.GameReplicationInfo:Timer", Spec = "spec/game/replication-info.md#rules")]
@@ -100,8 +100,8 @@ public partial class GameReplicationInfo
 
     [Uc("Engine.GameReplicationInfo.PreciseElapsedTime", Sha1 = "bba6b6494e01acfc78ada8f655c88198c51f2371")]
     [PortOf("uc:Engine.GameReplicationInfo:PreciseElapsedTime", Spec = "spec/game/replication-info.md#rules")]
-    // Match deadlines are advanced by world ticks. A movement command can temporarily replace TimeSeconds
-    // with the client's older input time; mixing it with SecondCount makes valid future deadlines negative.
+    // World ticks advance the match deadlines. A movement command can set TimeSeconds to the client's older input time,
+    // and mixing that with SecondCount makes valid deadlines negative.
     public float PreciseElapsedTime() => ElapsedTime + (XLevel.WorldTimeSeconds - SecondCount) / Level.TimeDilation;
 
     [Uc("Engine.GameReplicationInfo.AddPRI", Sha1 = "0ca37458a568c5b7be211a0cac07ab67ccc31916")]

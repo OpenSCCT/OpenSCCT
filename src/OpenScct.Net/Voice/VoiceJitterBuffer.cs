@@ -52,14 +52,12 @@ public sealed class VoiceJitterStats
 }
 
 /// <summary>
-/// Per-talker jitter buffer in 20 ms frames (FEATURES rl:voice.jitter). Packets are slotted by sequence, so reordering
-/// within the window is undone and duplicates are dropped. Playback starts once <see cref="TargetFrames"/> frames are
-/// banked (or the talk spurt's last frame is here), then takes one frame per call: the packet, the next packet's FEC when
-/// only this one is missing, or concealment. With nothing banked, up to <see cref="MaxConcealFrames"/> frames are
-/// concealed while the playout point waits for the missing frame (a late packet still plays), then playback stops and
-/// banks again (re-buffer after an underrun). A backlog beyond the target plus
-/// <see cref="MaxExtraFrames"/> drops the oldest frames, so delay cannot grow without bound.
-/// <para>Allocation-free after construction. The payload a call returns is valid until the next call to this buffer.</para>
+/// Per-talker jitter buffer in 20 ms frames (FEATURES rl:voice.jitter). Playback starts once <see cref="TargetFrames"/>
+/// frames are banked or the spurt's last frame is here. Each call takes the packet, the next packet's FEC when only
+/// this one is missing, or concealment. With nothing banked it conceals up to <see cref="MaxConcealFrames"/> frames and
+/// then banks again. A backlog beyond the target plus <see cref="MaxExtraFrames"/> drops the oldest frames, so delay
+/// cannot grow without bound.
+/// <para>Allocation-free after construction. A returned payload is valid until the next call to this buffer.</para>
 /// </summary>
 [PortOf("rl:voice.jitter", Spec = "spec/reloaded/FEATURES.md#rlvoicejitter---jitter-buffer")]
 public sealed class VoiceJitterBuffer
@@ -145,7 +143,7 @@ public sealed class VoiceJitterBuffer
             if (behind <= 0)
             {
                 // Within the window behind the playout point: a late packet. Further back, or a new spurt marker, means
-                // the talker started over (a restarted client): follow it.
+                // the talker started over (a restarted client), so follow it.
                 if (behind > -Capacity && (flags & EVoiceFlags.TalkStart) == 0)
                 {
                     Stats.Late++;
@@ -289,9 +287,9 @@ public sealed class VoiceJitterBuffer
 
         if (_count == 0)
         {
-            // Nothing banked: the frame is late or lost, and nothing later tells which. Conceal without moving the
-            // playout point, so the frame still plays if it turns up (the delay grows by a frame; the backlog trim
-            // takes it back). After MaxConcealFrames the stream counts as run dry.
+            // Nothing banked: the frame is late or lost, and nothing tells which. Conceal without moving the playout
+            // point, so the frame still plays if it turns up. That adds a frame of delay, which the backlog trim takes
+            // back. After MaxConcealFrames the stream counts as run dry.
             if (++_missRun > MaxConcealFrames)
             {
                 _playing = false;

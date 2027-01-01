@@ -8,25 +8,25 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// Who gets a connection slot (docs/ONLINE.md, "Connecting"): the return-path check (<see cref="ConnectionCookie"/>),
-/// the limits per address, and the limits on strangers, that is peers no server let in yet (<see cref="Admit"/>).
+/// the limits per address, and the limits on strangers, which are peers no server let in yet (<see cref="Admit"/>).
 /// </summary>
 public sealed partial class LiteNetLibTransport
 {
     /// <summary>
-    /// Peers one address may have connected. More than any server of today takes, so that a full lobby of players
-    /// behind one router fits with the connections they just lost.
+    /// Peers one address may have connected. Enough for a full lobby of players behind one router plus the connections
+    /// they just lost.
     /// </summary>
     public const int MaxPeersPerAddress = 64;
 
     /// <summary>
-    /// While a slot is free nobody waits for one. When all are taken, an address with more than this many connections
-    /// that have not logged in loses its oldest to a newcomer from elsewhere.
+    /// When all slots are taken, an address with more than this many connections that have not logged in loses its
+    /// oldest to a newcomer from elsewhere.
     /// </summary>
     public const int MaxStrangersPerAddress = 8;
 
     /// <summary>
-    /// Slots for builds from before the return-path check. They cannot play here (their protocol differs), but they
-    /// still get in far enough to be told so. They never take a slot of a checked request.
+    /// Slots for builds without the return-path check. Their protocol differs, but they get in far enough to be told
+    /// so. They never take a slot of a checked request.
     /// </summary>
     public const int MaxLegacyPeers = 4;
 
@@ -57,8 +57,8 @@ public sealed partial class LiteNetLibTransport
     private long _strangerSweepAt;
 
     /// <summary>
-    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: connections it never admits make room
-    /// when it is full (<see cref="MaxStrangersPerAddress"/>) and are dropped after <see cref="StrangerSeconds"/>.
+    /// Set by a server that calls <see cref="Admit"/> for every player it lets in. Connections it never admits make
+    /// room when it is full (<see cref="MaxStrangersPerAddress"/>) and are dropped after <see cref="StrangerSeconds"/>.
     /// </summary>
     public bool RequiresAdmission { get; set; }
 
@@ -173,9 +173,9 @@ public sealed partial class LiteNetLibTransport
             return;
         }
 
-        // One that waits gets no answer: it says hello again every half second, and by then someone has logged in or been
-        // dropped. Relayed players all come from the relay's one address, so no limit per address can apply; the
-        // master limits them per player's address and per server. They leave a few slots to direct players.
+        // One that waits gets no answer: it says hello again every half second. Relayed players all come from the
+        // relay's one address, so no limit per address can apply. The master limits them instead. They leave a few
+        // slots to direct players.
         if (RequiresAdmission && relayed && RelayedStrangers() >= Math.Max(MaxLegacyPeers, _maxConnections - MaxLegacyPeers))
         {
             Guards.Count(NetGuard.RelayStrangersWait);
@@ -199,8 +199,8 @@ public sealed partial class LiteNetLibTransport
     }
 
     /// <summary>
-    /// The server is full: drops the oldest direct connection that never logged in of the address that has the most of
-    /// them, when they are too many to be a group of players and the newcomer (null: relayed) is from elsewhere.
+    /// The server is full: of the address with the most direct connections that never logged in, drops the oldest, when
+    /// they are too many to be a group of players and the newcomer (null: relayed) is from elsewhere.
     /// </summary>
     private bool MakeRoom(IPAddress? newcomer)
     {
@@ -281,7 +281,7 @@ public sealed partial class LiteNetLibTransport
 
     /// <summary>
     /// A LiteNetLib connection request. This build sends one only to learn whether an older build runs at an address.
-    /// An older one gets in far enough for its login to be answered with "different version".
+    /// An older one gets in far enough to be told "different version".
     /// </summary>
     private void Requested(LiteConnectionRequest request)
     {

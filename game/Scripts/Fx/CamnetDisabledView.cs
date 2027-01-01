@@ -23,8 +23,7 @@ public partial class CamnetDisabledView : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color(1f, 0.42f, 0.055f),
         };
-        // The authored Globe lens faces local +X and ends at 19.96 uu, with a radius of 11.64 uu.
-        // Two narrow opaque bars stay on that lens rather than creating a billboard or wall glow.
+        // The Globe lens faces local +X and ends at 19.96 uu, with a radius of 11.64 uu. The two bars stay on it.
         foreach (float angle in new[] { -MathF.PI / 4f, MathF.PI / 4f })
         {
             AddChild(new MeshInstance3D

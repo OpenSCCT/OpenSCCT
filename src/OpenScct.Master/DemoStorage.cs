@@ -9,8 +9,8 @@ using Amazon.S3.Model;
 namespace OpenScct.Master;
 
 /// <summary>
-/// Signs short-lived S3 links for round demos (docs/ONLINE.md, "Demos"). Signing is local: the master never sends
-/// or receives the files, and the game servers and players never hold AWS keys.
+/// Signs short-lived S3 links for round demos (docs/ONLINE.md, "Demos"). Signing is local. Servers and players never
+/// hold AWS keys.
 /// </summary>
 internal sealed class DemoStorage : IDisposable
 {

@@ -5,9 +5,8 @@ using Godot;
 namespace OpenScctGame;
 
 /// <summary>
-/// Tells the Windows taskbar which program the game's window belongs to. Godot gives every window the ID
-/// "Godot.OpenScct.0" and nothing that says what it is, so Windows drew its empty-window icon once it had seen that ID
-/// on a build in another folder. The window gets an ID of its own with the icon, the name and the command that go with it.
+/// Gives the window its own taskbar ID, icon, name and command. Godot's ID ("Godot.OpenScct.0") is the same for every
+/// build, and Windows can show an empty icon for it.
 /// </summary>
 internal static class TaskbarIdentity
 {

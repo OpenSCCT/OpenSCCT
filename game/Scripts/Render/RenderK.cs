@@ -4,8 +4,7 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// Numbers the Faithful renderer takes from the original, each with its evidence. The rules that use them are
-/// written down in docs/RENDERING.md.
+/// Numbers the Faithful renderer takes from the original, each with its evidence. docs/RENDERING.md has the rules.
 /// </summary>
 public static partial class RenderK
 {
@@ -16,9 +15,8 @@ public static partial class RenderK
     public const float LightmapScale = 2f;
 
     /// <summary>
-    /// The effective factor the UE5 client measured on MissE and FactD. Kept for calibration runs only: on the SteeE
-    /// goldens the decoded <see cref="LightmapScale"/> scores best (median SSIM 0.966 at 2.0, 0.952 at 2.25, 0.928 at
-    /// 2.5).
+    /// The UE5 client's measured factor, for calibration runs only. The decoded <see cref="LightmapScale"/> scores
+    /// better on the SteeE goldens.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "MissE / FactD capture comparisons, display = tex x lightmap x ~2.5")]
     public const float MeasuredLightmapScale = 2.5f;
@@ -43,10 +41,7 @@ public static partial class RenderK
     [Provenance(ProvenanceKind.Measured, "OrphD/E/T outdoor goldens (zone Outside, ambient 21), docs/RENDERING.md#baked-light")]
     public const float ZoneAmbientVertexGain = 2f;
 
-    /// <summary>
-    /// Top mip levels the original leaves out of world textures at its shipped TextureDetailWorld=Normal setting
-    /// (the textures read softer than the full-size images).
-    /// </summary>
+    /// <summary>Top mip levels left out of world textures. 0 matches the original's captures best.</summary>
     [Provenance(ProvenanceKind.Measured, "SteeE golden sweep of dropped levels against captures (tools/golden)")]
     public const int WorldMipDrop = 0;
 
@@ -56,7 +51,7 @@ public static partial class RenderK
 
     // ---- actor lighting (pawns, unbaked meshes) ----------------------------------------------------------------
 
-    /// <summary>Lights that light one actor (Actor.MaxLights default; no pawn class overrides it).</summary>
+    /// <summary>Lights that light one actor (Actor.MaxLights default).</summary>
     [Provenance(ProvenanceKind.Decoded, "Engine.u Actor.MaxLights default 4")]
     public const int MaxActorLights = 4;
 
@@ -108,7 +103,7 @@ public static partial class RenderK
 
     // ---- post (glow gate, vision) ----------------------------------------------------------------------------
 
-    /// <summary>The glow composite keeps scene x saturate(16 (dot(scene, luma) - 0.03)): near-black is crushed.</summary>
+    /// <summary>The glow composite's gate, scene x saturate(16 (dot(scene, luma) - 0.03)).</summary>
     [Provenance(ProvenanceKind.Decoded, "SCCT glow composite ps_1_1, glow driver 0x10967740 (bridge docs/EFFECTS.md)")]
     public const float GlowGateGain = 16f;
 
@@ -119,8 +114,8 @@ public static partial class RenderK
     public static readonly Vector3 GlowGateLuma = new(0.311f, 0.524f, 0.165f);
 
     /// <summary>
-    /// The glow bright pass (normal view, FlashColor.A 0): L = dot(scene, luma); where L &gt; GlowThreshold / 255 it
-    /// writes rgb saturate(8 L) and alpha saturate(8 (L - T)), else 0 (c5 = (0, 0, 0, T), so rgb is white in practice).
+    /// The glow bright pass: where L = dot(scene, luma) &gt; T = GlowThreshold / 255, rgb saturate(8 L) and alpha
+    /// saturate(8 (L - T)), else 0.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "bright pass ps_1_1 0x10c4e898 (slot +0x30f70): dp3 c4; sub_x4 r1, r0, c5; cnd_x2 r0.a > 0.5; c5 set by 0x10967200")]
     public static readonly Vector3 GlowBrightLuma = new(0.3f, 0.59f, 0.11f);
@@ -132,10 +127,7 @@ public static partial class RenderK
     [Provenance(ProvenanceKind.Decoded, "render target 0x30e68 created at 0x1095cf9b from 0x10c78bc0 x 0x10c78b70 (512 x 512, defaults 0x1090ab98)")]
     public static readonly Vector2I GlowBrightTarget = new(512, 512);
 
-    /// <summary>
-    /// The glow pyramid past the vision levels: runs 3 and 4 draw 128 x 128 into 128 x 64 then 64 x 64, and that into
-    /// 64 x 32 then 32 x 32 (targets 0x30e7c..0x30e88), with the vision blur passes.
-    /// </summary>
+    /// <summary>The glow pyramid past the vision levels (runs 3 and 4, targets 0x30e7c..0x30e88).</summary>
     [Provenance(ProvenanceKind.Decoded, "glow driver 0x10967740: four 0x10967d70 runs 0x30e68 -> 0x30e70 -> 0x30e78 -> 0x30e80 -> 0x30e88; sizes 0x1095c330 / 0x1090ab98")]
     public static readonly Vector2I[] GlowExtraTargets = [new(128, 64), new(64, 64), new(64, 32), new(32, 32)];
 
@@ -170,7 +162,7 @@ public static partial class RenderK
     [Provenance(ProvenanceKind.Decoded, "night vision post pass ps_1_1 display luminance")]
     public static readonly Vector3 NightVisionLuma = new(0.3f, 0.59f, 0.11f);
 
-    /// <summary>Spread of the multiplicative grain (Engine.Noise0_gauss, mean 0.5); the texture is not exported yet.</summary>
+    /// <summary>Spread of the grain that stands in for a missing Engine.Noise0_gauss (mean 0.5).</summary>
     [Provenance(ProvenanceKind.Estimated, "grain of about x0.64..x1.36 read from captures; sigma chosen to match")]
     public const float NightVisionNoiseSigma = 0.09f;
 
@@ -183,17 +175,11 @@ public static partial class RenderK
 
     // ---- camera ----------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The picture aspect FovAngle is horizontal for. Wider pictures keep the vertical angle of this frame (Hor+): at
-    /// 16:9 and FovAngle 75 the original shows about 91 degrees across.
-    /// </summary>
+    /// <summary>The aspect FovAngle is horizontal for. Wider pictures keep the vertical angle (Hor+).</summary>
     [Provenance(ProvenanceKind.Measured, "SteeE golden captures at 1280x720 with FovAngle 75 against renders (tools/golden)")]
     public const float FovReferenceAspect = 4f / 3f;
 
-    /// <summary>
-    /// The original's pictures sit half a pixel down and right of a Vulkan render of the same camera (D3D's pixel
-    /// centre convention); views shift their projection by this many pixels.
-    /// </summary>
+    /// <summary>Pixels to shift the projection by, down and right, to match D3D's pixel centres.</summary>
     [Provenance(ProvenanceKind.Measured, "phase correlation of SteeE golden captures against renders: (0.5, 0.5) px on every view")]
     public const float PixelCenterOffset = 0.5f;
 

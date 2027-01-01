@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// One call that leaves this machine, or a UI request, made by the game rules: named after the original function
-/// (<c>ClientSetHUD</c>, <c>ClientPlaySound</c>, <c>ReceiveLocalizedMessage</c>, <c>ClientTravel</c>,
-/// <c>PCChangeServerState</c>, <c>OpenMenu</c>...). Only the arguments the call uses are set.
+/// One call that leaves this machine, or a UI request, named after the original function (<c>ClientSetHUD</c>,
+/// <c>ClientTravel</c>, <c>OpenMenu</c>...). Only the arguments the call uses are set.
 /// </summary>
 public readonly record struct GameCall(Name Function)
 {
@@ -46,13 +45,12 @@ public readonly record struct GameCall(Name Function)
 }
 
 /// <summary>
-/// What the game rules need from the machine they run on: the calls that go to a player's own machine (HUD, sounds,
-/// music, messages, menus, travel, and the state calls of remote players), and the natives and front-end facts that
-/// are not part of the simulation (GUI state, pending connections, ping, the current map URL).
+/// What the game rules need from the machine they run on: calls to a player's own machine, and natives and front-end
+/// facts that are not part of the simulation.
 /// <para>
-/// For a remote player the network layer delivers <see cref="ClientCall"/>; for the local player the view layer
-/// shows the cosmetic ones, and the simulation runs the state calls itself without asking the host. Install one
-/// with <c>Level.SetService&lt;IGameHost&gt;(host)</c>; without it the level uses <see cref="NullGameHost"/>.
+/// The network layer delivers a remote player's <see cref="ClientCall"/>. For the local player the view layer shows the
+/// cosmetic ones, and the simulation runs the state calls itself without asking the host. Install one with
+/// <c>Level.SetService&lt;IGameHost&gt;(host)</c>, else the level uses <see cref="NullGameHost"/>.
 /// </para>
 /// </summary>
 public interface IGameHost
@@ -64,8 +62,8 @@ public interface IGameHost
     void ServerCall(PlayerController sender, in GameCall call);
 
     /// <summary>
-    /// <c>PlayerController(Level.ControllerList).Player.GUIController.bInGame</c>: true once the front end loaded the
-    /// map for a match (menus and network launches), false in the editor's Play Level.
+    /// <c>GUIController.bInGame</c>: true once the front end loaded the map for a match, false in the editor's Play
+    /// Level.
     /// </summary>
     bool IsGUIInGame(PlayerController? player);
 
@@ -91,15 +89,14 @@ public interface IGameHost
     NetworkType NetType();
 
     /// <summary>
-    /// SPlayerController.IsDedicatedServerMode: the non-playing host's spectator UI is active. The native shares
-    /// its stub with IsPsx2 (false) in this build.
+    /// SPlayerController.IsDedicatedServerMode: the non-playing host's spectator UI is active. In this build the native
+    /// shares its stub with IsPsx2, which returns false.
     /// </summary>
     bool IsDedicatedServerMode();
 }
 
 /// <summary>
-/// The host used when nothing else is attached: calls go nowhere, there is no GUI (as in the editor's Play Level),
-/// no client is pending, the map URL is empty and ping is 0.
+/// The host used when nothing else is attached: calls go nowhere and there is no GUI, as in the editor's Play Level.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Stand-in for the front end and natives until the client and net layers attach theirs")]
 public sealed class NullGameHost : IGameHost

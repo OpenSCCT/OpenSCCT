@@ -12,9 +12,8 @@ public enum AiSkill : byte
 }
 
 /// <summary>
-/// The knobs one bot plays with. A preset (<see cref="For"/>) fills them; each can be changed on its own. Every knob
-/// limits what a player could also do: the bots see, hear and aim through the same rules at every level, the
-/// difficulty only sets how quickly and how well they act on it (docs/AI.md, "Difficulty").
+/// One bot's settings. Difficulty changes how fast and how well a bot acts, never the rules it sees, hears and aims by
+/// (docs/AI.md, "Difficulty").
 /// </summary>
 public sealed record AiDifficulty
 {
@@ -36,7 +35,7 @@ public sealed record AiDifficulty
     /// <summary>Fastest view turn (degrees per second), as a mouse hand would.</summary>
     public float TurnRateDegrees { get; init; } = 360f;
 
-    /// <summary>How much of a moving target's velocity the aim leads (0 none, 1 exact).</summary>
+    /// <summary>Share of a moving target's velocity that the aim leads (0 none, 1 exact).</summary>
     public float LeadFactor { get; init; } = 0.5f;
 
     // ---- perception ----------------------------------------------------------------------------------------
@@ -44,16 +43,16 @@ public sealed record AiDifficulty
     /// <summary>Furthest sight (uu) in good light.</summary>
     public float SightRange { get; init; } = 3000f;
 
-    /// <summary>Light level (the actor lighting term, luminance, 0 to 2) a target needs to be seen at close range.</summary>
+    /// <summary>Light a target needs to be seen at close range (luminance of the actor lighting, 0 to 2).</summary>
     public float LightThreshold { get; init; } = 0.18f;
 
-    /// <summary>Half angle (degrees) of the view in which targets are noticed; FOV beyond it is peripheral.</summary>
+    /// <summary>Half angle of the view in which targets are noticed (degrees). The rest is peripheral.</summary>
     public float FocusHalfAngle { get; init; } = 35f;
 
-    /// <summary>Peripheral targets need this much more light and must be this much closer (0.5: half the range).</summary>
+    /// <summary>How much closer and better lit a peripheral target must be (0.5: half the range).</summary>
     public float PeripheralFactor { get; init; } = 0.5f;
 
-    /// <summary>Seconds a target must stay in sight before it counts as seen (with the light making it faster).</summary>
+    /// <summary>Seconds a target must stay in sight before it counts as seen. Shorter in good light.</summary>
     public float SpotSeconds { get; init; } = 0.6f;
 
     /// <summary>Scales the hearing radius of noises.</summary>
@@ -73,16 +72,13 @@ public sealed record AiDifficulty
     /// <summary>Random spread added to every option's score (0: always the best option).</summary>
     public float DecisionNoise { get; init; } = 0.15f;
 
-    /// <summary>Time spent searching reachable hiding places after losing a contact.</summary>
+    /// <summary>Seconds spent searching hiding places after losing a contact.</summary>
     public float SearchSeconds { get; init; } = 10f;
 
     /// <summary>How readily the bot uses gadgets and vision modes (0 never, 1 whenever they help).</summary>
     public float GadgetUse { get; init; } = 0.6f;
 
-    /// <summary>
-    /// The bot uses its equipment: true of every preset. No skill is kept from a gadget or a vision mode;
-    /// <see cref="GadgetUse"/> only sets how often and how well it is used.
-    /// </summary>
+    /// <summary>True in every preset. <see cref="GadgetUse"/> sets how often and how well equipment is used.</summary>
     public bool UsesGadgets => GadgetUse >= AiK.MinGadgetUse;
 
     /// <summary>How much the bot shares and uses team information (0 alone, 1 full callouts).</summary>
@@ -91,16 +87,13 @@ public sealed record AiDifficulty
     /// <summary>How strongly a spy's route prefers darkness and cover (0 shortest path).</summary>
     public float Stealth { get; init; } = 0.6f;
 
-    /// <summary>
-    /// How readily a merc takes a close-quarters chance with the Use key (the charge, the berserk spin, the elbow) when
-    /// the controller's rules allow one: the chance taken per look at it (0 never, 1 always).
-    /// </summary>
+    /// <summary>Chance that a merc takes an opening for the Use key (charge, spin, elbow) at each look.</summary>
     public float MeleeUse { get; init; } = 0.45f;
 
-    /// <summary>What the host set for this bot beside its skill. The knobs above already hold their part of it (<see cref="With"/>).</summary>
+    /// <summary>Traits the host set for this bot. The settings above already include them.</summary>
     public AiTraits Traits { get; init; }
 
-    /// <summary>These knobs with a bot's own traits in place of the skill's.</summary>
+    /// <summary>These settings with a bot's own traits applied.</summary>
     public AiDifficulty With(AiTraits traits) => traits.IsEmpty && Traits.IsEmpty ? this : traits.Apply(this);
 
     /// <summary>The preset of <paramref name="skill"/>.</summary>

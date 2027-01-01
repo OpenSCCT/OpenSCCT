@@ -8,20 +8,16 @@ using OpenScct.Server;
 
 namespace OpenScct.TestBots;
 
-/// <summary>
-/// The walk graphs of the maps bots play, built once per map and side and shared by every bot of a process. The
-/// sampled area is the box around the map's player starts and objective actors, widened by
-/// <see cref="Margin"/>; nothing about the map is stored outside the run.
-/// </summary>
+/// <summary>Walk graphs built once per map and side for all bots of a process. Never stored on disk.</summary>
 public sealed class NavCache
 {
     private readonly Dictionary<(string Map, bool Spy), NavGrid> _grids = new();
     private readonly object _gate = new();
 
-    /// <summary>Widening of the sampled box around the map's starts and objectives (uu): X, Y, below, above.</summary>
+    /// <summary>How far the sampled box extends past the starts and objectives (uu): X and Y, below, above.</summary>
     public FVector Margin { get; init; } = new(1200f, 1200f, 700f);
 
-    /// <summary>The grid of <paramref name="map"/> for a spy (or a merc, which takes shorter drops).</summary>
+    /// <summary>The grid of <paramref name="map"/> for a spy or a merc. Mercs take shorter drops.</summary>
     public NavGrid Get(MapInfo map, bool spy)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -47,9 +43,8 @@ public sealed class NavCache
     }
 
     /// <summary>
-    /// Builds both sides' grids of <paramref name="mapName"/> now, from a scratch client load of the map as a bot
-    /// sees it (terminals blocking players or not, as the match will play), so a real-time match does not stall on
-    /// its first frame (SteeE takes tens of seconds in a Debug build).
+    /// Builds both sides' grids now, so that a real-time match does not stall on its first frame (SteeE: tens of
+    /// seconds in a Debug build). Pass <paramref name="terminalsBlockPlayers"/> as in the match.
     /// </summary>
     public void Prepare(MapCatalog maps, string mapName, bool terminalsBlockPlayers = true)
     {

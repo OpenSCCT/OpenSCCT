@@ -56,7 +56,7 @@ public sealed partial class ServerHost
         if (!TeamPingPlacement.TryValidateTarget(player, source, location)) return true;
 
         ControlMessage message = ControlMessage.TextLine(TeamPingWire.Event(new TeamPingMark(slot.PlayerId, team, kind, location, tick)));
-        // Bots of his side take an enemy he marks in his view as a team mate's call.
+        // Bots on the player's side take an enemy marked in the player's view as a team mate's call.
         if (AiWorld.Of(World.Level) is { } ai && TeamPingPlacement.TryGetSource(player, out _, out FVector eye))
             ai.HumanReport(player, team, eye, location);
         AcknowledgeBotOrder(connection, player, team, kind, location);

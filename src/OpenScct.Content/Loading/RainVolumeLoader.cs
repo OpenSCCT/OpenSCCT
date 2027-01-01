@@ -7,9 +7,8 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Content.Loading;
 
 /// <summary>
-/// The map's rain volumes for the simulation (<see cref="RainVolumeList"/>): sim/rain.json (spec/svmap/1.1, written by
-/// the converter), or, for a map converted before that file existed, the rain list of render/fx.json, which holds the
-/// same values. A map with neither has no rain.
+/// The map's rain volumes from sim/rain.json (spec/svmap/1.1). A map converted before that file existed has the same
+/// values in render/fx.json.
 /// </summary>
 public static class RainVolumeLoader
 {

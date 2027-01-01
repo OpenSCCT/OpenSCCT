@@ -6,16 +6,13 @@ using EK = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What the gadgets of either side tell a bot, or make it believe.</summary>
+/// <summary>Radar marks and noise makers: what gadgets tell a bot, or make it believe.</summary>
 public sealed partial class AiController
 {
-    /// <summary>When this merc hears each snare next; never again once he has seen what it is.</summary>
+    /// <summary>When this merc next hears each snare. Never again once they have seen what it is.</summary>
     private readonly Dictionary<SNoiseEmitter, float> _snareNext = new();
 
-    /// <summary>
-    /// The radar: enemies marked by a spy bullet or its wall marker show to every spy, spies marked by a trap mine or
-    /// a laser to every merc.
-    /// </summary>
+    /// <summary>Shows marked enemies on the radar: spy bullets for spies, trap mines and lasers for mercs.</summary>
     private void ReadMarks(float now)
     {
         int side = _pawn is SPawnAttaque ? EK.SpyBulletTeam : 1;
@@ -26,10 +23,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>
-    /// A snare on a wall sounds like a spy on foot. A merc in earshot believes it, step after step, until he stands
-    /// before the thing and sees what it is.
-    /// </summary>
+    /// <summary>A snare sounds like a spy on foot until the merc is close enough to see it.</summary>
     private void HearSnares(FVector eye, float now)
     {
         IReadOnlyList<SNoiseEmitter> snares = World.Snares;
@@ -63,7 +57,7 @@ public sealed partial class AiController
         }
     }
 
-    /// <summary>The spy a snare passes for: the one who set it, or another when he is dead.</summary>
+    /// <summary>The spy a snare passes for: its owner, or another spy when the owner is dead.</summary>
     private Pawn? SnareSpy(SNoiseEmitter snare)
     {
         if (snare.Owner is { Pawn: { } own } && !AiMemory.IsDead(own)) return own;

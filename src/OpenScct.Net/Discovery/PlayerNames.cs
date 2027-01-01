@@ -6,8 +6,8 @@ using System.Text;
 namespace OpenScct.Net.Discovery;
 
 /// <summary>
-/// Rules for player names (docs/ONLINE.md, "Accounts"): what a claimed account name may be, the folded key that
-/// keeps look-alike names apart, and the <c>Name#3fa2</c> form guests get.
+/// Rules for player names (docs/ONLINE.md, "Accounts"): what an account name may be, the folded key that keeps
+/// look-alikes apart, and the <c>Name#3fa2</c> form of guests.
 /// </summary>
 public static class PlayerNames
 {
@@ -68,8 +68,8 @@ public static class PlayerNames
     }
 
     /// <summary>
-    /// The folded form two names are compared by: lower case, separators dropped and look-alike characters merged
-    /// (0/o, 1/i/l, 5/s, 3/e, 4/a, 7/t, 8/b), so "Ry_an" and "RYAN" and "ryan" are the same name.
+    /// The folded form two names are compared by: lower case, no separators, look-alike characters merged (0/o, 1/i/l,
+    /// 5/s, 3/e, 4/a, 7/t, 8/b). "Ry_an" and "RYAN" are the same name.
     /// </summary>
     public static string Key(string name)
     {

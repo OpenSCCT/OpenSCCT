@@ -8,7 +8,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Animation;
 
-/// <summary>A posed skeleton that <see cref="CrawlPose"/> can lay down. Every vector is in the skeleton's own space.</summary>
+/// <summary>A posed skeleton <see cref="CrawlPose"/> can lay down. Vectors are in the skeleton's space.</summary>
 public interface ICrawlSkeleton
 {
     bool TryPosition(string bone, out Vector3 position);
@@ -19,17 +19,15 @@ public interface ICrawlSkeleton
     void Move(Vector3 offset);
 }
 
-/// <summary>Where the crawling body lies: the floor point under the pawn's middle, and its axes with a length of 1 uu each.</summary>
+/// <summary>Where the crawling body lies: the floor point under the pawn's middle and its axes, 1 uu long.</summary>
 public readonly record struct CrawlFrame(Vector3 Feet, Vector3 Forward, Vector3 Right, Vector3 Up)
 {
     public Vector3 Dir(float forward, float right, float up) => Vector3.Normalize(Forward * forward + Right * right + Up * up);
 }
 
 /// <summary>
-/// The crawling body on hands and knees. The game has no clip of it, and OpenSCCT ships none of Double Agent's. So the
-/// crouched clips play on, and this lays the spy's own skeleton down after them: hips no higher than the chest, knees
-/// apart and drawn up to the sides, palms and toes on the floor, opposite arm and leg moving together with the distance
-/// crawled. The drawn body and the server's hit zones both use it.
+/// Lays the spy's skeleton down on hands and knees over the crouched clips, for the drawn body and the server's hit
+/// zones. OpenSCCT ships no crawl clip.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT's own pose, fitted under 76 uu with the bone lengths of the spy's skeleton. Its heights and reaches follow what was measured on Double Agent's crawl (docs/CRAWLSPACES.md)")]
 public static class CrawlPose
@@ -37,7 +35,7 @@ public static class CrawlPose
     /// <summary>How long getting down or up takes (s).</summary>
     private const float BlendSeconds = 0.3f;
 
-    /// <summary>uu crawled for one cycle of both legs: what a planted palm travels back, over the part of the cycle it is planted.</summary>
+    /// <summary>uu crawled for one cycle of both legs.</summary>
     private const float Cycle = 2f * PalmSwing / Planted;
 
     /// <summary>The part of a cycle a hand or knee stays on the floor.</summary>
@@ -51,15 +49,16 @@ public static class CrawlPose
     private const float AnkleHeight = 15f, AnkleOut = 13f;
     private const float PalmAhead = 7f, PalmSwing = 25f, PalmHeight = 5f, PalmLift = 8f, PalmOut = 17f;
 
-    /// <summary>What is left of the stride's reach in a spy who lies still, so that he does not square up his limbs.</summary>
+    /// <summary>The share of the stride's reach that stays when the spy lies still.</summary>
     private const float RestReach = 0.5f;
 
-    /// <summary>One tick of the pawn's pose: called with the animation of every machine that has the pawn.</summary>
+    /// <summary>One tick of the pawn's pose. Called on every machine that has the pawn.</summary>
     public static void Advance(SBasePawn pawn, float dt)
     {
         ArgumentNullException.ThrowIfNull(pawn);
         bool down = pawn.IsCrawling && pawn.Health > 0 && !pawn.bLyingOnGround;
-        // Another player's pawn is shown from samples, which counts as a replay. A real one replays its owner's moves.
+        // Another player's pawn is drawn from samples, which counts as a replay. A real replay repeats the owner's
+        // moves.
         bool again = pawn.XLevel.World.IsReplaying && pawn.Role != ENetRole.ROLE_SimulatedProxy;
         if ((!down && pawn.CrawlBlend == 0f) || dt <= 0f || again)
         {
@@ -89,8 +88,8 @@ public static class CrawlPose
         float bob = HipBob * stride * SvmMath.Cos(phase * 2f * MathF.Tau);
         s.Move((f.Feet + f.Up * (HipHeight + bob) - f.Forward * HipBack - hip) * blend);
 
-        // The hips turn with the knees and the shoulders with the hands. The seat is tucked in, so that the back rises from
-        // it to the chest and falls to the neck.
+        // The hips turn with the knees and the shoulders with the hands. The back rises from the seat to the chest and
+        // falls to the neck.
         Vector3 hips = f.Dir((legR.Reach - legL.Reach) * 0.1f, 1f, (legL.Lift - legR.Lift) * 0.06f);
         Vector3 shoulders = f.Dir((armR.Reach - armL.Reach) * 0.12f, 1f, (armR.Lift - armL.Lift) * 0.08f);
         Quaternion total = Align(ref s, "B Pelvis", "B Spine", "B L Thigh", "B R Thigh", f.Dir(1f, 0f, 0.5f), hips, blend);
@@ -107,10 +106,10 @@ public static class CrawlPose
             "B R ForeArm", "B R Hand", "B R Finger1", "B R Finger2", "B R Finger3");
     }
 
-    /// <summary>Where a hand or knee is in its stride: 1 in front, -1 behind, and how far it is lifted (0 to 1).</summary>
+    /// <summary>A limb's place in its stride, 1 in front to -1 behind, and its lift, 0 to 1.</summary>
     private readonly record struct Limb(float Reach, float Lift);
 
-    /// <summary>Planted, it goes back as steadily as the floor. Lifted, it swings to the front again.</summary>
+    /// <summary>Planted, a limb moves back with the floor. Lifted, it swings to the front again.</summary>
     private static Limb Step(float phase, float stride)
     {
         phase -= MathF.Floor(phase);
@@ -131,14 +130,14 @@ public static class CrawlPose
         float unit = f.Up.Length();
         if (s.TryPosition(thigh, out Vector3 joint) && s.TryPosition(calf, out Vector3 knee) && s.TryPosition(foot, out Vector3 ankle))
         {
-            // The knee goes as far to the side as the thigh's length leaves over.
+            // The knee goes as far to the side as the thigh's length allows.
             float length = (knee - joint).Length() / unit, shin = (ankle - knee).Length() / unit;
             float ahead = KneeAhead + leg.Reach * KneeSwing;
             float drop = KneeHeight + leg.Lift * KneeLift - Along(f, joint, f.Up);
             float outward = Math.Clamp(MathF.Sqrt(MathF.Max(0f, length * length - ahead * ahead - drop * drop)), 3f, KneeOut);
             Vector3 way = f.Dir(ahead, outward * side, drop);
             Vector3 at = joint + way * (length * unit);
-            // The shin runs back and in, to a foot that stands on its toes.
+            // The shin runs back and in to a foot on its toes.
             float rise = Math.Clamp((AnkleHeight + leg.Lift * 3f - Along(f, at, f.Up)) / shin, -0.3f, 0.6f);
             float inward = Math.Clamp((AnkleOut * side - Along(f, at, f.Right)) / shin, -0.6f, 0.6f);
             Vector3 back = f.Dir(-MathF.Sqrt(1f - rise * rise - inward * inward), inward, rise);
@@ -176,8 +175,8 @@ public static class CrawlPose
     private static float Along(in CrawlFrame f, Vector3 point, Vector3 axis) => Vector3.Dot(point - f.Feet, axis) / axis.LengthSquared();
 
     /// <summary>
-    /// Turns <paramref name="bone"/> so that the way to <paramref name="child"/> becomes <paramref name="want"/>, and, with
-    /// a second pair of bones, so that the way between those lies toward <paramref name="across"/> as far as it can.
+    /// Turns <paramref name="bone"/> so that <paramref name="child"/> lies toward <paramref name="want"/>. A second
+    /// pair of bones, when given, is turned toward <paramref name="across"/> as far as it can.
     /// </summary>
     internal static Quaternion Align<T>(ref T s, string bone, string child, string? from, string? to, Vector3 want, Vector3 across, float blend)
         where T : ICrawlSkeleton

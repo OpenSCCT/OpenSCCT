@@ -47,10 +47,7 @@ public sealed class FxClass
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
-/// <summary>
-/// The converted gameplay effects (shared/fx/: effects.json, textures/, meshes/): every effect class with its
-/// sub-emitters as <see cref="ParticleParams"/>, and the textures and static meshes they draw with (made on first use).
-/// </summary>
+/// <summary>The converted gameplay effects (shared/fx/). Textures and meshes are made on first use.</summary>
 public sealed class FxLibrary : IParticleAssets
 {
     private readonly Dictionary<string, FxClass> _classes = new(StringComparer.OrdinalIgnoreCase);
@@ -75,14 +72,13 @@ public sealed class FxLibrary : IParticleAssets
         _textures = new TextureCache(folder) { Shared = true };
     }
 
-    // The library BeginLoad is reading on a worker thread, by its fx folder; the next Load of that folder takes it.
+    // The library BeginLoad is reading on a worker thread. The next Load of that folder takes it.
     private static readonly System.Threading.Lock s_pendingLock = new();
     private static (string Folder, System.Threading.Tasks.Task<FxLibrary> Library)? s_pending;
 
     /// <summary>
-    /// The effects of a shared content root (an empty library when the fx step has not run). Each play scene loads its
-    /// own: the library holds Godot resources, which must go with the scene rather than outlive the engine. Takes the
-    /// library <see cref="BeginLoad"/> started for the same root, if any.
+    /// Loads the effects of a content root, or takes what <see cref="BeginLoad"/> started. Each play scene loads its
+    /// own, because its Godot resources must go with the scene.
     /// </summary>
     public static FxLibrary Load(string sharedRoot)
     {
@@ -103,9 +99,8 @@ public sealed class FxLibrary : IParticleAssets
     }
 
     /// <summary>
-    /// Starts <see cref="Load"/> of <paramref name="sharedRoot"/> on a worker thread while the scene goes on loading:
-    /// effects.json is read and the PNGs <see cref="Warm"/> uploads are decoded there. No Godot resource is made there;
-    /// the textures are made from the decoded images on the main thread, as before.
+    /// Reads effects.json and decodes the PNGs on a worker thread. <see cref="Load"/> takes the result and makes the
+    /// Godot resources on the main thread.
     /// </summary>
     public static void BeginLoad(string sharedRoot)
     {
@@ -139,11 +134,7 @@ public sealed class FxLibrary : IParticleAssets
         return lib;
     }
 
-    /// <summary>
-    /// Effect classes the fx step lists since a later converter version (class, kind and class-default mesh), for
-    /// content converted before: SGasMask, the merc's visible mask, drawn from the SGameplayObjects package the step
-    /// already exports whole.
-    /// </summary>
+    /// <summary>Effect classes that content from older converter versions does not list.</summary>
     private static readonly (string Class, string Kind, string Mesh)[] s_lateClasses =
     [
         ("SBase.SGasMask", "gadget", "SGameplayObjects.GasMask.DEF_Gasmask"),
@@ -197,8 +188,8 @@ public sealed class FxLibrary : IParticleAssets
     }
 
     /// <summary>
-    /// A new particle system of an Emitter class whose script changed a sub-emitter's values before it ran:
-    /// <paramref name="change"/> gives (sub-emitter index, property name) a new value, or null to keep the class's.
+    /// A particle system with some values changed before it runs. <paramref name="change"/> maps (sub-emitter index,
+    /// property name) to a new value, or null to keep the class's.
     /// </summary>
     public ParticleSystemSim? CreateSystem(string cls, uint seed, Func<int, string, JsonElement?> change)
     {
@@ -231,7 +222,7 @@ public sealed class FxLibrary : IParticleAssets
 
     public Mesh? Mesh(string? objectPath) => Mesh(objectPath, lit: false);
 
-    /// <summary>A static mesh, unlit (effects) or actor-lit (grenades, cams, mines: the node then needs ActorLighting).</summary>
+    /// <summary>A static mesh, unlit (effects) or actor-lit (grenades, cams, mines). Lit needs ActorLighting.</summary>
     public Mesh? Mesh(string? objectPath, bool lit)
     {
         if (objectPath is null)
@@ -255,7 +246,7 @@ public sealed class FxLibrary : IParticleAssets
         return mesh;
     }
 
-    // The mesh package of meshes/Package.glb, opened on first use; null when the file is missing.
+    // meshes/Package.glb, opened on first use. Null when the file is missing.
     private MeshPackage? Package(string glb)
     {
         if (!_packages.TryGetValue(glb, out MeshPackage? package))
@@ -267,10 +258,7 @@ public sealed class FxLibrary : IParticleAssets
         return package;
     }
 
-    /// <summary>
-    /// A mesh the table does not list, in a package the step exported whole: meshes/Package.glb, node Package_Name
-    /// (the exporter's naming), when that file exists.
-    /// </summary>
+    /// <summary>Finds a mesh the table does not list, as node Package_Name of meshes/Package.glb.</summary>
     private bool PackageMesh(string objectPath, out (string Glb, string Node) entry)
     {
         entry = default;
@@ -292,15 +280,10 @@ public sealed class FxLibrary : IParticleAssets
         return true;
     }
 
-    /// <summary>
-    /// Reads every texture and mesh of the library and makes the particle shaders of every emitter now, so the first
-    /// shot, impact or grenade of a match does not stop the frame to load them (40 ms at the first gunfire of a match).
-    /// The library is small (about 4 MB). Returns the textures loaded.
-    /// </summary>
+    /// <summary>Loads every texture, mesh (about 4 MB) and particle shader. Returns the texture count.</summary>
     public int Warm()
     {
-        // Decode every PNG below on worker threads first (those BeginLoad decoded already are kept); the textures
-        // are then made from them here in the same order as before.
+        // Decode the PNGs on worker threads first. The textures are then made from them here.
         PrefetchTextures();
         PrefetchMeshTextures();
         int textures = 0;
@@ -403,9 +386,8 @@ public sealed class FxLibrary : IParticleAssets
     }
 
     /// <summary>
-    /// Construct and draw real particle surfaces during loading. Creating Shader objects alone leaves the
-    /// renderer's vertex-layout pipelines and the first geometry upload until the first explosion or impact.
-    /// These isolated simulations never spawn actors, play audio or consume gameplay random numbers.
+    /// Draws real particle surfaces during loading, which also makes the vertex-layout pipelines. Spawns no actors,
+    /// plays no audio and uses no gameplay random numbers.
     /// </summary>
     public void WarmViews(Node3D samples)
     {
@@ -592,10 +574,8 @@ public sealed class FxLibrary : IParticleAssets
         public void DropPrefetched() => _textures.DropPrefetched();
 
         /// <summary>
-        /// Older mesh packs bake the mine LED's zero-opacity diffuse separately from its unmasked glow, then
-        /// replace that bake with an opaque-alpha animation atlas. Keep the animated glow additive, as the
-        /// proximity mine's run-time light skins already are, so the atlas's black crossed planes add nothing.
-        /// Ordinary translucent surfaces keep their alpha blend, including animated glass with visible opacity.
+        /// Older mesh packs give the mine LED an animation atlas with opaque alpha. Draw such a glow additively, so its
+        /// black background adds nothing. Glass with visible opacity keeps its alpha blend.
         /// </summary>
         private static void RecoverAnimatedGlows(MaterialsDoc document, string folder)
         {

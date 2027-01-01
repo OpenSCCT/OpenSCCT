@@ -9,14 +9,11 @@ using CK = OpenScct.Game.Combat.K;
 namespace OpenScctGame.Play;
 
 /// <summary>
-/// The practice console command <c>grabarea</c> (an OpenSCCT debug aid, not in the original): draws on the floor around
-/// every living mercenary where a spy can stand to grab him (spec/combat/spy-grab.md rule 4), as this machine's own grab
-/// test sees him now. The bright sector is where a spy facing straight at the mercenary can grab; the faint one is
-/// where he still can with his body turned by up to the front cone. The colour says what Use would do now: green
-/// grabs, yellow is out of position, red is a mercenary who cannot be grabbed (just got up, shocked, or in a state
-/// that refuses it). Drawn in 2D from projected points, so it shows through walls and does not depend on the world
-/// renderer. It draws nothing outside a practice round. The sector is the angular guide; the colour also checks
-/// the actual ground, headroom and path probes used by the local player's grab.
+/// The practice command <c>grabarea</c> (ours): draws around each living mercenary where a spy can stand to grab them
+/// (spec/combat/spy-grab.md rule 4). The bright sector is for a spy facing straight at them, the faint one for a body
+/// turned within the front cone.
+/// The colour is this machine's own grab test, ground and headroom included: green grabs, yellow is out of position,
+/// red cannot be grabbed now. Drawn in 2D, so it shows through walls.
 /// </summary>
 public sealed partial class GrabAreaOverlay : Control
 {
@@ -84,7 +81,7 @@ public sealed partial class GrabAreaOverlay : Control
             int back = merc.Rotation.Yaw + shift + 32768;
             Sector(camera, scale, feet, back, MathF.Min(turned, MathF.PI), reach, colour with { A = 0.12f }, false);
             Sector(camera, scale, feet, back, half, reach, colour with { A = 0.3f }, true);
-            // Where his body faces.
+            // Where the merc's body faces.
             Line(camera, scale, feet, feet + new FRotator(0, merc.Rotation.Yaw, 0).Vector() * (reach * 0.5f), Colors.White);
         }
 

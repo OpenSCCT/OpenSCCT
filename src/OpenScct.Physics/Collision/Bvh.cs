@@ -5,9 +5,9 @@ using OpenScct.Core;
 namespace OpenScct.Physics.Collision;
 
 /// <summary>
-/// A bounding volume hierarchy node. A leaf (<see cref="Count"/> &gt; 0) covers items [Start, Start + Count) of
-/// the owner's item array; an inner node's children are nodes <see cref="Start"/> and <see cref="Start"/> + 1,
-/// which always come after their parent, so a reverse walk over the array refits bottom up.
+/// A BVH node. A leaf (<see cref="Count"/> &gt; 0) covers items [Start, Start + Count). An inner node's children are
+/// <see cref="Start"/> and <see cref="Start"/> + 1. Children come after their parent, so a reverse walk refits bottom
+/// up.
 /// </summary>
 internal struct BvhNode
 {
@@ -20,8 +20,7 @@ internal struct BvhNode
 }
 
 /// <summary>
-/// Builds BVHs with a binned surface-area heuristic. The build is deterministic: it depends only on the input
-/// bounds and their order.
+/// Builds BVHs with a binned surface-area heuristic. Deterministic: depends only on the input bounds and their order.
 /// </summary>
 internal static class Bvh
 {
@@ -30,8 +29,8 @@ internal static class Bvh
     private const int BinCount = 12;
 
     /// <summary>
-    /// Builds a hierarchy over <paramref name="count"/> items with the given bounds. <paramref name="order"/>
-    /// receives the item permutation: leaf ranges index into it. An empty input gives one empty leaf.
+    /// Builds a hierarchy over <paramref name="count"/> items. Leaf ranges index into <paramref name="order"/>. An
+    /// empty input gives one empty leaf.
     /// </summary>
     public static BvhNode[] Build(ReadOnlySpan<FVector> mins, ReadOnlySpan<FVector> maxs, out int[] order)
     {

@@ -11,8 +11,7 @@ namespace OpenScct.Net;
 
 /// <summary>
 /// Asks the router to forward a UDP port with PCP (RFC 6887) and NAT-PMP (RFC 6886), which many routers without UPnP
-/// speak. Both questions go out together and the first yes counts. The lease is renewed until <see cref="Dispose"/>, which
-/// gives the port back.
+/// speak. The first yes counts. The lease is renewed until <see cref="Dispose"/>, which gives the port back.
 /// </summary>
 public sealed class PortControl : IDisposable
 {

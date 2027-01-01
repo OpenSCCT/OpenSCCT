@@ -16,8 +16,8 @@ using OpenScct.Maps;
 namespace OpenScct.Launcher.Content;
 
 /// <summary>
-/// Godot's base game content, in a fresh generation: downloaded from OpenSCCT-Content on GitHub, or built from
-/// Steam app 13570 when the player chooses their own install.
+/// Godot's base game content, always in a fresh generation: downloaded from OpenSCCT-Content, or built from Steam app
+/// 13570 when the player chooses their own install.
 /// </summary>
 public sealed class GodotSteamContent(LauncherLayout layout)
 {
@@ -96,8 +96,8 @@ public sealed class GodotSteamContent(LauncherLayout layout)
         index.Shared.Sum(p => p.Download.Size) + BaseMaps(index).Sum(m => m.DownloadSize());
 
     /// <summary>
-    /// Downloads the shared packs and the base maps from OpenSCCT-Content into a new generation and selects it.
-    /// <paramref name="progress"/> gets a reporter for each archive, named after it.
+    /// Downloads the shared packs and base maps into a new generation and selects it. <paramref name="progress"/> gets
+    /// a reporter for each archive, named after it.
     /// </summary>
     public async Task<string> DownloadAsync(ContentIndex index, HttpClient http, Func<string, IProgress<PackProgress>?> progress,
         CancellationToken cancel)

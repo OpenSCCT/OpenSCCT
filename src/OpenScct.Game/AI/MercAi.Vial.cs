@@ -7,15 +7,14 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// A stolen PS2 vial (docs/PS2-OBJECTIVES.md, "Bots"). One merc holds the drop zone. The others cut the carrier off on the
-/// way he is likely to take and come back along it. They go by the theft everybody is told of, the place the vial was
-/// last seen at and the map, never by where the carrier is.
+/// Responds to a stolen PS2 vial (docs/PS2-OBJECTIVES.md, "Bots"). Uses only the announced theft, where the vial was
+/// last seen, and the map.
 /// </summary>
 public sealed partial class MercAi
 {
     public const int GVial = 12;
 
-    /// <summary>A spy with the vial makes about this much way (uu/s): he runs and sneaks by turns.</summary>
+    /// <summary>Average speed assumed for a vial carrier, who runs and sneaks in turns (uu/s).</summary>
     private const float CarrierPace = 230f;
 
     private const float VialMargin = 1f, VialSearchSeconds = 20f, VialStep = 500f, VialScore = 1.35f;
@@ -27,10 +26,10 @@ public sealed partial class MercAi
     private AiSearch? _vialSearch;
     private AiContact? _vialTrail;
 
-    /// <summary>The next place he goes to for a stolen vial.</summary>
+    /// <summary>The next place to go to for a stolen vial.</summary>
     internal FVector? VialGoal => _vialWay.Count > 0 ? _vialWay[0] : null;
 
-    /// <summary>The score of going for a vial that lies about or for its carrier, or 0.</summary>
+    /// <summary>Score of going for a dropped vial or its carrier, or 0.</summary>
     private float VialOption(float now)
     {
         if (World.FreeForAll) return 0f;
@@ -44,7 +43,7 @@ public sealed partial class MercAi
             }
 
             if (!run.Carried || now - run.TakenAt < Bot.ReactionTime + AlarmK.SetOffSeconds) continue;
-            // The theft, or the last time he or a mate made the carrier out, whichever is later.
+            // The theft, or the last time any merc clearly saw the carrier, whichever is later.
             float sign = run.TakenAt;
             FVector from = run.From;
             if (run.Flag.FlagCarrier is { } carrier && Bot.Memory.Find(carrier) is { Visible: false } seen && seen.LastConfirmedAt > sign)
@@ -63,7 +62,7 @@ public sealed partial class MercAi
         return 0f;
     }
 
-    /// <summary>The living merc nearest to the drop zone when the vial goes, bot or person, stays there.</summary>
+    /// <summary>True when this merc guards the drop zone, as the nearest to it when the vial was taken.</summary>
     private bool HoldsZone(AiWorld.VialRun run)
     {
         if (run.Holder is not { bDeleteMe: false, Health: > 0 })
@@ -86,10 +85,7 @@ public sealed partial class MercAi
         return ReferenceEquals(run.Holder, Pawn);
     }
 
-    /// <summary>
-    /// The way from the last sign to the nearest zone, and on it the first place he reaches before the carrier can. From
-    /// there he goes back along it. False while the walks are being measured.
-    /// </summary>
+    /// <summary>Joins the carrier's likely way ahead of them and follows it back. False while measuring.</summary>
     private bool PlanCutOff(AiWorld.VialRun run, FVector from, float sign, float now)
     {
         if (WholeGraphCosts() is not { } mine) return false;

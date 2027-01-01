@@ -4,17 +4,13 @@ using OpenScct.Core.Engine;
 namespace OpenScct.Game.Devices;
 
 /// <summary>
-/// The replicated functions of map devices that are not a player controller's (SMessageTrigger.DisplayMessage,
-/// SNotifyNoise.ChangeStateToAll): the call goes out as the function <see cref="GameCall.Function"/> names on
-/// <c>Self</c>, its parameters filled from the call's fields by type as <c>NetGameHost</c> fills them. Devices find
-/// it as the level service <c>Level.GetService&lt;IDeviceNet&gt;()</c>; without it every call runs here only.
+/// Sends the replicated functions of map devices. Parameters are filled from the call's fields by type, as
+/// <c>NetGameHost</c> does. A level service.
 /// </summary>
 public interface IDeviceNet
 {
     /// <summary>
-    /// Sends <paramref name="Call"/> on <paramref name="Self"/> where its replication condition says. True when the
-    /// function must also (or only) run on this machine: no network, a broadcast on a listen server, or a call whose
-    /// condition does not hold here.
+    /// Sends a call where its replication condition says. True when the function must also, or only, run here.
     /// </summary>
     bool Call(Actor Self, in GameCall Call);
 }

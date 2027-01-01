@@ -6,10 +6,10 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Two spies together: one draws the guard while the other goes in, and two hacks that start at once.</summary>
+/// <summary>One spy helps the other in, or both hack at once (docs/AI.md, "Two spies together").</summary>
 public sealed partial class SpyAi
 {
-    /// <summary>Draws a guard off the objective of the other spy.</summary>
+    /// <summary>Goal: draw a guard away from the other spy's objective.</summary>
     public const int GDivert = 9;
 
     private float _askAt = -100f;
@@ -22,10 +22,10 @@ public sealed partial class SpyAi
 
     private AiSpyPlays Plays => World.Teams[0].Plays;
 
-    /// <summary>The objective a decoy serves: the other spy's during a diversion, else his own.</summary>
+    /// <summary>The objective a decoy serves: the other spy's during a diversion, else this spy's own.</summary>
     internal Actor? DecoyFor => Goal == GDivert ? Plays.Objective : Wanted;
 
-    /// <summary>Free to draw a guard off <paramref name="objective"/>: well, unseen, with a life to spare and nothing better at hand.</summary>
+    /// <summary>True when the spy is healthy, unseen and free to draw a guard away.</summary>
     internal bool CanDivert(Actor objective, float now) =>
         Bot is { Held: false, Stopped: false, Route: null, Team: 0 } && Difficulty.Teamwork > SpyPlayK.ListenTeamwork &&
         Bot.Pawn is SPawnAttaque { Health: > SpyAiK.AmbushHealth, bLyingOnGround: false, CarriedFlag: null, Physics: EPhysics.PHYS_Walking } me &&
@@ -34,12 +34,12 @@ public sealed partial class SpyAi
         (Wanted is not { } own || (own.Location - me.Location).SizeSquared() > 700f * 700f) &&
         (objective.Location - me.Location).SizeSquared() is > 700f * 700f and < 4500f * 4500f;
 
-    /// <summary>A few steps from starting a hack somewhere else than at <paramref name="objective"/>.</summary>
+    /// <summary>True when the spy is about to start a hack somewhere other than the objective.</summary>
     internal bool CanBluff(Actor objective) => Difficulty.Teamwork > SpyPlayK.ListenTeamwork && ApproachingHack && _target is { } own &&
         !ReferenceEquals(own, objective) && Bot is { Held: false, Stopped: false } && Bot.Pawn is { Health: > 0 } me &&
         (own.Location - me.Location).SizeSquared() < 1000f * 1000f;
 
-    /// <summary>With a guard at his objective the spy asks the other one for a diversion, at a decision.</summary>
+    /// <summary>Asks the other spy for a diversion when a guard is at this spy's objective.</summary>
     private void AskForDiversion(float now)
     {
         if (now - _askAt < SpyPlayK.AskAgainSeconds && now >= _askAt || Difficulty.Teamwork <= SpyPlayK.ListenTeamwork ||
@@ -50,7 +50,7 @@ public sealed partial class SpyAi
         if (Bot.Random.FRand() < Difficulty.Teamwork) Plays.Ask(World, Pawn, objective, guard.Position, now);
     }
 
-    /// <summary>The surest merc believed at <paramref name="objective"/> who can act.</summary>
+    /// <summary>The most certain merc believed at <paramref name="objective"/> who can act.</summary>
     private AiContact? GuardOf(Actor objective, float now)
     {
         AiContact? best = null;
@@ -63,10 +63,7 @@ public sealed partial class SpyAi
         return best;
     }
 
-    /// <summary>
-    /// A person on his side waits near a guarded terminal: this spy draws the guard for him unasked, from what he sees
-    /// of both.
-    /// </summary>
+    /// <summary>Draws the guard for a person who waits near a guarded terminal, without being asked.</summary>
     private void HelpHuman(float now)
     {
         if (now - _lookForHumanAt < 2f && now >= _lookForHumanAt) return;
@@ -78,7 +75,7 @@ public sealed partial class SpyAi
         if (Bot.Random.FRand() < Difficulty.Teamwork) Plays.Begin(Bot, mate, terminal, guard.Position, now);
     }
 
-    /// <summary>The other living spy: his bot, or null with <paramref name="pawn"/> set for a person.</summary>
+    /// <summary>The other living spy's controller, or null with <paramref name="pawn"/> set for a person.</summary>
     private AiController? Mate(out SPawnAttaque? pawn)
     {
         pawn = null;
@@ -103,7 +100,7 @@ public sealed partial class SpyAi
         return null;
     }
 
-    /// <summary>The free terminal a person stands near, which is taken to be the one he is after.</summary>
+    /// <summary>The free terminal a person stands near, assumed to be their target.</summary>
     private SComputerObjectiveTrigger? TerminalOf(SPawnAttaque mate)
     {
         SComputerObjectiveTrigger? best = null;
@@ -121,7 +118,7 @@ public sealed partial class SpyAi
         return best;
     }
 
-    /// <summary>A team mate hacks somewhere else: the alarm draws the mercs there.</summary>
+    /// <summary>True when the other spy hacks somewhere else. The alarm draws the mercs there.</summary>
     private bool MateHacks()
     {
         foreach (SComputerObjectiveTrigger t in World.Terminals)
@@ -129,10 +126,7 @@ public sealed partial class SpyAi
         return false;
     }
 
-    /// <summary>
-    /// The one who goes in keeps back in the dark until the guard is drawn, the time for it is over, or the other spy
-    /// is gone.
-    /// </summary>
+    /// <summary>True while the spy waits crouched for the guard to be drawn away.</summary>
     private bool HoldForDiversion(Actor objective, float now, ref AiPlan plan)
     {
         if (!Plays.MustHold(Pawn, objective, now) || _exposure > 0.25f || now - Bot.HurtAt < 4f || GuardOf(objective, now) is null ||
@@ -144,10 +138,7 @@ public sealed partial class SpyAi
         return true;
     }
 
-    /// <summary>
-    /// At the terminal, with the other spy a few seconds from another one: he waits for him, so two alarms go off at
-    /// once and the mercs must split. Once for each terminal, and never with a merc near.
-    /// </summary>
+    /// <summary>True while the spy waits so that both hacks start together and split the mercs.</summary>
     private bool HoldForDouble(float now, ref AiPlan plan)
     {
         if (_target is not { } mine || ReferenceEquals(_doubleTried, mine)) return false;
@@ -165,14 +156,14 @@ public sealed partial class SpyAi
         return true;
     }
 
-    /// <summary>The other spy reaches another terminal within <paramref name="seconds"/> and has not started yet.</summary>
+    /// <summary>True when the other spy will soon reach another terminal and has not started yet.</summary>
     private bool MateComes(SComputerObjectiveTrigger mine, float seconds)
     {
         if (Mate(out SPawnAttaque? pawn) is { } mate)
         {
             if (mate.Held || mate.Stopped || mate.Brain is not SpyAi { ApproachingHack: true, Target: { bTriggering: false } his } spy ||
                 ReferenceEquals(his, mine)) return false;
-            // Both stand ready: go.
+            // Both stand ready: start.
             if (spy._hack == HackPhase.Settle) return false;
             return (his.Location - pawn!.Location).Size() / SpyAiK.SpyPace < seconds;
         }
@@ -181,10 +172,7 @@ public sealed partial class SpyAi
             (near.Location - pawn.Location).Size() / SpyAiK.SpyPace < seconds;
     }
 
-    /// <summary>
-    /// The diversion: to a place in the guard's sight, far enough to get away from, and about there on his feet until the
-    /// guard looks. A snare or a hack of his own does it as well. Then the evasion takes over.
-    /// </summary>
+    /// <summary>Shows the spy to the guard from a safe distance. Evasion then takes over.</summary>
     private void Divert(float now, ref AiPlan plan)
     {
         if (Plays.Objective is not { } objective)
@@ -192,7 +180,7 @@ public sealed partial class SpyAi
             return;
         }
 
-        // The noise of a snare does it alone.
+        // A snare's noise is enough.
         if (Bot.Gadgets.SnareSetAt > GoalSince)
         {
             Plays.Draw(Bot);
@@ -211,7 +199,7 @@ public sealed partial class SpyAi
         if (line && d < SpyPlayK.ShowMax && _showSince < 0f) _showSince = now;
         if (_showSince >= 0f && now - _showSince > SpyPlayK.ShowSeconds)
         {
-            // He was there to be seen or heard for long enough. If nobody came the other one goes by his own eyes.
+            // Shown for long enough. If nobody came, the other spy decides from what they see.
             Plays.GiveUp(Bot);
             return;
         }
@@ -230,7 +218,7 @@ public sealed partial class SpyAi
             }
         }
 
-        // On his feet and at a run: steps are heard, and that is the point.
+        // Stand and run, because the guard is meant to hear the steps.
         plan.Crouched = false;
         if (_hasShowSpot && !MoveTo(_showSpot, now, ref plan, sneak: _showSince < 0f && d < SpyPlayK.ShowMin, 0f, WayCost(0.5f)) && Follower.Failed)
         {

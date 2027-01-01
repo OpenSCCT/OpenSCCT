@@ -7,16 +7,15 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class SpyAi
 {
-    /// <summary>The objective he cannot get at because of a merc he believes there, or null.</summary>
+    /// <summary>The objective the spy cannot get at because of a merc believed there, or null.</summary>
     internal SObjectiveTrigger? GuardedObjective(float now) =>
         !AtTerminal && !InMelee && Pawn.CarriedFlag is null && Goal is not (GDivert or GShock) &&
         (_target ?? _otherObjective) is { bTriggering: false } objective && GuardOf(objective, now) is not null &&
         (objective.Location - Pawn.Location).SizeSquared() < 3500f * 3500f ? objective : null;
 
     /// <summary>
-    /// The nearest ledge on which a mate's boost opens the way to an objective or saves him a good part of it. Without a
-    /// person about (<paramref name="shortcuts"/> off) only when he has nothing else to go for. False as well while the
-    /// ways are still being measured.
+    /// The nearest ledge where a boost opens the way to an objective or saves much of it. Without
+    /// <paramref name="shortcuts"/> only for a spy with nothing else to do. False while the ways are being measured.
     /// </summary>
     internal bool WantsBoost(float now, bool shortcuts, Func<AiWorld.BoostPlace, bool> rested, out AiWorld.BoostPlace place, out SObjectiveTrigger? objective)
     {
@@ -26,7 +25,7 @@ public sealed partial class SpyAi
         if (!idle && (!shortcuts || Goal is not (GHack or GObjective or GErrand) || AtTerminal || InMelee) || Pawn.CarriedFlag is not null ||
             HuntedAt(now) || MercsAbout(now) || World.BoostPlaces(Pawn).Count == 0 || WholeGraphCosts() is not { } costs) return false;
 
-        // What the way he has now costs him.
+        // What the present way costs.
         NavGraph graph = Follower.Graph;
         float best = float.MaxValue;
         if (!idle && (_target ?? _otherObjective) is { } has && NodeAt(has) is >= 0 and var there && float.IsFinite(costs[there]))
@@ -54,7 +53,7 @@ public sealed partial class SpyAi
             : graph.NearestNode(o.Location);
     }
 
-    /// <summary>One he could still see to, that nobody of his side is at.</summary>
+    /// <summary>True for an objective that is still to be done and that no teammate has claimed.</summary>
     private bool Open(SObjectiveTrigger o, float now) => !World.Teams[0].IsClaimedByOther(o, Bot) && (o is SComputerObjectiveTrigger t
         ? t is { bDeleteMe: false, bActive: true, bLocked: false, bTriggering: false } && !World.IsTaken(t) &&
             !(_givenUp.TryGetValue(t, out float gaveUp) && now - gaveUp < 25f)
@@ -63,6 +62,6 @@ public sealed partial class SpyAi
 
 public sealed partial class MercAi
 {
-    /// <summary>The attacked objective he is on his way to, or null.</summary>
+    /// <summary>The attacked objective the spy is heading for, or null.</summary>
     internal SObjectiveTrigger? AnswersTo => Goal switch { GRespond => Answered, GDefuse => _bomb, _ => null };
 }

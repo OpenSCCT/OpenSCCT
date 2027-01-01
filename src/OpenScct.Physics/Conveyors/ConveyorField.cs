@@ -31,9 +31,8 @@ public interface IConveyor
 }
 
 /// <summary>
-/// The conveyors of a level (a level service, installed by the first conveyor). The walking physics asks it which
-/// conveyor a pawn stands on; a level without conveyors has no field, so stock maps never take that branch.
-/// Conveyors are kept in the order they began play, which is map order on every machine.
+/// The conveyors of a level, a level service installed by the first one. Walking physics asks it which conveyor a pawn
+/// stands on. They are kept in begin-play order, which is the same on every machine.
 /// </summary>
 public sealed class ConveyorField
 {
@@ -68,10 +67,8 @@ public sealed class ConveyorField
 
     /// <summary>
     /// Grows with every start, stop or reversal of a conveyor within <see cref="ConveyorK.RevisionReach"/> of
-    /// <paramref name="location"/> (the sum of those conveyors' change ticks, which only grow). A movement correction
-    /// carries the server's value at the location it puts the pawn; the client works its own out at the same place, so
-    /// a lower value there means the client has not received a change that moved the pawn, while changes elsewhere on
-    /// the map do not count.
+    /// <paramref name="location"/>. A movement correction carries the server's value there. A lower value on the client
+    /// means it has not received a change that moved the pawn.
     /// </summary>
     public uint RevisionNear(FVector location)
     {
@@ -99,11 +96,9 @@ public sealed class ConveyorField
     }
 
     /// <summary>
-    /// The running conveyor that carries a body of <paramref name="radius"/> whose lowest point is
-    /// <paramref name="feet"/>, and the surface velocity it moves the body at; null when none does
-    /// (spec/additions/conveyors.md#who-rides). The body must be over the strip (its centre at most half its radius
-    /// past an edge) and its feet in the height band above the surface. Overlapping conveyors: the one whose centre
-    /// line is nearest wins, the earlier one on a tie.
+    /// The running conveyor that carries a body with its lowest point at <paramref name="feet"/>, and the surface
+    /// velocity, or null (spec/additions/conveyors.md#who-rides). The body's centre may be half its radius past an
+    /// edge. Of overlapping conveyors the nearest centre line wins, the earlier one on a tie.
     /// </summary>
     public IConveyor? FindCarrier(FVector feet, float radius, ConveyorCargo cargo, out FVector velocity)
     {
@@ -134,8 +129,8 @@ public sealed class ConveyorField
 }
 
 /// <summary>
-/// The conveyor's own numbers (an OpenSCCT addition, spec/additions/conveyors.md). The carry step and the overhang
-/// follow RE+'s ConveyorBelt so maps feel the same; the height band is tighter than RE+'s box test.
+/// The conveyor's own numbers (spec/additions/conveyors.md). The carry step and overhang follow RE+'s ConveyorBelt so
+/// maps feel the same. The height band is tighter than RE+'s box test.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: design values, spec/additions/conveyors.md#constants")]
 public static class ConveyorK
@@ -144,8 +139,8 @@ public static class ConveyorK
     public const float CarryStep = 18f;
 
     /// <summary>
-    /// How near a conveyor (past its edges, ends, surface) a corrected pawn must be for that conveyor's last change to
-    /// count in <see cref="ConveyorField.RevisionNear"/>: further than a fast belt carries a pawn in a round trip.
+    /// How near a conveyor must be to a corrected pawn to count in <see cref="ConveyorField.RevisionNear"/>. Further
+    /// than a fast belt carries a pawn in a round trip.
     /// </summary>
     public const float RevisionReach = 512f;
 

@@ -21,29 +21,19 @@ public enum AiVisionMode : byte
 /// <summary>What one look at a target found.</summary>
 public readonly record struct AiSighting(bool Visible, float Strength, float Distance, float Light, bool InFocus)
 {
-    /// <summary>Only the shimmer of a camo suit (<see cref="AiShimmer"/>): a place, no body.</summary>
+    /// <summary>Only a camo suit's shimmer was seen (<see cref="AiShimmer"/>): a place, no body.</summary>
     public bool Shimmer { get; init; }
 }
 
 /// <summary>
-/// Sight as a player has it: a target is seen only through the observer's own view (the controller's rotation and
-/// FovAngle), along an open line from the eye (the level geometry and movers, smoke clouds for the modes that draw
-/// them), within range, and lit enough for the vision mode: in normal view by the pawn lighting rule on the side that
-/// faces the observer plus every torch on it; night vision boosts the light; thermal shows heat through smoke and in
-/// the dark, fading with depth; motion vision retains the blurred normal scene, supplemented by the tracker's locks;
-/// EMF shows only electronics (a spy with its weapon out, its
-/// goggles on, binoculars, a spy bullet, a cloak or a phosphorus mark), up to its fog and through what the EMF picture
-/// draws see-through (<see cref="AiEmfView"/>). Nothing hidden is read (no position of a pawn
-/// out of view, no state of another player's controller).
+/// Sight as a player has it (docs/AI.md, "Sight"). Never reads a pawn that is out of view or another player's
+/// controller.
 /// </summary>
 public static class AiSight
 {
     private static readonly float[] HeightFractions = [0.8f, 0.1f, -0.7f];
 
-    /// <summary>
-    /// Tests the rectangular view, with the renderer's 4:3 reference FOV and Hor+ at a fixed 16:9 bot viewport.
-    /// Both axes and pitch matter; a circular cone incorrectly cuts off the picture's corners.
-    /// </summary>
+    /// <summary>Tests the rectangular view: 4:3 reference FOV, Hor+ at 16:9.</summary>
     public static bool InView(FVector to, FRotator view, float fovDegrees)
     {
         view.GetAxes(out FVector forward, out FVector right, out FVector up);
@@ -52,19 +42,19 @@ public static class AiSight
         return depth > 0f && MathF.Abs(to | right) <= depth * vertical * (16f / 9f) && MathF.Abs(to | up) <= depth * vertical;
     }
 
-    /// <summary>The visible body's centre; a prone model is below its unchanged collision cylinder's centre.</summary>
+    /// <summary>Centre of the visible body. A prone model lies below the centre of its cylinder.</summary>
     public static FVector BodyCenter(Pawn pawn) => pawn is SBasePawn { bLyingOnGround: true }
         ? pawn.Location - new FVector(0f, 0f, pawn.CollisionHeight * MercAiK.LyingAimDrop)
         : pawn.Location;
 
-    /// <summary>The eye of <paramref name="pawn"/> (its location raised by the stance's eye height).</summary>
+    /// <summary>The eye of <paramref name="pawn"/>: its location plus the stance's eye height.</summary>
     public static FVector Eye(Pawn pawn)
     {
         ArgumentNullException.ThrowIfNull(pawn);
         return pawn.Location + new FVector(0f, 0f, pawn.bIsCrouched ? AiK.EyeHeightCrouched : AiK.EyeHeightStanding);
     }
 
-    /// <summary>The RendMap of <paramref name="pc"/>, with 0 (goggles never switched) read as normal view (5).</summary>
+    /// <summary>The RendMap of <paramref name="pc"/>. 0 (goggles never switched) reads as normal view (5).</summary>
     public static int RendMapOf(PlayerController pc)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -85,19 +75,15 @@ public static class AiSight
         };
     }
 
-    /// <summary>
-    /// One look from <paramref name="eye"/> along <paramref name="view"/> (horizontal FOV <paramref name="fovDegrees"/>)
-    /// at <paramref name="target"/>. <paramref name="zoom"/> is how much larger than the default view the screen
-    /// shows the scene (the merc's scope): a target shows as one that much nearer, in range and in how lit it must be.
-    /// </summary>
+    /// <summary>One look at <paramref name="target"/>, closer by <paramref name="zoom"/> in the scope.</summary>
     public static AiSighting Look(AiWorld world, FVector eye, FRotator view, float fovDegrees, AiVisionMode mode, Pawn target,
         AiDifficulty difficulty, float zoom = 1f)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(difficulty);
-        // A camo suit that is up shows whole in EMF, in any light, and in night vision, which no merc has. The normal view
-        // has the shimmer of it. The motion pass draws nothing of him.
+        // A cloaked spy shows fully in EMF and in night vision, which no merc has. The normal view has the shimmer and
+        // motion vision shows nothing.
         bool cloaked = mode is not (AiVisionMode.Emf or AiVisionMode.Night) && IsCloaked(target);
         if (cloaked && mode != AiVisionMode.Normal)
         {
@@ -123,7 +109,7 @@ public static class AiSight
             return new AiSighting(true, 1f, distance, 1f, true);
         }
 
-        // Focus controls attention, rather than clipping the picture to a cone round the actor's centre.
+        // Focus controls attention. It does not clip the picture to a cone.
         FVector forward = view.Vector();
         float cos = (to | forward) / distance;
         float angle = SvmMath.Acos(SvmMath.Clamp(cos, -1f, 1f)) * (180f / MathF.PI);
@@ -134,24 +120,22 @@ public static class AiSight
             range = SvmMath.Min(range, AiK.ThermalRange);
         }
 
-        // The EMF pass has a fog of its own, by true distance: the scope does not see past it.
+        // EMF has its own fog by true distance. The scope does not see past it.
         float fog = emf ? AiEmfView.FogLeaves(distance) : 1f;
         if (fog <= 0f)
         {
             return default;
         }
 
-        // Through the scope the picture is larger: the target is judged at the distance it appears at.
+        // The scope enlarges the picture, so use the distance the target appears at.
         float shown = distance / SvmMath.Max(1f, zoom);
         if (shown > range)
         {
             return default;
         }
 
-        // Test the actual body samples against both the view and collision. A visible head/shoulder or prone torso
-        // still counts when the collision centre is off screen. Prone samples follow the body along the floor.
-        // Only the spy's thermal view supplies a body through smoke. Merc EMF and tracker
-        // modes must not refresh a hidden body's pose; tracker brackets are handled separately.
+        // Test body samples against the view and collision, so a visible head or prone torso counts with the centre off
+        // screen. Only the spies' thermal view shows a body through smoke. Tracker brackets are handled separately.
         bool smokeBlocks = mode != AiVisionMode.Thermal;
         int open = 0;
         float shows = 0f;
@@ -182,7 +166,7 @@ public static class AiSight
         if (cloaked)
         {
             float seenBy = AiShimmer.Light(world, target, eye);
-            // The scope enlarges the picture, not the shift, and nobody notices it out of the corner of his eye.
+            // The scope does not enlarge the shimmer's shift, and nobody notices it at the edge of their view.
             float centre = angle > difficulty.FocusHalfAngle ? 0f : SvmMath.Lerp(1f, AiShimmer.EdgeShare, angle / difficulty.FocusHalfAngle);
             float shimmer = AiShimmer.Strength(distance, BotSpeed(target), seenBy, difficulty.LightThreshold) * centre * exposure;
             return shimmer < AiShimmer.Least ? default : new AiSighting(true, shimmer, distance, seenBy, true) { Shimmer = true };
@@ -202,12 +186,12 @@ public static class AiSight
 
                 break;
             case AiVisionMode.Emf:
-                // A faint picture behind something see-through takes longer to make out.
+                // A faint picture behind something see-through takes longer to recognise.
                 strength = (1f - shown / (range + 1f)) * fog * SvmMath.Min(1f, shows / open * AiK.EmfThroughGain);
                 break;
             case AiVisionMode.Motion:
-                // The renderer still draws the normal scene (docs/RENDERING.md, vision modes). The blurred colour
-                // pass reduces detail; its tracker adds sharp brackets, but is not the only way to see a body.
+                // Motion vision still draws the normal scene, with blurred colour (docs/RENDERING.md, vision modes).
+                // Its tracker adds brackets, but a body can be seen without them.
                 light = world.LightOn(target, eye);
                 strength = LitStrength(light, shown, difficulty) * AiK.MotionSightFactor;
                 break;
@@ -226,20 +210,19 @@ public static class AiSight
                 break;
         }
 
-        // Close enough to touch is measured on the floor, not from the eye: a crouched or lying body at the feet is
-        // 100 to 150 uu below a standing merc's eye, and the "dark shape shows" rule never held for it.
+        // Measure touching distance on the floor. A low body at the feet is 100 to 150 uu below a standing merc's eye.
         if (mode is AiVisionMode.Normal or AiVisionMode.Night or AiVisionMode.Motion && distance < 250f && SvmMath.Sqrt(to.X * to.X + to.Y * to.Y) < 100f)
         {
             strength = SvmMath.Max(strength, 0.5f);
         }
 
-        // A suit fading in or out hides him in proportion.
+        // A suit fading in or out hides in proportion.
         if (mode is not (AiVisionMode.Emf or AiVisionMode.Night) && target.GlassEffect > 0)
         {
             strength *= 1f - (target.GlassEffect / 255f);
         }
 
-        // Eyes catch movement: a spy sitting still in poor light takes twice the time to make out.
+        // A spy sitting still in poor light takes twice as long to spot.
         if (mode is AiVisionMode.Normal or AiVisionMode.Motion && target is SPawnAttaque && strength < 0.5f && BotSpeed(target) < AiK.StillSpeed)
         {
             strength *= AiK.StillSightFactor;
@@ -250,31 +233,24 @@ public static class AiSight
         return new AiSighting(strength > 0.02f, strength, distance, light, inFocus);
     }
 
-    /// <summary>
-    /// How well a target with light level <paramref name="light"/> shows at <paramref name="distance"/>: the level it
-    /// needs grows from half the threshold at the observer to three times it at 2500 uu.
-    /// </summary>
+    /// <summary>How well a target shows. The light it needs grows with distance, to 3 times at 2500 uu.</summary>
     public static float LitStrength(float light, float distance, AiDifficulty difficulty)
     {
         ArgumentNullException.ThrowIfNull(difficulty);
         float needed = difficulty.LightThreshold * (0.5f + distance / 1000f);
         if (distance < 100f)
         {
-            // Close enough to touch: a dark shape still shows.
+            // A dark shape within touching distance still shows.
             return SvmMath.Clamp(SvmMath.Max(0.5f, light / SvmMath.Max(0.001f, needed)), 0f, 1f);
         }
 
-        // Dim visible bodies accumulate evidence slowly. The old subtraction made every target below half the
-        // threshold completely invisible, however long the merc watched it. Below an eighth he is part of the dark:
-        // without that limit the meter filled in any trace of light, given time, and a hidden spy was always found.
+        // A dim body is spotted slowly. Below an eighth of the light it needs it is never spotted, or any trace of
+        // light would reveal a hidden spy in time.
         float ratio = light / SvmMath.Max(0.001f, needed);
         return ratio < AiK.DarkestSeen ? 0f : SvmMath.Min(ratio, 1f);
     }
 
-    /// <summary>
-    /// The camo suit of <paramref name="target"/> is up: asked for, and past the flicker it comes up with (or already
-    /// drawn as full glass).
-    /// </summary>
+    /// <summary>True when the camo suit of <paramref name="target"/> is up, past its first flicker.</summary>
     public static bool IsCloaked(Pawn target) => target is SPawnAttaque spy && (spy.GlassEffect == byte.MaxValue ||
         spy.DesiredGlassEffect == byte.MaxValue && spy.Level.TimeSeconds - spy.PerturbationStartTime >= spy.PerturbationDuration);
 
@@ -282,26 +258,19 @@ public static class AiSight
 }
 
 /// <summary>
-/// A merc bot in motion vision sees what its own goggle tracker shows a player (spec/equipment/motion-tracking.md):
-/// the tracker (SGoggle.MotionTrackingVision, run by the game's own scan on the bot's controller) locks pawns that
-/// move at 150 uu/s or more within range and in sight, and a lock's bracket is drawn while it lasts, following the
-/// locked pawn, when the pawn is in front of the view. A lock out of view is only the detect sound, which gives no
-/// direction. This class reads only tracker brackets; ordinary body sight
-/// through the motion pass is evaluated separately by <see cref="AiSight"/>.
+/// What a merc bot's motion tracker shows (spec/equipment/motion-tracking.md). Locks pawns at 150 uu/s or more, but
+/// only brackets in front of the view count. A lock out of view is a sound without direction.
 /// </summary>
 public sealed class AiMotionSense
 {
-    /// <summary>The tracker of <paramref name="pc"/>'s goggles while it is active, else null.</summary>
+    /// <summary>The goggles' motion tracker of <paramref name="pc"/> while it is active, else null.</summary>
     public static SMotionTrackingVision? Tracker(SPlayerController pc)
     {
         ArgumentNullException.ThrowIfNull(pc);
         return pc.Goggle?.MotionTrackingVision is { } t && t.IsActive() ? t : null;
     }
 
-    /// <summary>
-    /// True while the tracker draws a bracket on <paramref name="target"/>: a lock on it that is still held or
-    /// fading (EndTime + OutTime not passed), with the pawn within the view's horizontal FOV (plus its box).
-    /// </summary>
+    /// <summary>True while the tracker draws a bracket on <paramref name="target"/>, held or fading.</summary>
     [Provenance(ProvenanceKind.Decoded, "RenderMotionTracking 0x10a31fb0: every lock with an actor is drawn while in front (ScreenPosition1.Z < 1) until GetActors removes it")]
     public static bool Shows(SMotionTrackingVision tracker, Pawn target, FVector eye, FRotator view, float fovDegrees)
     {
@@ -326,7 +295,7 @@ public sealed class AiMotionSense
         return angle <= fovDegrees * 0.5f + box;
     }
 
-    /// <summary>One look through the tracker: what <see cref="Shows"/> says, as a sighting of full strength.</summary>
+    /// <summary>One look through the tracker. What <see cref="Shows"/> finds is a full sighting.</summary>
     public AiSighting Look(SPlayerController pc, FVector eye, FRotator view, float fovDegrees, Pawn target)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -344,11 +313,8 @@ public sealed class AiMotionSense
 public readonly record struct AiNoise(FVector Location, float Radius, float Volume, Actor? Source, Pawn? Instigator, bool FromMakeNoise, float Time, Name What = default);
 
 /// <summary>
-/// The noises of the level, gathered once a tick for every bot: MakeNoise calls through the decoded
-/// CheckNoiseHearing (spec/native/make-noise.md: two noise slots per instigator, 0.2 s and 50 uu repeats dropped unless
-/// louder), and the sounds the simulation played (PlaySound events, as a player hears them: radius 80 for 0, full
-/// volume within the radius and R / (R + 0.5 (d - R)) beyond, spec/native/audio.md rule 11). The crouched and walking
-/// footsteps (SW_FootCrouch, SW_FootWalk) resolve to no sound in the original and are not heard.
+/// The level's noises, gathered once a tick: MakeNoise calls (spec/native/make-noise.md) and played sounds
+/// (spec/native/audio.md rule 11). SW_FootCrouch and SW_FootWalk have no sound in the original, so nobody hears them.
 /// </summary>
 public sealed class AiNoiseBoard : INoiseHearing
 {
@@ -375,10 +341,7 @@ public sealed class AiNoiseBoard : INoiseHearing
     /// <summary>MakeNoise noises delivered so far (diagnostics).</summary>
     public int MakeNoiseCount { get; private set; }
 
-    /// <summary>
-    /// CheckNoiseHearing: the per-instigator repeat filter and slot update, then the noise is kept for the bots of the
-    /// next tick.
-    /// </summary>
+    /// <summary>CheckNoiseHearing: filters repeats per instigator and keeps the noise for the next tick.</summary>
     [UcNative("AActor::CheckNoiseHearing", Exe = 0x109f1a50)]
     [PortOf("eng:AActor::CheckNoiseHearing", Spec = "spec/native/make-noise.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "CheckNoiseHearing 0x109f1a50: slots, 0.2 s / 50 uu / 0.9 repeat filter, 0.18 s reuse")]
@@ -437,7 +400,7 @@ public sealed class AiNoiseBoard : INoiseHearing
         s.Loudness1 = loudness;
     }
 
-    /// <summary>Collects the last tick's sounds and MakeNoise noises (call once a tick, before the bots think).</summary>
+    /// <summary>Collects the last tick's noises. Call once a tick before the bots think.</summary>
     public void Gather(Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
@@ -479,19 +442,15 @@ public sealed class AiNoiseBoard : INoiseHearing
 
     private readonly List<Pawn> _gone = new();
 
-    /// <summary>
-    /// The loudness <paramref name="listener"/> hears <paramref name="noise"/> with (0 when not heard): a MakeNoise
-    /// noise within its radius (HearingThreshold x sqrt(Loudness), halved through walls) reads 1 at the source and 0 at
-    /// the radius; a sound reads its gain at the listener (halved through walls).
-    /// </summary>
+    /// <summary>How loud <paramref name="listener"/> hears <paramref name="noise"/>, or 0. Walls halve it.</summary>
     public static float Heard(AiWorld world, in AiNoise noise, FVector listener, AiDifficulty difficulty)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(difficulty);
         float d = (noise.Location - listener).Size();
-        // A source never plays louder than 1, whatever the call asked for (audio.md rule 10).
+        // A source never plays louder than 1 (audio.md rule 10).
         float volume = SvmMath.Min(1f, noise.Volume);
-        // Out of earshot even with an open line: no trace needed (every bot hears every noise every tick).
+        // Out of earshot even with an open line, so skip the trace. Every bot checks every noise every tick.
         if (noise.FromMakeNoise ? d >= noise.Radius * difficulty.HearingScale
             : volume * (d <= noise.Radius ? 1f : noise.Radius / (noise.Radius + AiK.SoundRolloff * (d - noise.Radius))) *
               difficulty.HearingScale < difficulty.SoundThreshold)
@@ -525,11 +484,11 @@ public enum AiContactSource : byte
     /// <summary>A mark on the spy's radar from its heartbeat sensor (SpyGadgets.cs).</summary>
     Sensed,
 
-    /// <summary>A sign of him on a merc's screen: dust from the ceiling, his pistol's laser (AiController.Signs.cs).</summary>
+    /// <summary>A sign on a merc's screen: ceiling dust or a pistol's laser (AiController.Signs.cs).</summary>
     Sign,
 }
 
-/// <summary>A visual snapshot. Remembered targets never supply their live pose after leaving sight.</summary>
+/// <summary>What was seen of a body. A target out of sight never supplies its live pose.</summary>
 public readonly record struct AiObservedPose(FVector Position, FVector Velocity, FRotator Rotation, float CollisionHeight,
     float EyeHeight, bool Alive, bool Downed, bool Finishable, bool OnFeet, bool StickySkinned)
 {
@@ -560,7 +519,7 @@ public sealed class AiContact
 
     public Pawn Pawn { get; }
 
-    /// <summary>Where the enemy was last believed to be, and when.</summary>
+    /// <summary>Where the enemy was last believed to be.</summary>
     public FVector Position;
 
     public float Time = -100f;
@@ -568,24 +527,24 @@ public sealed class AiContact
     /// <summary>Its velocity when last seen.</summary>
     public FVector Velocity;
 
-    /// <summary>0 to 1: how sure the bot is the enemy is at <see cref="Position"/>.</summary>
+    /// <summary>How sure the bot is that the enemy is at <see cref="Position"/>, 0 to 1.</summary>
     public float Confidence;
 
-    /// <summary>0 to 1: the spotting meter; at 1 the enemy counts as seen.</summary>
+    /// <summary>The spotting meter, 0 to 1. At 1 the enemy counts as seen.</summary>
     public float Spot;
 
     /// <summary>Seen this tick.</summary>
     public bool Visible;
 
-    /// <summary>Seen this tick, and only as the shimmer of a camo suit.</summary>
+    /// <summary>Seen this tick, but only as a camo suit's shimmer.</summary>
     public bool Shimmers { get; internal set; }
 
-    /// <summary>When the enemy was first seen in the current run of sightings (for the reaction time).</summary>
+    /// <summary>When the current run of sightings began. Reaction time counts from here.</summary>
     public float VisibleSince = -1f;
 
     public AiContactSource Source;
 
-    /// <summary>The last confirmed direct view of the body; tracker brackets and callouts cannot reveal posture.</summary>
+    /// <summary>The last confirmed direct view of the body. Brackets and callouts do not show posture.</summary>
     public AiObservedPose? Pose { get; internal set; }
 
     public float PoseTime { get; internal set; } = -100f;
@@ -594,13 +553,13 @@ public sealed class AiContact
 
     public float LastConfirmedAt { get; internal set; } = -100f;
 
-    /// <summary>Which way he went between reports of him at least 0.4 s apart, uu a second (steps coming nearer). Zero in sight.</summary>
+    /// <summary>Direction and speed between reports at least 0.4 s apart (uu/s). Zero while in sight.</summary>
     public FVector Drift { get; private set; }
 
     private FVector _driftFrom;
     private float _driftFromAt = -100f;
 
-    /// <summary>Seen, or somewhere he cannot have come from the last place: nothing is known of his way yet.</summary>
+    /// <summary>Resets the drift: the enemy is in sight, or too far from the last place to have come from it.</summary>
     internal void NoDrift(FVector at, float now)
     {
         Drift = default;
@@ -608,9 +567,7 @@ public sealed class AiContact
         _driftFromAt = now;
     }
 
-    /// <summary>
-    /// One more report of him. A walk makes several noises within one step: only places some time apart tell the way.
-    /// </summary>
+    /// <summary>Adds a report to the drift. Skips reports too close together, which are one step.</summary>
     internal void Drifts(FVector to, float now)
     {
         float between = now - _driftFromAt;
@@ -629,8 +586,7 @@ public sealed class AiContact
 }
 
 /// <summary>
-/// A bot's memory of its enemies: positions from sight, hearing, teammates and HUD alerts, with the confidence
-/// halving every <see cref="AiDifficulty.MemoryHalfLife"/> seconds without news.
+/// A bot's memory of its enemies. Without news the confidence halves every <see cref="AiDifficulty.MemoryHalfLife"/> s.
 /// </summary>
 public sealed class AiMemory
 {
@@ -667,7 +623,7 @@ public sealed class AiMemory
         return null;
     }
 
-    /// <summary>Accumulates sight evidence and records only the pose the observer actually sees.</summary>
+    /// <summary>Adds sight evidence. Records a pose only when the observer actually sees it.</summary>
     public AiContact Observe(Pawn pawn, AiSighting sight, float now, float seconds, AiDifficulty difficulty, bool bodyVisible = true)
     {
         AiContact c = For(pawn);
@@ -677,12 +633,12 @@ public sealed class AiMemory
             return c;
         }
 
-        // A brief occlusion or looking down at a knocked-down target must not restart identification from zero.
+        // Do not restart identification after a brief occlusion or a look away.
         bool recognized = now - c.LastConfirmedAt < 1.5f && c.Confidence > 0.2f;
         c.Shimmers = sight.Shimmer;
         if (sight.Shimmer)
         {
-            // Something odd there. How sure he can be of it has a limit, and what he knew before fades to that.
+            // A shimmer gives limited certainty. Higher confidence from earlier fades to that limit.
             float level = SvmMath.Min(1.3f, sight.Strength / AiShimmer.Sure);
             c.Spot = c.Spot < level ? SvmMath.Min(level, c.Spot + (sight.Strength * seconds / SvmMath.Max(0.05f, difficulty.SpotSeconds)))
                 : SvmMath.Max(level, c.Spot - (seconds / SvmMath.Max(0.1f, difficulty.SpotSeconds * 2f)));
@@ -706,7 +662,7 @@ public sealed class AiMemory
         c.LastVisibleAt = now;
         if (c.Confirmed)
         {
-            // A held tracker bracket exposes its position, but not hidden posture, facing or health.
+            // A tracker bracket shows a position, but not posture, facing or health.
             c.Velocity = bodyVisible ? pawn.Velocity
                 : now > c.Time ? (pawn.Location - c.Position) / SvmMath.Max(0.01f, now - c.Time) : c.Velocity;
             c.Position = pawn.Location;
@@ -723,13 +679,13 @@ public sealed class AiMemory
         }
         else
         {
-            // This deliberately bypasses Report's visible-contact guard: the old call silently discarded every
-            // partial sighting because Visible had just been set. A coarse location represents an unconfirmed shape.
+            // Do not use Report here: it ignores contacts that are Visible, and Visible was just set. An unconfirmed
+            // shape gets a rounded location.
             var shape = new FVector(MathF.Round(pawn.Location.X / 64f) * 64f, MathF.Round(pawn.Location.Y / 64f) * 64f,
                 MathF.Round(pawn.Location.Z / 64f) * 64f);
             float sure = 0.3f * c.Spot;
-            // A shape says little. It does not undo what a good look or a call said a moment ago: where he could have
-            // got to since, it is him and the old certainty stands. Too far off, it counts only once it is the surer.
+            // A shape does not replace a recent good look or a call. Within reach of the last place the old confidence
+            // stands. Farther away the shape counts only once it is the surer one.
             bool him = CouldBe(c, shape, now);
             if (him || sure >= c.Confidence)
             {
@@ -743,7 +699,7 @@ public sealed class AiMemory
         return c;
     }
 
-    /// <summary>Ends a sight scan, including contacts whose old pawn no longer appears in the living-player list.</summary>
+    /// <summary>Ends a sight scan. Includes contacts whose pawn is no longer in the list of living players.</summary>
     public void EndLook(float now)
     {
         foreach (AiContact c in _contacts)
@@ -755,7 +711,7 @@ public sealed class AiMemory
         }
     }
 
-    /// <summary>Decays contacts from elapsed time, without consulting an unseen enemy's health or deletion state.</summary>
+    /// <summary>Fades contacts by elapsed time, without reading an unseen enemy's state.</summary>
     public void Decay(float dt, AiDifficulty difficulty)
     {
         ArgumentNullException.ThrowIfNull(difficulty);
@@ -776,10 +732,7 @@ public sealed class AiMemory
         }
     }
 
-    /// <summary>
-    /// Drops every contact whose pawn has died. Not hidden knowledge: the death message goes to every player
-    /// (SGameInfo.BroadcastDeathMessage), so the whole server reads each kill on the HUD as it happens.
-    /// </summary>
+    /// <summary>Drops contacts whose pawn has died, which the death message tells everyone.</summary>
     public void ForgetDead()
     {
         for (int i = _contacts.Count - 1; i >= 0; i--)
@@ -791,14 +744,10 @@ public sealed class AiMemory
         }
     }
 
-    /// <summary>A spy's clone has no health and is there until it is deleted.</summary>
+    /// <summary>True for a dead pawn. A spy's clone has no health and counts as alive until it is deleted.</summary>
     public static bool IsDead(Pawn pawn) => pawn.bDeleteMe || pawn.Health <= 0 && pawn is not Svm.SpyClone;
 
-    /// <summary>
-    /// A report from outside sight (a noise, a teammate, an alert). A surer one is taken as it is. A weaker one a second
-    /// or more after the last news moves the contact: where he could have got to meanwhile the old certainty stands,
-    /// elsewhere it is taken for what it is worth, once it is worth at least half of what is remembered.
-    /// </summary>
+    /// <summary>A report from outside sight. A surer one replaces the contact, a weaker one moves it.</summary>
     public void Report(Pawn pawn, FVector position, float now, float confidence, AiContactSource source)
     {
         AiContact c = For(pawn);
@@ -821,7 +770,7 @@ public sealed class AiMemory
         }
     }
 
-    /// <summary>He could have run from where the contact last was to <paramref name="at"/> since.</summary>
+    /// <summary>True when the enemy could have run to <paramref name="at"/> since the last contact.</summary>
     private static bool CouldBe(AiContact c, FVector at, float now)
     {
         float reach = AiK.RunSpeed * SvmMath.Max(0f, now - c.Time) + AiK.SameContactRange;

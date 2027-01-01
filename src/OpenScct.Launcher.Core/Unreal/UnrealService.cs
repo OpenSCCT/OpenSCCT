@@ -23,11 +23,9 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Unreal;
 
 /// <summary>
-/// Installs, updates and starts the Unreal Engine build of OpenSCCT ("OpenSCCT Unreal"), published as GitHub releases
-/// tagged v&lt;version&gt;. It has its own install root (<see cref="LauncherLayout.Unreal"/>), laid out like the game's:
-/// install.json, versions\&lt;v&gt;\, downloads\ and cache\. Updates go through the game's <see cref="UpdateService"/>
-/// and <see cref="DeltaInstaller"/> (changed files and binary patches from the shared <see cref="StoreTag"/> release,
-/// the whole ZIP as the fallback, a pending switch while the game runs). The game uses the active local Steam conversion for base assets and can load optional maps.
+/// Installs, updates and starts the Unreal Engine build, published as GitHub releases tagged v&lt;version&gt;. It has
+/// its own install root (<see cref="LauncherLayout.Unreal"/>) and shares <see cref="UpdateService"/> and
+/// <see cref="DeltaInstaller"/> with the Godot game. The build reads the active Steam conversion for its base assets.
 /// Windows only.
 /// </summary>
 public sealed class UnrealService
@@ -71,9 +69,11 @@ public sealed class UnrealService
     private readonly GitHubReleaseClient _github;
     private readonly UpdateService _updates;
 
-    /// <param name="layout">The main launcher layout; the build goes in its <see cref="LauncherLayout.Unreal"/> folder.</param>
-    /// <param name="http">The shared client; no GitHub token is ever used.</param>
-    /// <param name="repository">"owner/name" of the releases; null or invalid means <see cref="DefaultRepository"/>.</param>
+    /// <param name="layout">The main launcher layout. The build goes in its <see cref="LauncherLayout.Unreal"/>
+    /// folder.</param>
+    /// <param name="http">The shared client. No GitHub token is ever used.</param>
+    /// <param name="repository">"owner/name" of the releases. Null or invalid means
+    /// <see cref="DefaultRepository"/>.</param>
     public UnrealService(LauncherLayout layout, HttpClient http, string? repository = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -114,10 +114,7 @@ public sealed class UnrealService
 
     public string InstallRoot => _layout.Unreal;
 
-    /// <summary>
-    /// True for "owner/name" as GitHub allows it: an owner of up to 39 letters, digits and hyphens (not starting with a
-    /// hyphen) and a name of up to 100 letters, digits, '.', '-' and '_' (not "." or "..").
-    /// </summary>
+    /// <summary>True for "owner/name" as GitHub allows it.</summary>
     public static bool IsValidRepository(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -172,8 +169,8 @@ public sealed class UnrealService
     public SemVersion? Pending => _store.Pending();
 
     /// <summary>
-    /// Whether an Unreal game runs: a process with one of <see cref="ProcessNames"/> started from under
-    /// <see cref="InstallRoot"/>, or whose exe cannot be read.
+    /// Whether an Unreal game runs: a process named in <see cref="ProcessNames"/> from under <see cref="InstallRoot"/>,
+    /// or one whose exe path cannot be read.
     /// </summary>
     public bool IsRunning => RunningGames().Count > 0;
 
@@ -245,8 +242,8 @@ public sealed class UnrealService
         : null;
 
     /// <summary>
-    /// The newest compatible release: a version tag with a launcher.json and the build's ZIP or file list, without
-    /// prereleases unless asked for. A missing repository gives no release and no problem.
+    /// The newest compatible release: a version tag with a launcher.json and the build's ZIP or file list. A missing
+    /// repository gives no release and no problem.
     /// </summary>
     public async Task<UnrealCheck> CheckAsync(bool includePrereleases, CancellationToken cancel)
     {
@@ -287,8 +284,8 @@ public sealed class UnrealService
     internal static string MetadataName(SemVersion version) => $"{ReleasePicker.UnrealPrefix}{version}-win-x64.launcher.json";
 
     /// <summary>
-    /// Checks the release's launcher.json, then installs its build: the changed files (and patches) from its file list
-    /// when it has one, else the whole ZIP. It becomes current at once, or when the running game closes.
+    /// Checks the release's launcher.json, then installs the changed files from its file list, or the whole ZIP without
+    /// one. It becomes current at once, or when the running game closes.
     /// </summary>
     public async Task<UnrealInstallResult> InstallAsync(VersionedRelease release, IProgress<UnrealProgress>? progress, CancellationToken cancel)
     {
@@ -354,8 +351,7 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// Moves the current version's damaged folder aside (it is pruned later), so the install builds it again. Refuses
-    /// while the game runs, since it may be running from that folder.
+    /// Moves the current version's damaged folder aside so the install builds it again. Refuses while the game runs.
     /// </summary>
     private void SetAsideBrokenVersion(SemVersion version)
     {
@@ -436,10 +432,8 @@ public sealed class UnrealService
     public bool FinishPendingSwitch() => _updates.TryFinishPending() == InstallOutcome.Activated;
 
     /// <summary>
-    /// How to start the current version: its starter exe, given the OpenSCCT content folder as
-    /// <c>-ScctContent="&lt;Steam build&gt;"</c> (quoted after the '=', which Unreal's parser needs for a path with spaces).
-    /// A pending version is made current first. Throws <see cref="InvalidOperationException"/> with a sentence for the
-    /// player when it cannot start.
+    /// How to start the current version, after switching to a pending one. Throws
+    /// <see cref="InvalidOperationException"/> with a message for the player when it cannot start.
     /// </summary>
     public ProcessStartInfo StartInfo()
     {
@@ -482,8 +476,8 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// <c>-ScctContent="&lt;folder&gt;"</c>, written by hand: Unreal's parser reads a value up to the first space unless it
-    /// is quoted after the '=' (ProcessStartInfo.ArgumentList would quote the whole argument instead).
+    /// <c>-ScctContent="&lt;folder&gt;"</c>, quoted after the '='. Unreal's parser stops at the first space otherwise,
+    /// and ProcessStartInfo.ArgumentList would quote the whole argument.
     /// </summary>
     internal static string ContentArgument(string folder)
     {
@@ -503,10 +497,9 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// True when the Visual C++ x64 runtime the build needs is not installed, or is older than the one it carries
-    /// (HKLM ...\VC\Runtimes\X64, Installed = 1 and Major.Minor.Bld at least the bundled vc_redist.x64.exe's version,
-    /// or <see cref="MinimumVcRuntime"/> when that cannot be read; in either registry view). An old 2015-2019 runtime
-    /// writes the same key, but lacks what an Unreal Engine 5 build needs. Always false outside Windows.
+    /// True when the Visual C++ x64 runtime is missing or older than the one the build carries
+    /// (<see cref="MinimumVcRuntime"/> when that cannot be read). Checks HKLM ...\VC\Runtimes\X64 in both registry
+    /// views. A 2015-2019 runtime writes the same key, so the version matters. Always false outside Windows.
     /// </summary>
     public bool VcRuntimeMissing()
     {
@@ -589,8 +582,8 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// The Visual C++ runtime installer the current version carries (Prerequisites\vc_redist.x64.exe), run through the
-    /// shell so it can ask for elevation; null when there is none.
+    /// The Visual C++ installer the current version carries, run through the shell so it can ask for elevation. Null
+    /// when there is none.
     /// </summary>
     public ProcessStartInfo? VcRuntimeInstaller()
     {
@@ -606,9 +599,8 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// Deletes the Unreal build (<see cref="LauncherLayout.Unreal"/>) and, when asked, its map packs
-    /// (<see cref="LauncherLayout.UnrealPacks"/>). Refuses while the game runs. Never touches the Godot game, the
-    /// OpenSCCT content, the editor or the game's own saved settings (outside the launcher's folder).
+    /// Deletes the Unreal build and, when asked, its map packs (<see cref="LauncherLayout.UnrealPacks"/>). Refuses
+    /// while the game runs. The game's saved settings stay.
     /// </summary>
     public async Task<UnrealUninstallResult> UninstallAsync(bool removeMapPacks, IProgress<UnrealProgress>? progress, CancellationToken cancel)
     {

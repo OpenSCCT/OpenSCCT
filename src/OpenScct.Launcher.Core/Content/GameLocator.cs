@@ -7,9 +7,8 @@ using System.Text.RegularExpressions;
 namespace OpenScct.Launcher.Content;
 
 /// <summary>
-/// Finds the player's Splinter Cell Chaos Theory Versus folder without asking: the Steam copy (app 13570) in any of
-/// their Steam libraries, then common folders. The content builder needs the Versus folder (System\_PC_ and
-/// Packages); for a game root that has a Versus subfolder, that subfolder is used.
+/// Finds the player's Chaos Theory Versus folder: the Steam copy (app 13570) in any Steam library, then common folders.
+/// The content builder needs the Versus folder, not the game root above it.
 /// </summary>
 public static partial class GameLocator
 {
@@ -20,9 +19,8 @@ public static partial class GameLocator
     public static string? Find() => Candidates().Select(Normalize).FirstOrDefault(p => p is not null);
 
     /// <summary>
-    /// The Versus folder for a path the player picked: the path itself when it has System and Packages, else its
-    /// Versus subfolder when that has them, else the nearest parent that has them (a player who picks the System
-    /// folder, where the game's exe is, or a folder inside Packages); null when none does.
+    /// The Versus folder for a path the player picked: the path itself, its Versus subfolder, or the nearest parent
+    /// that has System and Packages. Null when none does.
     /// </summary>
     public static string? Normalize(string? path)
     {

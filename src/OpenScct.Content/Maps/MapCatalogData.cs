@@ -9,9 +9,8 @@ namespace OpenScct.Content.Maps;
 public sealed record MapPlaylistData(string Name, string Description, string GameMode, IReadOnlyList<string> Maps);
 
 /// <summary>
-/// <c>shared/maps/catalog.json</c>, written by <c>svmbuild maps-catalog</c> (docs/MAPS.md "The map catalog"): the
-/// original's host map list order, the tutorial maps per side, Reloaded's playlists, map names and variant words, and
-/// the pictures each map has (paths relative to the catalog folder).
+/// <c>shared/maps/catalog.json</c>, written by <c>svmbuild maps-catalog</c> (docs/MAPS.md "The map catalog"). Picture
+/// paths are relative to the catalog folder.
 /// </summary>
 public sealed class MapCatalogData
 {
@@ -78,8 +77,8 @@ public sealed class MapCatalogData
     public const string EntryFile = "catalog/entry.json";
 
     /// <summary>
-    /// The catalog with the entries downloaded maps bring (<c>&lt;map&gt;/catalog/entry.json</c>: a name and pictures)
-    /// filling missing names and individual pictures. Existing shared pictures win when their files exist.
+    /// The catalog with missing names and pictures filled from downloaded maps (<c>&lt;map&gt;/catalog/entry.json</c>).
+    /// A shared picture wins when its file exists.
     /// </summary>
     public MapCatalogData WithMapEntries(IEnumerable<string> mapFolders)
     {

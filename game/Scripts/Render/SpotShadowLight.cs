@@ -8,20 +8,16 @@ using OpenScctGame.Render.Data;
 
 namespace OpenScctGame.Render;
 
-/// <summary>The shape and colour of an LE_ESpotShadow light (Echelon spot: the merc torch, window and sun projectors).</summary>
+/// <summary>The shape and colour of an LE_ESpotShadow light (merc torch, window and sun projectors).</summary>
 /// <param name="Range">EchelonRange in uu: the light reaches this far along its axis.</param>
-/// <param name="SpotWidth">SpotWidth in uu: half the lit width at <paramref name="Range"/> (editor 0x111a5480 maps
-/// +-SpotWidth to the cookie's edges).</param>
-/// <param name="SpotHeight">SpotHeight in uu: half the lit height at <paramref name="Range"/>.</param>
+/// <param name="SpotWidth">Half the lit width at <paramref name="Range"/> in uu (editor 0x111a5480).</param>
+/// <param name="SpotHeight">Half the lit height at <paramref name="Range"/> in uu.</param>
 /// <param name="NearPlaneRatio">NearPlaneRatio p: the frustum's apex sits p x Range / (1 - p) behind the light.</param>
-/// <param name="Brightness">LightBrightness.</param>
-/// <param name="Hue">LightHue.</param>
 /// <param name="Saturation">LightSaturation (255 is white).</param>
 /// <param name="NormalInfluence">EchelonNormalInfluence: 0 lights every surface fully, 1 by N.L.</param>
 /// <param name="Attenuation">EchelonLightingMaterial.AttenuationType: 0 none, 1 linear, 2 late.</param>
 /// <param name="Cookie">Object path of the projected texture in the render pack.</param>
-/// <param name="Dynamic">bDynamicLight: actors with bIgnoreDynamicEchelonLighting skip it, those with
-/// bIgnoreEchelonLighting skip the others (game 0x10a37310).</param>
+/// <param name="Dynamic">bDynamicLight: decides which bIgnore flag makes an actor skip it (game 0x10a37310).</param>
 public sealed record SpotShadowShape(float Range, float SpotWidth, float SpotHeight, float NearPlaneRatio, float Brightness, byte Hue,
     byte Saturation, float NormalInfluence, int Attenuation, string Cookie, bool Dynamic = false)
 {
@@ -31,9 +27,7 @@ public sealed record SpotShadowShape(float Range, float SpotWidth, float SpotHei
         RenderPack.TorchCookie, Dynamic: true);
 
     /// <summary>
-    /// A map LE_ESpotShadow light's shape (its cookie is a map texture, passed to the light separately). A light without
-    /// an EchelonLightMaterial takes the level's DefaultEchelonLightMaterial, whose cookie is the soft round
-    /// <see cref="RenderPack.SpotCookie"/>.
+    /// A map light's shape. Without an EchelonLightMaterial its cookie is <see cref="RenderPack.SpotCookie"/>.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "the editor exe names Lighting spot_bw next to its built-in packages (DefaultEchelonLightMaterial, not traced); attenuation stays linear")]
     public static SpotShadowShape Of(LightEntry l, EchelonSpot e)
@@ -44,7 +38,7 @@ public sealed record SpotShadowShape(float Range, float SpotWidth, float SpotHei
             l.Hue, l.Saturation, e.NormalInfluence, e.Attenuation, e.Texture ?? RenderPack.SpotCookie, l.Dynamic);
     }
 
-    /// <summary>The apex distance behind the light in uu (p x Range / (1 - p)), or null for parallel rays.</summary>
+    /// <summary>The apex distance behind the light in uu, or null for parallel rays.</summary>
     [Provenance(ProvenanceKind.Decoded, "ESpotShadow light-space frustum, editor 0x111a5480 (bridge docs/LIGHTING_BALANCE.md)")]
     public float? ApexDistance()
     {
@@ -71,14 +65,11 @@ public sealed record SpotShadowShape(float Range, float SpotWidth, float SpotHei
 }
 
 /// <summary>
-/// An LE_ESpotShadow light drawn the Faithful way (docs/RENDERING.md#spot-shadow-lights). The frustum is the decoded
-/// one: its apex sits NearPlaneRatio x EchelonRange / (1 - NearPlaneRatio) behind the light, the near plane at the
-/// light and the far plane, 2 SpotWidth x 2 SpotHeight, EchelonRange further on; geometry between the apex and the light
-/// never shadows. A camera at the apex renders the world's depth into the light's tile of a shared shadow atlas (kept
-/// as linear distance), and the world template adds, per pixel, to the light stage of every surface it reaches:
-/// colour x cookie(uv) x attenuation(d / Range) x shadow. Each light holds one of the template's
-/// <see cref="RenderK.SpotShadowSlots"/> slots for its life; <see cref="Place"/> moves it, <see cref="On"/> switches it.
+/// Draws an LE_ESpotShadow light (docs/RENDERING.md#spot-shadow-lights). A camera at the frustum's apex renders depth
+/// into the light's tile of a shared atlas. The world template then adds colour x cookie(uv) x attenuation(d / Range) x
+/// shadow to every surface in reach. Each light holds one of <see cref="RenderK.SpotShadowSlots"/> slots for its life.
 /// </summary>
+/// <remarks>The near plane is at the light, so geometry between the apex and the light never shadows.</remarks>
 [PortOf("eng:Render.SpotShadow", Spec = "docs/RENDERING.md#spot-shadow-lights")]
 public sealed partial class SpotShadowLight : IDisposable
 {
@@ -96,35 +87,25 @@ public sealed partial class SpotShadowLight : IDisposable
     /// <summary>Slots svm_spot_bits can hold (16 on bits, 16 bDynamicLight bits).</summary>
     private const int BitSlots = 16;
 
-    /// <summary>
-    /// How far (m) the caster search reaches past the shadow camera's frustum: more than float noise between the
-    /// search and Godot's own culling of the same bounds.
-    /// </summary>
+    /// <summary>Metres the caster search reaches past the frustum, to cover float noise.</summary>
     private const float CasterMargin = 0.25f;
 
     /// <summary>
-    /// Frames a light with a static cache keeps still before the static world is drawn into it. Until then the live
-    /// pass draws the static world too (the same depth): a torch swept every frame would otherwise draw it twice.
+    /// Frames a light keeps still before its static world is cached. A moving torch would draw it twice.
     /// </summary>
     private const int StillFrames = 3;
 
-    /// <summary>
-    /// The shadow map height the next set of lights uses (Reloaded's shadow_quality, <see cref="MapSizeFor"/>): read
-    /// when a map takes the shared atlas (<see cref="Hold"/>), so a change applies from the next map.
-    /// </summary>
+    /// <summary>The next map's shadow map height (<see cref="MapSizeFor"/>), read by <see cref="Hold"/>.</summary>
     public static int MapSize { get; set; } = RenderK.SpotShadowMapSize;
 
-    /// <summary>The disc radius in texels that softens shadow edges (Reloaded's shadow_edge_smoothing); 0 for one lookup.</summary>
+    /// <summary>The disc radius in texels that softens shadow edges. 0 for one lookup.</summary>
     public static float SoftRadius { get; set; } = RenderK.SpotShadowSoftRadius;
     /// <summary>Measurement switch for a centre-weighted tent instead of the original eight-tap ring.</summary>
     private static readonly string? s_filterOverride = System.Environment.GetEnvironmentVariable("SVM_SHADOW_FILTER");
     public static bool HighQualityFilter { get; set; }
     public static bool TentFilter => s_filterOverride is null ? HighQualityFilter : s_filterOverride == "tent";
 
-    /// <summary>
-    /// The map height for a shadow_quality: 256 texels x the quality (2, the documented default, is the stock 512),
-    /// a power of two from 128 to 2048 (an 8192 x 8192 atlas at the top).
-    /// </summary>
+    /// <summary>Map height for Reloaded's shadow_quality: 256 x quality, a power of two from 128 to 2048.</summary>
     [Provenance(ProvenanceKind.Estimated, "rl:gfx.shadows maps shadow_quality to the atlas (1024 x value, 8 = 8K): the atlas is four map heights across, so the map is 256 x value")]
     public static int MapSizeFor(float quality)
     {
@@ -134,7 +115,7 @@ public sealed partial class SpotShadowLight : IDisposable
 
     private static int s_mapSize = RenderK.SpotShadowMapSize;
 
-    /// <summary>Atlas tiles are two shadow map heights wide; the atlas is two tiles across.</summary>
+    /// <summary>Tiles are two shadow map heights wide. The atlas is two tiles across.</summary>
     private static int TileWidth => s_mapSize * 2;
 
     private static int TileHeight => s_mapSize;
@@ -151,8 +132,8 @@ public sealed partial class SpotShadowLight : IDisposable
 
     private static bool s_globalsAdded;
 
-    // The map's IgnoredEchelonLights groups (RenderMap.EchelonGroups; group 0 is empty) and the slot x group table the
-    // template reads (1 where the group ignores the light in that slot), rebuilt when a slot or the groups change.
+    // The map's IgnoredEchelonLights groups (group 0 is empty) and the slot x group table the template reads, where 1
+    // means ignored. Rebuilt when either changes.
     private static IReadOnlyList<IReadOnlySet<string>> s_ignoreGroups = [];
     private static Image? s_ignore;
     private static ImageTexture? s_ignoreTexture;
@@ -173,8 +154,8 @@ public sealed partial class SpotShadowLight : IDisposable
     private static bool s_staticAtlasPending;
     private static bool s_atlasPending;
 
-    // Retain CPU copies: rebuilding the array must not read earlier cookies back from the GPU during map loading.
-    // Sources belong to their map/pack; only the normalized copies are owned here. Layer 0 is white (no cookie).
+    // Keep CPU copies, so rebuilding the array needs no GPU readback. Only the normalized copies are owned here. Layer
+    // 0 is white (no cookie).
     private static readonly Dictionary<Image, int> s_cookieLayers = new(ReferenceEqualityComparer.Instance);
     private static readonly List<Image> s_cookies = [];
     private static Texture2DArray? s_cookieTexture;
@@ -206,15 +187,13 @@ public sealed partial class SpotShadowLight : IDisposable
     private bool _staticDirty = true;
     private long _staticScheduledStamp;
     private bool _tileByRd;
-    // The last look at the light's casters found one that moves. The tile is then written every frame, or every other
-    // frame when none of them can be noticed (NoticedMover).
+    // The last look found a caster that moves. The tile is then written every frame, or every other one (NoticedMover).
     private bool _lastMoving;
     private bool _lastNoticed;
     private List<Rect2I>? _rdWritten;
     private (bool Live, FVector Location, FRotator Rotation, float Scale, float Visibility, int Zone, float Soft, bool Tent)? _lastPush;
 
-    // The live pass is drawn only when its tile could change (RefreshShadowPass): what the tile holds, the pass asked
-    // for this frame, static passes scheduled so far, and the search planes for the camera's frustum.
+    // The live pass is drawn only when its tile could change: what the tile holds, and what was asked for.
     private ShadowTile? _tile;
     private ShadowTile? _asked;
     private int _staticRenders;
@@ -222,19 +201,17 @@ public sealed partial class SpotShadowLight : IDisposable
     private Transform3D _lastCamera;
     private int _stillFrames;
 
-    // Set just before the frame draws: the live pass takes the cached static depth (read by its capture on the render
-    // thread) and leaves the static world out of its camera.
+    // Set just before the frame draws: the live pass takes the cached static depth and leaves out the static world.
     private volatile bool _combine;
     private Godot.Collections.Array<Plane>? _searchPlanes;
     private Transform3D _searchFor;
 
     /// <param name="parent">Node the light's shadow viewport goes under.</param>
-    /// <param name="pack">The render pack (attenuation ramps; the cookie when <paramref name="cookie"/> is null).</param>
+    /// <param name="pack">The render pack, for attenuation ramps and the default cookie.</param>
     /// <param name="shape">The light.</param>
-    /// <param name="cookie">The projected texture's CPU image, else the pack's <see cref="SpotShadowShape.Cookie"/>
-    /// (none: white). The source is retained without changing or disposing it.</param>
-    /// <param name="cacheStatic">Keep the static world's depth in a cached tile once the light keeps still; the live
-    /// pass then draws only the other casters and takes the nearest of both (the same depth as one pass of everything).</param>
+    /// <param name="cookie">The projected texture's CPU image, or null for the pack's. Never changed or
+    /// disposed.</param>
+    /// <param name="cacheStatic">Caches the static world's depth once the light keeps still.</param>
     public SpotShadowLight(Node parent, RenderPack? pack, SpotShadowShape shape, Image? cookie = null, bool cacheStatic = false)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -292,8 +269,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
         else
         {
-            // Set the near-plane height directly: valid Echelon frusta can exceed Camera3D.Fov's 1..179 degree
-            // range (MuseE's Light15 is wider than 179). This keeps the shadow and cookie projection identical.
+            // Set the height directly. Echelon frusta can exceed Camera3D.Fov's 179 degrees (MuseE's Light15).
             _camera.SetFrustum(2f * UeSpace.LengthToGodot(shape.SpotHeight) * near / far, Vector2.Zero, near, far);
         }
 
@@ -315,8 +291,7 @@ public sealed partial class SpotShadowLight : IDisposable
                 Current = true,
             };
             _staticViewport.AddChild(_staticCamera);
-            // Child viewports render before their parent: populate the static tile before the dynamic pass reads it.
-            // The live camera leaves the static world out only while it takes the cached depth (RefreshShadowPass).
+            // Child viewports render before their parent, so the static tile is ready before the live pass reads it.
             _viewport.AddChild(_staticViewport);
             Diagnostics.ViewportTimings.Register(_staticViewport, Diagnostics.ViewportTimings.SpotStatic);
         }
@@ -331,7 +306,7 @@ public sealed partial class SpotShadowLight : IDisposable
 
     public SpotShadowShape Shape { get; }
 
-    /// <summary>The light actor's name (map lights), matched against IgnoredEchelonLights; null for the torch.</summary>
+    /// <summary>The light actor's name, matched against IgnoredEchelonLights. Null for the torch.</summary>
     public string? LightName { get; init; }
 
     /// <summary>Where the light is and where it points (UE), as last placed.</summary>
@@ -340,10 +315,10 @@ public sealed partial class SpotShadowLight : IDisposable
     /// <summary>The light's shadow viewport (rendered only while <see cref="On"/>).</summary>
     public SubViewport Viewport => _viewport;
 
-    /// <summary>The zone the light keeps to (bAffectOwnZoneOnly), or -1 for every zone.</summary>
+    /// <summary>The only zone the light reaches (bAffectOwnZoneOnly), or -1 for every zone.</summary>
     public int Zone { get; set; } = -1;
 
-    /// <summary>The light type's brightness factor this frame (FDynamicLight::Update); applied at the next <see cref="Push"/>.</summary>
+    /// <summary>The light type's brightness factor, applied at the next <see cref="Push"/>.</summary>
     public float Scale { get; set; } = 1f;
 
     /// <summary>Map-budget transition gain, shared by surface lighting and the light beam.</summary>
@@ -352,10 +327,7 @@ public sealed partial class SpotShadowLight : IDisposable
     /// <summary>False when every slot was taken: the light draws nothing.</summary>
     public bool HasSlot => _slot >= 0;
 
-    /// <summary>
-    /// The template slot of the map light <paramref name="lightName"/> while it is drawn (on, with a slot), else -1. Its
-    /// light beam reads the slot's frustum and shadow map (MapLightBeams).
-    /// </summary>
+    /// <summary>The slot of a map light while it is drawn, else -1. MapLightBeams reads that slot.</summary>
     public static int SlotOf(string lightName)
     {
         for (int i = 0; i < s_slots.Length; i++)
@@ -384,15 +356,9 @@ public sealed partial class SpotShadowLight : IDisposable
     }
 
     /// <summary>
-    /// The light colour of the 2x stage: the light's FDynamicLight colour, FGetHSV(hue, saturation) x brightness / 510
-    /// (FDynamicLight::Update, game 0x10a1de70), scaled down so its brightest channel is at most
-    /// <see cref="RenderK.SpotShadowColourCap"/> (the hue is kept). Taken as brightness / 255 before, the lights below the
-    /// cap (the tutorials' brightness 150 to 200 spots, TermD's, the merc torch) drew twice as bright as the original
-    /// (TSP21 spy-0 luma 1.43, MuseD merc-0 1.28). Without the cap AquaD's sun shafts
-    /// (brightness 500 to 650) added three to four times the light and clipped the temple floor to white. A cap per
-    /// channel turned FactD's orange window patches (hue 14 to 21, brightness 400 to 1200) white; keeping the hue
-    /// matched the original's colours better on all of FactD's spy views (mean RGB error 6.5 to 5.6 on spy-0,
-    /// 1.26 to 1.07 on spy-180).
+    /// The light's 2x stage colour: FGetHSV x brightness / 510 (game 0x10a1de70), scaled down to
+    /// <see cref="RenderK.SpotShadowColourCap"/> as a whole. A cap per channel would turn FactD's orange window patches
+    /// white.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "FGetHSV, editor 0x11096ab0; Color = HSV x brightness / 510, game 0x10a1de70; the cap is ActorLightRules.SpotShadowColour, shared with the bots")]
     public static Vector3 Colour(SpotShadowShape shape)
@@ -402,7 +368,7 @@ public sealed partial class SpotShadowLight : IDisposable
         return new Vector3(c.R, c.G, c.B);
     }
 
-    /// <summary>Moves the light to a UE location and rotation (its axis is the rotation's forward); the camera sits at the apex.</summary>
+    /// <summary>Moves the light to a UE location and rotation. The camera sits at the apex.</summary>
     public void Place(FVector location, FRotator rotation)
     {
         if (!_placed || Placement != (location, rotation))
@@ -415,8 +381,7 @@ public sealed partial class SpotShadowLight : IDisposable
                 _staticCamera.Transform = _camera.Transform;
                 _staticDirty = true;
             }
-            // Bounds of the complete lit frustum, including the volume used by light beams. A shadow map outside
-            // the viewing frustum cannot affect that view; keep its atlas tile and refresh it when visible again.
+            // The whole lit frustum, light beams included. Out of view, its shadow map is not refreshed.
             _influenceBounds = Shape.InfluenceBounds(location, rotation);
         }
 
@@ -427,10 +392,8 @@ public sealed partial class SpotShadowLight : IDisposable
     public void CullShadow(ReadOnlySpan<Plane> frustum) => _cameraVisible = ViewFrustum.Intersects(_influenceBounds, frustum);
 
     /// <summary>
-    /// What a light's tile of the atlas holds: drawn from <paramref name="Camera"/>, with the cached static depth or
-    /// not, after static pass <paramref name="StaticRender"/>, with only the static-world instances
-    /// <paramref name="Static"/> (sorted, the first <paramref name="StaticCount"/>) in the frustum; null when other
-    /// casters were there. <paramref name="Stamp"/> is the capture's stamp when the pass was asked for.
+    /// What a light's tile holds. <paramref name="Static"/> is null when casters other than the static world were
+    /// there. <paramref name="Stamp"/> is the capture's stamp when the pass was asked for.
     /// </summary>
     private sealed record ShadowTile(Transform3D Camera, bool Combined, int StaticRender, long[]? Static, int StaticCount, long Stamp, ulong Rigid = 0)
     {
@@ -439,15 +402,13 @@ public sealed partial class SpotShadowLight : IDisposable
             && Rigid == rigid && Static.AsSpan(0, StaticCount).SequenceEqual(statics.AsSpan(0, count));
     }
 
-    // Meshes that never change after they are built (MapBuilder's gameplay meshes): an instance of one casts the same
-    // shadow until it moves, hides or takes another mesh. Held weakly, by the mesh object itself.
+    // Meshes that never change after they are built (MarkRigid), held weakly.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, object> s_rigidMeshes = new();
     private static readonly object s_rigid = new();
 
     /// <summary>
-    /// Marks a mesh whose surfaces are never rewritten or animated: its instances (without a skeleton) are rigid casters,
-    /// whose shadow the shadow pass redraws only when one of them moves, hides, shows or takes another mesh. A mesh
-    /// rebuilt in place (soft bodies, escalator steps), a skinned one or one with an animated cut-out must not be marked.
+    /// Marks a mesh whose shadow changes only when an instance moves, hides or changes mesh. Never mark one that is
+    /// skinned, rebuilt in place or has an animated cut-out.
     /// </summary>
     public static void MarkRigid(Mesh mesh)
     {
@@ -467,7 +428,7 @@ public sealed partial class SpotShadowLight : IDisposable
         GD.Print($"SVM_SHADOW slot {_slot} ({LightName}) live: {node.GetClass()} {node.GetPath()} layers={node.Layers} mesh={(node as MeshInstance3D)?.Mesh?.ResourceName} skin={(node as MeshInstance3D)?.Skin is not null}");
     }
 
-    /// <summary>SVM_SHADOW_RIGID=0 redraws a light's shadow pass whenever anything but the static world is in its frustum, as before.</summary>
+    /// <summary>SVM_SHADOW_RIGID=0 redraws a shadow pass when anything but the static world is in view.</summary>
     private static bool TrackRigid { get; } = System.Environment.GetEnvironmentVariable("SVM_SHADOW_RIGID") != "0";
 
     /// <summary>SVM_SHADOW_HALF=0 writes a tile with a moving caster every frame, whatever moves (a measurement switch).</summary>
@@ -476,13 +437,10 @@ public sealed partial class SpotShadowLight : IDisposable
     /// <summary>A moving caster nearer to the eye than this (metres) has its shadow written every frame.</summary>
     private const float NoticedDistance = 15f;
 
-    // Where the player's camera is in this frame, or null when there is none (every mover then counts as near).
+    // The player's camera this frame. Null without one: every mover then counts as near.
     private static Vector3? s_eye;
 
-    /// <summary>
-    /// True when a shadow that is a frame late could be seen: the caster is a character or anything else with a
-    /// skeleton, or it is near the eye. What is left is cloth and props far away.
-    /// </summary>
+    /// <summary>True when a shadow one frame late could be seen: a skeleton, or near the eye.</summary>
     private static bool NoticedMover(MeshInstance3D caster) =>
         caster.Skin is not null || s_eye is not { } eye
         || caster.GlobalTransform.Origin.DistanceSquaredTo(eye) < NoticedDistance * NoticedDistance;
@@ -501,10 +459,8 @@ public sealed partial class SpotShadowLight : IDisposable
     }
 
     /// <summary>
-    /// Runs just before the frame draws, after every node has moved. The live pass is skipped when the tile already
-    /// holds exactly what it would draw: the camera, the static cache and the static-world instances in the frustum are
-    /// unchanged, and no other caster (a pawn, mover, animated surface or anything not known to be static) is in the
-    /// frustum now or was at the tile's last pass. The atlas keeps a tile until its own capture writes it again.
+    /// Runs just before the frame draws, after every node has moved. Skips the live pass when the tile already holds
+    /// what it would draw: same camera, static cache and static instances, with no other caster in the frustum.
     /// </summary>
     private void RefreshShadowPass()
     {
@@ -538,12 +494,9 @@ public sealed partial class SpotShadowLight : IDisposable
             _tile = null;
         }
 
-        // Our own pass draws the casters over the cached static tile, once that tile was written (a frame after the
-        // static pass was scheduled) and when it can draw every caster in the frustum as Godot would.
-        // A tile kept live only by cloth and props far from the eye is written every other frame, half of those tiles in
-        // each frame. A character's shadow and everything near the eye is written every frame: a shadow a frame behind
-        // the body that casts it can be seen. The frame rate has no say, so a tile never changes its pace with it. A
-        // spared frame does not look for the light's casters.
+        // Our own pass draws the casters over the cached static tile, once that was written and if it can draw every
+        // caster as Godot would. Tiles with only distant cloth and props moving are written every other frame.
+        // Characters and anything near the eye get every frame, because a late shadow shows there.
         bool rdTile = draw && Rd.RdShadowPass.Enabled && !Rd.RdShadowPass.Failed && _combine && s_staticAtlas.IsValid
             && _staticCapture is { } cache && cache.Stamp != _staticScheduledStamp;
         if (rdTile && _lastMoving && !_lastNoticed && HalfRate && _tileByRd && _rdWritten is not null && _stillFrames > 0
@@ -589,9 +542,8 @@ public sealed partial class SpotShadowLight : IDisposable
         {
             long[]? statics = StaticCasters(camera, out int count, out ulong rigid);
             bool keep = statics is not null && _tile is { } tile && tile.Holds(camera, _combine, _staticRenders, statics, count, rigid);
-            // Draw the static world into its cache only when the live pass runs anyway and the light has kept still. The
-            // static pass draws first (child viewport); either way the tile gets the same depth: the nearest of both
-            // passes, or one pass of everything.
+            // Cache the static world only when the live pass runs anyway and the light has kept still. Child viewports
+            // draw first, and the tile gets the same depth either way.
             if (!keep && _staticViewport is not null && _staticDirty && _stillFrames >= StillFrames && _staticCapture is { Ready: true })
             {
                 _staticScheduledStamp = _staticCapture.Stamp;
@@ -614,7 +566,7 @@ public sealed partial class SpotShadowLight : IDisposable
             }
         }
 
-        // SVM_RD_SHADOWS=verify: now and then our own pass draws the tile the viewport pass draws this frame, to compare.
+        // SVM_RD_SHADOWS=verify: sometimes draw the tile with our own pass too, to compare.
         if (draw && Rd.RdShadowPass.Verify && _combine && s_staticAtlas.IsValid && _staticCapture is { } cached
             && cached.Stamp != _staticScheduledStamp && Engine.GetProcessFrames() % 150 == 100)
         {
@@ -644,23 +596,16 @@ public sealed partial class SpotShadowLight : IDisposable
         }
     }
 
-    /// <summary>
-    /// The static-world instances the live camera draws (sorted ids, the first <paramref name="count"/>) and a
-    /// fingerprint of the rigid casters in its frustum (<see cref="MarkRigid"/>: which, where, with which mesh), or null
-    /// when anything else it draws is in its frustum. The search uses the instance bounds Godot culls the camera with.
-    /// </summary>
-    // Instances known to be merged map geometry alone (layers within StaticWorldAll), with those layers: instance ids
-    // are not used again within a run of the game.
+    // Instances known to be merged map geometry, with their layers. Instance ids are not reused within a run.
     private static readonly Dictionary<long, uint> s_staticLayers = [];
 
     private long[]? StaticCasters(Transform3D camera, out int count, out ulong rigid) =>
         StaticCasters(camera, out count, out rigid, null, out _);
 
     /// <summary>
-    /// As above, for our own shadow pass when <paramref name="job"/> is given (Rd/RdShadowPass): every caster that is not
-    /// static world is added to the job, and null is returned only when the pass cannot draw one of them.
-    /// <paramref name="moving"/> is set when a caster's shadow can change while this fingerprint stays (a skeleton, a
-    /// mesh not marked rigid): the tile is then drawn every frame.
+    /// The static-world instances in the live camera's frustum, with a fingerprint of its rigid casters. Other casters
+    /// go to <paramref name="job"/>. Null when one of them cannot be handled. <paramref name="moving"/> is set when a
+    /// shadow can change while the fingerprint stays.
     /// </summary>
     private long[]? StaticCasters(Transform3D camera, out int count, out ulong rigid, object? job, out bool moving)
     {
@@ -697,8 +642,7 @@ public sealed partial class SpotShadowLight : IDisposable
         for (int i = 0; i < ids.Length; i++)
         {
             long id = ids[i];
-            // The merged map geometry is most of what a light's frustum holds, and it never changes its layers: once
-            // known it is passed over without asking the engine for its node.
+            // Most of a frustum is merged map geometry, which never changes layers: do not ask the engine for its node.
             if (s_staticLayers.TryGetValue(id, out uint known))
             {
                 if ((known & drawn) != 0) ids[kept++] = id;
@@ -723,9 +667,8 @@ public sealed partial class SpotShadowLight : IDisposable
                 continue;
             }
 
-            // Only the merged map geometry is fixed (RenderLayers.StaticWorld, the static cache's own premise). A rigid
-            // caster keeps its shadow while it keeps its place, its mesh and its layers; anything else may move, animate
-            // or change unseen.
+            // Only merged map geometry is fixed. A rigid caster keeps its shadow while its place, mesh and layers stay.
+            // Anything else may change unseen.
             if ((layers & ~RenderLayers.StaticWorldAll) != 0)
             {
                 bool tracked = TrackRigid && node is MeshInstance3D { Mesh: { } marked, Skin: null } && s_rigidMeshes.TryGetValue(marked, out _)
@@ -823,7 +766,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
         else
         {
-            // x scale apex / (p x SpotWidth) over the depth from the apex: +-SpotWidth at the far plane (editor 0x111a5480).
+            // Maps +-SpotWidth at the far plane to the cookie's edges (editor 0x111a5480).
             float tanH = Shape.SpotHeight / (_apex + Shape.Range);
             frustum = new Vector4(1f / (tanH * aspect), 1f / tanH, 0f, _cookieLayer);
         }
@@ -832,17 +775,13 @@ public sealed partial class SpotShadowLight : IDisposable
         Vector2I origin = TileOrigin(_slot);
         SetRow(_slot, 6, new Vector4(origin.X / (float)AtlasWidth, origin.Y / (float)AtlasHeight, _size.X / (float)AtlasWidth,
             _size.Y / (float)AtlasHeight));
-        // The sign selects the filter without another global or descriptor; the magnitude is still texels.
+        // The sign selects the filter without another global. The magnitude is in texels.
         SetRow(_slot, 7, new Vector4(Zone, UeSpace.LengthToGodot(2f), 0.01f, TentFilter ? -SoftRadius : SoftRadius));
         SetRow(_slot, 8, LitSphere(_camera.GlobalTransform, UeSpace.LengthToGodot(_apex), range, frustum));
         Flush();
     }
 
-    /// <summary>
-    /// A sphere (centre, radius squared) around every point the template can light from a slot: depth from the apex
-    /// within (apex, apex + range) and the clip position within -1..1, the convex hull of the frustum's eight corners.
-    /// The margin is far above the float error of the template's own tests, so the sphere only rejects points they reject.
-    /// </summary>
+    /// <summary>A sphere (centre, radius squared) around every point a slot can light, with a safe margin.</summary>
     private static Vector4 LitSphere(Transform3D toWorld, float near, float range, Vector4 frustum)
     {
         float far = near + range;
@@ -868,18 +807,13 @@ public sealed partial class SpotShadowLight : IDisposable
         return new Vector4(centre.X, centre.Y, centre.Z, radius * radius);
     }
 
-    /// <summary>
-    /// Row 8 of a slot the template visits this frame (on in svm_spot_bits): the sphere (centre, radius squared) outside
-    /// which the slot adds exactly nothing. Zero for a slot it skips (<see cref="LightReach"/>).
-    /// </summary>
+    /// <summary>Row 8 of a slot: outside this sphere it adds nothing. Zero for a slot the template skips.</summary>
     internal static Vector4 ReachSphere(int slot) =>
         slot < 0 || slot >= Math.Min(s_slots.Length, BitSlots) || s_rowValues[(slot * SlotTexels) + 3].X < 0.5f
             ? Vector4.Zero : s_rowValues[(slot * SlotTexels) + 8];
 
     /// <summary>
-    /// The template's own tests of a slot (svm_spot_slot: the lit span along the light's axis and the sides of its
-    /// frustum) against a world box: false only when no point of the box passes them all, so the slot adds exactly
-    /// nothing anywhere in it. Tighter than <see cref="ReachSphere"/>, which holds the whole frustum.
+    /// The template's own tests (svm_spot_slot) against a world box. Tighter than <see cref="ReachSphere"/>.
     /// </summary>
     internal static bool ReachesBox(int slot, in Aabb box)
     {
@@ -890,7 +824,7 @@ public sealed partial class SpotShadowLight : IDisposable
         float near = c.W, far = c.W + a.Y;
         if (!float.IsFinite(r0.X + r0.Y + r0.Z + r0.W + r1.X + r1.Y + r1.Z + r1.W + r2.X + r2.Y + r2.Z + r2.W + near + far + f.X + f.Y)) return true;
         bool parallel = f.Z > 0.5f;
-        // A point is lit only where all six are above zero; each is linear, so its largest value over the box is at a corner.
+        // Lit only where all six are above zero. Each is linear, so its largest value over the box is at a corner.
         Span<float> best = stackalloc float[6];
         best.Fill(float.NegativeInfinity);
         Vector3 min = box.Position, max = box.End;
@@ -919,7 +853,7 @@ public sealed partial class SpotShadowLight : IDisposable
         return true;
     }
 
-    /// <summary>The zone a slot's light is limited to (row 7 x), or below 0 when it lights every zone.</summary>
+    /// <summary>The zone a slot's light is limited to (row 7 x). Below 0 for every zone.</summary>
     internal static float OwnZone(int slot) =>
         slot < 0 || slot >= Math.Min(s_slots.Length, BitSlots) ? -1f : s_rowValues[(slot * SlotTexels) + 7].X;
 
@@ -1013,8 +947,7 @@ public sealed partial class SpotShadowLight : IDisposable
             s_globalsAdded = true;
         }
 
-        // Setting a global texture makes the engine rebuild the uniform set of every material of the map (11 ms on the Bank
-        // maps), and each light that comes into view asks for the globals: set the ramps once per pack.
+        // Setting a global texture rebuilds every material's uniform set (11 ms on the Bank maps): once per pack.
         if (pack is not null && !(s_rampsPack is not null && s_rampsPack.TryGetTarget(out RenderPack? current) && ReferenceEquals(current, pack)))
         {
             s_rampsPack = new WeakReference<RenderPack>(pack);
@@ -1022,10 +955,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
     }
 
-    /// <summary>
-    /// Sets the map's IgnoredEchelonLights groups (<see cref="RenderMap.EchelonGroups"/>): surfaces of group g skip the
-    /// slots whose light group g names (game 0x10a37310).
-    /// </summary>
+    /// <summary>Sets the map's ignore groups (<see cref="RenderMap.EchelonGroups"/>, game 0x10a37310).</summary>
     public static void SetIgnoreGroups(IReadOnlyList<IReadOnlySet<string>> groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
@@ -1073,10 +1003,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
     }
 
-    /// <summary>
-    /// The Echelon attenuation ramps as one 16 x 2 texture: row 0 Engine.linear_attenuation, row 1
-    /// Engine.late_attenuation (16 texels along the light's range), or analytic stand-ins without the pack.
-    /// </summary>
+    /// <summary>The attenuation ramps as one 16 x 2 texture: row 0 linear, row 1 late.</summary>
     private static ImageTexture Ramps(RenderPack? pack)
     {
         Image ramps = Image.CreateEmpty(16, 2, false, Image.Format.Rgba8);
@@ -1094,7 +1021,7 @@ public sealed partial class SpotShadowLight : IDisposable
         return ImageTexture.CreateFromImage(ramps);
     }
 
-    /// <summary>The cookie's layer in the template's texture array (0, white, without one); a new cookie rebuilds the array.</summary>
+    /// <summary>The cookie's layer in the array (0, white, for none). A new one rebuilds the array.</summary>
     private static int CookieLayer(Image? cookie)
     {
         if (cookie is null)
@@ -1166,7 +1093,7 @@ public sealed partial class SpotShadowLight : IDisposable
                     Format = RenderingDevice.DataFormat.R32Sfloat,
                     Width = (uint)AtlasWidth,
                     Height = (uint)AtlasHeight,
-                    // Written by the depth copies (storage) and by Rd/RdShadowPass (a copy of the static tile, then draws).
+                    // Written by the depth copies (storage) and by Rd/RdShadowPass (a tile copy, then draws).
                     UsageBits = RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.StorageBit
                         | RenderingDevice.TextureUsageBits.ColorAttachmentBit | RenderingDevice.TextureUsageBits.CanCopyToBit
                         | RenderingDevice.TextureUsageBits.CanCopyFromBit,
@@ -1231,8 +1158,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
 
         _viewport.QueueFree();
-        // The effect is a resource the managed side keeps alive: without the garbage collector running before the
-        // process quits its predelete never comes, so its render device objects are freed here.
+        // Without a garbage collection before exit the effect's predelete never comes, so free its device objects here.
         _capture.Release();
         _staticCapture?.Release();
         _searchPlanes = null;
@@ -1242,7 +1168,7 @@ public sealed partial class SpotShadowLight : IDisposable
         }
     }
 
-    /// <summary>The last light is gone: the template stops sampling the atlas and the cookies, and both are freed.</summary>
+    /// <summary>Frees the atlas and the cookies once the last light is gone.</summary>
     private static void ReleaseShared()
     {
         if (s_noDepth is not null)

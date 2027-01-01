@@ -8,9 +8,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.Objectives;
 
 /// <summary>
-/// Double Agent's way of hacking, a rule of Alternate Mode (docs/REMOTE-HACKING.md): the spy raises a hacking unit, aims
-/// at a terminal or a hackable panel and works on it from a distance while they may walk, crouch and turn. The client only
-/// asks to start or stop. Everything else is decided here on the server, once a tick.
+/// Hacking from a distance, a Double Agent rule of Alternate Mode (docs/REMOTE-HACKING.md). The client only asks to
+/// start or stop. The server decides the rest once a tick.
 /// </summary>
 public static class RemoteHacking
 {
@@ -85,7 +84,7 @@ public static class RemoteHacking
     /// <summary>The point of a target that is aimed at.</summary>
     public static FVector PointOf(Actor target) => target.Location + new FVector(0f, 0f, TargetRise);
 
-    /// <summary>A terminal, or a panel that has a hack time, that a spy could hack right now, whatever the distance.</summary>
+    /// <summary>A terminal or timed panel that a spy could hack right now, at any distance.</summary>
     public static bool CanHack(Actor? target, SPlayerController pc)
     {
         switch (target)
@@ -101,9 +100,7 @@ public static class RemoteHacking
         }
     }
 
-    /// <summary>
-    /// Whether the spy can hold the unit up: alive, on their feet or crouched in the ordinary walk, with empty hands.
-    /// </summary>
+    /// <summary>Whether the spy can hold the unit up: alive, walking or crouched, with empty hands.</summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent 0x10dee530 (unit in hand, no gadget in use, Health above 0, not knocked out) and 0x10dee990 (walking pawn states)")]
     [Provenance(ProvenanceKind.Estimated, "Double Agent also allows it under a horizontal pipe. Here the spy must stand on the floor")]
     public static bool CanHoldUnit(SPlayerController pc) =>
@@ -112,8 +109,7 @@ public static class RemoteHacking
             and not SPlayerController.s_PlayerWalkingMario_T_2HToOH;
 
     /// <summary>
-    /// Where the spy's camera looks from, worked out the same way on both machines: straight behind the head, pulled in
-    /// where a wall is in the way.
+    /// The spy's camera position: straight behind the head, pulled in at walls. The same on both machines.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "stands in for the game's camera, which the server does not run for a remote player")]
     public static FVector CameraPoint(Pawn spy, FRotator view)
@@ -137,10 +133,7 @@ public static class RemoteHacking
 
     private static FVector Eye(Pawn spy) => spy.Location + new FVector(0f, 0f, spy.BaseEyeHeight);
 
-    /// <summary>
-    /// A clear line to the target from the spy's camera, or from their eyes. A spy behind a corner can so hack what only
-    /// their camera sees, as in Double Agent.
-    /// </summary>
+    /// <summary>A clear line to the target from the spy's camera or eyes. Hacking round a corner is allowed.</summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent 0x10def3e0: the line from the pawn to the camera, then from the camera to the target")]
     public static bool Sees(Pawn spy, FRotator view, Actor target)
     {
@@ -154,14 +147,11 @@ public static class RemoteHacking
         !GadgetWorld.Line(spy, to, from, GadgetWorld.SightFlags & ~Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit, out var hit) ||
         ReferenceEquals(hit.Actor, target) || (hit.Location - to).Size() <= InteractionReach.MountDepth;
 
-    /// <summary>
-    /// How far off the middle of the screen the target is, 1 at the edge of the part it must be in, or a huge number when
-    /// it is behind the view.
-    /// </summary>
+    /// <summary>The target's distance from the middle of the screen: 1 at the edge of the allowed part.</summary>
     [Provenance(ProvenanceKind.Estimated, "a 90 degree wide 16:9 view; Double Agent asks the drawn screen")]
     public static float AimOff(Pawn spy, FRotator view, Actor target)
     {
-        // From behind, or from the eyes of a spy who plays in first person.
+        // From behind, or from the eyes of a spy in first person.
         FVector at = PointOf(target);
         return MathF.Min(AimOff(CameraPoint(spy, view), view, at), AimOff(Eye(spy), view, at));
     }
@@ -175,8 +165,8 @@ public static class RemoteHacking
     }
 
     /// <summary>
-    /// What pressing Use would hack: in range, in the middle of the screen and in sight, the best aimed one first. A panel
-    /// within arm's reach is left to the hands, which are faster.
+    /// What pressing Use would hack: the target nearest the middle of the screen. A panel within arm's reach is left to
+    /// the hands, which are faster.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Double Agent's choice among several (0x10deeeb0) is not decoded: the one nearest to the middle of the screen")]
     public static Actor? FindTarget(SPlayerController pc)
@@ -207,7 +197,7 @@ public static class RemoteHacking
         return best;
     }
 
-    /// <summary>The server's answer to a spy who asks to hack <paramref name="target"/>. False leaves everything as it was.</summary>
+    /// <summary>The server's answer to a spy who asks to hack. False leaves everything as it was.</summary>
     public static bool Start(SPlayerController pc, Actor? target)
     {
         if (pc.Role != ENetRole.ROLE_Authority || !On(pc) || !CanHoldUnit(pc) || pc.Pawn is not SPawnAttaque spy || !CanHack(target, pc) ||
@@ -257,7 +247,6 @@ public static class RemoteHacking
         }
     }
 
-    /// <summary>One server tick of a spy's hack.</summary>
     public static void Tick(SPawnAttaque spy, float dt)
     {
         if (spy.RemoteHackTarget is not { } target)
@@ -364,7 +353,7 @@ public struct RemoteHackRun
     /// <summary>When the unit is up and the work starts.</summary>
     public float Raised;
 
-    /// <summary>When the target was last in sight, and when the spy last walked no faster than the unit allows.</summary>
+    /// <summary>When the target was last in sight, and when the spy was last slow enough.</summary>
     public float Seen, Steady;
 
     public float NextSight;

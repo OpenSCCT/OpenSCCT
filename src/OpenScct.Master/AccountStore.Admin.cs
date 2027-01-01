@@ -201,8 +201,8 @@ internal sealed partial class AccountStore
     // ---- Accounts for the portal -------------------------------------------------------------------------------
 
     /// <summary>
-    /// Accounts matching <paramref name="text"/> (part of the name, a Discord id or an account id; empty: all),
-    /// newest-seen first or newest first, one page; and how many match in all.
+    /// One page of the accounts matching <paramref name="text"/> (part of the name, a Discord id or an account id), and
+    /// how many match in all. Sorted by last seen or by creation, newest first.
     /// </summary>
     public (List<AccountListRow> Rows, int Total) SearchAccounts(string? text, bool byCreated, int page, int pageSize,
         string status = "", IReadOnlyCollection<long>? onlineIds = null, IReadOnlyCollection<string>? admins = null)

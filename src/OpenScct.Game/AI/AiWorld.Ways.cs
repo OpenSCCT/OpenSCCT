@@ -8,19 +8,19 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>What the state of the map's own machinery costs a route: running fans and gas, and doors that are shut now.</summary>
+/// <summary>What running fans, gas and closed doors add to a route's cost.</summary>
 public sealed partial class AiWorld
 {
-    /// <summary>A step through a running hazard costs this per node (uu): any other way is better, but it is still a way.</summary>
+    /// <summary>Cost per node through a running hazard (uu). Any other way is better, but it stays possible.</summary>
     private const float HazardCost = 3000f;
 
-    /// <summary>What a shut door costs a walker that it opens for, and one that has to find its switch (uu of a run: about 1 and 5 s).</summary>
+    /// <summary>Cost of a closed door that opens by itself, and of one that needs a switch (uu).</summary>
     private const float SelfOpeningDoorCost = 400f, SwitchedDoorCost = 1900f;
 
-    /// <summary>A walk through a door frame passes about this many of its nodes.</summary>
+    /// <summary>Nodes a walk through a door frame passes, on average.</summary>
     private const float NodesPerDoor = 1.5f;
 
-    /// <summary>A hazard or a door, with the nodes in it and what each costs while it is on or shut.</summary>
+    /// <summary>A hazard or a door with its nodes and the cost of each while it is on or closed.</summary>
     private sealed class WayCostSource(Actor actor, int shutKey, int[] nodes, float cost)
     {
         public readonly int[] Nodes = nodes;
@@ -38,10 +38,10 @@ public sealed partial class AiWorld
     private readonly WayCostSource[]?[] _waySources = new WayCostSource[]?[2];
     private readonly Dictionary<int, float>[] _wayCosts = [new(), new()];
 
-    /// <summary>What a node costs the side beyond its walk, as the hazards and doors were at the last <see cref="RefreshWayCosts"/>.</summary>
+    /// <summary>Extra cost of a node for the side, as of the last <see cref="RefreshWayCosts"/>.</summary>
     public float WayCost(bool spy, int node) => _wayCosts[spy ? 0 : 1].GetValueOrDefault(node);
 
-    /// <summary>Reads the hazards and doors again: true when any way costs something now.</summary>
+    /// <summary>Reads the hazards and doors. True when any way costs extra now.</summary>
     public bool RefreshWayCosts(bool spy)
     {
         int side = spy ? 0 : 1;
@@ -71,11 +71,11 @@ public sealed partial class AiWorld
     /// <summary>What switches, sensors and relays do to the level's doors.</summary>
     public DoorEvents DoorEvents => _doorEvents ??= new DoorEvents(Level);
 
-    /// <summary>The doors with a touch sensor as the side can use them, or null without the map's collision.</summary>
+    /// <summary>The doors with a touch sensor as the side can use them. Null without the map's collision.</summary>
     public SensorDoors? SensorDoors(bool spy) => Collision is not CollisionWorld world ? null :
         _sensorDoors[spy ? 0 : 1] ??= new SensorDoors(NavFor(spy), Level, DoorEvents, world, spy, IsCabin);
 
-    /// <summary><paramref name="shut"/> and the ways into sensor doors that do not open to the side from there.</summary>
+    /// <summary><paramref name="shut"/> plus the ways into sensor doors that do not open from there.</summary>
     private IReadOnlySet<int> WithSensorDoors(int side, HashSet<int> shut)
     {
         if (SensorDoors(side == 0) is not { Doors.Count: > 0 } doors) return shut;
@@ -111,7 +111,7 @@ public sealed partial class AiWorld
         NavGraph graph = NavFor(spy);
         var body = new FVector(graph.Profile.Radius, graph.Profile.Radius, 40f);
         foreach (SDamageVolume volume in volumes) Add(volume, -1, body, HazardCost);
-        // A door that stands open when the match starts is not looked for: where it shuts is not known from its shape.
+        // Skip doors that start open: their shape does not tell where they close.
         foreach (Mover door in doors)
         {
             bool opens = AI.SensorDoors.OpensToABump(door) || SensorDoors(spy)?.Of(door) is { Opens: true };
@@ -135,7 +135,7 @@ public sealed partial class AiWorld
         return false;
     }
 
-    /// <summary>The nodes where a body of half size <paramref name="extent"/> at crouch height touches the actor's shape.</summary>
+    /// <summary>Nodes where a crouched body of half size <paramref name="extent"/> touches the actor's shape.</summary>
     private static int[] NodesIn(NavGraph graph, CollisionWorld world, Actor actor, FVector extent)
     {
         var colliders = new List<int>();

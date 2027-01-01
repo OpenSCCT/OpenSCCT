@@ -5,14 +5,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Core.Engine;
 
 /// <summary>
-/// Engine.Projector natives. The projection itself is drawing: the simulation keeps what the views need, the
-/// abandoned projections of this machine (<see cref="AbandonedProjectors"/>).
+/// Engine.Projector natives. The views draw the projection. The simulation only keeps the abandoned ones
+/// (<see cref="AbandonedProjectors"/>).
 /// </summary>
 public partial class Projector
 {
     /// <summary>
-    /// The colour a material built at run time draws the projection in (a Combiner taking its colour from a
-    /// ConstantColor and multiplying the texture's alpha by the colour's: SFootPrint), or null for the texture's own.
+    /// The colour a material built at run time gives the projection (SFootPrint's Combiner with a ConstantColor), or
+    /// null for the texture's own.
     /// </summary>
     public FColor? ProjectionTint;
 
@@ -28,7 +28,7 @@ public partial class Projector
 
     /// <summary>
     /// AbandonProjector (native 1205): the projection stays drawn for <paramref name="Lifetime"/> seconds without its
-    /// actor. Kept on every machine that draws (not on a dedicated server).
+    /// actor. Does nothing on a dedicated server.
     /// </summary>
     [UcNative("AProjector::execAbandonProjector")]
     [PortOf("nat:Engine.Projector.AbandonProjector", Spec = "spec/equipment/flare.md#rules")]

@@ -15,9 +15,8 @@ public sealed record SvMapSource(string Kind, string Generator, long GeneratorVe
 public readonly record struct SvMapPackRequirement(string Pack, string Sha256);
 
 /// <summary>
-/// <c>manifest.json</c>: identity, provenance, per-file digests and group hashes (spec/svmap/1.0/README.md). The
-/// handshake compares <see cref="SimHash"/> and, when it differs, names the differing file from <see cref="Files"/>.
-/// Unknown members are ignored, so a 1.0 reader accepts later 1.x manifests.
+/// <c>manifest.json</c> (spec/svmap/1.0/README.md). The handshake compares <see cref="SimHash"/> and names the
+/// differing file from <see cref="Files"/>. Unknown members are ignored, so later 1.x manifests still load.
 /// </summary>
 public sealed class SvMapManifest
 {
@@ -138,8 +137,8 @@ public sealed class SvMapManifest
     }
 
     /// <summary>
-    /// Files of <paramref name="group"/> whose digest differs between this manifest and <paramref name="other"/>,
-    /// including files only one side has, in UTF-8 path order. Empty when the group hashes agree.
+    /// Files of <paramref name="group"/> that differ from <paramref name="other"/> or exist on one side only, in UTF-8
+    /// path order.
     /// </summary>
     public List<string> DifferingFiles(SvMapManifest other, string group = SvMapHash.SimGroup)
     {
@@ -167,8 +166,8 @@ public sealed class SvMapManifest
     }
 
     /// <summary>
-    /// Problems between this manifest and the map folder at <paramref name="mapRoot"/> (file set, digests, sizes,
-    /// group hashes). Empty when they agree.
+    /// Problems between this manifest and the map folder: file set, digests, sizes, group hashes. Empty when they
+    /// agree.
     /// </summary>
     public List<string> Verify(string mapRoot)
     {

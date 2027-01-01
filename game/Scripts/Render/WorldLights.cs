@@ -9,13 +9,9 @@ using OpenScctGame.Render.Data;
 namespace OpenScctGame.Render;
 
 /// <summary>
-/// The dynamic world lights of a map: lights the original does not bake (triggered STriggerLights, pulsing and
-/// other bDynamicLight lights, with or without bApplyToStaticLighting) that still light the world. The template
-/// adds them per pixel to the baked light term of BSP and static mesh surfaces, with the colour and 2x gain of actor
-/// lighting (BSP through the original's BSP light pass, static meshes through the actor fit over their bounding sphere).
-/// They live in a float texture (one row per light: position, colour, spot, zone and brightness), a global shader parameter,
-/// so switching a light or animating its brightness is one texture update. A bAffectOwnZoneOnly light lights only
-/// surfaces of its zone (each vertex carries its zone in the colour alpha). docs/RENDERING.md#dynamic-lights.
+/// The map's dynamic world lights: those the original does not bake, such as triggered and pulsing ones. The template
+/// adds them per pixel to BSP and static meshes. They live in a float texture, one row per light, so a switch or pulse
+/// is one texture update. A bAffectOwnZoneOnly light reaches only its zone. docs/RENDERING.md#dynamic-lights.
 /// </summary>
 [PortOf("eng:Render.DynamicLights", Spec = "docs/RENDERING.md#dynamic-lights")]
 public sealed class WorldLights
@@ -39,10 +35,8 @@ public sealed class WorldLights
     private const float BoundsPadding = 0.001f;
 
     /// <summary>
-    /// A static mesh with a light sphere (<see cref="MeshLightSpheres"/>) is lit by a light as far as the light's
-    /// radius plus the sphere's from the sphere's centre, so its pixels look the grid up at that centre and every
-    /// light is binned this much wider (metres); a mesh with a larger sphere walks every row instead
-    /// (svm_world.gdshaderinc, SVM_MESH_GRID_REACH).
+    /// Extra width (metres) each light is binned at. A mesh with a light sphere (<see cref="MeshLightSpheres"/>) looks
+    /// the grid up at the sphere's centre. One with a larger sphere walks every row (SVM_MESH_GRID_REACH).
     /// </summary>
     public const float MeshGridReach = 2f;
     private bool _textureSet;
@@ -51,7 +45,7 @@ public sealed class WorldLights
     /// <summary>Rows kept for lights spawned during play (flash lights of explosions and shots).</summary>
     public const int MaxSpawned = 16;
 
-    // The RenderingServer's global parameters outlive any map; this remembers that they were added.
+    // The global parameters outlive any map. This remembers that they were added.
     private static bool s_globalsAdded;
 
     private readonly List<LightEntry> _lights = [];
@@ -71,7 +65,7 @@ public sealed class WorldLights
     private int _lastRows = -1;
     private int _lastMapRows = -1;
     private int _indexedRows = -1;
-    // Switches and moves since the last Update, and the map lights' rows as that Update wrote them (LightReach).
+    // Switches and moves since the last Update, and the rows that Update wrote (LightReach).
     private int _placeChanges = 1;
     private int _placeWritten;
     private readonly Vector4?[] _reachRows;
@@ -107,10 +101,8 @@ public sealed class WorldLights
     }
 
     /// <summary>
-    /// The zone ambient of world surfaces, one texel per zone index (256 x 1): m_RefAmbientColor / 255, which the
-    /// template adds, times <see cref="RenderK.ZoneAmbientVertexGain"/> or <see cref="RenderK.ZoneAmbientLightmapGain"/>,
-    /// to the light term of static mesh and BSP surfaces of that zone (docs/RENDERING.md#baked-light). Sky zones are
-    /// left out (their backdrops take the zone ambient through bSpecialLit, in the converter).
+    /// Zone ambient of world surfaces, one texel per zone index (256 x 1), added to the baked light
+    /// (docs/RENDERING.md#baked-light). Without sky zones, as the converter gives their backdrops the ambient.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "zone ambient goldens: OrphD/E/T outdoor, SancD Church, MissD/E spy spawn")]
     public static ImageTexture ZoneAmbientTexture(LightingDoc lighting)
@@ -133,9 +125,8 @@ public sealed class WorldLights
     public int Count => _lights.Count;
 
     /// <summary>
-    /// Gain, radius scale and falloff of the dynamic world lights. The colour, gain and radius are the actor model's;
-    /// the falloff over the world is 1 - (d / R)^2, which matched the original's lit rooms far better than the actor
-    /// falloff 1 - 3x^2 + 2x^3 (SteeE shop: SSIM 0.70 to 0.81, luma ratio 0.54 to 1.00).
+    /// Gain, radius scale and falloff. 1 - (d / R)^2 matches the original's lit rooms far better than the actor
+    /// falloff.
     /// </summary>
     [Provenance(ProvenanceKind.Measured, "SteeE golden sweep of gain, radius and falloff (tools/golden, shop and yard-north views)")]
     public static readonly Vector4 DefaultTune = new(1f, 1f, 1f, 1f);
@@ -154,11 +145,8 @@ public sealed class WorldLights
     public IReadOnlyList<LightEntry> Lights => _lights;
 
     /// <summary>
-    /// Lights the original keeps out of the baked light but applies to the world at run time: every bDynamicLight
-    /// light, whatever its bApplyToStaticLighting. The game keeps a light for run time when it is in-game or dynamic
-    /// (cooked light references, editor 0x110cd700; the in-game leaf light lists, UnVisi.cpp 0x1101dcb7), and the
-    /// static flag only decides what Build Lighting bakes. Seen in game: MoonD's flickering STriggerLights, saved with
-    /// bApplyToStaticLighting False and no in-game flag, light their wall (Reloaded Editor docs/MapBuilderPatterns.md).
+    /// Every bDynamicLight light, whatever its bApplyToStaticLighting: that flag only decides what Build Lighting bakes
+    /// (editor 0x110cd700, UnVisi.cpp 0x1101dcb7). MoonD's flickering STriggerLights show it in the game.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "editor 0x110cd700 and 0x1101dcb7: lights kept for run time are in-game or bDynamicLight")]
     public static bool IsDynamicWorldLight(LightEntry l)
@@ -167,7 +155,7 @@ public sealed class WorldLights
         return l.Dynamic && l.Effect != RenderK.LE_ESpotShadow && l.Brightness > 0f;
     }
 
-    /// <summary>Switches a light (STriggerLight on and off); takes effect at the next <see cref="Update"/>.</summary>
+    /// <summary>Switches a light. Takes effect at the next <see cref="Update"/>.</summary>
     public void SetOn(string name, bool on)
     {
         for (int i = 0; i < _lights.Count; i++)
@@ -180,7 +168,7 @@ public sealed class WorldLights
         }
     }
 
-    /// <summary>Moves a light (one riding a mover or a bone); takes effect at the next <see cref="Update"/>.</summary>
+    /// <summary>Moves a light. Takes effect at the next <see cref="Update"/>.</summary>
     public void SetPlace(string name, FVector location, FRotator rotation)
     {
         for (int i = 0; i < _lights.Count; i++)
@@ -194,17 +182,12 @@ public sealed class WorldLights
         }
     }
 
-    /// <summary>
-    /// Changes whenever an <see cref="Update"/> writes a map light switched or moved since the last one
-    /// (<see cref="LightReach"/> looks at them again only then).
-    /// </summary>
+    /// <summary>Changes when an <see cref="Update"/> writes a switched or moved map light.</summary>
     internal int PlaceStamp { get; private set; }
 
     /// <summary>
-    /// Map light <paramref name="index"/>'s position row as the template reads it (xyz, radius in w; w below 0 a sun's
-    /// direction), or null while it is switched off, as of the last <see cref="Update"/>: a switch or move takes effect
-    /// in the texture only there. Its light type only scales the colour, so the row stays put while the light pulses,
-    /// blinks or flickers.
+    /// A map light's position row as of the last <see cref="Update"/> (radius in w, below 0 for a sun), or null while
+    /// it is off. The light type does not change it.
     /// </summary>
     internal Vector4? ReachOf(int index) => _reachRows[index];
 
@@ -212,21 +195,16 @@ public sealed class WorldLights
     internal ReadOnlySpan<PackedLight> SpawnedRows =>
         _lastRows < 0 ? default : _packed.AsSpan(_lastMapRows, _lastRows - _lastMapRows);
 
-    /// <summary>
-    /// Every row of the light texture as the template reads it this frame (map lights that give light, then the spawned
-    /// ones), and each row's own zone (below 0: every zone), as of the last <see cref="Update"/>.
-    /// </summary>
+    /// <summary>The light texture's rows as of the last <see cref="Update"/>, spawned lights last.</summary>
     internal ReadOnlySpan<PackedLight> Rows => _lastRows < 0 ? default : _packed.AsSpan(0, _lastRows);
 
     internal ReadOnlySpan<float> RowZones => _lastRows < 0 ? default : _zones.AsSpan(0, _lastRows);
 
-    /// <summary>Lights spawned during play now drawn (after the map's own).</summary>
+    /// <summary>Spawned lights drawn.</summary>
     public int SpawnedCount => _spawned.Count;
 
     /// <summary>
-    /// The dynamic lights spawned during play this frame (SFlashLight and kin: the frag explosion's flash, muzzle
-    /// flashes), at most <see cref="MaxSpawned"/>, each at the brightness it has now; they light the world as the map's
-    /// dynamic lights do. Written at once.
+    /// Writes this frame's spawned lights (flash lights, muzzle flashes), at most <see cref="MaxSpawned"/>.
     /// </summary>
     public void SetSpawned(IEnumerable<LightEntry> lights)
     {
@@ -259,7 +237,7 @@ public sealed class WorldLights
             PlaceStamp++;
         }
 
-        // Only lights that give light this frame take rows, so the shader's per-pixel loop skips the ones off.
+        // Only lights that are lit this frame take rows, to keep the shader's per-pixel loop short.
         int rows = 0;
         bool cellsDirty = false;
         for (int i = 0; i < _lights.Count; i++)
@@ -281,8 +259,7 @@ public sealed class WorldLights
             Write(rows++, _spawned[i], 1f);
         }
 
-        // Steady lights and an unchanged spawned-light list need no CPU-to-GPU transfer. Effects call this again
-        // after SetTime, often with exactly the same rows; compare the packed values rather than the scene time.
+        // Compare the packed values, not the scene time: effects often call this again with the same rows.
         if (_dirty)
         {
             _texture.Update(_image);
@@ -309,8 +286,8 @@ public sealed class WorldLights
         }
     }
 
-    // Preserve the order of the original light loop. Each horizontal cell lists every light whose
-    // padded radius can touch it. Directional lights also go in the row used outside the grid.
+    // Keep the order of the original light loop. Each horizontal cell lists every light whose padded radius can touch
+    // it. Directional lights also go in the row used outside the grid.
     private void UpdateCells(int rows)
     {
         if (rows < MinIndexedLights)
@@ -423,16 +400,9 @@ public sealed class WorldLights
     }
 
     /// <summary>
-    /// Brightness factor of a light type at scene time <paramref name="time"/> (FDynamicLight::Update, run once a frame):
-    /// <list type="bullet">
-    /// <item>steady 1;</item>
-    /// <item>pulse 0.6 + 0.39 sin(a), subtle pulse 0.9 + 0.09 sin(a), with a = time x 35 x 2 pi / max(1, LightPeriod)
-    /// + (LightPhase &lt;&lt; 8) in radians (the phase keeps the sine table's index scale);</item>
-    /// <item>blink off while the integer part of time x 35 x 65536 / (LightPeriod + 1) + (LightPhase &lt;&lt; 8) is odd
-    /// (an index that moves thousands a frame, so blink reads as noise);</item>
-    /// <item>flicker a new appFrand each frame, 0 below 0.5;</item>
-    /// <item>strobe one switch shared by every strobe light, toggled each time the scene time changes.</item>
-    /// </list>
+    /// Brightness factor of a light type at scene time <paramref name="time"/> (FDynamicLight::Update, once a frame).
+    /// <see cref="ActorLightRules.Modulation"/> has the curves. Flicker is a new random each frame, 0 below 0.5. All
+    /// strobe lights share one switch.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "FDynamicLight::Update light types, game 0x10a1de70 (editor 0x111af860)")]
     public static float Modulation(LightEntry l, float time)
@@ -442,8 +412,7 @@ public sealed class WorldLights
         if (l.LightType is 3 or 4 or 5 && Options.AccessibilityView.Current.ReduceFlashing)
             return ActorLightRules.MeanModulation(l.LightType);
 
-        // The curves are ActorLightRules.Modulation (shared with the bots); the flicker's value and the strobe switch
-        // are kept here, per frame.
+        // The curves are shared with the bots. The flicker's value and the strobe switch are kept here, per frame.
         return ActorLightRules.Modulation(l.LightType, l.Period, l.Phase, time,
             l.LightType == 4 ? FrameRandom(l, time) : 1f, l.LightType == 5 && StrobeOff(time));
     }
@@ -463,10 +432,7 @@ public sealed class WorldLights
         return s_strobeOff;
     }
 
-    /// <summary>
-    /// The flicker's appFrand: one value per light and frame, the same for the world and actor terms in that frame
-    /// (a hash of the scene time and the light, not the original's generator).
-    /// </summary>
+    /// <summary>The flicker's value: a hash of the scene time and the light, so world and actor terms agree.</summary>
     private static float FrameRandom(LightEntry l, float time)
     {
         uint h = (uint)BitConverter.SingleToInt32Bits(time) ^ (uint)l.Seed;

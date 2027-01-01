@@ -6,11 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.GameFlow;
 
 /// <summary>
-/// The match start gate of the host's loading page (GUI.Loading_Menu), which is what starts a match from the menus:
-/// a listen host waits until no client is pending (or the LAN service reports every client in the map), then checks
-/// every second that every player reported waiting, and one second later starts the match with StartMatchOnServer;
-/// an offline match starts after 2 s. Spawn one on the host when the map has loaded; it destroys itself once the
-/// match has started (the page closes). Only the gate is ported: labels, lists and the LAN beacon are UI.
+/// Starts a match from the host's loading page (GUI.Loading_Menu) once every client is in the map and waiting. An
+/// offline match starts after 2 s. Spawn one on the host when the map has loaded. It destroys itself after the start.
 /// </summary>
 public sealed class LoadingMenuStartGate : Info
 {
@@ -26,7 +23,7 @@ public sealed class LoadingMenuStartGate : Info
         InitialState = NAME_s_Init;
     }
 
-    /// <summary>Set by the LAN service event EVTLANINFO_CONNEXION_ALL_CLIENTS_IN_MAP, or when no client is pending.</summary>
+    /// <summary>Set by EVTLANINFO_CONNEXION_ALL_CLIENTS_IN_MAP, or when no client is pending.</summary>
     public bool bAllPlayersInMap;
 
     /// <summary>When the page opened (offline delay).</summary>
@@ -38,7 +35,6 @@ public sealed class LoadingMenuStartGate : Info
     /// <summary>The first PRI index that must be waiting (1 when the host does not play).</summary>
     public int NumFirstPlayer;
 
-    /// <summary>True once the gate has started the match.</summary>
     public bool bStarted;
 
     public override StateTable GetStateTable() => ClassStates;
@@ -68,8 +64,8 @@ public sealed class LoadingMenuStartGate : Info
         Destroy();
     }
 
-    // The page's first state: every 0.5 s, a listen host moves on to the server gate; offline the match starts
-    // once more than 2 s have passed.
+    // The first state, every 0.5 s. A listen host moves on to the server gate. An offline match starts after more than
+    // 2 s.
     private void InitCode(ref LatentFrame f)
     {
         if (f.Pc == 1)
@@ -93,8 +89,8 @@ public sealed class LoadingMenuStartGate : Info
         Sleep(K.StartGateInitPoll);
     }
 
-    // The server gate: the host reports waiting; with clients pending it waits (1 s steps) for the all-in event,
-    // then every second checks that every PRI from NumFirstPlayer waits, and starts one second after it does.
+    // The server gate. Waits in 1 s steps for pending clients, then checks every second that every PRI from
+    // NumFirstPlayer waits. Starts one second after they all do.
     private void ServerCode(ref LatentFrame f)
     {
         switch (f.Pc)

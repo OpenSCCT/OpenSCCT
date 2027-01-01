@@ -2,8 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-// The room the server leaves an honest owner in its checks of weapon and gadget calls
-// (spec/combat/damage-pipeline.md, "Owner calls"). All of it is OpenSCCT's own; the original checks nothing.
+// Tolerances that let an honest owner pass the server's checks of weapon and gadget calls
+// (spec/combat/damage-pipeline.md, "Owner calls"). All are OpenSCCT's own. The original checks nothing.
 public static partial class K
 {
     [Provenance(ProvenanceKind.Estimated, "Seconds between two weapon sounds an owner may ask for, on average")]

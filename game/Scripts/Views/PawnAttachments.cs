@@ -14,12 +14,9 @@ using OpenScctGame.Render.Characters;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// The weapons a pawn carries on its bones, drawn with its view: the merc's third-person rifle (SWeaponDefenseDummy,
-/// SWeaponFirst.M160) in the right hand ("B R Hand") while WeaponLoaded is above 0 and at the "HOLSTER" bone otherwise
-/// (spec/equipment/merc-rifle.md rule 22), and the spy's pistol (SWeaponAttaque, SWeaponFirst.p190) in the right hand
-/// while drawn (the left hand, turned half a roll, at WeaponLoaded 7) and at the holster otherwise, posed by its own clips (DrawP190, SnipeP190, WaitP190) from its view
-/// model channels. Attachments follow the bone's frame with the relative place the script or native sets. Reads the
-/// simulation and never writes it.
+/// The weapons on a pawn's bones: the merc's rifle (spec/equipment/merc-rifle.md rule 22) and the spy's pistol, in the
+/// hand while drawn and at the "HOLSTER" bone otherwise. At WeaponLoaded 7 the pistol is in the left hand, turned half
+/// a roll. Only reads the simulation.
 /// </summary>
 public sealed class PawnAttachments
 {
@@ -57,10 +54,7 @@ public sealed class PawnAttachments
         }
     }
 
-    /// <summary>
-    /// The weapon in use last frame: its actor frame (the bone's, with the attachment's relative place) and its model,
-    /// or false when the pawn draws no weapon.
-    /// </summary>
+    /// <summary>The frame and model of the weapon in use last frame. False when the pawn draws none.</summary>
     public bool TryGetWeapon(out Transform3D frame, out SkeletalModel? model)
     {
         foreach (Attached a in _models.Values)
@@ -98,8 +92,8 @@ public sealed class PawnAttachments
     }
 
     /// <summary>
-    /// A drawn bone or attachment frame in UE terms, scale removed (as GetBoneCoords gives it): Godot column 0 is UE X,
-    /// column 2 UE Y and column 1 UE Z (UeSpace swaps Y and Z).
+    /// A drawn bone or attachment frame in UE terms, scale removed (as GetBoneCoords). UeSpace swaps Y and Z, so Godot
+    /// column 0 is UE X, column 2 UE Y and column 1 UE Z.
     /// </summary>
     public static FCoords ToCoords(Transform3D world)
     {
@@ -126,8 +120,7 @@ public sealed class PawnAttachments
                 PawnCosmetics.GunItem(pawn, selectedWeapon));
             DrawVision(dummy.Mesh.Path!, dummy);
         }
-        // MyWeapon replicates to the owner only (bNetOwner); other players' spies (bots too) have the pistol in
-        // WeaponDummy, which replicates to everyone.
+        // MyWeapon replicates to the owner only (bNetOwner). Other players' spies have the pistol in WeaponDummy.
         else if (pawn is SPawnAttaque spy && (spy.MyWeapon ?? spy.WeaponDummy) is SWeaponAttaque { bDeleteMe: false } pistol &&
                  !pistol.Mesh.IsNone)
         {
@@ -245,10 +238,7 @@ public sealed class PawnAttachments
         public Vector4? Vision { get; set; }
     }
 
-    /// <summary>
-    /// The attachment's own actor's live vision values (the pistol's SetEMFWeapon 1 / UnSetEMFWeapon 0.3, replicated;
-    /// the merc's dummy keeps the Actor defaults), when they change.
-    /// </summary>
+    /// <summary>Updates the attachment's vision values when they change (SetEMFWeapon 1, UnSetEMFWeapon 0.3).</summary>
     private void DrawVision(string asset, Actor source)
     {
         if (!_models.TryGetValue(asset, out Attached? a))
