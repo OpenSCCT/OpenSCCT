@@ -589,6 +589,21 @@ public sealed class LauncherPageTests
     }
 
     [Fact]
+    public void AnOldPreviewChoiceOfOneProductDoesNotOverruleTheSwitch()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Settings(s => (s.ShowUnreal, s.UnrealIncludePrereleases) = (true, true));
+        shell.Unreal.AddVersion("0.1.11", UnrealServiceTests.Zip("0.1.11"));
+        shell.Unreal.AddVersion("0.1.12-beta.1", UnrealServiceTests.Zip("0.1.12-beta.1"));
+        shell.Start();
+        shell.Until(() => shell.Checked(CheckList.Unreal));
+        shell.Until(() => shell.Blade(LauncherProduct.Unreal).Detail == "Version 0.1.11");
+
+        shell.Switch("Offer preview versions", true);
+        shell.Until(() => shell.Blade(LauncherProduct.Unreal).Detail == "Version 0.1.12-beta.1");
+    }
+
+    [Fact]
     public void TheLauncherClosesForTheGameOnlyWhenAskedTo()
     {
         using ShellFixture shell = ShellFixture.Playable();

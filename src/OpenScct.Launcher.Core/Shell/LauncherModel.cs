@@ -223,6 +223,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         finally { _probing = false; }
     }
 
+    /// <summary>Reads one list. The game's preview setting is the one the player sees, so it counts for every product.</summary>
     private async Task<CheckOutcome> ReadAsync(CheckList list, CancellationToken cancel)
     {
         try
@@ -231,7 +232,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
             {
                 case CheckList.Editor:
                 {
-                    bool previews = _shell.Settings.EditorIncludePrereleases;
+                    bool previews = _shell.Settings.IncludePrereleases;
                     EditorCheck check = await Task.Run(() => _shell.Editor.CheckAsync(previews, cancel), cancel);
                     if (Keeps(check.Feed, _shell.EditorCheck)) _shell.EditorCheck = check;
                     _editor.Checked();
@@ -240,7 +241,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
 
                 case CheckList.Unreal:
                 {
-                    bool previews = _shell.Settings.UnrealIncludePrereleases;
+                    bool previews = _shell.Settings.IncludePrereleases;
                     UnrealCheck check = await Task.Run(() => _shell.Unreal.CheckAsync(previews, cancel), cancel);
                     if (Keeps(check.Feed, _shell.UnrealCheck)) _shell.UnrealCheck = check;
                     _unreal.Checked();
