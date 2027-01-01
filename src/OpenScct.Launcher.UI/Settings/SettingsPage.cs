@@ -59,7 +59,7 @@ internal sealed class SettingsPage : ScrollViewer
                 var stack = new StackPanel { Children = { heading } };
                 foreach (SettingRow row in section.Rows)
                 {
-                    string key = section.Title + "/" + Key(row);
+                    string key = Unique(section, row, _rows.ContainsKey);
                     SettingView view = old.GetValueOrDefault(key) ?? SettingView.For(row);
                     _rows[key] = view;
                     stack.Children.Add(view);
@@ -80,8 +80,24 @@ internal sealed class SettingsPage : ScrollViewer
                 Avalonia.Threading.Dispatcher.UIThread.Post(back.TakeFocus, Avalonia.Threading.DispatcherPriority.Loaded);
         }
 
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (SettingsSection section in sections)
-            foreach (SettingRow row in section.Rows) _rows[section.Title + "/" + Key(row)].Show(row);
+        {
+            foreach (SettingRow row in section.Rows)
+            {
+                string key = Unique(section, row, seen.Contains);
+                seen.Add(key);
+                _rows[key].Show(row);
+            }
+        }
+    }
+
+    /// <summary>Two rows may have the same name, such as two folders to open.</summary>
+    private static string Unique(SettingsSection section, SettingRow row, Func<string, bool> taken)
+    {
+        string first = section.Title + "/" + Key(row), key = first;
+        for (int i = 2; taken(key); i++) key = first + "#" + i;
+        return key;
     }
 
     private static string Key(SettingRow row) => row.GetType().Name + "/" + row.Name;

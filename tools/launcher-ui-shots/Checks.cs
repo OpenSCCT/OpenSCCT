@@ -128,6 +128,7 @@ internal static class Checks
         That(demo.State.Maps.Cards.Count == 1, "typing searches");
         Press(window, Key.Down);
         That(Focused(window) is MapCardView, "Down goes from the search to the maps");
+        demo.SetMapFilter(MapFilter.All);
         demo.SetMapSearch("");
         string far = demo.State.Maps.Cards[150].Code;
         demo.Open(new LauncherRequest(LauncherRequestKind.Map, far.ToLowerInvariant()));
@@ -241,6 +242,8 @@ internal static class Checks
         Press(window, Key.Space);
         That(demo.Extra.Contains(LauncherProduct.Unreal) && first.IsChecked == true, "Space flips a switch");
         That(ReferenceEquals(first, Focused(window)), "the switch keeps the focus");
+        Press(window, Key.Space);
+        That(!demo.Extra.Contains(LauncherProduct.Unreal), "Space flips it back, also with two rows of one name");
         window.CloseNow();
     }
 

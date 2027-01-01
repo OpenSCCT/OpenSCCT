@@ -295,6 +295,9 @@ internal sealed class DemoLauncher : ILauncher
         ];
         if (LongTexts && Extra.Contains(LauncherProduct.Ps2))
             sections.Add(new("Chaos Theory PS2", 1, [new ActionRow("Disc image", "C:\\Users\\Player\\Games\\PlayStation 2\\Splinter Cell Chaos Theory (Europe) (En,Fr,De,Es,It).iso", new UiAction("Choose", () => { })), Do("Remove PCSX2") with { Action = new UiAction("Remove PCSX2", () => { }, Enabled: false) }]));
+        // The real launcher has rows that come and go, and rows that share a name.
+        if (Extra.Contains(LauncherProduct.Unreal)) sections.Add(new("OpenSCCT Unreal", 1, [Do("Open the folder"), Do("Open the folder")]));
+        if (Extra.Contains(LauncherProduct.RetailPc)) sections.Add(new("Chaos Theory PC", 1, [Do("Open the folder")]));
         return sections;
         ActionRow Do(string name) => new(name, null, new UiAction(name, () => { if (name.StartsWith("Remove", StringComparison.Ordinal)) { Ask(("Remove", ActionStyle.Danger), ("Keep the game", ActionStyle.Plain)); Refresh(); } }));
     }

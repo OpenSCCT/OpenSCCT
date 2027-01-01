@@ -120,10 +120,11 @@ internal class PushButton : Button
     {
         Skin skin = LightWhenChosen && Chosen == true || IsLit ? Lit : Normal;
         if (IsPressed && IsEffectivelyEnabled) skin = Down;
-        if (!IsEffectivelyEnabled) skin = Off;
+        bool off = !IsEffectivelyEnabled;
+        if (off) skin = Off;
         Foreground = skin.Fore;
         bool lit = !ReferenceEquals(skin.Fore, Normal.Fore);
-        foreach ((Label label, IBrush normal, IBrush bright) in _quiet) label.Foreground = lit ? bright : normal;
+        foreach ((Label label, IBrush normal, IBrush bright) in _quiet) label.Foreground = off ? skin.Fore : lit ? bright : normal;
         if (_frame is not null)
         {
             _frame.Background = skin.Back ?? Brushes.Transparent;
