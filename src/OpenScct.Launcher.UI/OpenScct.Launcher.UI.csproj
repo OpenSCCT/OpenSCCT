@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenScct.Launcher.UI</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="launcher-ui-shots" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="../OpenScct.Launcher.Core/OpenScct.Launcher.Core.csproj" />
+    <Compile Include="../../shared/ProjectLinks.cs" Link="Shared/ProjectLinks.cs" />
+    <!-- Saira and Saira Condensed, SIL Open Font License 1.1, from github.com/google/fonts. -->
+    <AvaloniaResource Include="Fonts/**/*.ttf" />
+    <EmbeddedResource Include="Fonts/**/OFL*.txt" LogicalName="OpenScct.Launcher.UI.licenses.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../game/branding/icon.ico" LogicalName="OpenScct.Launcher.UI.icon.ico" />
+    <EmbeddedResource Include="../../docs/images/launcher/*.jpg" LogicalName="OpenScct.Launcher.UI.art.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../OpenScct.Launcher/branding/library-editor.jpg;../OpenScct.Launcher/branding/library-unreal.jpg" LogicalName="OpenScct.Launcher.UI.art.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/images/launcher-maps/*.jpg" LogicalName="OpenScct.Launcher.UI.maps.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

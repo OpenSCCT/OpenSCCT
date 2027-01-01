@@ -8,6 +8,7 @@
     <Project Path="src/OpenScct.Launcher.Core/OpenScct.Launcher.Core.csproj" />
     <Project Path="src/OpenScct.Launcher/OpenScct.Launcher.csproj" />
     <Project Path="src/OpenScct.Launcher.Linux/OpenScct.Launcher.Linux.csproj" />
+    <Project Path="src/OpenScct.Launcher.UI/OpenScct.Launcher.UI.csproj" />
     <Project Path="src/OpenScct.Maps/OpenScct.Maps.csproj" />
     <Project Path="src/OpenScct.Master/OpenScct.Master.csproj" />
     <Project Path="src/OpenScct.Net/OpenScct.Net.csproj" />
