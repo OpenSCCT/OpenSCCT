@@ -404,6 +404,8 @@ clip's step frames (spec/native/ANSWERS-fidelity.md).
 OpenSCCT differs from the original on a ledge where the original drops or refuses the spy at a place he can hold. None
 of these opens a new place:
 
+- A contact while he is held counts only when it keeps him more than 0.5 from his place (`LedgeHoldSlack`). The original
+  lets go at any contact, also when rounding presses him 0.003 into the floor.
 - Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
 
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the

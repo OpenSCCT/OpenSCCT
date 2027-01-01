@@ -1277,7 +1277,7 @@ public sealed partial class PhysicsDriver
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the hold in a joint (OnHeldLedge)")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge)")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1373,7 +1373,8 @@ public sealed partial class PhysicsDriver
 
         p.Rotation.Pitch = 0;
         p.Rotation.Roll = 0;
-        if (holdHit.bHit)
+        // OpenSCCT: a body in its place often touches a wall or a floor, and rounding then nudges it into that.
+        if (holdHit.bHit && dlen * (1f - holdHit.Time) > K.Traversal.LedgeHoldSlack)
         {
             pc?.eventNoGE();
             if (p.bDeleteMe)

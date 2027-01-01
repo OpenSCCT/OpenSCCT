@@ -258,4 +258,20 @@ public sealed class LedgeCornerParityTests
         Assert.Equal(0, ((TestController)pawn.Controller!).NoGEs);
         Assert.InRange(pawn.Location.X, 0.8f, 1f);
     }
+
+    /// <summary>A floor right under his feet is no reason to let go, when rounding alone takes him into it.</summary>
+    [Theory]
+    [InlineData(0.003f, false)]
+    [InlineData(20f, true)]
+    public void ASpyLetsGoOnlyWhenHisPlaceIsBlocked(float above, bool letsGo)
+    {
+        GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        var map = Floor();
+        map.AddBox(V(-400f, -100f, 0f), V(400f, 0f, 19.5f + above));
+        Scene scene = Scene.Create(map.Build(), ges: [ledge]);
+        TestSBasePawn pawn = Hang(scene, ledge, 0f);
+        pawn.Location = V(0f, -39f, 107f + above);
+        scene.Step(1);
+        Assert.Equal(letsGo, ((TestController)pawn.Controller!).NoGEs > 0);
+    }
 }

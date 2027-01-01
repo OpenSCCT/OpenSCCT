@@ -655,6 +655,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBendSpeed = 160f;
 
+        /// <summary>How far a blocked body may be from its place on a ledge and still hold it.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float LedgeHoldSlack = 0.5f;
+
         /// <summary>Ledge to pipe: forward, vertical and side windows.</summary>
         [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: 46 along the pawn's right axis, 16 along its forward axis")]
         public const float LedgePipeForward = 16f;
