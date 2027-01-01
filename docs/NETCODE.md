@@ -802,6 +802,8 @@ Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a rang
   states end on a missing partner. A spy whose merc leaves during the catch gives up after `K.GrabPartnerGoneTime`.
 - The server answers a release it cannot take yet (`GrabReleaseRefused`). The spy's machine asks again until the grab is
   over. A new grab and a respawn start without a release under way.
+- When the holding spy is shot dead, the server frees the merc in the same tick. Only a pair that has to step aside first
+  still waits for the spy's machine.
 - Every refused pull from a ledge is answered with `SE_GrabFromLedgePb`. The spy is back on the hang after one round trip.
 - The owner of an elbow strikes at once (`PredictElbow`). Damage and knock-back stay with the server. Its order into
   `s_ElbowShooting` is then only a confirmation. A refused strike (`ElbowRefused`) turns into a miss, which uses the

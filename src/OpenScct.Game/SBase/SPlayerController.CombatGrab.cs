@@ -342,11 +342,7 @@ public partial class SPlayerController
             return false;
         }
 
-        bool saved = target.bBlockNonZeroExtentTraces;
-        target.bBlockNonZeroExtentTraces = false;
-        bool found = GetFreeLocationToRelease(out FVector l, out FRotator r, spy, spy.vGrabOffset);
-        target.bBlockNonZeroExtentTraces = saved;
-        if (found)
+        if (FindReleaseSpot(spy, target, out FVector l, out FRotator r))
         {
             if (bTest)
             {
@@ -380,6 +376,16 @@ public partial class SPlayerController
         }
 
         return false;
+    }
+
+    /// <summary>The release spot, with the box of the held merc out of the way.</summary>
+    private bool FindReleaseSpot(SBasePawn spy, SBasePawn held, out FVector l, out FRotator r)
+    {
+        bool saved = held.bBlockNonZeroExtentTraces;
+        held.bBlockNonZeroExtentTraces = false;
+        bool found = GetFreeLocationToRelease(out l, out r, spy, spy.vGrabOffset);
+        held.bBlockNonZeroExtentTraces = saved;
+        return found;
     }
 
     /// <summary>
@@ -502,13 +508,35 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:GrabServerReleaseRequest", Spec = "spec/combat/spy-grab.md#network")]
     public void GrabServerReleaseRequest(GrabReleaseMethode_ Type)
     {
-        if (IsRemotePlayer)
+        if (!IsRemotePlayer)
+        {
+            CheckForRoomToFreeGrabbedGuy(Type);
+        }
+        else if (Type != GrabReleaseMethode_.GrabbingDamaged || !LetGoOfMercAtDeath())
         {
             CombatNet.ClientCall(this, new CombatCall(GNAME_GrabServerReleaseRequest) { Int1 = (int)Type });
-            return;
+        }
+    }
+
+    /// <summary>
+    /// The server frees the merc of a remote spy who died, without waiting for that spy's machine. False when the merc
+    /// does not fit where he is held: the pair has to step aside first, which the spy's machine does.
+    /// </summary>
+    private bool LetGoOfMercAtDeath()
+    {
+        if (SBPawn is not { Health: <= 0, m_AttackTarget: { } held } spy)
+        {
+            return false;
         }
 
-        CheckForRoomToFreeGrabbedGuy(Type);
+        bool found = FindReleaseSpot(spy, held, out FVector l, out FRotator r);
+        if (found && (l != spy.Location || r != spy.Rotation))
+        {
+            return false;
+        }
+
+        AskServerToUnGrabPawn(found ? GrabReleaseMethode_.GrabbingDamaged : GrabReleaseMethode_.BothDie);
+        return true;
     }
 
     /// <summary>

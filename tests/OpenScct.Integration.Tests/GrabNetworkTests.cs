@@ -155,6 +155,28 @@ public sealed class GrabNetworkTests
     }
 
     [Fact]
+    public void AHeldMercIsFreeTheMomentHisHolderIsShot()
+    {
+        using var scene = new Scene("200");
+        scene.Grab();
+        scene.Tick(60);
+        SBasePawn spy = scene.ServerSpy.SBPawn!;
+        SBasePawn merc = scene.ServerMerc.SBPawn!;
+        scene.ServerSpy.fSpawnProtectionEnd = 0f;
+
+        scene.ServerSpy.PawnTakeDamage(1000, merc, spy.Location, new FVector(1f, 0f, 0f), SDamageType.SDTBase, 6, 0);
+
+        Assert.True(spy.Health <= 0);
+        Assert.Equal(new Name("s_GrabbedByPlayer_Released_GrabbingDMG"), scene.ServerMerc.GetStateName());
+        Assert.Equal(100, merc.Health);
+        scene.Tick(300);
+        Assert.True(scene.Merc.StateNode is SPlayerController.s_PlayerWalking, scene.States());
+        Assert.True(scene.ServerMerc.StateNode is SPlayerController.s_PlayerWalking, scene.States());
+        Assert.Equal(100, merc.Health);
+        Assert.True((merc.Location - scene.Merc.Pawn!.Location).Size() < 2f);
+    }
+
+    [Fact]
     public void ARefusedReleaseIsAskedAgain()
     {
         using var scene = new Scene("100");
