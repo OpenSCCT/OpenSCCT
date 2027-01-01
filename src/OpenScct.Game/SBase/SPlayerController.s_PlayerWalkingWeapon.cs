@@ -7,11 +7,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingWeapon: weapon movement (the pawn faces the view and strafes), the
-// merc's only walking family and the armed spy's. Written from spec/movement/walking.md (weapon walking).
-//
-// The source declares it as extending s_PlayerWalking; the generated state metadata lists no super state, so the
-// state chain follows the metadata while the C# class keeps s_PlayerWalking's behaviour.
+// State s_PlayerWalkingWeapon: the pawn faces the view and strafes. Used by mercs and armed spies
+// (spec/movement/walking.md, weapon walking).
+// The source extends s_PlayerWalking, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps s_PlayerWalking's behaviour.
 public partial class SPlayerController
 {
     private static readonly Name WNAME_s_Reloading = new("s_Reloading");
@@ -24,9 +23,9 @@ public partial class SPlayerController
     private static readonly Name WNAME_s_Berserk360 = new("s_Berserk360");
 
     /// <summary>
-    /// The Use edge of weapon walking (melee-elbow-charge-berserk.md rule 1): the merc's charge with the stick pushed
-    /// forward, else an interaction, a revive or finish, the merc's berserk spin or the elbow. True when a revive or
-    /// finish started, where the move is sent at once and the rest of the frame is skipped.
+    /// The Use edge (melee-elbow-charge-berserk.md rule 1): the merc's charge with the stick forward, else an
+    /// interaction, a revive or finish, the berserk spin or the elbow. True when a revive or finish started, which
+    /// sends the move at once and skips the rest of the frame.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon.PlayerMove", Spec = "spec/combat/melee-elbow-charge-berserk.md#who-presses-use-and-what-happens")]
     private bool UseEdgeWeapon(SBasePawn pawn, bool merc, float DeltaTime, FVector newAccel)
@@ -111,10 +110,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon.CanActivateLaser", Spec = "spec/movement/walking.md#permission-predicates")]
         public override bool CanActivateLaser(SPlayerController self) => true;
 
-        /// <summary>
-        /// One frame of weapon walking: crouch requests, the weapon stick curve, the view and the pawn facing it, the
-        /// ground speed with the merc's run and walk switch, the GE search, the merc's jump, then the move.
-        /// </summary>
+        /// <summary>One frame of weapon walking: crouch, stick, view, speed, GE search, jump, move.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingWeapon.PlayerMove", Sha1 = "684d690df2ea24a12b65242e106174acb816221c")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon.PlayerMove", Spec = "spec/movement/walking.md#weapon-walking-s_playerwalkingweaponplayermove")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

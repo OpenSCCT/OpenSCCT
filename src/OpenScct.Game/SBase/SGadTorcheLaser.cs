@@ -9,8 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadTorcheLaser: the merc laser sight (spec/equipment/merc-laser.md). While on it moves the shot origin to
-/// the gun; held on an enemy for TimeToMark seconds it marks him (the spy bullet).
+/// SBase.SGadTorcheLaser: the merc laser sight (spec/equipment/merc-laser.md). Shots start at the gun while it is on.
+/// Held on an enemy for TimeToMark seconds, it marks them.
 /// </summary>
 public partial class SGadTorcheLaser
 {
@@ -87,10 +87,7 @@ public partial class SGadTorcheLaser
         bInUse = true;
     }
 
-    /// <summary>
-    /// The laser off (server). Only a lit laser clicks (OpenSCCT: the original also clicks for one that is already off,
-    /// which doubled every torch switch).
-    /// </summary>
+    /// <summary>The laser off (server). OpenSCCT: only a lit laser clicks, or a torch switch clicks twice.</summary>
     [Uc("SBase.SGadTorcheLaser.TorcheOFF", Sha1 = "dd7bba1bec462f2c2623bdffe0f07a88316b13b6")]
     [PortOf("uc:SBase.SGadTorcheLaser:TorcheOFF", Spec = "spec/equipment/merc-laser.md#rules")]
     public void TorcheOFF()
@@ -127,10 +124,7 @@ public partial class SGadTorcheLaser
         TorcheOFF();
     }
 
-    /// <summary>
-    /// The beam runs on the authority as well as the owner. Marks require the server's own uninterrupted dwell;
-    /// owner requests cannot supply a target or skip that dwell.
-    /// </summary>
+    /// <summary>Runs on the authority and the owner. The server times the dwell itself.</summary>
     [Uc("SBase.SGadTorcheLaser.Tick", Sha1 = "bae8c8a90518f6b13438d7d4ec37bac369eacf6f")]
     [PortOf("uc:SBase.SGadTorcheLaser:Tick", Spec = "spec/equipment/merc-laser.md#rules")]
     protected override void Tick(float DeltaTime)
@@ -145,11 +139,9 @@ public partial class SGadTorcheLaser
     }
 
     /// <summary>
-    /// The beam and the mark target (natives 1299 and 1297; placement decoded at game 0x10a98e00). The beam starts at
-    /// the rifle's FX bone pulled back 50 uu and runs toward a point 15000 uu along the FX direction from the merc's
-    /// location raised by 55.5 uu (48.29 crouched); inside a network camera it starts 20 uu ahead, 11 uu aside and
-    /// 11 uu above the camera and runs along its view. Actors bullets pass (bBulletGoTru) do not stop it. The first
-    /// living pawn on it becomes the mark target, stamped in whole seconds when it changes; anything else clears it.
+    /// The beam and the mark target (natives 1299 and 1297, game 0x10a98e00). It starts 50 uu behind the rifle's FX
+    /// bone, or at the network camera in use. bBulletGoTru actors do not stop it. The first living pawn on it becomes
+    /// the target.
     /// </summary>
     [UcNative("ASGadTorcheLaser::execNativeTickTorcheLaser", Exe = 0x10a99cc0)]
     [UcNative("ASGadTorcheLaser::execNativeReplaceLaserLocal", Exe = 0x10a98de0)]
@@ -218,7 +210,7 @@ public partial class SGadTorcheLaser
         _markedCurrentTarget = false;
     }
 
-    /// <summary>Where the beam started on its last placement (the view draws it from here to <see cref="HitLocation"/>).</summary>
+    /// <summary>Where the beam last started. The view draws it from here to <see cref="HitLocation"/>.</summary>
     public FVector BeamStart { get; private set; }
 
     /// <summary>The mark (owner to server, rule 10): a living target is marked for the mercs, who are told.</summary>
@@ -234,8 +226,8 @@ public partial class SGadTorcheLaser
             return;
         }
 
-        // Re-trace at receipt: the most recent simulation tick may precede a moved target or closed door.
-        // Acquiring a different target here starts a new dwell and cannot authorize the supplied pawn.
+        // Trace again on receipt, because a target or door may have moved since the last tick. A different target
+        // starts a new dwell.
         NativeTickTorcheLaser(0f);
         if (Role != ENetRole.ROLE_Authority || _markedCurrentTarget ||
             TargetPawnSpy is not SPawnAttaque { Health: > 0, bDeleteMe: false } target ||

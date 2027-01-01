@@ -11,7 +11,7 @@ public partial class STriggerInteraction
     // SInteractObject.InitInteract, reached from the states that refuse a second user.
     internal void RefuseUse(SPlayerController Instigator, int SubInteraction) => base.InitInteract(Instigator, SubInteraction);
 
-    /// <summary>A hold runs on the entry (switch-hack.md rule 18): the event fires when it starts and when it ends.</summary>
+    /// <summary>A hold on the entry (switch-hack.md rule 18). The event fires at its start and end.</summary>
     [Uc("SBase.STriggerInteraction.s_Maintain_Use")]
     public class s_Maintain_Use : UcActorState, IInitInteract, IPostInteract
     {

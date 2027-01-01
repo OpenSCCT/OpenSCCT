@@ -10,9 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadTorche: the merc flashlight, a pad-up gadget toggled with its own key (spec/equipment/merc-flashlight.md).
-/// The owner switches its local in-use flag at once; the server lights the spot (LT_Steady and the beam). A shock or
-/// a chaff burst makes it flicker for a while.
+/// SBase.SGadTorche: the merc flashlight, toggled with its own key (spec/equipment/merc-flashlight.md). A shock or a
+/// chaff burst makes it flicker.
 /// </summary>
 public partial class SGadTorche
 {
@@ -24,7 +23,7 @@ public partial class SGadTorche
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>Client copies point their instigator at the owner pawn; the light's normal influence is copied.</summary>
+    /// <summary>Client copies take the owner pawn as instigator and copy the light's normal influence.</summary>
     [Uc("SBase.SGadTorche.PostNetBeginPlay", Sha1 = "f2dc9504e3e34716f7eb70f23a6377791ec11e7d")]
     [PortOf("uc:SBase.SGadTorche:PostNetBeginPlay", Spec = "spec/equipment/merc-flashlight.md#rules")]
     protected override void PostNetBeginPlay()
@@ -38,7 +37,7 @@ public partial class SGadTorche
         EchelonNormalInfluence = WantedNormalInfluence;
     }
 
-    /// <summary>The toggle (rule 4): needs the torch option; the local flag flips at once, the server lights it.</summary>
+    /// <summary>The toggle (rule 4). The local flag flips at once, the server lights the torch.</summary>
     [Uc("SBase.SGadTorche.Use", Sha1 = "e112759ad2de428b6ba83ea0ae88ed917d3b17c1")]
     [PortOf("uc:SBase.SGadTorche:Use", Spec = "spec/equipment/merc-flashlight.md#rules")]
     public override void Use(float Value)
@@ -85,7 +84,6 @@ public partial class SGadTorche
         bInUse = true;
     }
 
-    /// <summary>The torch off (server), when it is on.</summary>
     [Uc("SBase.SGadTorche.TorcheOFF", Sha1 = "922c5cbea1a7a2947d7cd2ec4dc47f8e946ba1cb")]
     [PortOf("uc:SBase.SGadTorche:TorcheOFF", Spec = "spec/equipment/merc-flashlight.md#rules")]
     public void TorcheOFF()
@@ -121,7 +119,7 @@ public partial class SGadTorche
         bInUse = false;
     }
 
-    /// <summary>The flicker (client to server; local on the server): s_Malfunction for <paramref name="Time"/> seconds.</summary>
+    /// <summary>The flicker (client to server): s_Malfunction for <paramref name="Time"/> seconds.</summary>
     [Uc("SBase.SGadTorche.Malfunction", Sha1 = "4a277a659a3f0595b7e08eecd01042eb0018131f")]
     [PortOf("uc:SBase.SGadTorche:Malfunction", Spec = "spec/equipment/merc-flashlight.md#rules")]
     public void Malfunction(float Time)
@@ -136,10 +134,7 @@ public partial class SGadTorche
         SetTimer(Time, false);
     }
 
-    /// <summary>
-    /// A remote owner's flicker report. It can make a flicker longer, never shorter: the server's own chaff or shock
-    /// must run out first (an OpenSCCT check).
-    /// </summary>
+    /// <summary>A remote owner's flicker report (OpenSCCT check). It may only make a flicker longer.</summary>
     internal void ReceiveOwnerMalfunction(float Time)
     {
         float left = IsInState(s_Malfunction.Instance.Name) ? TimerRate - TimerCounter : 0f;
@@ -158,11 +153,9 @@ public partial class SGadTorche
     protected override void Tick(float DeltaTime) => NativeTickTorche();
 
     /// <summary>
-    /// NativeTickTorche (native 1300, decoded game 0x10ab6eb0): the merc is never lit by his own torch; the light is
-    /// steady exactly while bInUse (so the malfunction's random switch of the same tick is overwritten), with a corona
-    /// for everyone but its owner. It sits on the merc's Laser bone (the drawn skeleton's, placed by the view; here the
-    /// eye point stands in) and points along <see cref="AimRotation"/>; inside a network camera it sits 20 uu ahead,
-    /// 11 uu aside and 11 uu above the camera and points along its view.
+    /// NativeTickTorche (native 1300, game 0x10ab6eb0): steady while bInUse, which overwrites the flicker's switch of
+    /// the same tick. Everyone but the owner sees a corona. It sits at the eye, because only the view has the Laser
+    /// bone. Inside a network camera it sits at the camera.
     /// </summary>
     [UcNative("ASGadTorche::execNativeTickTorche", Exe = 0x10ab6eb0)]
     [PortOf("nat:SBase.SGadTorche.NativeTickTorche", Spec = "spec/equipment/merc-flashlight.md#rules")]
@@ -198,9 +191,8 @@ public partial class SGadTorche
     }
 
     /// <summary>
-    /// Where the torch points (decoded game 0x10ab717d..0x10ab7236): from the merc's packed desired rotation
-    /// (iDesiredYawPitch), its pitch, and its yaw leaned 30 % toward the body's yaw. Null while IK_Type is IKT_NONE,
-    /// when the torch follows the Laser bone's own direction (the view's).
+    /// Where the torch points (game 0x10ab717d..0x10ab7236): iDesiredYawPitch with its yaw leaned 30 % toward the body.
+    /// Null for IKT_NONE, when it follows the Laser bone in the view.
     /// </summary>
     public static FRotator? AimRotation(SBasePawn pawn)
     {

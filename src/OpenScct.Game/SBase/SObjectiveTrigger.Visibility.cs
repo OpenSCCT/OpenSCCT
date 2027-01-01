@@ -4,8 +4,10 @@ public partial class SObjectiveTrigger
 {
     private bool _hideWhileInactive;
 
-    /// <summary>OpenSCCT map override. Authored maps set false by default; maps without the property keep their
-    /// original visibility rules. Visibility never activates a device or enables its interaction.</summary>
+    /// <summary>
+    /// OpenSCCT map override. Maps without the property keep the original visibility. Never activates a device or
+    /// enables its interaction.
+    /// </summary>
     public bool HideWhileInactive
     {
         get => _hideWhileInactive;

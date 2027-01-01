@@ -7,9 +7,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjFrag: the merc frag grenade (spec/equipment/frag-grenade.md). Two seconds after the throw the server
-/// explodes it once: the explosion visual and flash, the sound, the camera shake within ShakeRange and the damage
-/// within Range. Players take damage through their controller's PawnTakeDamage (their own TakeDamage is empty).
+/// SBase.SProjFrag: the merc's frag grenade (spec/equipment/frag-grenade.md), which explodes once, 2 s after the throw.
+/// Players take damage through their controller's PawnTakeDamage. Their own TakeDamage is empty.
 /// </summary>
 public partial class SProjFrag
 {
@@ -17,10 +16,9 @@ public partial class SProjFrag
     public PlayerReplicationInfo? ThrowerStatsOwner { get; private set; }
 
     /// <summary>
-    /// Reloaded's frag (spec/native/reloaded-hooks.md, "Grenades"): the frag collides with actors only once its fuse
-    /// timer has counted a tick. It is made without actor collision and gets it from its second tick on, so a throw
-    /// cannot go off against a player standing against the thrower. Reloaded sets the flag from <c>TimerCounter</c>
-    /// at the end of the native constructor and before every Tick; the script and the retail game leave it on.
+    /// As in Reloaded (spec/native/reloaded-hooks.md, "Grenades"), the frag collides with actors only from its second
+    /// tick on, so it cannot go off against a player standing against the thrower. The script and the retail game leave
+    /// the collision on.
     /// </summary>
     public SProjFrag()
     {
@@ -44,11 +42,7 @@ public partial class SProjFrag
         PlaySound(SoundLaunch, ESoundSlot.SLOT_None, null, false, K.GrenadeSoundRadius);
     }
 
-    /// <summary>
-    /// Explode (native 0x10ab4780, decoded in spec/native/natives2-damage.md rule 4; once): the trail goes, the noise,
-    /// the explosion sound for everyone (radius 500), the explosion visual, then the blast (damage within Range in
-    /// sight, the spy hold rule, the shake within ShakeRange) and the grenade is gone.
-    /// </summary>
+    /// <summary>Explode (native 0x10ab4780, spec/native/natives2-damage.md rule 4), once.</summary>
     [UcNative("ASProjFrag::Explode", Exe = 0x10ab4780)]
     [PortOf("nat:Engine.Projectile.Explode", Spec = "spec/equipment/frag-grenade.md#rules")]
     [PortOf("eng:ASProjFrag::Explode", Spec = "spec/native/natives2-damage.md#rules")]

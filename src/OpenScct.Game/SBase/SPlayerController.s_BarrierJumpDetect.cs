@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController barrier and low ledge states: the detect states (the ledge snap before the move:
-// s_BarrierJumpDetect, s_FeetLedgeDetect, s_WaistLedgeDetect) and the climbs (s_BarrierJump, s_FeetLedge,
-// s_WaistLedge, s_WaistLedge_Cr). Written from spec/movement/barrier-and-low-ledges.md.
+// Barrier and low ledge states: the detect states snap to the ledge, the others climb
+// (spec/movement/barrier-and-low-ledges.md).
 public partial class SPlayerController
 {
     /// <summary>The low ledge was lost during the snap: fall, and the same ledge is not caught again.</summary>
@@ -32,9 +31,9 @@ public partial class SPlayerController
             return;
         }
 
-        // AnimEnd marks the grab complete; only a live TopSynchro starts the climb. A settled hold
-        // reports that position signal every tick, so it cannot stand in for an unfinished grab.
-        // Starting here also keeps the root-motion action in the physics phase during prediction/replay.
+        // AnimEnd marks the grab complete and only a live TopSynchro starts the climb. A settled hold reports its
+        // position every tick, so it cannot stand in for an unfinished grab. Starting here keeps the root-motion action
+        // in the physics phase during prediction and replay.
         if (!bCanStop || pawn.PawnAnim[0].bPlaying)
         {
             return;

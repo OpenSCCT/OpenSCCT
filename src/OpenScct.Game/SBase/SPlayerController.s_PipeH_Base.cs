@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController hand-over-hand states (HOH GE): s_PipeH_Base and the grab, hands, legs-over, turn and
-// perpendicular-bar states, the changes to a vertical pipe, and the fire poses. Written from
-// spec/movement/pipe-horizontal.md.
+// The hand-over-hand states (HOH GE), with the changes to a vertical pipe and the fire poses
+// (spec/movement/pipe-horizontal.md).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PipeH_Base")]
@@ -21,10 +20,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// The binocular key does nothing on the bar, in every child state: without this the global version would
-        /// holster a drawn pistol (bForceExitFireMode) in the hanging fire states.
-        /// </summary>
+        /// <summary>Does nothing on the bar. The global version would holster a pistol drawn there.</summary>
         [Uc("SBase.SPlayerController.s_PipeH_Base.SwitchBinocularVision", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
         [PortOf("uc:SBase.SPlayerController:s_PipeH_Base.SwitchBinocularVision", Spec = "spec/movement/pipe-horizontal.md#s_pipeh_base")]
         public virtual void SwitchBinocularVision(SPlayerController self)
@@ -35,7 +31,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PipeH_Base.CanActivateLaser", Spec = "spec/movement/pipe-horizontal.md#s_pipeh_base")]
         public virtual bool CanActivateLaser(SPlayerController self) => false;
 
-        /// <summary>The drop from the bar with the crouch latch: the zip drop (MyDoJump with the bar's velocity), the jump state.</summary>
+        /// <summary>The crouch drop from the bar: MyDoJump with the bar's velocity, then the jump state.</summary>
         internal static void DropFromBar(SPlayerController self)
         {
             self.bCrouchWithRoll = false;
@@ -175,8 +171,8 @@ public partial class SPlayerController
         public virtual void ZipLine(SPlayerController self, FVector locationEnd, FRotator orientationEnd) => BarToZip(self);
 
         /// <summary>
-        /// Hanging by the hands: the crouch button held drops, jump swings the legs over when there is room, the fire
-        /// mode draws the pistol, Forward or Up moves along the bar at 126, Back turns round.
+        /// Hanging by the hands: Forward or Up moves at 126, Back turns round, jump swings the legs over, crouch drops
+        /// and the fire mode draws.
         /// </summary>
         [Uc("SBase.SPlayerController.s_OnPipeH.PlayerMove", Sha1 = "3b000684c63e73e9e113289e0071d2d0a9ac316f")]
         [PortOf("uc:SBase.SPlayerController:s_OnPipeH.PlayerMove", Spec = "spec/movement/pipe-horizontal.md#moving-by-the-hands-s_onpipeh")]
@@ -425,10 +421,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_OnPipeH_4.CanUseCam", Spec = "spec/movement/pipe-horizontal.md#stance-4-legs-over-the-pipe")]
         public virtual bool CanUseCam(SPlayerController self) => true;
 
-        /// <summary>
-        /// Legs over the bar: jump swings back to the hands, crouch drops, the fire mode draws (with room), Forward and
-        /// Back crawl at 113.
-        /// </summary>
+        /// <summary>Legs over the bar: Forward and Back crawl at 113, jump swings back, crouch drops.</summary>
         [Uc("SBase.SPlayerController.s_OnPipeH_4.PlayerMove", Sha1 = "8a2812bd7efecfa67b7b87dfbfe5378959deca2b")]
         [PortOf("uc:SBase.SPlayerController:s_OnPipeH_4.PlayerMove", Spec = "spec/movement/pipe-horizontal.md#stance-4-legs-over-the-pipe")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -762,7 +755,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PipH_Fire4.SwitchLaser", Spec = "spec/movement/pipe-horizontal.md#firing-from-the-pipe")]
         public virtual void SwitchLaser(SPlayerController self) => self.WeaponSwitchLaser();
 
-        /// <summary>The pistol out upside down, aiming behind: holster on release; crouch drops with the pistol out.</summary>
+        /// <summary>The pistol out upside down. Releasing the aim holsters, crouch drops with the pistol out.</summary>
         [Uc("SBase.SPlayerController.s_PipH_Fire4.PlayerMove", Sha1 = "7b6086c903ae0a43244df901c81c0ea459690f60")]
         [PortOf("uc:SBase.SPlayerController:s_PipH_Fire4.PlayerMove", Spec = "spec/movement/pipe-horizontal.md#firing-from-the-pipe")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

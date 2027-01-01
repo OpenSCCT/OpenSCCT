@@ -7,10 +7,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SAlarm
 {
-    /// <summary>
-    /// Raised: the mercs were told; further triggers re-tell them and restart the countdown (at most once per game
-    /// second); the timer or an untrigger stands it down.
-    /// </summary>
+    /// <summary>Raised. Another trigger restarts the countdown. The timer or an untrigger stands it down.</summary>
     [Uc("SBase.SAlarm.s_Active")]
     public class s_Active : UcActorState, ISimulateActivated
     {
@@ -29,12 +26,12 @@ public partial class SAlarm
             self.RepeatAlarm(MsgAlarm);
         }
 
-        /// <summary>The alarm is on; the mercs get the alarm line, and for priorities 0 and 1 the spies get theirs.</summary>
+        /// <summary>The alarm is on: a message for the mercs, and for priorities 0 and 1 also for the spies.</summary>
         [Uc("SBase.SAlarm.s_Active.BeginState", Sha1 = "34f2158dc8b117c50f0049b95cd449df9e18571f")]
         [PortOf("uc:SBase.SAlarm:s_Active.BeginState", Spec = "spec/devices/alarm.md#rules")]
         public override void BeginState(Actor self) => Raise((SAlarm)self, MsgAlarm);
 
-        /// <summary>bAlarmOn, the merc line <paramref name="mercSwitch"/>, and the spy line for priorities 0 and 1.</summary>
+        /// <summary>bAlarmOn, the merc line and the spy line for priorities 0 and 1.</summary>
         protected static void Raise(SAlarm alarm, int mercSwitch)
         {
             alarm.bAlarmOn = true;
@@ -69,7 +66,7 @@ public partial class SAlarm
             alarm.RepeatAlarm(MsgAlarm);
         }
 
-        /// <summary>Stood down by an event: the mercs get the alarm line again (now off), then everything is undone.</summary>
+        /// <summary>Stood down by an event: the mercs get the (now off) alarm line, then all is undone.</summary>
         [Uc("SBase.SAlarm.s_Active.UnTrigger", Sha1 = "ccc9f7f3c78c5907dfe27d992f3b5b129d8767d4")]
         [PortOf("uc:SBase.SAlarm:s_Active.UnTrigger", Spec = "spec/devices/alarm.md#rules")]
         public override void UnTrigger(Actor self, Actor? Other, Pawn? EventInstigator)

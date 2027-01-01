@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController bomb states: planting the modem at a bomb spot and getting up. Written from
-// spec/objectives/bomb-target.md (rules 4 to 7); the damage handlers are in Combat/CombatDispatch.cs.
+// The bomb states: planting the modem and getting up (spec/objectives/bomb-target.md rules 4 to 7). The damage handlers
+// are in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
     /// <summary>The pawn's modem, or null.</summary>
@@ -45,7 +45,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The spy's own machine walks away when the modem cannot be used; otherwise the plant action.</summary>
+        /// <summary>The spy's own machine walks away when the modem cannot be used, else plants.</summary>
         [Uc("SBase.SPlayerController.s_PlaceBomb.BeginState", Sha1 = "bfd13609da2fff5d0957e9a1a37401bceab1dec3")]
         [PortOf("uc:SBase.SPlayerController:s_PlaceBomb.BeginState", Spec = "spec/objectives/bomb-target.md#rules")]
         public override void BeginState(Actor self)
@@ -107,8 +107,8 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlaceBomb_End.BeginState", Spec = "spec/objectives/bomb-target.md#rules")]
         public override void BeginState(Actor self) => ((SPlayerController)self).SBPawn?.ChangeEnumAction(SBasePawn.SA_BOMB_END);
 
-        // Mirrored damage exits also run here on the input owner. The authority's ChangeEnumAction deliberately
-        // does not author actions for a remote pawn, so fixing only the server damage handler misses its pistol.
+        // Damage exits also run here on the owner. The server's ChangeEnumAction does not act for a remote pawn, so the
+        // pistol must be holstered here.
         public override void EndState(Actor self) => ((SPlayerController)self).HolsterBombWeapon();
 
         /// <summary>A drawn weapon is put away for the stance, then back to the unarmed walk.</summary>

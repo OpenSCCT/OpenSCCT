@@ -6,14 +6,11 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.STriggerLight: a map light that events switch on, off or over, that a gameplay object's ObjectLights put
-/// out when it breaks or is chaffed (a half-second flicker with a spark sound first), written from
-/// spec/devices/trigger-light.md. The native tick keeps the corona and the associated shadow meshes in step with
-/// the light type; the render reads LightType (DeviceViews switches the map's light by the actor's id).
+/// SBase.STriggerLight: a map light that events switch and that goes out when its gameplay object breaks or is chaffed
+/// (spec/devices/trigger-light.md). The render reads LightType (DeviceViews).
 /// </summary>
 public partial class STriggerLight : IObjectLight
 {
-    /// <summary>Radius of the break sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "STriggerLight.LightOff: PlaySound(GzzzitSound, SLOT_Misc, , , 50)")]
     public const float BreakSoundRadius = 50f;
 
@@ -28,7 +25,7 @@ public partial class STriggerLight : IObjectLight
     [Provenance(ProvenanceKind.Decoded, "STriggerLight.UnSetEMFDLightToClient")]
     public const float EmfOffOpacity = 0.3f;
 
-    /// <summary>Shows the light in EMF vision (a reliable server-to-client call in the original; nothing calls it).</summary>
+    /// <summary>Shows the light in EMF vision. Nothing calls it (reliable server to client originally).</summary>
     [Uc("SBase.STriggerLight.SetEMFDLightToClient", Sha1 = "dba9e6d595c3c362c5c086449cc08f777ca5f27d")]
     [PortOf("uc:SBase.STriggerLight:SetEMFDLightToClient", Spec = "spec/devices/trigger-light.md#rules")]
     public void SetEMFDLightToClient()
@@ -46,10 +43,7 @@ public partial class STriggerLight : IObjectLight
         EMFOpacity = EmfOffOpacity;
     }
 
-    /// <summary>
-    /// Remembers the placed light type and corona; a light not initially on starts dark (no type, no corona, its
-    /// shadow meshes undrawn); a hidden light is shown with no draw type; the light type is sent once.
-    /// </summary>
+    /// <summary>Remembers the placed light type and corona. A light not initially on starts dark.</summary>
     [Uc("SBase.STriggerLight.PostBeginPlay", Sha1 = "211bf6d144b6f9332ae2c1a405e8ad2a65a9c4d3")]
     [PortOf("uc:SBase.STriggerLight:PostBeginPlay", Spec = "spec/devices/trigger-light.md#rules")]
     protected override void PostBeginPlay()
@@ -113,7 +107,7 @@ public partial class STriggerLight : IObjectLight
         }
     }
 
-    /// <summary>Back to the placed type (and beam) when it differs from it, else dark (keeping the beam flag).</summary>
+    /// <summary>Back to the placed type and beam when it differs, else dark.</summary>
     [Uc("SBase.STriggerLight.LightToggle", Sha1 = "2faaed230f51e9c870f5daf4e36cb715e1463554")]
     [PortOf("uc:SBase.STriggerLight:LightToggle", Spec = "spec/devices/trigger-light.md#rules")]
     public void LightToggle()
@@ -146,10 +140,7 @@ public partial class STriggerLight : IObjectLight
         }
     }
 
-    /// <summary>
-    /// Broken: flicker with the spark sound for half a second, then dark. Otherwise dark at once, remembering
-    /// whether the beam was drawn.
-    /// </summary>
+    /// <summary>Goes dark, after half a second of flicker and sparks when <paramref name="bBroken"/>.</summary>
     [Uc("SBase.STriggerLight.LightOff", Sha1 = "61ffe96801d7dea0e768d929fe53a62a76a7cb89")]
     [PortOf("uc:SBase.STriggerLight:LightOff", Spec = "spec/devices/trigger-light.md#rules")]
     public virtual void LightOff(bool bBroken = false)
@@ -168,10 +159,7 @@ public partial class STriggerLight : IObjectLight
         }
     }
 
-    /// <summary>
-    /// ASTriggerLight::Tick (every machine): when the light type changed since the last tick, a dark light loses its
-    /// corona and hides its shadow meshes; a lit one gets its placed corona back and draws them as static meshes.
-    /// </summary>
+    /// <summary>ASTriggerLight::Tick: keeps the corona and the shadow meshes in step with the light type.</summary>
     [UcNative("ASTriggerLight::Tick", Exe = 0x10ab9470)]
     [PortOf("eng:ASTriggerLight::Tick", Spec = "spec/devices/trigger-light.md#native-tick")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ab9470: LightType (+0x2d1) against CurrentLightType (+0x326), bCorona bit 0x10 of +0x2e8 from bInitialCorona, SetDrawType 0 / 8 on AssociatedShadowActors")]

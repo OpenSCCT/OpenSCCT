@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BTW_up: standing with the back to the wall. Written from
-// spec/movement/back-to-wall.md (On the wall).
+// State s_BTW_up: standing with the back to the wall (spec/movement/back-to-wall.md, On the wall).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_BTW_up")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The crouch latch crouches on the wall (0.5 s apart, with room), else it is cleared; then the wall move.</summary>
+        /// <summary>The crouch latch crouches when there is room, at most every 0.5 s.</summary>
         [Uc("SBase.SPlayerController.s_BTW_up.PlayerMove", Sha1 = "74a8765912a30160586e1aec94bef3d37820a5d4")]
         [PortOf("uc:SBase.SPlayerController:s_BTW_up.PlayerMove", Spec = "spec/movement/back-to-wall.md#on-the-wall-s_btw_up-standing-s_btw_down-crouched-both-extend-s_btw")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

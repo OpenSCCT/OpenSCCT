@@ -28,25 +28,23 @@ public partial class SPickupInteraction
     protected override void PostNetBeginPlay()
     {
         base.PostNetBeginPlay();
-        // The PC base has an additional PostNetBeginPlay sizing pass. PS2
-        // SInteractObject declares none; preserve the source pickup cylinder.
+        // PS2 SInteractObject has no PostNetBeginPlay sizing pass, so keep the source pickup cylinder.
         if (Owner is SFlag { bPS2Objective: true }) ObjectiveNatives.SetCollisionSize(this, K.Ps2PickupCylinder, K.Ps2PickupCylinder);
     }
 
     protected override void NativeTick(float deltaSeconds)
     {
         base.NativeTick(deltaSeconds);
-        // A client's entry keeps the place it was first sent with (net-replists.md rule 5 is not ported), but a disk's
-        // own location arrives. The menu and the walk to the disk need the entry where the disk is.
+        // A client's entry keeps its first place (net-replists.md rule 5 is not ported), but the disk's own location
+        // arrives. Menu and walk need the entry at the disk.
         if (Role != ENetRole.ROLE_Authority && Owner is SDisk { bDeleteMe: false, Base: null } disk && Location != disk.Location)
             SetLocation(disk.Location);
-        // A dynamic flag's channel can be acknowledged after this entry's
-        // initial bunch. Apply the source cylinder when its Owner resolves.
+        // A dynamic flag can arrive after this entry, so apply the source cylinder once the Owner resolves.
         if (Owner is SFlag { bPS2Objective: true } && (CollisionRadius != K.Ps2PickupCylinder || CollisionHeight != K.Ps2PickupCylinder))
             ObjectiveNatives.SetCollisionSize(this, K.Ps2PickupCylinder, K.Ps2PickupCylinder);
     }
 
-    /// <summary>A living player walks to the object: the disk's own walk for an SFlag, the generic one otherwise.</summary>
+    /// <summary>A living player walks to the object: the disk's own walk for an SFlag, else the generic one.</summary>
     [Uc("SBase.SPickupInteraction.InitInteract", Sha1 = "7d1d7aa735bcd6f8c1318d61e10d2a4b9db9fcda")]
     [PortOf("uc:SBase.SPickupInteraction:InitInteract", Spec = "spec/objectives/disk-flag.md#rules")]
     protected internal override void InitInteract(SPlayerController Instigator, int SubInteraction)

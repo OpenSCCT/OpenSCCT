@@ -8,10 +8,8 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController calls of the default gadgets that are not view states: the chaff's HUD perturbation and
-// goggle reset, the mine refill, the backpack share, and the gadget part of PlayerTick. Written from
-// spec/equipment/chaff-grenade.md rules 8 and 9, mine-launcher.md rule 25, gadget-natives.md rule 7 and
-// sticky-cam.md rule 31.
+// The gadget calls that are not view states (spec/equipment/chaff-grenade.md rules 8 and 9, mine-launcher.md rule 25,
+// gadget-natives.md rule 7, sticky-cam.md rule 31).
 public partial class SPlayerController
 {
     private static readonly Name CNAME_SetHudPerturbation = new("SetHudPerturbation");
@@ -67,10 +65,7 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:ClientChaffed", Spec = "spec/equipment/chaff-grenade.md#rules")]
     public void ClientChaffed() => Goggle?.ResetVisionMode(true);
 
-    /// <summary>
-    /// A mine picked up (server to owner, reliable): for a proximity, laser or poison mine, the first plain mine
-    /// launcher of the first 4 selectable gadgets missing a charge gets one back and the "mine off" message.
-    /// </summary>
+    /// <summary>A mine picked up (server to owner, reliable): a plain mine launcher gets a charge back.</summary>
     [Uc("SBase.SPlayerController.ReloadMine", Sha1 = "6d3f403ff8c036712fa790b6f2b0c12ffebf3f9f")]
     [PortOf("uc:SBase.SPlayerController:ReloadMine", Spec = "spec/equipment/mine-launcher.md#removing-and-refilling")]
     [Provenance(ProvenanceKind.Estimated, "The spy trap and presence detector branch (not default gadgets) is not ported")]
@@ -104,8 +99,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The server tells the owner to take one charge back. His machine picks the first gadget of the kind that misses one.
-    /// The server picks by the same rule and lets only that gadget claim the charge.
+    /// Tells the owner to take one charge back. Server and owner pick the same gadget, the first of the kind missing
+    /// one. Only that one may claim the charge.
     /// </summary>
     private void IssueRefill(System.Func<SGadget, bool> takes)
     {
@@ -129,9 +124,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The Give entry of the Use menu on release (interaction-system.md rule 14a, input machine): a "gave" message,
-    /// one charge off the selected gadget and the server call that gives it to the mate. The message reads its word
-    /// from menu slot 0 as the original does, which is the backpack entry, so the word is empty.
+    /// The Give entry of the Use menu on release (interaction-system.md rule 14a): gives one charge to the mate. As in
+    /// the original, the message reads its word from menu slot 0, the backpack entry, so the word is empty.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_MenuInteraction.PlayerMove", Spec = "spec/objectives/interaction-system.md#rules")]
     public void GiveSelectedGadget(SShareObjectInteraction Share)
@@ -164,10 +158,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// A charge received from a team mate's backpack (server to owner): the first gadget of that id gets one charge
-    /// and a "received" message.
-    /// </summary>
+    /// <summary>A charge received from a mate's backpack (server to owner), for the first gadget of that id.</summary>
     [Uc("SBase.SPlayerController.TellClientToAddGadgetCharge", Sha1 = "b28b9ecc9a1cc9c25e51e9224887a108bcad6e4a")]
     [PortOf("uc:SBase.SPlayerController:TellClientToAddGadgetCharge", Spec = "spec/equipment/gadget-natives.md#rules")]
     public void TellClientToAddGadgetCharge(int IDGadget, int NB)
@@ -190,7 +181,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The gadget part of the local player's PlayerTick: the predicted sticky cam (sticky-cam.md rule 31).</summary>
+    /// <summary>The gadget part of the local PlayerTick: the predicted sticky cam (sticky-cam.md rule 31).</summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/sticky-cam.md#prediction-reloaded-40-script")]
     [Provenance(ProvenanceKind.Estimated, "Runs with the equipment part of PlayerTick (after the movement tick), not before the moves")]
     public void GadgetPlayerTick(float DeltaTime)

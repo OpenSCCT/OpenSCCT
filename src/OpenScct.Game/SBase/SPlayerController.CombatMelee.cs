@@ -8,11 +8,9 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController melee (spec/combat/melee-elbow-charge-berserk.md): the elbow strike search and its server
-// check, the charge target lock and the post-charge slow-down (the merc's Use choice between charge, berserk and
-// elbow is UseEdgeWeapon in SPlayerController.s_PlayerWalkingWeapon.cs). The melee states are in
-// SPlayerController.CombatMeleeStates.cs; the victims' reactions (Handle_ElbowDmg, Handle_ChargedDmg) are in
-// SPlayerController.Combat.cs.
+// Melee (spec/combat/melee-elbow-charge-berserk.md). The states are in SPlayerController.CombatMeleeStates.cs, the
+// victims' reactions in SPlayerController.Combat.cs, and the merc's choice between charge, berserk and elbow is
+// UseEdgeWeapon in SPlayerController.s_PlayerWalkingWeapon.cs.
 public partial class SPlayerController
 {
     private static readonly Name MNAME_AskServerToElbowAttack = new("AskServerToElbowAttack");
@@ -35,13 +33,9 @@ public partial class SPlayerController
         Level.TimeSeconds - fLastBerserkTime > fSecondBetweenChargeAndBerserk &&
         Level.TimeSeconds - _lastBerserkEndTime > fSecondBetweenChargeAndBerserk;
 
-    /// <summary>The rifle butt sound when the weapon is drawn, else the elbow sound.</summary>
     private AssetRef MeleeSound => SBPawn is { WeaponLoaded: not 0 } ? MSND_RifleButt : MSND_Elbow;
 
-    /// <summary>
-    /// The merc's input scale after a charge (rule 3): half speed for 2 s, back to full over 0.5 s (the walking scale
-    /// of 0.9 times this).
-    /// </summary>
+    /// <summary>The merc's input scale after a charge (rule 3): half for 2 s, then back to full over 0.5 s.</summary>
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon.PlayerMove", Spec = "spec/combat/melee-elbow-charge-berserk.md#who-presses-use-and-what-happens")]
     public float PostChargeSpeedFactor()
     {
@@ -52,9 +46,8 @@ public partial class SPlayerController
     // ---- elbow ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The owner's elbow (rules 4 to 6): refused by option, state, weapon, stance, shock, the spy cooldown, an
-    /// offered interaction or an attack clip already playing; the first pawn in reach and in front with a clear box
-    /// path is asked for on the server; with no target a blocked roll plays the whiff.
+    /// The owner's elbow (rules 4 to 6): asks the server to strike the first pawn in front with a clear path. Without
+    /// one, a blocked roll plays the whiff.
     /// </summary>
     [Uc("SBase.SPlayerController.FindPawnToElbowShotAndGoForIt", Sha1 = "a0435b8fb77601f40dab3633f739226568518f3c")]
     [PortOf("uc:SBase.SPlayerController:FindPawnToElbowShotAndGoForIt", Spec = "spec/combat/melee-elbow-charge-berserk.md#elbow-strike")]
@@ -138,10 +131,7 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>
-    /// The server's elbow (rule 7): the target's state must allow it and be within 350 uu; then the 0-damage
-    /// elbow hit, 2 points, the attacker turned toward the target and the strike state with the stance label.
-    /// </summary>
+    /// <summary>The server's elbow (rule 7), within 350 uu. The hit deals no damage.</summary>
     [Uc("SBase.SPlayerController.AskServerToElbowAttack", Sha1 = "41c2ea31b2c723e0fe50feed8dab2838bd6fb120")]
     [PortOf("uc:SBase.SPlayerController:AskServerToElbowAttack", Spec = "spec/combat/melee-elbow-charge-berserk.md#elbow-strike")]
     [PortOf("rep:SBase.SPlayerController.AskServerToElbowAttack", Spec = "spec/combat/melee-elbow-charge-berserk.md#network")]
@@ -170,7 +160,7 @@ public partial class SPlayerController
 
         if (IsRemotePlayer)
         {
-            // The owner only names the target: the hit itself is the one the owner's search sends, never his own numbers.
+            // The owner only names the target and never sends their own numbers.
             Damage = 0;
             instigatedBy = me;
             HitLocation = FVector.Zero;
@@ -188,10 +178,7 @@ public partial class SPlayerController
         eventMirrorState(MNAME_s_ElbowShooting, label);
     }
 
-    /// <summary>
-    /// The owner turns toward a target (reliable server to owner): the target rotation, the side and the step the
-    /// native rotation code consumes.
-    /// </summary>
+    /// <summary>The owner turns toward a target. The native rotation code takes the step.</summary>
     [Uc("SBase.SPlayerController.ForceRotateTo", Sha1 = "6071631e61fc98d60c7721a6389d1a4fc02a1a83")]
     [PortOf("uc:SBase.SPlayerController:ForceRotateTo", Spec = "spec/combat/melee-elbow-charge-berserk.md#network")]
     public void ForceRotateTo(FRotator Target, int Side, int Step)
@@ -215,8 +202,8 @@ public partial class SPlayerController
     /// <summary>Accepts one owner-reported charge contact without granting access to another player's actors.</summary>
     private void ReceiveOwnerChargeHit(in CombatCall call)
     {
-        // A bumped team mate is reported after the owner's change to s_PlayerCharging_HitFriend (rule 19 changes state
-        // first for a merc, and the state call arrives before the damage call); a spy's hit is reported while charging.
+        // A merc reports a bumped team mate after changing to s_PlayerCharging_HitFriend (rule 19). A spy's hit is
+        // reported while still charging.
         bool charging = IsInState(WNAME_s_PlayerCharging) ||
             (IsInState(MNAME_s_PlayerCharging_HitFriend) && call.Target is SPAWNDEFENSE);
         if (_receivedOwnerChargeHit || ChargeShockFrozen || !charging ||
@@ -239,10 +226,7 @@ public partial class SPlayerController
             SDamageType.SDamage_Charged, 0, K.MeleeRefillable);
     }
 
-    /// <summary>
-    /// The charge target (rule 15): the current target is kept; else the nearest visible living pawn of the other
-    /// side within 1500 uu and the 0.8 cone of the aim.
-    /// </summary>
+    /// <summary>The charge target (rule 15): the current one, else the nearest visible enemy near the aim.</summary>
     [Uc("SBase.SPlayerController.FindTargetToCharge", Sha1 = "2f00e3c5388b2bc61fde7b88bc117c557b8d2e2c")]
     [PortOf("uc:SBase.SPlayerController:FindTargetToCharge", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-charge")]
     public bool FindTargetToCharge()
@@ -329,7 +313,7 @@ public partial class SPlayerController
     private void ChargeDamage(SBasePawn Victim, SBasePawn From, SDamageType Type) =>
         DamagePawn_C2S(Victim, (int)iChargeDamage, From, Victim.Location, Victim.Location - From.Location, Type, 0, K.MeleeRefillable);
 
-    /// <summary>Turns the charger toward a pawn he hit (rule 19, as rule 7).</summary>
+    /// <summary>Turns the charger toward the pawn they hit (rule 19, as rule 7).</summary>
     private void TurnToward(SBasePawn me, Actor other)
     {
         FVector dir = (other.Location - me.Location).SafeNormal();

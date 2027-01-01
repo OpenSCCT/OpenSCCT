@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SDamageVolume: a volume that hurts pawns of DamagedClass inside it every Period while active, switched by
-/// events and crediting the player who caused it (spec/devices/damage-volume.md).
+/// SBase.SDamageVolume: a volume switched by events that hurts pawns of DamagedClass every Period and credits the
+/// player who caused it (spec/devices/damage-volume.md).
 /// </summary>
 public partial class SDamageVolume
 {
@@ -26,9 +26,8 @@ public partial class SDamageVolume
     }
 
     /// <summary>
-    /// Switches the volume on (or toggles it). When on, the credited controller is the instigator's, falling back
-    /// to the sender's instigator and then to SGameInfo.GPODamageInstigator; when none is found the previous one
-    /// stays. When off, nobody is credited.
+    /// Switches the volume on, or toggles it, and finds who gets the credit: the instigator, the sender's instigator,
+    /// then SGameInfo.GPODamageInstigator. With none found the previous one stays.
     /// </summary>
     [Uc("SBase.SDamageVolume.Trigger", Sha1 = "db5589ef0e1d346d896817c44cde0e3eacd2d644")]
     [PortOf("uc:SBase.SDamageVolume:Trigger", Spec = "spec/devices/damage-volume.md#rules")]
@@ -90,10 +89,7 @@ public partial class SDamageVolume
         _activitySource = default;
     }
 
-    /// <summary>
-    /// The authority's native damage tick: each period, touching pawns take damage through their controller,
-    /// which owns player health, state reactions and kill credit. Other matching actors use TakeDamage.
-    /// </summary>
+    /// <summary>The damage tick (authority). Pawns are hurt through their controller.</summary>
     [UcNative("ASDamageVolume::Tick")]
     [PortOf("eng:ASDamageVolume::Tick", Spec = "spec/native/natives2-damage.md#6-sdamagevolume-tick-native-replaces-the-actor-tick")]
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 6: authority, strict period, sensitivity and controller damage; no parent tick")]

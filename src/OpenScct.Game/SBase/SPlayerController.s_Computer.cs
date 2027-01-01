@@ -7,12 +7,11 @@ using K = OpenScct.Game.Objectives.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController terminal states: the walk to the use spot, the enter animation, the hack, the leaves.
-// Written from spec/objectives/terminal-hack.md (rules 9 to 27); the objective rules are in
-// Objectives/TerminalHackRules.cs, the damage handlers in Combat/CombatDispatch.cs.
+// The terminal states: walk, enter, hack and leave (spec/objectives/terminal-hack.md rules 9 to 27). The objective
+// rules are in Objectives/TerminalHackRules.cs, the damage handlers in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
-    /// <summary>Holsters a drawn spy weapon and sets the walking camera (the GoTo states' start, on the input machine).</summary>
+    /// <summary>Holsters a drawn spy weapon and sets the walking camera, at the start of the GoTo states.</summary>
     private void HolsterForUse()
     {
         if (SBPawn is not { WeaponLoaded: not 0 } pawn)
@@ -30,8 +29,7 @@ public partial class SPlayerController
     {
         public static readonly s_Computer_GoTo Instance = new(UcMeta.s_Computer_GoTo, null);
 
-        // The farthest use spot is 364 uu away at 180 uu/s. Allow turning and network correction,
-        // but never wait indefinitely for TopSynchro if positioning is blocked or interrupted.
+        // The farthest use spot is 364 uu away at 180 uu/s. The rest allows for turning and network correction.
         private const float AlignmentTimeout = 4f;
 
         protected s_Computer_GoTo(UcStateInfo info, ActorState? super)
@@ -66,7 +64,7 @@ public partial class SPlayerController
 
         public override void Timer(Actor self) => AbortWalk((SPlayerController)self);
 
-        /// <summary>Aims the repositioning at the first terminal within 300 uu, or gives up; then the normal tick.</summary>
+        /// <summary>Aims the repositioning at the first terminal within 300 uu, or gives up.</summary>
         [Uc("SBase.SPlayerController.s_Computer_GoTo.PlayerTick", Sha1 = "7045751d7f3aa5b5a901a125fd4fcc12847eddfd")]
         [PortOf("uc:SBase.SPlayerController:s_Computer_GoTo.PlayerTick", Spec = "spec/objectives/terminal-hack.md#rules")]
         public void PlayerTick(PlayerController self, float DeltaTime)
@@ -127,8 +125,8 @@ public partial class SPlayerController
                 return;
             }
 
-            // Leaving repositioning normally snaps the authority to its destination. Cancellation must
-            // stop here, including when a correction already restored walking physics on the owner.
+            // Leaving a repositioning normally snaps the server's pawn to its destination. A cancelled one must stop
+            // here, even when a correction already restored walking physics on the owner.
             if (pawn.Physics == EPhysics.PHYS_Repositionnal)
             {
                 pawn.ChangeEnumAction(SBasePawn.SA_EXIT_REPOS);
@@ -192,7 +190,7 @@ public partial class SPlayerController
         public bool CanBeDropAttacked(SPlayerController self) => true;
     }
 
-    /// <summary>The hack (rules 14, 20, 22, 24): the server's timer takes the terminal; moving or drawing cancels.</summary>
+    /// <summary>The hack (rules 14, 20, 22, 24). The server's timer takes the terminal, moving cancels.</summary>
     [Uc("SBase.SPlayerController.s_Computer_Use")]
     public class s_Computer_Use : UcActorState, IPlayerMove, ICanBeDropAttacked, IGadgetQuickChoice
     {
@@ -249,8 +247,8 @@ public partial class SPlayerController
         public bool CanBeDropAttacked(SPlayerController self) => true;
 
         /// <summary>
-        /// The quick gadget keys (rule 26; with the default keys the mouse buttons): a quick grenade leaves with progress
-        /// kept, a cloak is used without leaving. Message 23 needs the game, so only a host sends it.
+        /// The quick gadget keys (rule 26): a grenade leaves with the progress kept, a cloak is used without leaving.
+        /// Message 23 needs the game, so only a host sends it.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Computer_Use.GadgetQuickChoice", Sha1 = "7f531a49ece26d39efb5a5a89dd66cac79559e74")]
         [PortOf("uc:SBase.SPlayerController:s_Computer_Use.GadgetQuickChoice", Spec = "spec/objectives/terminal-hack.md#rules")]

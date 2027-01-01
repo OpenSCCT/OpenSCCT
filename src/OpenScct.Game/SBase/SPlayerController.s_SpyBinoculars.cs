@@ -9,20 +9,18 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController spy binoculars (spec/equipment/spy-binoculars.md): the key's spy branch and the state
-// s_Binoculars_Att. The voice trace is shared with the merc's scope (SPlayerController.Voice.cs).
+// The spy binoculars (spec/equipment/spy-binoculars.md): the key's spy branch and state s_Binoculars_Att. The voice
+// trace is in SPlayerController.Voice.cs.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_Binoculars_Att = new("s_Binoculars_Att");
 
-    /// <summary>The binoculars' aim speed for the current zoom level.</summary>
     private float SpyBinocularsAimSpeed => fBinocularVisionFOV == K.SpyBinoFov1 ? DES_fJumelleSpeed_Att_Zoom1 :
         fBinocularVisionFOV == K.SpyBinoFov2 ? DES_fJumelleSpeed_Att_Zoom2 : DES_fJumelleSpeed_Att_Zoom3;
 
     /// <summary>
-    /// The binoculars key for a holstered spy (rule 1): with the goggle clip idle, a state that allows binoculars, the
-    /// shock lock over and live input, a spy not yet looking switches the goggles to the binocular view and enters
-    /// s_Binoculars_Att; then the flag toggles (pressing again asks to leave).
+    /// The binoculars key for a holstered spy (rule 1): enters s_Binoculars_Att with the goggles in the binocular view.
+    /// Pressed again it asks to leave.
     /// </summary>
     [Uc("SBase.SPlayerController.SwitchBinocularVision", Sha1 = "6b58b59f0fe370d208093723d05ac1c7cb5f9802")]
     [PortOf("uc:SBase.SPlayerController:SwitchBinocularVision", Spec = "spec/equipment/spy-binoculars.md#rules")]
@@ -63,7 +61,7 @@ public partial class SPlayerController
         UpdateDesiredRotation(view);
     }
 
-    /// <summary>A zoom step (rule 5): the previous angle kept, the sound, 15 noise frames, the audio zoom, the animation.</summary>
+    /// <summary>A zoom step (rule 5): view, sound, 15 noise frames, audio zoom and animation.</summary>
     private void SpyBinocularsZoom(float Fov, float Audio, AssetRef Sound)
     {
         fPreviousBinocularVisionFOV = fBinocularVisionFOV;
@@ -86,7 +84,6 @@ public partial class SPlayerController
         eventChangeState(Pawn is { bIsCrouched: true } ? CNAME_s_PlayerWalkingCr0H : CNAME_s_PlayerWalkingSt0H);
     }
 
-    /// <summary>s_Binoculars_Att: the spy's binoculars.</summary>
     [Uc("SBase.SPlayerController.s_Binoculars_Att")]
     public class s_Binoculars_Att : UcActorState, IPlayerTick, IPlayerMove, IUpdateRotation, IFire, IAltFire, IZoom, IWheel,
         IClientStopBinoculars, ICanIUseBinocular, ICanBeElbowShocked, ICanBeDropAttacked, ICanSwitchGoggleManually, ICanCrouch,
@@ -99,10 +96,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// Rule 2: the first zoom at 30 degrees, the HUD page, EMF-visible, no pad-up gadget, a drawn pistol holstered
-        /// at once, no draw reminder, the first audio zoom and no voice target.
-        /// </summary>
+        /// <summary>Rule 2: the first zoom at 30 degrees. The spy is EMF-visible and holsters the pistol.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Att.BeginState", Sha1 = "00ddcc06cf7c07d908a2218b61e2c43448c4e98b")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Att.BeginState", Spec = "spec/equipment/spy-binoculars.md#rules")]
         public override void BeginState(Actor self)
@@ -153,8 +147,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Rule 3: the behind view back, the default angle, the goggles out of the binocular view, the HUD page off, the
-        /// voice target cleared, and on the input machine the spy stops being EMF-visible when nothing else shows him.
+        /// Rule 3: restores view, goggles, HUD and voice target. The spy stops being EMF-visible unless something else
+        /// shows them.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Att.EndState", Sha1 = "aad5c162135c918b9c4547036aac0a4cbc6d7b52")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Att.EndState", Spec = "spec/equipment/spy-binoculars.md#rules")]
@@ -217,10 +211,7 @@ public partial class SPlayerController
             self.LocalMyDesiredRotation = self.MyDesiredRotation;
         }
 
-        /// <summary>
-        /// Rule 6: the view, the voice target once per second, the zoom animation, the noise frames, crouching, the slow
-        /// walk, the HUD's sound timer, and a Use press at most once per second marks the objective.
-        /// </summary>
+        /// <summary>Rule 6: view, zoom and slow walk. Use marks the objective at most once per second.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Att.PlayerMove", Sha1 = "c6333cc9b040f07f5f3e6e3239c32d7f8e1220a9")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Att.PlayerMove", Spec = "spec/equipment/spy-binoculars.md#rules")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -296,7 +287,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The binoculars' crouch (rule 6): the stance request without leaving the state, at most every 0.5 s.</summary>
+        /// <summary>The binoculars' crouch (rule 6): keeps the state, at most every 0.5 s.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Att.ProcessCrouch", Sha1 = "ce1d52977dfe3f100f386e99e4473a4ae77b0700")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Att.ProcessCrouch", Spec = "spec/equipment/spy-binoculars.md#rules")]
         private static void ProcessCrouch(SPlayerController self, SBasePawn pawn)

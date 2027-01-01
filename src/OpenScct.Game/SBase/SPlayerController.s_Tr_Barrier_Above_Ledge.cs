@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Tr_Barrier_Above_Ledge: from the hang up onto a ledge just above, crouched.
-// Written from spec/movement/ledge.md (Climbing up).
+// State s_Tr_Barrier_Above_Ledge: from the hang up onto a ledge just above, crouched (spec/movement/ledge.md, Climbing
+// up).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Tr_Barrier_Above_Ledge")]

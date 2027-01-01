@@ -7,14 +7,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerJump: the airborne state of a jump (and through PlayerFalling of every fall):
-// air steering, the airborne GE grabs, the landing decision and the fall damage. Written from
-// spec/movement/jump-fall-land.md.
+// State s_PlayerJump: airborne after a jump, and the base of PlayerFalling. Air steering, airborne grabs, landing and
+// fall damage (spec/movement/jump-fall-land.md).
 public partial class SPlayerController
 {
     /// <remarks>
-    /// ExplosionHit and CanBeBlasted run from the combat dispatch tables (CombatDispatch). Not ported here: the split
-    /// jump start, whose native reports nothing until the split jump states are ported.
+    /// CombatDispatch runs ExplosionHit and CanBeBlasted. Not ported here: the split jump start, whose native reports
+    /// nothing until the split jump states are ported.
     /// </remarks>
     [Uc("SBase.SPlayerController.s_PlayerJump")]
     public class s_PlayerJump : UcActorState, IPlayerMove, IMyProcessMove, IMyNotifyLanded, INotifyBump, IFeetLedge, IPipe,
@@ -28,7 +27,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>In the air only a merc whose team carries gadgets can use Alt-fire (his grenade); a spy cannot.</summary>
+        /// <summary>In the air only a merc whose team carries gadgets can use Alt-fire (a grenade).</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.AltFire", Sha1 = "11679d144727cb3d58fa0bf410458116ebee3314")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.AltFire", Spec = "spec/movement/jump-fall-land.md#in-the-air-s")]
         public void AltFire(SPlayerController self, float F)
@@ -46,7 +45,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The normal zones, no back-ledge turn, the zip slide sound stopped, the walking camera; the merc's weapon jumps.</summary>
+        /// <summary>Normal zones, no back-ledge turn, zip sound off, walking camera. The merc's weapon jumps.</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.BeginState", Sha1 = "5bfb89f75f148f49af91ed89a66cb1c0d36381b1")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.BeginState", Spec = "spec/movement/jump-fall-land.md#starting-a-jump")]
         public override void BeginState(Actor self)
@@ -64,8 +63,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// The server applies the fall damage when leaving the air (and again when the jump clip ended mid-fall: the
-        /// apex is not reset), from the drop below the apex.
+        /// The server applies the fall damage when leaving the air. It applies again when the jump clip ended mid-fall,
+        /// because the apex is not reset.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.EndState", Sha1 = "3d606209e00963f0000d23c5314fbaf05146c1ca")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.EndState", Spec = "spec/movement/jump-fall-land.md#fall-damage")]
@@ -84,7 +83,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The jump clip ended (base channel): the fall clip and PlayerFalling for the rest of the air time.</summary>
+        /// <summary>The jump clip ended: the fall clip and PlayerFalling for the rest of the air time.</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.AnimEnd", Sha1 = "61d2debd3131d8879b62d863a902cc5498a80249")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.AnimEnd", Spec = "spec/movement/jump-fall-land.md#in-the-air-s")]
         public override void AnimEnd(Actor self, int Channel)
@@ -100,8 +99,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// One airborne frame: stand up, keep the raw stick for a landing roll, the fence and the split jump, the GE
-        /// grabs, then the steering (the back-ledge turn or the spy's air control) and the merc's facing.
+        /// One airborne frame: the fence, the split jump and the GE grabs, then the steering. Keeps the raw stick for a
+        /// landing roll.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.PlayerMove", Sha1 = "ca0f0b3a96b62b8c95f335f324362e7b25464d6a")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.PlayerMove", Spec = "spec/movement/jump-fall-land.md#in-the-air-s")]
@@ -207,7 +206,6 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, newAccel);
         }
 
-        /// <summary>Only the pawn's acceleration.</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.MyProcessMove", Sha1 = "2865c07e4531add9d95668618fd88e9ab9efc288")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.MyProcessMove", Spec = "spec/movement/jump-fall-land.md#in-the-air-s")]
         public virtual void MyProcessMove(SPlayerController self, float DeltaTime, FVector newAccel)
@@ -330,7 +328,7 @@ public partial class SPlayerController
             self.eventChangeState(MovementStateNames.s_WaistLedgeDetect);
         }
 
-        /// <summary>A ledge at hand height: the spy (standing, unarmed, not the ledge just left) hangs from it.</summary>
+        /// <summary>A ledge at hand height: a standing unarmed spy hangs from it, unless they just left it.</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.Ledge", Sha1 = "de2b2c923f6c5601121099d5e600d0c4e33d1e58")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.Ledge", Spec = "spec/movement/ledge.md#catching-a-ledge")]
         public virtual void Ledge(SPlayerController self)
@@ -366,7 +364,7 @@ public partial class SPlayerController
             self.eventChangeState(MovementStateNames.s_GrabPipH);
         }
 
-        /// <summary>A zip line within reach and a clear path to it: the spy grabs it (2 s after the last special move).</summary>
+        /// <summary>A zip line within reach and a clear path: the spy grabs it.</summary>
         [Uc("SBase.SPlayerController.s_PlayerJump.ZipLine", Sha1 = "c3e1c27dc5310995f72e698b3f24aa47eef09999")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerJump.ZipLine", Spec = "spec/movement/zip-line.md")]
         public virtual void ZipLine(SPlayerController self, FVector locationEnd, FRotator orientationEnd)
@@ -402,10 +400,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Estimated, "The camera smoothing value of the airborne grabs (camera spec)")]
     private const float SmoothDefault = 5f;
 
-    /// <summary>
-    /// The landing table of s_PlayerJump.MyNotifyLanded (controlling side): the result by the drop below the apex
-    /// (450 is a big landing), the stick, the hands and the crouch wish.
-    /// </summary>
+    /// <summary>The landing action by drop (450 is a big landing), stick, hands and crouch wish.</summary>
     [Provenance(ProvenanceKind.Decoded, "jump-fall-land.md landing table")]
     public void LandingTable(SBasePawn pawn)
     {

@@ -8,19 +8,15 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMinePoison: the merc's poison mine (spec/equipment/mine-launcher.md rule 23). Placed 1.5 uu further off the
-/// wall than the spy trap it extends, it poisons the first spy who crosses its beam; damage releases its gas.
+/// SBase.SMinePoison: the merc's poison mine (spec/equipment/mine-launcher.md rule 23). It poisons the first spy who
+/// crosses its beam. Damage releases its gas.
 /// </summary>
 public partial class SMinePoison
 {
     [Provenance(ProvenanceKind.Decoded, "SMinePoison.PostBeginPlay SetLocation(Location + 1.5 X)")]
     private const float PoisonOffset = 1.5f;
 
-    /// <summary>
-    /// CheckPresence (native 1820, decoded 0x10ab43a0): the first spy within the beam's length plus his radius, close
-    /// and in front of the mine or inside its 0.9 cone, whose cylinder the beam crosses, is poisoned: the gas and
-    /// projectile sounds, poison damage 0 from the owner, the poison cloud, and the mine is gone.
-    /// </summary>
+    /// <summary>CheckPresence (native 1820, 0x10ab43a0): poisons the first spy who crosses the beam.</summary>
     [UcNative("ASMinePoison::execCheckPresence", Exe = 0x10ab43a0, Editor = 0x111cdc70)]
     [PortOf("nat:SBase.SMinePoison.CheckPresence", Spec = "spec/equipment/mine-launcher.md#mines")]
     public override void CheckPresence()
@@ -58,7 +54,6 @@ public partial class SMinePoison
         }
     }
 
-    /// <summary>The poisoning of <paramref name="target"/> hit at <paramref name="Hit"/> (CheckPresence's end).</summary>
     private void Poison(SBasePawn target, FVector Hit)
     {
         PlaySound(GasSnd, ESoundSlot.SLOT_None, 1f, false, K.PoisonSoundRadius, MineSoundPitch);

@@ -4,17 +4,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SFish_Follow: a fish of a school that keeps its placed offset (distance, relative yaw, height) from its Pilot
-/// SFish (one with bPilote), re-aiming at that point every fRefreshTime, slowing to a stop and looping AnimsFish[1]
-/// when there, and kept inside the pilot's X and Y box (spec/devices/fish.md). Simulated on every machine.
-/// </summary>
+/// <summary>SBase.SFish_Follow: a fish that keeps its placed offset from its Pilot (spec/devices/fish.md).</summary>
 public partial class SFish_Follow
 {
-    /// <summary>The sequence the fish loops on its mesh (a skeletal fish), or None (the native channel, for views).</summary>
+    /// <summary>The sequence the views loop on a skeletal fish, or None.</summary>
     public Name LoopedAnim { get; private set; }
 
-    /// <summary>Records the placed offset from the pilot and the pilot's box; a missing pilot leaves the fish still.</summary>
+    /// <summary>Records the offset from the pilot and the pilot's box. Without a pilot the fish stays still.</summary>
     [Uc("SBase.SFish_Follow.PostBeginPlay", Sha1 = "c8fd195fda2fdfc5e1cef98316e28f746bf797c2")]
     [PortOf("uc:SBase.SFish_Follow:PostBeginPlay", Spec = "spec/devices/fish.md#rules")]
     protected override void PostBeginPlay()
@@ -22,7 +18,7 @@ public partial class SFish_Follow
         base.PostBeginPlay();
         SetPhysics(EPhysics.PHYS_MovingBrush);
 
-        // The script logs a missing or non-pilot Pilot (SFish(Pilot) of another class reads as None and its fields as 0).
+        // The script logs a missing or wrong Pilot. Another class reads as None here.
         if (Pilot is null)
         {
             return;
@@ -44,9 +40,8 @@ public partial class SFish_Follow
     }
 
     /// <summary>
-    /// Following a pilot fish: within 5 units of the wanted point it slows to a stop on AnimsFish[1]; further away it
-    /// speeds up (to fSpeedMax) on AnimsFish[0] and turns towards the point, harder the further it is, pitch kept
-    /// within 3000; the new location stays inside the pilot's box.
+    /// Within 5 uu of its point it slows to a stop on AnimsFish[1]. Further away it speeds up on AnimsFish[0] and turns
+    /// toward the point.
     /// </summary>
     [Uc("SBase.SFish_Follow.Tick", Sha1 = "0166156d9135e0e24928bfdf17d8483a8adb0f1e")]
     [PortOf("uc:SBase.SFish_Follow:Tick", Spec = "spec/devices/fish.md#rules")]
@@ -146,7 +141,7 @@ public partial class SFish_Follow
         SetLocation(vDir);
     }
 
-    /// <summary>The wanted point: the placed offset turned with the pilot's yaw; the next refresh in fRefreshTime.</summary>
+    /// <summary>The wanted point: the placed offset turned with the pilot's yaw.</summary>
     [Uc("SBase.SFish_Follow.UpdateYawPitch", Sha1 = "61158afd962d9f1504dedb6168058c37ef64386d")]
     [PortOf("uc:SBase.SFish_Follow:UpdateYawPitch", Spec = "spec/devices/fish.md#rules")]
     private void UpdateYawPitch()
@@ -164,7 +159,7 @@ public partial class SFish_Follow
         fRefreshDate = Level.TimeSeconds + (FRand() * (fRefreshTimeMax - fRefreshTimeMin)) + fRefreshTimeMin;
     }
 
-    /// <summary>Native LoopAnim on channel 0 at rate 1: the views loop the sequence on the fish's skeletal mesh.</summary>
+    /// <summary>Native LoopAnim on channel 0 at rate 1. The views loop it on the skeletal mesh.</summary>
     [UcNative("AActor::execLoopAnim")]
     [PortOf("nat:Engine.Actor.LoopAnim", Spec = "spec/devices/fish.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Only the looped sequence is kept (no notifies, tween or rate): the fish meshes are cosmetic")]

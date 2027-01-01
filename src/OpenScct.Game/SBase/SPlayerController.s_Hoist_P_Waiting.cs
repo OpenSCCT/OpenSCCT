@@ -6,14 +6,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_P_Waiting: the hanging helper offers the hoist (the waiting action makes him
-// ready) until the pull clip ends or he cancels. Written from spec/movement/coop.md (hoist, helper, rule 1).
+// State s_Hoist_P_Waiting: the hanging helper offers the hoist until the pull clip ends or they cancel
+// (spec/movement/coop.md, hoist, helper, rule 1).
 public partial class SPlayerController
 {
-    /// <remarks>
-    /// The pull clips (CoopDynHstBP, and CoopDynHstBPf with no wall under the ledge): while one plays the helper no
-    /// longer cancels.
-    /// </remarks>
+    /// <remarks>The helper cannot cancel while a pull clip plays (CoopDynHstBPf without a wall).</remarks>
     [Uc("SBase.SPlayerController.s_Hoist_P_Waiting")]
     public class s_Hoist_P_Waiting : s_Hoist_P_Base, IGadgetQuickChoice, IClientDamage
     {
@@ -87,10 +84,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// Any of reload, rate of fire, jump, fire mode, fire or the stick outside the 100 square cancels unless the
-        /// pull has started; held still, the view turning.
-        /// </summary>
+        /// <summary>Holds still while the view turns. The cancel inputs work until the pull has started.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_P_Waiting.PlayerMove", Sha1 = "539ba786d6ed514e15b20be4c5c326a80b097f4a")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_P_Waiting.PlayerMove", Spec = "spec/movement/coop.md#hoist-helper-hanging")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

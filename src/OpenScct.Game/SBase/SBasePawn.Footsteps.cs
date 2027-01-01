@@ -8,10 +8,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn footsteps: the walk-cycle notifies PlayFootStepLeft and PlayFootStepRight and the footstep sounds
-// they play. Written from spec/native/audio.md rules 27 and 28. The sounds are SimEvents (PlaySound); the surface the
-// switch sounds pick comes from FootPrint's SetSwitch (IMovementHooks.FootPrint, which runs FootPrint below), else
-// from the sound system's own trace below the sound (rule 13).
+// Footsteps, from the walk-cycle notifies (spec/native/audio.md rules 27 and 28). FootPrint's SetSwitch picks the
+// surface for the switch sounds. Without it the sound system traces for one (rule 13).
 public partial class SBasePawn
 {
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.PlayFootStepSound: the footstep and gear sounds")]
@@ -31,11 +29,9 @@ public partial class SBasePawn
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.PlayFootStepSound: speed < 250 plays SW_FootWalk")]
     public const int FootWalkSpeedLimit = 250;
 
-    /// <summary>Radius of the running gear sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.PlayFootStepSound: RA_matos_Run radius 250")]
     public const float FootGearRadius = 250f;
 
-    /// <summary>Radius of the breath after a run.</summary>
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.PlayFootStepSound: RA_breath radius 10")]
     public const float FootBreathRadius = 10f;
 
@@ -43,7 +39,7 @@ public partial class SBasePawn
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.PlayFootStepSound: iLastWalkTime + 4 <= TimeSeconds")]
     public const int FootBreathDelay = 4;
 
-    /// <summary>The right-foot notify of the walk cycles: footprint (and surface switch), then the step sound.</summary>
+    /// <summary>The right-foot notify of the walk cycles: footprint, then the step sound.</summary>
     [Uc("SBase.SBasePawn.PlayFootStepRight", Sha1 = "de4c95e318b721f11ef51435fbc4fd78b5ea5a9f")]
     [PortOf("uc:SBase.SBasePawn:PlayFootStepRight", Spec = "spec/native/audio.md#footsteps-sbasepawn")]
     public virtual void PlayFootStepRight()
@@ -62,8 +58,8 @@ public partial class SBasePawn
     }
 
     /// <summary>
-    /// The step sound for the pawn's speed and stance (crouch, walk or run), plus the run gear and breath sounds.
-    /// Spy walk/run notifies also drive each listener's directional noise cue.
+    /// The step, gear and breath sounds for the pawn's speed and stance. A spy's also drive each listener's directional
+    /// noise cue.
     /// </summary>
     [Uc("SBase.SBasePawn.PlayFootStepSound", Sha1 = "fc62d4b6777b1bccb47434a83d610af51e4402cd")]
     [PortOf("uc:SBase.SBasePawn:PlayFootStepSound", Spec = "spec/native/audio.md#footsteps-sbasepawn")]
@@ -74,8 +70,7 @@ public partial class SBasePawn
             return;
         }
 
-        // The owning client runs these animation notifies itself. Do not echo a delayed
-        // server copy back to it; remote listeners still receive every step and gear cue.
+        // The owning client runs these notifies itself, so it gets no server copy. Remote listeners still hear them.
         Name bone = bTrueIfLeftFoot ? LeftFootBone : RightFootBone;
         FVector horizontal = new(Velocity.X, Velocity.Y, 0f);
         int speed = (int)horizontal.Size();
@@ -124,14 +119,12 @@ public partial class SBasePawn
         if (this is not (SPawnAttaque or Svm.SpyClone) || XLevel.World.IsReplaying) return;
         if (Level.NetMode != ENetMode.NM_Client)
         {
-            // Proxies do not run sound notifies. The authoritative step therefore supplies the
-            // notification to remote listeners, once, through ClientNotifyNoise's owner RPC.
+            // Proxies do not run sound notifies, so the server notifies remote listeners through ClientNotifyNoise.
             NotifyNoise(loudness);
         }
         else if (ReferenceEquals(Level.GetLocalPlayerController()?.Pawn, this))
         {
-            // Preserve the original local call for the predicted owner. Its own pawn is inside
-            // the HUD's minimum distance, so the authoritative owner copy cannot add an echo.
+            // The original local call. The owner's own pawn is inside the HUD's minimum distance, so it adds no echo.
             Level.GetLocalPlayerController()?.ClientNotifyNoise(this, loudness);
         }
     }
@@ -148,17 +141,14 @@ public partial class SBasePawn
     [Provenance(ProvenanceKind.Estimated, "GetBoneRotation of the foot bone replaced by a downward rotation under the pawn's yaw")]
     private const int FootPrintPitchDown = -16384;
 
-    /// <summary>Where and when his feet last shook dust out of a thin ceiling: merc bots look for it.</summary>
+    /// <summary>Where and when their feet last shook dust out of a thin ceiling. Merc bots look for it.</summary>
     public FVector CeilingDustAt { get; internal set; }
 
     public float CeilingDustTime { get; internal set; } = -100f;
 
     /// <summary>
-    /// The footprint of one step: a line from the foot bone 100 uu down; the floor's surface type goes to the sound
-    /// system (SetSwitch, the next footstep's switch sound), sand, water, snow and fake ceilings make their effects,
-    /// and dirty feet leave a print (an abandoned SFootPrint projection) that fades out over the next steps: the sand,
-    /// water (water and snow) or phosphor (no surface effect) texture, in StepColor with an alpha of
-    /// 1 + StepColor.A x FootDirtyness, the right foot's texture upside down.
+    /// One step's effects, from a line 100 uu down from the foot bone: the surface for the sound system, splashes, and
+    /// a print while the feet are dirty. The print's alpha is 1 + StepColor.A x FootDirtyness.
     /// </summary>
     [Uc("SBase.SBasePawn.FootPrint")]
     [PortOf("uc:SBase.SBasePawn:FootPrint", Spec = "spec/native/audio.md#footsteps-sbasepawn")]

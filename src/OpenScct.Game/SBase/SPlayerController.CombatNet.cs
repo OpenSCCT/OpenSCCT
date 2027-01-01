@@ -7,12 +7,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The receiving side of the combat and equipment calls (Combat/ICombatNet.cs): the network layer hands each arrived
-// CombatCall to the receiving machine's copy of the sending or owning controller. Owner-to-server calls that run on
-// another actor are accepted only for actors this player owns (as the original's connection ownership test).
+// The receiving side of the combat and equipment calls (Combat/ICombatNet.cs). A call on another actor is accepted only
+// when this player owns it, like the original's connection ownership test.
 public partial class SPlayerController
 {
-    /// <summary>True when <paramref name="A"/> belongs to this player: itself, its pawn, or an actor owned by them.</summary>
+    /// <summary>Whether <paramref name="A"/> is this player, their pawn or an actor owned by them.</summary>
     public bool OwnsActor(Actor? A)
     {
         for (Actor? a = A; a is not null; a = a.Owner)
@@ -26,10 +25,7 @@ public partial class SPlayerController
         return A is not null && A.Instigator is { } inst && ReferenceEquals(inst.Controller, this);
     }
 
-    /// <summary>
-    /// Runs an arrived combat call. <paramref name="FromOwner"/> is true for an owner-to-server call (this is the
-    /// server's copy of the sender) and false for a server-to-owner call (this is the owner's copy).
-    /// </summary>
+    /// <summary>Runs an arrived combat call. <paramref name="FromOwner"/>: to the server, else to the owner.</summary>
     [Provenance(ProvenanceKind.Estimated, "Replicated function dispatch of the combat port (the netcode spec owns the transport)")]
     public void ReceiveCombatCall(in CombatCall Call, bool FromOwner)
     {
@@ -43,14 +39,14 @@ public partial class SPlayerController
         }
     }
 
-    // Ownership can outlive possession while a corpse or its equipment is still replicated. A delayed shot
-    // must belong to the current living pawn before it can consume a shot number, trace or produce effects.
+    // Ownership can outlive possession. A delayed shot must belong to the current living pawn before it counts or
+    // traces.
     private bool CanReceiveWeaponShot(SWeapon weapon) =>
         Pawn is SBasePawn { Health: > 0, bDeleteMe: false } pawn && !weapon.bDeleteMe &&
         ReferenceEquals(weapon.Instigator, pawn) && ReferenceEquals(pawn.Controller, this);
 
-    // Every call here is a claim by another machine. The checks are in OwnerCallGuard, SPlayerController.OwnerCalls.cs
-    // and the called gadget or weapon (spec/combat/damage-pipeline.md, "Owner calls").
+    // Every call here is a claim by another machine, checked by OwnerCallGuard, SPlayerController.OwnerCalls.cs and the
+    // called gadget or weapon (spec/combat/damage-pipeline.md, "Owner calls").
     private void ReceiveFromOwner(in CombatCall c)
     {
         if (!OwnerCallGuard.IsSane(c))
@@ -62,8 +58,7 @@ public partial class SPlayerController
         Actor? target = c.Target;
         if (target is not null && !OwnsActor(target))
         {
-            // DamagePawn_C2S runs on this controller; Target is the victim argument, not the RPC receiver.
-            // The charge is reported by its owner, unlike the server's berserk contact damage.
+            // DamagePawn_C2S runs on this controller. Target is the victim, not the receiver.
             if (c.Function == CNAME_DamagePawn_C2S) ReceiveOwnerChargeHit(c);
             return;
         }
@@ -110,8 +105,8 @@ public partial class SPlayerController
             case "TellServerToFallAttack" when c.Actor1 is SBasePawn fallenOn:
                 ReceiveOwnerFallHit(fallenOn);
                 break;
-            // GrabSendServerCounterValue is left out on purpose: no part of the game sends it (spy-grab.md rule 28), and
-            // it would let one side pick the winning number.
+            // GrabSendServerCounterValue is left out. The game never sends it (spy-grab.md rule 28) and it would let
+            // one side pick the winning number.
             case "SetEMFToServer" when target is SBasePawn pawn:
                 PawnVision.SetEMFToServer(pawn);
                 break;
@@ -206,8 +201,8 @@ public partial class SPlayerController
                 PlayerReplicationInfo?.UpdateMinimapParams();
                 break;
             case "Throw" when target is SGamePlayObject thrown:
-                // SGamePlayObject.Throw (reliable owner to server): the hand item released by ThrowObject.
-                // Only the thing in his hand, no harder than a full charge throws it.
+                // SGamePlayObject.Throw (reliable owner to server): only the item in hand, no harder than a full
+                // charge.
                 if (!ReferenceEquals(SBPawn?.HandItem, thrown) || SBPawn is not { Health: > 0 })
                 {
                     OwnerCallGuard.Refuse(this, OwnerCheck.Throw);

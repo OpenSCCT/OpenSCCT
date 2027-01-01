@@ -7,10 +7,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SGamePlayObject
 {
-    /// <summary>
-    /// Destroyed with a reset time: everything is ignored until the timer restores the object completely (hit
-    /// points, mesh, skin, lights, collision, OnResetEvent, spawned actors removed).
-    /// </summary>
+    /// <summary>Destroyed with a reset time: everything is ignored until the timer restores the object.</summary>
     [Uc("SBase.SGamePlayObject.s_WaitForDamageReset")]
     public class s_WaitForDamageReset : UcActorState, ITakeDamage, ISetLockedByChaff, IProcessDamage, INotifyPickup, IThrow
     {

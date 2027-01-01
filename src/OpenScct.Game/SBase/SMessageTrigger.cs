@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMessageTrigger: on an event, a line in every player's zone message area, MessageSpy for spies and
-/// MessageMerc for mercs, for DisplayTime seconds at Priority (spec/devices/message-trigger.md). An untrigger shows
-/// the same line for the minimum time.
+/// SBase.SMessageTrigger: shows each side its own line in the zone message area (spec/devices/message-trigger.md). An
+/// untrigger shows it again for the minimum time.
 /// </summary>
 public partial class SMessageTrigger
 {
@@ -19,11 +18,7 @@ public partial class SMessageTrigger
     [PortOf("uc:SBase.SMessageTrigger:PostBeginPlay", Spec = "spec/devices/message-trigger.md#rules")]
     protected override void PostBeginPlay() => SetDrawType(EDrawType.DT_None);
 
-    /// <summary>
-    /// The local player's HUD gets the line of its side: its time is DisplayTime, or 0 (the HUD minimum) when
-    /// <paramref name="bRemove"/>. A broadcast function: the server sends it to every client with a channel for the
-    /// trigger and also runs it (a listen server's own player).
-    /// </summary>
+    /// <summary>Broadcast: runs on the server and on every client with a channel for the trigger.</summary>
     [Uc("SBase.SMessageTrigger.DisplayMessage", Sha1 = "428a561edf1e367b14ca9608270535242150ea89")]
     [PortOf("uc:SBase.SMessageTrigger:DisplayMessage", Spec = "spec/devices/message-trigger.md#rules")]
     public void DisplayMessage(bool bRemove)
@@ -37,7 +32,7 @@ public partial class SMessageTrigger
         hud.AddInfoMessageToStack(text, bRemove ? 0 : DisplayTime, Priority);
     }
 
-    /// <summary>DisplayMessage on every machine: sent where the function's replication says, run here when it says.</summary>
+    /// <summary>Sends DisplayMessage to the machines its replication says and runs it here when due.</summary>
     private void CallDisplayMessage(bool bRemove)
     {
         IDeviceNet net = XLevel.GetService<IDeviceNet>() ?? DeviceNetLocal.Instance;

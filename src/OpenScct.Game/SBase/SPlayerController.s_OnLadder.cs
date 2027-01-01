@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_OnLadder: climbing a ladder rung by rung. Written from spec/movement/ladder.md
-// (climbing).
+// State s_OnLadder: climbing a ladder rung by rung (spec/movement/ladder.md, climbing).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_OnLadder")]
@@ -36,9 +35,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// One frame on the ladder: Up and Down climb at 126 and always finish on a rung (the last frame's speed is
-        /// cut to land on it), Up stops under a ceiling, Use with Down slides, Left and Right at rest swing to the
-        /// other side, crouch lets go.
+        /// One frame on the ladder: Up and Down climb at 126 and always stop on a rung. Use with Down slides, Left and
+        /// Right at rest swing to the other side, crouch lets go.
         /// </summary>
         [Uc("SBase.SPlayerController.s_OnLadder.PlayerMove", Sha1 = "da074ea32c61e0a5323f9e221b1199f5630f6193")]
         [PortOf("uc:SBase.SPlayerController:s_OnLadder.PlayerMove", Spec = "spec/movement/ladder.md#climbing-s_onladder")]

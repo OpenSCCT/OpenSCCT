@@ -4,10 +4,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFlaque: a water puddle. Grow sets a growth rate of 0.1 scale per second and Reduce a shrink rate of 0.01;
-/// every tick (server and clients, the rate replicates) X and Y scale by the rate, the new scale is applied while X
-/// is under 1.5, and the puddle destroys itself once X is under 0.1. Placed puddles (PrisD) never change. See
-/// spec/devices/sprinkler.md.
+/// SBase.SFlaque: a water puddle that grows at 0.1 scale per second up to 1.5 and shrinks at 0.01 until it is gone
+/// below 0.1 (spec/devices/sprinkler.md). Placed puddles (PrisD) never change.
 /// </summary>
 public partial class SFlaque
 {

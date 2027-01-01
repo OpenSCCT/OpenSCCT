@@ -9,11 +9,9 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController game flow: readiness and the match start, possession and the start state, respawn,
-// resign, spectator targets, the end menus and the Merc Deathmatch respawn weapon. Written from spec/game/*.md.
-//
-// Calls from the server to the owning client run here for a player on this machine and go to the game host for a
-// remote player (IsRemotePlayer), the way UnrealScript replicated functions behave.
+// Game flow: readiness, possession, respawn, resign, spectator targets and the end menus (spec/game/*.md).
+// Calls from the server to the owner run here for a player on this machine and go to the game host for a remote player
+// (IsRemotePlayer), like UnrealScript replicated functions.
 public partial class SPlayerController
 {
     /// <summary>The controller's spectator status, shared by HUD and other player presentation.</summary>
@@ -30,7 +28,7 @@ public partial class SPlayerController
     private static readonly Name NAME_s_PlayerWalkingCr0H = new("s_PlayerWalkingCr0H");
     private static readonly Name NAME_s_PlayerWalkingSt2H = new("s_PlayerWalkingSt2H");
 
-    /// <summary>A state version of AntiBugTellServerIAmDead (the spectating states and s_WaitRespawn ignore it).</summary>
+    /// <summary>A state version of AntiBugTellServerIAmDead. Spectating states and s_WaitRespawn ignore it.</summary>
     public interface IAntiBugTellServerIAmDead
     {
         void AntiBugTellServerIAmDead(SPlayerController self);
@@ -42,9 +40,8 @@ public partial class SPlayerController
     private SGameInfo? SGame => Level.Game as SGameInfo;
 
     /// <summary>
-    /// The controller's start values, on the server and on the owning client alike: the spy starts at running speed,
-    /// and no recent hit is on record. The controller outlives its pawns, so a respawn keeps whatever speed the player
-    /// chose since.
+    /// Start values on server and owner: a spy starts at running speed. The controller outlives its pawns, so a respawn
+    /// keeps the speed the player chose.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:PostBeginPlay", Spec = "spec/movement/input-and-rotation.md#speed-mode-getspeedmode-changespeed")]
     [Provenance(ProvenanceKind.Decoded, "PostBeginPlay: fTimeWhenHit -10, bFastSpeed true, bOldHoldBreath 0; the goggles spawn in EnsureGoggle and the RJ45 checker, camera and weird effect are not here")]
@@ -58,7 +55,7 @@ public partial class SPlayerController
 
     // ---- readiness and the match start ---------------------------------------------------------------------
 
-    /// <summary>Client to server: the player finished loading; after the start, a waiting Merc Deathmatch player joins.</summary>
+    /// <summary>Client to server: loading is done. A late Merc Deathmatch player joins.</summary>
     [Uc("SBase.SPlayerController.PlayerWaitingToPlayToServer", Sha1 = "486cdf37d50764eade4f417225894a8c6c425e77")]
     [PortOf("uc:SBase.SPlayerController:PlayerWaitingToPlayToServer", Spec = "spec/game/login-and-teams.md#rules")]
     public void PlayerWaitingToPlayToServer(bool _bWaiting)
@@ -153,11 +150,7 @@ public partial class SPlayerController
 
     // ---- possession and the start state --------------------------------------------------------------------
 
-    /// <summary>
-    /// The server gives this controller its new pawn: the interaction manager once, then (not for an only-spectator)
-    /// location, the spy camera rotation from the start, possession and Restart. Not ported here: the saved move
-    /// reset (net) and ServerSetHandedness (view).
-    /// </summary>
+    /// <summary>Takes a new pawn. Not ported here: the saved move reset and ServerSetHandedness.</summary>
     [Uc("SBase.SPlayerController.Possess", Sha1 = "07fe15922022468e574d1abbcf0fa0ec906b9f7d")]
     [PortOf("uc:SBase.SPlayerController:Possess", Spec = "spec/game/respawn-and-spawning.md#rules")]
     public override void Possess(Pawn aPawn)
@@ -190,10 +183,7 @@ public partial class SPlayerController
         Restart();
     }
 
-    /// <summary>
-    /// The server takes the pawn away and destroys it (the dead body goes with it). Not ported here: the saved move
-    /// reset (net).
-    /// </summary>
+    /// <summary>The server takes the pawn away and destroys it. Not ported here: the saved move reset (net).</summary>
     [Uc("SBase.SPlayerController.UnPossess", Sha1 = "1eaf9ce248c6d24cea7300b03f46f0933d2d1768")]
     [PortOf("uc:SBase.SPlayerController:UnPossess", Spec = "spec/game/death-lives-respawn.md#rules")]
     public override void UnPossess()
@@ -223,9 +213,8 @@ public partial class SPlayerController
     private PawnType? _startedPawnSide;
 
     /// <summary>
-    /// After a spawn, on the server and the owning machine: 3 s of explosion protection for spies, the zone tips
-    /// around the start, the side's FOV and start state (spies crouched without a weapon, mercs standing with the
-    /// rifle), then the state on this machine and, from the server, on the owning client.
+    /// After a spawn, on server and owner: 3 s of explosion protection, the zone tips, the side's FOV and the start
+    /// state (spies crouched without a weapon, mercs standing with the rifle).
     /// </summary>
     [Uc("SBase.SPlayerController.EnterStartState", Sha1 = "57d15df2c32b9f7eee4244e0fcfb8dd4bb544e57")]
     [PortOf("uc:SBase.SPlayerController:EnterStartState", Spec = "spec/game/respawn-and-spawning.md#rules")]
@@ -241,8 +230,7 @@ public partial class SPlayerController
 
         if (SBPawn is { } pawn)
         {
-            // Practice side changes keep the controller (and its local goggles) alive.
-            // Clear the previous role's vision before the replacement pawn enters play.
+            // A practice side change keeps the controller and its goggles, so clear the old role's vision first.
             if (_startedPawnSide is { } previousSide && previousSide != pawn.SPawnType)
             {
                 pawn.bBinocularsOn = false;
@@ -326,8 +314,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Server to owner: take the new pawn, or wait for it to arrive (WaitingForPawn). Not ported here: the blob
-    /// shadow (view) and the saved move reset (net).
+    /// Server to owner: takes the new pawn, or waits for it (WaitingForPawn). Not ported here: the blob shadow (view)
+    /// and the saved move reset (net).
     /// </summary>
     [Uc("SBase.SPlayerController.ClientRestart", Sha1 = "b9ecf3c85e81e3c501fb84288902082dd2c14c0c")]
     [PortOf("uc:SBase.SPlayerController:ClientRestart", Spec = "spec/game/respawn-and-spawning.md#rules")]
@@ -357,8 +345,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Server to owner: hands the server's pawn to the owning machine. As in the original, SBPawn first takes the
-    /// previous pawn and is refreshed by the start state.
+    /// Server to owner: hands over the server's pawn. As in the original, SBPawn first takes the previous pawn and the
+    /// start state refreshes it.
     /// </summary>
     [Uc("SBase.SPlayerController.GivePawn", Sha1 = "c428f2fcae80fcdb4af06ad0c689d3262c0b2a4d")]
     [PortOf("uc:SBase.SPlayerController:GivePawn", Spec = "spec/game/respawn-and-spawning.md#rules")]
@@ -383,10 +371,7 @@ public partial class SPlayerController
 
     // ---- death, respawn and resign -------------------------------------------------------------------------
 
-    /// <summary>
-    /// The server removes the dead body and restarts the player through s_WaitRespawn. Releases the voice chat
-    /// partners; TalkToMate (voice spec) is not ported.
-    /// </summary>
+    /// <summary>Removes the body and restarts through s_WaitRespawn. TalkToMate (voice spec) is not ported.</summary>
     [Uc("SBase.SPlayerController.ServerRespawn", Sha1 = "b6afa6e0f0151bc1a946fbee537a457df67c6c1b")]
     [PortOf("uc:SBase.SPlayerController:ServerRespawn", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void ServerRespawn()
@@ -406,9 +391,8 @@ public partial class SPlayerController
     public void Respawn() => ServerRespawn();
 
     /// <summary>
-    /// The player gives up: refused before the start, for spectators, without lives, at the end or while blasted to
-    /// the floor. A living pawn dies by its own hand with its last life; otherwise the lives drop to 0 with the death
-    /// and last-life messages and the end check.
+    /// The player gives up. A living pawn dies with its last life. Otherwise the lives drop to 0, with the messages and
+    /// the end check.
     /// </summary>
     [Uc("SBase.SPlayerController.ServerResign", Sha1 = "210eaff07067cda2f11fd69656adb0f8eff9468a")]
     [PortOf("uc:SBase.SPlayerController:ServerResign", Spec = "spec/game/death-lives-respawn.md#rules")]
@@ -443,9 +427,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The way out for a player who is stuck (<c>kms</c>, <c>unstuck</c>): the pawn dies by its own hand, which costs one
-    /// life, and comes back at a start as after any death. False where there is nobody to free: before the start, for
-    /// spectators and the dead, and at the end. Blasted to the floor he waits, as for <see cref="ServerResign"/>.
+    /// The way out for a stuck player (<c>kms</c>, <c>unstuck</c>): costs one life and respawns as after any death.
+    /// False when there is nobody to free, or when blasted to the floor as in <see cref="ServerResign"/>.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the original has only Resign, which spends every life")]
     public bool ServerUnstuck()
@@ -464,7 +447,6 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:Resign", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void Resign() => ServerResign();
 
-    /// <summary>AntiBugTellServerIAmDead through the current state.</summary>
     public void eventAntiBugTellServerIAmDead()
     {
         if (StateNode is IAntiBugTellServerIAmDead s)
@@ -491,9 +473,8 @@ public partial class SPlayerController
     // ---- spectator targets ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// A dead player watches the next living teammate (same side, with a pawn) after the current one; with
-    /// <paramref name="bCheckOnly"/> the current target is kept while it is still valid. Only in
-    /// s_MultiSpectating_WhenKilled. Not ported here: the camera mode change (camera spec).
+    /// A dead player watches the next living teammate, only in s_MultiSpectating_WhenKilled. With
+    /// <paramref name="bCheckOnly"/> a valid target is kept. Not ported here: the camera mode change (camera spec).
     /// </summary>
     [Uc("SBase.SPlayerController.Server_FindNextFriend", Sha1 = "bae1ff480e9e8278c288e3a5e843f5d696b2df81")]
     [PortOf("uc:SBase.SPlayerController:Server_FindNextFriend", Spec = "spec/game/spectating.md#rules")]
@@ -518,10 +499,7 @@ public partial class SPlayerController
         AttachToNextPlayer(sameSideOnly: true, muteForOthers: false);
     }
 
-    /// <summary>
-    /// A visitor (only-spectator) watches the next player of either side with a pawn. The state is set to
-    /// s_Spectating_Visitor first, on any machine; every player stops hearing the visitor.
-    /// </summary>
+    /// <summary>A visitor watches the next player of either side. Every player stops hearing the visitor.</summary>
     [Uc("SBase.SPlayerController.Server_FindNextVisitor", Sha1 = "f302d8f3510500cb00ad4723d9a6a02504c5f283")]
     [PortOf("uc:SBase.SPlayerController:Server_FindNextVisitor", Spec = "spec/game/spectating.md#rules")]
     public void Server_FindNextVisitor(bool bCheckOnly)
@@ -601,10 +579,7 @@ public partial class SPlayerController
 
     private static readonly Name GNAME_s_Spectating_Visitor = new("s_Spectating_Visitor");
 
-    /// <summary>
-    /// Server to owner: the Engine rotation set, and the desired rotations follow it so the aim does not swing back
-    /// (respawn-and-spawning.md rule 7).
-    /// </summary>
+    /// <summary>The desired rotations follow, or the aim would swing back (respawn-and-spawning.md rule 7).</summary>
     [Uc("SBase.SPlayerController.ClientSetRotation", Sha1 = "8cc2abd82be36ddcd9eb6dbf69c3e54d741a9fd0")]
     [PortOf("uc:SBase.SPlayerController:ClientSetRotation", Spec = "spec/game/respawn-and-spawning.md#rules")]
     public override void ClientSetRotation(FRotator NewRotation)
@@ -615,9 +590,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The camera follows <paramref name="A"/> (spectating.md rule 5a). A visitor whose new view pawn is of the other side
-    /// drops a goggle mode that side has no use for: EMF or motion tracking on a spy, night or thermal on a merc, to
-    /// the plain view.
+    /// The camera follows <paramref name="A"/> (spectating.md rule 5a). A visitor's goggle mode that the new pawn's
+    /// side does not have drops to the plain view.
     /// </summary>
     [Uc("SBase.SPlayerController.ClientSetViewTarget", Sha1 = "4449b1177fc44ed4a299f4f5459b14605da1b073")]
     [PortOf("uc:SBase.SPlayerController:ClientSetViewTarget", Spec = "spec/game/spectating.md#rules")]
@@ -658,7 +632,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Server to client: back to the lobby page (the launch flag of this machine's game info is cleared).</summary>
+    /// <summary>Server to client: back to the lobby page. Clears this machine's launch flag.</summary>
     [Uc("SBase.SPlayerController.CLientForceMenuLobby", Sha1 = "5db5f05b2e0bcbc4ca7aa6899ae380aa52fae740")]
     [PortOf("uc:SBase.SPlayerController:CLientForceMenuLobby", Spec = "spec/game/round-travel.md#rules")]
     public void CLientForceMenuLobby()
@@ -678,7 +652,7 @@ public partial class SPlayerController
         GameHost.ClientCall(this, new GameCall("ClientOpenMenu") { Name1 = new Name("BackToLobby") });
     }
 
-    /// <summary>Server to client: close the menus and leave for the entry page ("the host has ended the session").</summary>
+    /// <summary>Server to client: closes the menus and leaves for the entry page.</summary>
     [Uc("SBase.SPlayerController.ClientForceMenuEntry", Sha1 = "31d7d2366d48d6c363df887f414db640c407608b")]
     [PortOf("uc:SBase.SPlayerController:ClientForceMenuEntry", Spec = "spec/game/round-travel.md#rules")]
     public void ClientForceMenuEntry()
@@ -715,10 +689,7 @@ public partial class SPlayerController
         GameReplicationInfo is { GameMode: EGameMode.GM_MercDeathMatch } && (PlayerReplicationInfo?.NumLives ?? 0) > 0 &&
         IsInState(NAME_s_Dead);
 
-    /// <summary>
-    /// The owner starts the weapon pick: remembers whether Use is held. The Use key name for the prompt comes from
-    /// the key bindings (input layer, not ported); "Use" stands in.
-    /// </summary>
+    /// <summary>The owner starts the weapon pick. "Use" stands in for the bound key's name.</summary>
     [Uc("SBase.SPlayerController.BeginRespawnWeaponPick", Sha1 = "7d7dcfcce8241ad101450f6161ebe36b6ef76e16")]
     [PortOf("uc:SBase.SPlayerController:BeginRespawnWeaponPick", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void BeginRespawnWeaponPick()
@@ -745,7 +716,7 @@ public partial class SPlayerController
         bRespawnWeaponKeyHeld = bUsing > 0;
     }
 
-    /// <summary>Client to server: the next weapon of the team list after the current one (wrapping) that the host allows.</summary>
+    /// <summary>Client to server: the next weapon of the team list that the host allows, wrapping.</summary>
     [Uc("SBase.SPlayerController.ServerCycleRespawnWeapon", Sha1 = "3cb2bacb0b5e226bd8f1ff489cc1b26c6d10bead")]
     [PortOf("uc:SBase.SPlayerController:ServerCycleRespawnWeapon", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void ServerCycleRespawnWeapon()
@@ -831,7 +802,7 @@ public partial class SPlayerController
 
     // ---- helpers -------------------------------------------------------------------------------------------
 
-    /// <summary>Releases the voice chat partners: each one is heard again by its side, as the original does on death and respawn.</summary>
+    /// <summary>Releases the voice chat partners, as the original does on death and respawn.</summary>
     private void ReleaseChatPartners()
     {
         if (SGame is not { } game)

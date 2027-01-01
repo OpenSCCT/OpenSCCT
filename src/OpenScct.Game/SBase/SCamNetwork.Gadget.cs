@@ -9,15 +9,14 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SCamNetwork as the merc's CamNet view: the camera's tick (energy, vision, self view, angles, sounds), its shot
-// energy and its (unreachable) shot. Written from spec/equipment/camera-network-gadget.md rules 7 to 11 and
-// spec/devices/cam-network.md rule 10. The ring, the limits and the vision skins are in SCamNetwork.cs.
+// The network camera as the merc's CamNet view (spec/equipment/camera-network-gadget.md rules 7 to 11,
+// spec/devices/cam-network.md rule 10). Its shot is unreachable. The ring, limits and vision skins are in
+// SCamNetwork.cs.
 public partial class SCamNetwork
 {
     /// <summary>
-    /// The camera's tick on every machine: energy refill, a changed replicated vision mode applied, the globe drawn
-    /// small for its local users, the replicated angles for viewers who do not steer, the zoom and turn sounds, the
-    /// actor rotation. It replaces the sticky cam and orientable ticks (the original does not call them).
+    /// The camera's tick on every machine. It replaces the sticky cam and orientable ticks, which the original does not
+    /// call either.
     /// </summary>
     [Uc("SBase.SCamNetwork.Tick", Sha1 = "ab5f5d73c41a0b6528b830a0d8a461d86d045b74")]
     [PortOf("uc:SBase.SCamNetwork:Tick", Spec = "spec/equipment/camera-network-gadget.md#rules")]
@@ -80,10 +79,7 @@ public partial class SCamNetwork
         Rotation = new FRotator(iPitch, iYaw, Rotation.Roll);
     }
 
-    /// <summary>
-    /// ComputeEnergyLevel (native, decoded 0x10ae8fb0): the refill clock advances; each whole second it crosses adds
-    /// EnergyRefillAmount while the level is below the maximum (not clamped).
-    /// </summary>
+    /// <summary>ComputeEnergyLevel (native 0x10ae8fb0): a refill each whole second below the maximum.</summary>
     [UcNative("ASCamNetwork::execComputeEnergyLevel", Exe = 0x10ae8fb0)]
     [PortOf("nat:SBase.SCamNetwork.ComputeEnergyLevel", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     public void ComputeEnergyLevel(float DeltaTime)
@@ -96,7 +92,7 @@ public partial class SCamNetwork
         }
     }
 
-    /// <summary>AuthorizeEnergy (native, decoded 0x10ae9510): spends <paramref name="Amount"/> when there is that much.</summary>
+    /// <summary>AuthorizeEnergy (native, decoded 0x10ae9510): spends <paramref name="Amount"/> if available.</summary>
     [UcNative("ASCamNetwork::execAuthorizeEnergy", Exe = 0x10ae9510)]
     [PortOf("nat:SBase.SCamNetwork.AuthorizeEnergy", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     public bool AuthorizeEnergy(int Amount)
@@ -110,10 +106,7 @@ public partial class SCamNetwork
         return true;
     }
 
-    /// <summary>
-    /// The camera's shot (rule 10): with energy, the shot sound and the server's shot; else the empty sound after the
-    /// reload time. Nothing in 4.0 calls it (the camera view ignores Fire).
-    /// </summary>
+    /// <summary>The camera's shot (rule 10). Nothing in 4.0 calls it: the camera view ignores Fire.</summary>
     [Uc("SBase.SCamNetwork.Fire", Sha1 = "81730f9dfeee0356a37b033080245dd71b7208a9")]
     [PortOf("uc:SBase.SCamNetwork:Fire", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     public void Fire(float F)
@@ -131,10 +124,7 @@ public partial class SCamNetwork
         LastShot = Level.TimeSeconds;
     }
 
-    /// <summary>
-    /// ServerFire (native, decoded 0x10ae9030; unreachable): a sticky shot along the camera's forward axis from 20 uu
-    /// ahead; the first pawn or gameplay object hit takes BaseDamage of the sticky shocker type.
-    /// </summary>
+    /// <summary>ServerFire (native 0x10ae9030, unreachable): a sticky shot along the camera's forward axis.</summary>
     [UcNative("ASCamNetwork::execServerFire", Exe = 0x10ae9030)]
     [PortOf("nat:SBase.SCamNetwork.ServerFire", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The bone trace, the offset start of a pawn flag and the impact effect are reduced to a line and the damage")]

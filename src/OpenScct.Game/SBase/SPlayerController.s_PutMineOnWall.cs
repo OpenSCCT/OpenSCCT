@@ -7,15 +7,13 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController mine placement states (spec/equipment/mine-launcher.md rules 3 to 5, 8 and 11): the reach to
-// the wall, the menu, the placement and the withdrawal. The class metadata misses the extends of s_BasePutMineOnWall,
-// _Grab, _InteractionMenu and s_PutMineOnWall (the game's reflection has them), so only the withdrawal passes its super
-// state; the others inherit the base's functions through C#, and the base's ignores are empty overrides.
+// The mine placement states (spec/equipment/mine-launcher.md rules 3 to 5, 8 and 11).
+// The class metadata misses the extends of all but the withdrawal (the game's reflection has them). Only the withdrawal
+// passes its super state. The others inherit through C#, with the base's ignores as empty overrides.
 public partial class SPlayerController
 {
     private static readonly AssetRef MineEmptySound = new("Armes_impacts.Armes.Mine_vide");
 
-    /// <summary>The selected mine launcher, or null.</summary>
     private SGadMultiMinesLauncher? SelectedMineLauncher => SBPawn?.SelectedGadget as SGadMultiMinesLauncher;
 
     /// <summary>The merc's rifle follows the mine clips (its s_DropMine* states).</summary>
@@ -107,7 +105,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Reaching to the wall (rule 4): at the clip's end the menu (Alt-fire held or no charge) or the placement.</summary>
+    /// <summary>Reaching to the wall (rule 4), then the menu (Alt-fire held or no charge) or the placement.</summary>
     [Uc("SBase.SPlayerController.s_PutMineOnWall_Grab")]
     public class s_PutMineOnWall_Grab : s_BasePutMineOnWall
     {
@@ -169,7 +167,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>Without a charge no type is usable; "Delete oldest" waits for the server's answer; grabs allowed.</summary>
+        /// <summary>Without a charge no type is usable. "Delete oldest" waits for the server's answer.</summary>
         [Uc("SBase.SPlayerController.s_PutMineOnWall_InteractionMenu.BeginState", Sha1 = "ccc2be35bbc61d0b3907e5e02e77d9652baad429")]
         [PortOf("uc:SBase.SPlayerController:s_PutMineOnWall_InteractionMenu.BeginState", Spec = "spec/equipment/mine-launcher.md#the-menu")]
         public override void BeginState(Actor self)
@@ -210,7 +208,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PutMineOnWall_InteractionMenu.WheelDown", Spec = "spec/equipment/mine-launcher.md#the-menu")]
         public void WheelDown(SPlayerController self) => self.SelectedMineLauncher?.SelectNextMineType();
 
-        /// <summary>When Alt-fire is released: exit, delete the oldest, place a type with a charge, or the empty click.</summary>
+        /// <summary>On Alt-fire release: exit, delete the oldest, place a type, or the empty click.</summary>
         [Uc("SBase.SPlayerController.s_PutMineOnWall_InteractionMenu.PlayerMove", Sha1 = "1de8853e8b33c2b519722c0ad73d811c322518d7")]
         [PortOf("uc:SBase.SPlayerController:s_PutMineOnWall_InteractionMenu.PlayerMove", Spec = "spec/equipment/mine-launcher.md#the-menu")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -302,7 +300,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Placing the mine (rule 5): the placement clip; its interaction frame drops the mine; its end goes back to waiting.</summary>
+    /// <summary>Placing the mine (rule 5). The clip's interaction frame drops it.</summary>
     [Uc("SBase.SPlayerController.s_PutMineOnWall")]
     public class s_PutMineOnWall : s_BasePutMineOnWall, IAnimNotificationInteractNow
     {

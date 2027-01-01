@@ -7,14 +7,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SAnimatedMesh: a skeletal prop that plays its sequences when triggered, carries actors on its bones and
-/// lets its sequences' notifies fire events and sounds (the SteeE crane and collapsing wall), written from
-/// spec/devices/animated-mesh.md.
-/// <para>
-/// The prop plays one channel. Sequence data (frame count, rate, notifies) comes from the level's
-/// <see cref="IMeshAnimations"/> service. The channel frame is normalised over the frame count N and advances by
-/// rate / N per second; a sequence played forwards ends at (N - 1) / N, backwards at 0.
-/// </para>
+/// SBase.SAnimatedMesh: a skeletal prop that plays its sequences when triggered and carries actors on its bones
+/// (spec/devices/animated-mesh.md). The channel frame is normalised over the frame count N: a sequence ends at (N - 1)
+/// / N forwards and at 0 backwards.
 /// </summary>
 public partial class SAnimatedMesh
 {
@@ -51,7 +46,6 @@ public partial class SAnimatedMesh
         base.SetInitialState();
     }
 
-    /// <summary>The sequence on the channel, or null.</summary>
     public MeshAnimSequence? AnimSequence => _sequence;
 
     /// <summary>The channel frame, normalised over the sequence's frame count.</summary>
@@ -60,19 +54,18 @@ public partial class SAnimatedMesh
     /// <summary>True while the channel plays (not frozen and not ended).</summary>
     public bool IsAnimating => _playing;
 
-    /// <summary>Normalised frames per second the channel moves while playing (negative backwards, 0 when held).</summary>
+    /// <summary>Normalised frames per second while playing (negative backwards, 0 when held).</summary>
     public float AnimFrameRate => !_playing ? 0f : _backward ? -_rate : _rate;
 
-    /// <summary>True on a client's proxy while the server replays the sequence (the channel wraps at its end).</summary>
+    /// <summary>True on a client's proxy while the server replays the sequence.</summary>
     public bool AnimLooping => _loop;
 
     /// <summary>Times the channel started a sequence (views count starts from it).</summary>
     public int AnimStarts { get; private set; }
 
     /// <summary>
-    /// Hangs the attachments on their bones (every machine); on the authority: no physics, drawn as a mesh, the
-    /// loop counts padded to the sequence count (1 each, 0 for the last when chained), and the first sequence's
-    /// first frame shown, not moving.
+    /// Hangs the attachments on their bones. The authority also pads the loop counts to the sequence count (1 each, 0
+    /// for the last when chained) and holds the first frame.
     /// </summary>
     [Uc("SBase.SAnimatedMesh.PostNetBeginPlay", Sha1 = "551a9bce42393bfe867c1ba52d7b34dfa536e2d7")]
     [PortOf("uc:SBase.SAnimatedMesh:PostNetBeginPlay", Spec = "spec/devices/animated-mesh.md#rules")]
@@ -109,8 +102,8 @@ public partial class SAnimatedMesh
 
     private void EnterPreparedInitialState()
     {
-        // Level's startup passes currently request the auto state before PostNetBeginPlay. Starting an automatic
-        // prop there plays it before its loop counts exist, then FreezeAnimAt above stops it permanently.
+        // The startup passes request the auto state before PostNetBeginPlay. Starting an automatic prop there plays it
+        // before its loop counts exist. FreezeAnimAt would then stop it permanently.
         _channelInitialized = true;
         if (_initialStatePending)
         {
@@ -124,15 +117,14 @@ public partial class SAnimatedMesh
     [PortOf("uc:SBase.SAnimatedMesh:AnimEnd", Spec = "spec/devices/animated-mesh.md#rules")]
     protected override void AnimEnd(int Channel) => GotoState(nameof(s_Wait));
 
-    /// <summary>Plays the current sequence forwards (rate 1) and makes the prop visible, with root-motion physics.</summary>
+    /// <summary>Plays the current sequence forwards (rate 1) and shows the prop, with root-motion physics.</summary>
     private void PlayCurrentForward()
     {
         if (iCurrentAnim >= 0 && iCurrentAnim < Animations.Count)
         {
             PlayAnim(Animations[iCurrentAnim], 1f, false);
 
-            // The replicated loop flag: set while plays of this sequence are left, so clients wrap the channel
-            // instead of waiting for a SimAnim that does not change when the same sequence starts again.
+            // Clients wrap the channel while this is set. SimAnim does not change when the same sequence starts again.
             SimAnim = SimAnim with { AnimLoop = (byte)(iLoopLeft != 0 ? 1 : 0) };
         }
 
@@ -143,10 +135,7 @@ public partial class SAnimatedMesh
 
     // ---- native animation ---------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Starts <paramref name="Sequence"/> on channel 0 at <paramref name="Rate"/> from its first frame (its end
-    /// frame when backward). An unknown sequence leaves the channel as it is.
-    /// </summary>
+    /// <summary>Starts <paramref name="Sequence"/>, at its last frame when backward. Ignores an unknown one.</summary>
     [UcNative("AActor::execPlayAnim", Exe = 0x10a23610)]
     [PortOf("nat:Engine.Actor.PlayAnim", Spec = "spec/devices/animated-mesh.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Channel timing rule of animated-mesh.md rule 9; tweening is not modelled (props play with no tween)")]
@@ -160,8 +149,7 @@ public partial class SAnimatedMesh
 
         StartChannel(sequence, Rate, bBackward);
 
-        // A backward play starts at its end frame, so the replicated start frame is the end (255): clients read it
-        // as the direction, which SimAnim has no field for.
+        // A backward play starts at its end frame, so clients read a start frame of 255 as the direction.
         SimAnim = new FAnimRep
         {
             AnimSequence = sequence.Name,
@@ -173,7 +161,7 @@ public partial class SAnimatedMesh
     /// <summary>The replicated start frame that marks a backward play.</summary>
     private const int BackwardStartFrame = 255;
 
-    /// <summary>Starts <paramref name="sequence"/> on channel 0 from its first frame (its end frame when backward).</summary>
+    /// <summary>Starts <paramref name="sequence"/> on channel 0, from its end frame when backward.</summary>
     private void StartChannel(MeshAnimSequence sequence, float Rate, bool bBackward)
     {
         _sequence = sequence;
@@ -187,10 +175,8 @@ public partial class SAnimatedMesh
     }
 
     /// <summary>
-    /// A client's proxy plays what the server's replicated SimAnim says (UE2 animation replication, so the notify
-    /// sounds play on every machine, rule 12): a rate above 0 after a held channel or another sequence starts it
-    /// (backwards when the start frame is the end), a rate of 0 holds the replicated frame, and the loop flag makes
-    /// the channel wrap at its end.
+    /// Makes a client's copy play the replicated SimAnim, so its notify sounds play there too (rule 12). A rate of 0
+    /// holds the replicated frame.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Client start rule of SimAnim (UE2 client animation replication); the backward and loop encodings are this port's")]
     private void FollowSimAnim()
@@ -237,10 +223,7 @@ public partial class SAnimatedMesh
     /// <summary>The last frame of a one-shot play: (N - 1) / N.</summary>
     private static float EndFrame(MeshAnimSequence sequence) => (sequence.NumFrames - 1) / (float)sequence.NumFrames;
 
-    /// <summary>
-    /// One animation update: the frame advances; every notify whose time the frame crossed fires in list order;
-    /// reaching the end holds the end frame and sends AnimEnd.
-    /// </summary>
+    /// <summary>Advances the frame, fires the notifies it crossed in list order, then sends AnimEnd.</summary>
     [UcNative("AActor::UpdateAnimation")]
     [PortOf("nat:Engine.Actor.PlayAnim", Spec = "spec/devices/animated-mesh.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Notify interval rule (animated-mesh.md rule 10), update once per tick after physics")]
@@ -286,8 +269,8 @@ public partial class SAnimatedMesh
         {
             _playing = false;
 
-            // AnimEnd is not simulated: a client's proxy holds the end pose and leaves the state to the server, or
-            // wraps while the server replays the sequence.
+            // AnimEnd is not simulated: a client's proxy holds the end pose, or wraps while the server replays the
+            // sequence.
             if (Role >= ENetRole.ROLE_AutonomousProxy)
             {
                 // The channel holds its end: clients see a held channel unless AnimEnd plays again in this tick.
@@ -321,10 +304,7 @@ public partial class SAnimatedMesh
         UpdateAnimation(DeltaSeconds);
     }
 
-    /// <summary>
-    /// Hangs <paramref name="Attachment"/> on <paramref name="BoneName"/>: based on this prop with that bone. Where
-    /// the bone puts it is the animation system's (views pose it); the simulation keeps the base and bone name.
-    /// </summary>
+    /// <summary>Bases <paramref name="Attachment"/> on this prop's bone. The view places it there.</summary>
     [UcNative("AActor::execAttachToBone", Exe = 0x10a27330)]
     [PortOf("nat:Engine.Actor.AttachToBone", Spec = "spec/devices/animated-mesh.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Whether static, non-movable lights attach is animated-mesh.md open question 1 (the plan says they ride the boom)")]

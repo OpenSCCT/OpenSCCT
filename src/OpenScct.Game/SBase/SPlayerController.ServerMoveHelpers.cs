@@ -5,9 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController server side of the client's action and traversal calls (reliable client to server):
-// the actions a client queued after its move, and the attach points and repositioning targets it proposes.
-// Written from spec/net/move-protocol.md (rules 9, 12 to 14).
+// The server side of the client's action and traversal calls (spec/net/move-protocol.md rules 9, 12 to 14): queued
+// actions, attach points and repositioning targets.
 public partial class SPlayerController
 {
     [Provenance(ProvenanceKind.Decoded, "move-protocol.md rules 12 and 13: MSA match tolerance 0.01 s")]
@@ -19,10 +18,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "move-protocol.md rule 13: the velocity is sent x 100")]
     private const float WireVelocityScale = 0.01f;
 
-    /// <summary>
-    /// The client's queued actions (rule 12): executed on the server's pawn when the client's acknowledgement time
-    /// matches the server's within 0.01 s.
-    /// </summary>
+    /// <summary>The client's queued actions (rule 12), run when the acknowledgement times match.</summary>
     [Uc("SBase.SPlayerController.ReplicateActionToServer", Sha1 = "543ce9fbfb69fe87f48728338b993e6d7532f413")]
     [PortOf("uc:SBase.SPlayerController:ReplicateActionToServer", Spec = "spec/net/move-protocol.md#server-side")]
     [Provenance(ProvenanceKind.Estimated, "The replay of a newer stored big move's actions (BSMS) is not ported")]
@@ -34,7 +30,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The same with the client's velocity x 100 (rule 13): applied unless in root motion, where X carries the special yaw.</summary>
+    /// <summary>The same with velocity x 100 (rule 13). In root motion X carries the special yaw instead.</summary>
     [Uc("SBase.SPlayerController.ReplicateActionToServerWithVelocity", Sha1 = "291ca817863622974c9ea080574b1b2d13d74c52")]
     [PortOf("uc:SBase.SPlayerController:ReplicateActionToServerWithVelocity", Spec = "spec/net/move-protocol.md#server-side")]
     [Provenance(ProvenanceKind.Estimated, "The replay of a newer stored big move's actions (BSMS) is not ported")]
@@ -122,8 +118,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// NativeExecuteReceivedActionForServer: unpacks the action pair (rule 9's CompressActions: three 9-bit codes
-    /// and a 3-bit count in the first value, three more codes in the second) and executes each on the pawn.
+    /// Unpacks the action pair (rule 9's CompressActions: three 9-bit codes and a 3-bit count, then three more codes)
+    /// and runs each on the pawn.
     /// </summary>
     [UcNative("ASBasePawn::execNativeExecuteReceivedActionForServer")]
     [PortOf("nat:SBase.SBasePawn.NativeExecuteReceivedActionForServer", Spec = "spec/net/move-protocol.md#server-side")]

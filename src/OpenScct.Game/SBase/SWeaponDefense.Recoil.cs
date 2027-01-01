@@ -6,13 +6,11 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// The recoil the local merc sees with Reloaded (spec/equipment/merc-rifle.md rule 7a). Stock script loses both kicks
-/// of ApplyWeaponJump on the next UpdateRotation (the view is reset to the desired rotation, which is reset to its
-/// local copy). Reloaded's SetRotation wrapper (rva 0x24180) catches the camera kick of ApplyWeaponJump on the local
-/// player's controller when not scoped: the rotation is put back and the kick added to two pending offsets. Every
-/// frame Reloaded's view step (rva 0x117b0) turns pending kicks into a short animation: 35 % of the kick (plus what is
-/// still applied, capped at 2400) reached in 0.033 s, then eased down to 10 % over the next 0.033 s; the 10 % stays.
-/// The animation moves the local desired rotation (the aim) and the view together.
+/// Reloaded's recoil for the local merc (spec/equipment/merc-rifle.md rule 7a). The stock script loses both kicks of
+/// ApplyWeaponJump on the next UpdateRotation. Reloaded catches them when not scoped (SetRotation wrapper, rva
+/// 0x24180).
+/// Its view step (rva 0x117b0) plays 35 % of the kick, at most 2400, over 0.033 s and eases to 10 % over the next 0.033
+/// s. The 10 % stays. Aim and view move together.
 /// </summary>
 public partial class SWeaponDefense
 {
@@ -21,7 +19,7 @@ public partial class SWeaponDefense
 
     public int RecoilPendingYaw;
 
-    /// <summary>The animation's target offsets, start fraction, time, the offsets applied so far and whether it runs.</summary>
+    /// <summary>The animation: target offsets, start fraction, time, offsets applied and running flag.</summary>
     public float RecoilTargetPitch;
 
     public float RecoilTargetYaw;
@@ -36,15 +34,14 @@ public partial class SWeaponDefense
 
     public bool RecoilActive;
 
-    /// <summary>True when the camera kick goes to the Reloaded offsets: the level's local player, merc, not scoped.</summary>
+    /// <summary>The camera kick goes to the Reloaded offsets: the local player, merc, not scoped.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded SetRotation wrapper rva 0x24180: local player controller, caller ApplyWeaponJump, bBinocularVision off")]
     public bool RecoilCaptured(SPlayerController pc) =>
         ReferenceEquals(pc, Level.LocalPlayerController) && Level.NetMode != ENetMode.NM_DedicatedServer && !pc.bBinocularVision;
 
     /// <summary>
-    /// One frame of Reloaded's recoil view step (decoded rva 0x117b0) for the local merc: starts an animation from the
-    /// pending kicks, advances it by <paramref name="dt"/> and moves LocalMyDesiredRotation and Rotation by the change.
-    /// Off (shot dead, charging, game ended, scoped, a frame of 0.5 s or more), whatever is still applied is taken back.
+    /// One frame of Reloaded's recoil view step (decoded rva 0x117b0). When off (dead, charging, game ended, scoped, a
+    /// frame of 0.5 s or more) the recoil still applied is taken back.
     /// </summary>
     [PortOf("rl:Engine.Actor.SetRotation", Spec = "spec/native/reloaded-hooks.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded view step rva 0x117b0: 0.35 share, 2400 cap, 800 kick limit, 0.033 s ramps, 0.9/0.1 ease, pitch -12000..13000")]

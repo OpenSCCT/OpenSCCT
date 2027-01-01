@@ -7,8 +7,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SStickyCamEmitter: the sticky cam's sleeping gas (spec/equipment/sticky-cam.md rules 22 and 23). It lives
-/// 6 s; every tick, on every machine, a pawn caught in front of the cam keeps getting GoInSmoke until it dies.
+/// SBase.SStickyCamEmitter: the sticky cam's sleeping gas (spec/equipment/sticky-cam.md rules 22 and 23), 6 s long. A
+/// pawn caught in it keeps getting GoInSmoke until the gas is gone.
 /// </summary>
 public partial class SStickyCamEmitter
 {
@@ -19,11 +19,7 @@ public partial class SStickyCamEmitter
     {
     }
 
-    /// <summary>
-    /// The gas point: 192 uu ahead of the emitter along its rotation. The helper 0x10aa3130 is the class's C++
-    /// PostBeginPlay (the AActor vtable slot after the two SetVolumes and before setPhysics), so it runs once at spawn
-    /// on every machine.
-    /// </summary>
+    /// <summary>The gas point, 192 uu ahead. Set once at spawn (0x10aa3130, the C++ PostBeginPlay).</summary>
     [UcNative("ASStickyCamEmitter::PostBeginPlay", Exe = 0x10aa3130)]
     [PortOf("eng:ASStickyCamEmitter::Tick", Spec = "spec/equipment/sticky-cam.md#gas")]
     [Provenance(ProvenanceKind.Decoded, "0x10aa3130 is referenced only by the ASStickyCamEmitter vtable (0x10bfb968) at slot 0xf8, where AActor and AEmitter have the empty PostBeginPlay 0x10968f20 between SetVolumes (0xf4) and setPhysics (0xfc)")]
@@ -33,10 +29,7 @@ public partial class SStickyCamEmitter
         RefLocation = Location + Rotation.Vector() * K.StickyGasAhead;
     }
 
-    /// <summary>
-    /// The emitter's native tick (0x10aa31c0): after the emitter's own tick, the gas scan (0x10aa31f0) over the
-    /// level's pawns.
-    /// </summary>
+    /// <summary>The native tick (0x10aa31c0): the gas scan (0x10aa31f0) after the emitter's own tick.</summary>
     [UcNative("ASStickyCamEmitter::Tick", Exe = 0x10aa31c0)]
     [PortOf("eng:ASStickyCamEmitter::Tick", Spec = "spec/equipment/sticky-cam.md#gas")]
     protected override void NativeTick(float DeltaSeconds)
@@ -51,12 +44,12 @@ public partial class SStickyCamEmitter
         GasScan();
     }
 
-    /// <summary>The cam owner's player record, remembered while his pawn lives (as <see cref="SSmokeEmitter.Thrower"/>).</summary>
+    /// <summary>The cam owner's player record, kept because it outlives the pawn.</summary>
     internal PlayerReplicationInfo? Thrower;
 
     /// <summary>
-    /// The gas scan: a gassed pawn's controller gets GoInSmoke every tick; a new pawn is gassed when awake, not
-    /// shocked, lying or masked, within 128 uu of the gas point and seen from the emitter.
+    /// Sends GoInSmoke every tick to each gassed pawn. A new one must be awake, unmasked, not shocked or lying, within
+    /// 128 uu of the gas point and seen from the emitter.
     /// </summary>
     [UcNative("ASStickyCamEmitter::GasScan", Exe = 0x10aa31f0)]
     [PortOf("eng:ASStickyCamEmitter::Tick", Spec = "spec/equipment/sticky-cam.md#gas")]

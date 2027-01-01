@@ -4,10 +4,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SCamNetwork: a fixed globe camera of the merc camera ring (spec/devices/cam-network.md). The controller
-/// states that view through it belong to the player-controller port.
-/// </summary>
+/// <summary>SBase.SCamNetwork: a fixed globe camera of the merc camera ring (spec/devices/cam-network.md).</summary>
 public partial class SCamNetwork
 {
     public const float ShotDisableDuration = 30f;
@@ -34,10 +31,7 @@ public partial class SCamNetwork
         UpdateDisabledLens();
     }
 
-    /// <summary>
-    /// The ring's entry camera: the first network camera in list order with bFirstCam, else the last one in the list
-    /// (the gadget's search, rule 3).
-    /// </summary>
+    /// <summary>The ring's entry camera: the first with bFirstCam, else the last in the list (rule 3).</summary>
     [PortOf("uc:SBase.SPlayerController:UseCamNetwork", Spec = "spec/devices/cam-network.md#ring-and-entry")]
     public static SCamNetwork? FindFirstCamera(Level level)
     {
@@ -54,10 +48,7 @@ public partial class SCamNetwork
         return first;
     }
 
-    /// <summary>
-    /// Changes the lens skin for a vision mode (3 cycles motion, EMF, on); asking for the current mode resets to
-    /// on, or off for -1, and clears the mode.
-    /// </summary>
+    /// <summary>Changes the lens skin: 1 motion, 2 EMF, 3 the next one. The current mode again clears it.</summary>
     [Uc("SBase.SCamNetwork.SwitchToVision", Sha1 = "eac9a50df42a9597ca16ceb4bc2750dcb843c0bf")]
     [PortOf("uc:SBase.SCamNetwork:SwitchToVision", Spec = "spec/devices/cam-network.md#vision-skins-and-fire")]
     public void SwitchToVision(int NewMode)

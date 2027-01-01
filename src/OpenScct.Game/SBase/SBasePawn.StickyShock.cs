@@ -8,10 +8,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// The look of a sticky shock on the pawn (spec/equipment/sticky-shock-effect.md rule 3.6): seven spark emitters on
-/// the limbs, the head, the pelvis and the spine (the first with a blinking blue light) and the Stickess skin, both
-/// started by the pawn's SA_DMG_ELECTRIC action and removed by SA_DMG_ELECTRIC_STOP on every machine that runs the
-/// action (ExecuteAction, spec/native/execute-action.md actions 53 to 55 and the jammer's 271 and 272).
+/// The look of a sticky shock: seven sparks and the Stickess skin (spec/equipment/sticky-shock-effect.md rule 3.6).
+/// Started and stopped by actions 53 to 55, 271 and 272 (spec/native/execute-action.md).
 /// </summary>
 public partial class SBasePawn
 {
@@ -39,10 +37,7 @@ public partial class SBasePawn
     [PortOf("uc:SBase.SBasePawn:evStickyShockSfx", Spec = "spec/equipment/sticky-shock-effect.md#rules")]
     public void evStickyShockSfx(bool bSpawn) => StickyShockSfx(bSpawn);
 
-    /// <summary>
-    /// Spawns the seven SEffectShockedPawnEmitter sparks at their bones (any missing one) or destroys them all; not on
-    /// a dedicated server's own copy.
-    /// </summary>
+    /// <summary>Spawns the missing sparks at their bones, or destroys them all. A dedicated server has none.</summary>
     [Uc("SBase.SBasePawn.StickyShockSfx", Sha1 = "6fd61e5040e22f82312d2ec9650169633dbc2c3f")]
     [PortOf("uc:SBase.SBasePawn:StickyShockSfx", Spec = "spec/equipment/sticky-shock-effect.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The spawn point is the bone's placement as CombatPorts gives it (the pawn's own, without a skeleton); the view draws each spark at its drawn bone")]
@@ -103,7 +98,7 @@ public partial class SBasePawn
     [Provenance(ProvenanceKind.Estimated, "The Skins array is not modelled: the flag tells the pawn view to draw the Stickess shaders")]
     public void BeginStickySkin() => bStickySkinned = true;
 
-    /// <summary>Back to the pawn's own skin, or the wet one while bWet (SimPawnView draws it; the phospho skin is not drawn yet).</summary>
+    /// <summary>Back to the pawn's own skin, or the wet one while bWet. The phospho skin is not drawn yet.</summary>
     [Uc("SBase.SBasePawn.RestoreSkins", Sha1 = "5a7e2a9dc9224ca5320ea643b1b1f7dc0b82162e")]
     [PortOf("uc:SBase.SBasePawn:RestoreSkins", Spec = "spec/equipment/sticky-shock-effect.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The Skins array is not modelled: only the Stickess flag is cleared")]

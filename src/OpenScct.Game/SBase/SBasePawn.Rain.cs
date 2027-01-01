@@ -6,18 +6,14 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn in the rain: the start of ASBasePawn::Tick (which rain volume the pawn stands in, the cooling heat on
-// the server, the wet flag and skin events) and the head splash emitter PostBeginPlay spawns. Written from
-// spec/equipment/rain.md.
+// The pawn in the rain: volume, cooling heat, wet flag, skin and the head splash (spec/equipment/rain.md).
 public partial class SBasePawn
 {
     private static readonly ClassRef FlicFlocClass = new("SBase.SFlicFlocEmitter");
 
     /// <summary>
-    /// The rain part at the top of ASBasePawn::Tick, on every machine: a rain volume found last tick is dropped, then
-    /// CurrentRainVolume is the first of the level's rain volumes whose box holds the pawn's location. The server
-    /// cools the pawn in rain and warms it back outside (rule 2). On entering rain BeginWetSkin and bWet; once out of
-    /// the rain and back at full heat (HeatIntensity is replicated) RestoreSkins, then bWet is cleared.
+    /// Finds the rain volume around the pawn and wets or dries the skin. Only the server changes HeatIntensity, which
+    /// replicates (rule 2).
     /// </summary>
     [UcNative("ASBasePawn::Tick", Editor = 0x11205fb0)]
     [PortOf("eng:ASBasePawn::Tick", Spec = "spec/equipment/rain.md#rules")]
@@ -55,11 +51,7 @@ public partial class SBasePawn
         }
     }
 
-    /// <summary>
-    /// The server's heat step (rule 2), with T = HeatTransitionTime / (1 - InRainHeatIntensity): outside rain the heat
-    /// rises by dt / T; in an ERainVolume it falls by m_RainFalloff x dt / (100 T); in any other rain actor by 2 dt / T.
-    /// The result is kept between InRainHeatIntensity and 1.
-    /// </summary>
+    /// <summary>The server's heat step (rule 2), kept between InRainHeatIntensity and 1.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASBasePawn::Tick editor 0x11205fb0 (Role == ROLE_Authority); the volume's float at 0x304 is m_RainFalloff")]
     public static float RainHeat(float Heat, Actor? RainVolume, float DeltaSeconds, float HeatTransitionTime, float InRainHeatIntensity)
     {
@@ -75,9 +67,8 @@ public partial class SBasePawn
     }
 
     /// <summary>
-    /// The wet skin (SPersoTextures HEAT_SN02_SI_wet or HEAT_sn02_wet and heat_sn02_2_wet_head on the spy, the one
-    /// chosen by whether this machine's player is a spy; DEF01_heat_bodu_sv on the merc's Skins 0 and 2). The Skins
-    /// array is not modelled: the pawn view draws the wet skins from bWet (rule 3).
+    /// Empty: the pawn view draws the wet skins from bWet (rule 3). The original sets Skins: HEAT_SN02_SI_wet or
+    /// HEAT_sn02_wet with heat_sn02_2_wet_head on the spy, DEF01_heat_bodu_sv on the merc.
     /// </summary>
     [Uc("SBase.SBasePawn.BeginWetSkin", Sha1 = "d7f4817e6f9e81e4bd323ae73873e8a38b92d2c3")]
     [PortOf("uc:SBase.SBasePawn:BeginWetSkin", Spec = "spec/equipment/rain.md#rules")]
@@ -86,10 +77,7 @@ public partial class SBasePawn
     {
     }
 
-    /// <summary>
-    /// SBasePawn.PostBeginPlay's own part on every machine: the head splash emitter (SFlicFlocEmitter, owned by the
-    /// pawn, based on it). The spy's energy and refill pool start values are set by SPawnAttaque.PostBeginPlay.
-    /// </summary>
+    /// <summary>Spawns the rain splash emitter (SFlicFlocEmitter) on every machine.</summary>
     [Uc("SBase.SBasePawn.PostBeginPlay", Sha1 = "08637dbcdf555ce83c7b957ee2dfd6ca4a66196a")]
     [PortOf("uc:SBase.SBasePawn:PostBeginPlay", Spec = "spec/equipment/rain.md#rules")]
     protected override void PostBeginPlay()

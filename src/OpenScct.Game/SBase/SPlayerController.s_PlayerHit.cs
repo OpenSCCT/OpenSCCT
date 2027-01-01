@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerHit: a hit reaction clip on the damage channel; the player only turns the
-// view until it ends. Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerHit: a hit reaction clip during which only the view turns (spec/movement/walking.md, transition and
+// resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerHit")]

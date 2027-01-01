@@ -2,8 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-// Constants of the merc kit decoded from the natives behind the grenade throw, the torch and the laser sight
-// (spec/equipment/grenade-throw.md, merc-flashlight.md, merc-laser.md).
+// Constants from the natives of the grenade throw, torch and laser sight (spec/equipment/grenade-throw.md,
+// merc-flashlight.md, merc-laser.md).
 public static partial class K
 {
     // ---- grenade launch and bounce (grenade-throw.md rules 4, 10) -----------------------------------------------
@@ -24,11 +24,11 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "grenade HitWall body game 0x10ab8cf0: 0.9 against |HitNormal . Normal(Wall.Velocity)|")]
     public const float GrenadeMoverStopCos = 0.9f;
 
-    /// <summary>The trace flags of the bounce's "is there geometry behind the hit" check (Movers, Level, LevelGeometry).</summary>
+    /// <summary>The bounce's check for geometry behind the hit (Movers, Level, LevelGeometry).</summary>
     [Provenance(ProvenanceKind.Decoded, "grenade HitWall body game 0x10ab8cf0: SingleLineCheck flags 0x86")]
     public const int GrenadeBounceTraceFlags = 0x86;
 
-    /// <summary>A merc's aimed throw starts this far along his aim from the rifle's FX bone.</summary>
+    /// <summary>A merc's aimed throw starts this far along the aim from the rifle's FX bone.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execUseGren game 0x10aa061c: 40.0 x vector(MyDesiredRotation)")]
     public const float MercThrowForward = 40f;
 
@@ -38,20 +38,17 @@ public static partial class K
 
     // ---- torch placement (merc-flashlight.md rule 7) -------------------------------------------------------------
 
-    /// <summary>
-    /// The torch yaw leans this share of the way from the merc's desired yaw toward his body yaw:
-    /// yaw = desired - int(-0.3 x (body - desired)).
-    /// </summary>
+    /// <summary>The torch yaw leans 30 % toward the body yaw: desired - int(-0.3 x (body - desired)).</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadTorche::execNativeTickTorche game 0x10ab71ee: FMUL double -0.3 on the yaw difference")]
     public const double TorchBodyYawShare = -0.3;
 
     // ---- laser beam (merc-laser.md rule 9) -----------------------------------------------------------------------
 
-    /// <summary>The laser's far point is 15000 uu from the merc's location raised by this when standing...</summary>
+    /// <summary>The laser's far point is 15000 uu from the merc's location, raised by this when standing.</summary>
     [Provenance(ProvenanceKind.Decoded, "laser placement game 0x10a98e00: 55.5 added to the end point's Z when not crouched")]
     public const float LaserEndRaiseStanding = 55.5f;
 
-    /// <summary>...and by this when crouched.</summary>
+    /// <summary>The same when crouched.</summary>
     [Provenance(ProvenanceKind.Decoded, "laser placement game 0x10a98e00: 48.29 added to the end point's Z when bIsCrouched")]
     public const float LaserEndRaiseCrouched = 48.29f;
 

@@ -7,8 +7,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state OnLedge: hanging from a ledge; shimmy, climb up, drop, corners, and the grab of a merc
-// standing above. Written from spec/movement/ledge.md (Hanging) and spec/combat/spy-grab.md (ledge grab).
+// State OnLedge: hanging, shimmy, climb, drop, corners and the grab of a merc above (spec/movement/ledge.md Hanging,
+// spec/combat/spy-grab.md ledge grab).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.OnLedge")]
@@ -37,10 +37,7 @@ public partial class SPlayerController
             pc.bToggleUsing = 0;
         }
 
-        /// <summary>
-        /// Climb (forward or jump: the native picks the climb), drop (back or crouch), shimmy (left and right at
-        /// 80), the Use edge (the ledge grab), and the move with the shimmy acceleration.
-        /// </summary>
+        /// <summary>Climb (forward or jump), drop (back or crouch), shimmy at 80 and the ledge grab on Use.</summary>
         [Uc("SBase.SPlayerController.OnLedge.PlayerMove", Sha1 = "80e8b62d77ccfc89b7b2ce2d1677e7154df34ca3")]
         [PortOf("uc:SBase.SPlayerController:OnLedge.PlayerMove", Spec = "spec/movement/ledge.md#hanging-onledge-simulated")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -139,17 +136,14 @@ public partial class SPlayerController
             (FVector, FVector) held = (pawn.ZipP1, pawn.ZipP2);
             self.SendMove(DeltaTime, accel);
 
-            // The move went on to the next ledge in line. The server would stop him at the end of the old one.
+            // The move went on to the next ledge in line. The server would stop the spy at the end of the old one.
             if ((pawn.ZipP1, pawn.ZipP2) != held && self.IsInState(MovementStateNames.OnLedge) && MovementNatives.Driver(self) is { GEs.RoundClimber: true })
             {
                 pawn.SendZipPToServer();
             }
         }
 
-        /// <summary>
-        /// The ledge reach (rule 31): a merc standing on the ledge above the hands, inside the 150 by 100 box in
-        /// front of the spy, woken more than 3.8 s ago.
-        /// </summary>
+        /// <summary>The ledge reach (rule 31): a merc on the ledge in the 150 by 100 box, awake over 3.8 s.</summary>
         [Uc("SBase.SPlayerController.OnLedge.CanGrabPawn", Sha1 = "45f9fce3670e33a0761febb3fa2f757b9e45deb0")]
         [PortOf("uc:SBase.SPlayerController:OnLedge.CanGrabPawn", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public virtual bool CanGrabPawn(SPlayerController self, SBasePawn PawnToGrab)
@@ -163,10 +157,7 @@ public partial class SPlayerController
                 self.LedgeGrabGeometry(me, PawnToGrab, 1f);
         }
 
-        /// <summary>
-        /// The owner's ledge grab search (rule 30): the first merc in reach that can be grabbed and is not shocking
-        /// becomes the target.
-        /// </summary>
+        /// <summary>The owner's ledge grab search (rule 30): the first merc in reach that can be grabbed.</summary>
         [Uc("SBase.SPlayerController.OnLedge.AskToGrabPawn", Sha1 = "a10766013798ff4d83a3f888c719d97044837efe")]
         [PortOf("uc:SBase.SPlayerController:OnLedge.AskToGrabPawn", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public virtual bool AskToGrabPawn(SPlayerController self)
@@ -190,7 +181,7 @@ public partial class SPlayerController
             return false;
         }
 
-        /// <summary>A corner: the next ledge's points kept for the end of the turn clip, then the corner change.</summary>
+        /// <summary>A corner: keeps the next ledge's points for the end of the turn clip.</summary>
         [Uc("SBase.SPlayerController.OnLedge.ChangeLedge", Sha1 = "1a00a4845c7bafec51a3cc4a11dec700906fd61b")]
         [PortOf("uc:SBase.SPlayerController:OnLedge.ChangeLedge", Spec = "spec/movement/ledge.md#hanging-onledge-simulated")]
         public virtual void ChangeLedge(SPlayerController self, int iType, FVector P1, FVector P2)

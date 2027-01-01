@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingWeapon_T_StToCr: crouching down in weapon movement (the merc, the
-// armed spy). Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingWeapon_T_StToCr: crouching down in weapon movement (spec/movement/walking.md, transition and
+// resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerWalkingWeapon_T_StToCr")]

@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLineTrToNormal: back from the speed or slow pose to the normal one. Written
-// from spec/movement/zip-line.md (Sliding).
+// State s_ZipLineTrToNormal: from the speed or slow pose to the normal one (spec/movement/zip-line.md, Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLineTrToNormal")]

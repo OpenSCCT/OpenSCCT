@@ -6,11 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController movement: the per-tick drive of PlayerTick, the state dispatch of the movement functions
-// and the physics events, and the global versions of the movement functions. Written from spec/movement/*.md.
-//
-// Every function a movement state can override has a nested interface and an eventX dispatcher (the OpenScct.Core
-// convention); the class-level version is the method with the UnrealScript name.
+// Movement: the per-tick drive of PlayerTick, and the dispatch and global versions of the movement functions
+// (spec/movement/*.md).
+// A function that a movement state can override has a nested interface and an eventX dispatcher. The method with the
+// UnrealScript name is the global version.
 public partial class SPlayerController
 {
 
@@ -233,10 +232,8 @@ public partial class SPlayerController
     // ---- per tick -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// With the movement layer installed, a player controlled on this machine (a local viewport) runs PlayerTick
-    /// (input, then the current state's PlayerMove) and sends the pawn's actions, before the rest of its tick. The
-    /// pawn ticks after its controller (APawn's tick waits for its Owner and its Controller): its animation advances
-    /// first (AnimEnd events), then its physics.
+    /// A player on this machine runs PlayerTick and sends the pawn's actions before the rest of the tick. The pawn
+    /// ticks after its controller, animation first and then physics.
     /// </summary>
     [UcNative("ASPlayerController::Tick", Editor = 0x111f41b0)]
     [Provenance(ProvenanceKind.Estimated, "UE2 APlayerController::Tick calls PlayerTick for the viewport player; order measured from the goldens (move and physics in the same tick)")]
@@ -258,8 +255,7 @@ public partial class SPlayerController
         bool movement = MovementService.Of(this) is not null;
         if (movement && Player is UViewport)
         {
-            // The cinematic free camera takes this tick's input before any state sees it, so the pawn gets none
-            // (spec/hud/cinematic-camera.md).
+            // The free camera takes this tick's input before any state sees it (spec/hud/cinematic-camera.md).
             TickFreeCamera(DeltaSeconds);
             eventPlayerTick(DeltaSeconds);
             if (SBPawn is { Role: not ENetRole.ROLE_Authority } own)
@@ -282,11 +278,8 @@ public partial class SPlayerController
 
     /// <summary>The input and control part of the global PlayerTick (input-and-rotation.md, frame order).</summary>
     /// <remarks>
-    /// The free camera's input clears run in TickFreeCamera, before PlayerTick (the cinematic camera takes the
-    /// movement input too). Not ported here: the console input clears (front end), the heartbeat sound stop, the gadget,
-    /// smoke and HUD parts and ClientUpdatePosition (netcode). The specials chat (the Hack Comm key) follows the move as
-    /// in the original, then the camera goes to the server every 0.14 s, then the mission reminder runs
-    /// (SPlayerController.MissionReminder.cs).
+    /// TickFreeCamera clears the free camera's inputs before this. Not ported here: the console input clears,
+    /// the heartbeat sound stop, the gadget, smoke and HUD parts and ClientUpdatePosition (netcode).
     /// </remarks>
     [Uc("SBase.SPlayerController.PlayerTick", Sha1 = "5e6178b93ec98230e270a689b61159665cd12ee7")]
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/movement/input-and-rotation.md#frame-order-global-playertick")]
@@ -365,9 +358,8 @@ public partial class SPlayerController
 
     /// <summary>
     /// Client to server (unreliable): the controller's spot and rotation, which the camera solver keeps at the view
-    /// (spec/native/camera.md). The server's copy takes them, so its relevancy pass sees from the player's camera
-    /// (spec/native/net-relevancy.md); without it the server's controller stayed where its pawn was possessed, and
-    /// switches, ammo stocks and infirmaries more than 2500 uu from the spawn never reached the client.
+    /// (spec/native/camera.md). The relevancy pass needs them to see from the player's camera
+    /// (spec/native/net-relevancy.md).
     /// </summary>
     [Uc("SBase.SPlayerController.UpdatePositionForServer", Sha1 = "d8bf78d23adf6705656c33139ddb952bc3bade24")]
     [PortOf("uc:SBase.SPlayerController:UpdatePositionForServer", Spec = "spec/net/move-protocol.md#rules")]
@@ -385,10 +377,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The spy's fire-mode button (spy-shocker.md rule 1): holstered, a press after a release starts a 0.5 s window;
-    /// holding past it asks for the weapon without the laser, releasing inside it asks for it with the laser. Armed, a
-    /// release arms bTestBoutonLache, which the armed states read to holster on the next press (and clear), so the
-    /// press that holsters never draws again when it is let go.
+    /// The spy's fire-mode button (spy-shocker.md rule 1). Holstered: holding 0.5 s draws without the laser, a shorter
+    /// press draws with it. Armed: a release sets bTestBoutonLache, so the next press holsters and its release never
+    /// draws again.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/spy-shocker.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.PlayerTick spy fire-mode block (fDateFireMode = now + 0.5, bTestBoutonLache)")]
@@ -447,7 +438,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "PlayerTick fire mode hold time 0.5 s")]
     private const float FireModeHoldTime = 0.5f;
 
-    /// <summary>The spy's request to stand up and holster (input-and-rotation.md rule 9), and the quick throw that waits for it.</summary>
+    /// <summary>The spy's request to stand up and holster (input-and-rotation.md rule 9).</summary>
     private void UnCrouchAndUnDraw(SBasePawn pawn)
     {
         if (pawn is SPAWNDEFENSE)
@@ -468,7 +459,7 @@ public partial class SPlayerController
 
         if (pawn.bIsCrouched && pawn.WeaponLoaded == 0 && bQuickGadgetQuery)
         {
-            // OpenSCCT: the original stands up for a quick throw. Here he stays down, and throws once he is settled there.
+            // OpenSCCT: the original stands up for a quick throw. Here the spy stays down and throws from there.
             if (StateNode is s_PlayerWalkingCr0H)
             {
                 bUnCrouchAndUnDraw = 0;
@@ -491,7 +482,6 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The input native (see <see cref="ControlInput"/>).</summary>
     [UcNative("ASPlayerController::execNativeComputeControlVariables", Exe = 0x10aaf400, Editor = 0x111f37d0)]
     [PortOf("nat:SBase.SPlayerController.NativeComputeControlVariables", Spec = "spec/movement/input-and-rotation.md#frame-order-global-playertick")]
     public void NativeComputeControlVariables(float dt)
@@ -506,21 +496,20 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The controller's left stick this frame (rl:input.pad), forward and right positive, -1 to 1 after the deadzone; it
-    /// takes the place of the direction keys in <see cref="ControlInput"/> while <see cref="bPadStickMove"/> is set.
-    /// Local input only: not replicated (the moves carry the acceleration it gives).
+    /// The left stick (rl:input.pad), -1 to 1 after the deadzone, forward and right positive. Replaces the direction
+    /// keys in <see cref="ControlInput"/> while <see cref="bPadStickMove"/> is set. Not replicated.
     /// </summary>
     public float PadStickForward;
 
     /// <inheritdoc cref="PadStickForward"/>
     public float PadStickStrafe;
 
-    /// <summary>The stick is pushed this frame: the analog path of <see cref="ControlInput"/> replaces the keys.</summary>
+    /// <summary>The stick is pushed: <see cref="ControlInput"/> takes its analog path instead of the keys.</summary>
     public bool bPadStickMove;
 
     /// <summary>
-    /// The crouch key toggles the crouch latch once per press; the roll key asks for a roll when the spy is walking
-    /// unarmed, pushing the stick at least 0.3, moving at 65 uu/s or more and past the roll cooldown.
+    /// The crouch key toggles the crouch latch once per press. The roll key asks for a roll when a walking unarmed spy
+    /// is fast enough, pushes the stick and is past the cooldown.
     /// </summary>
     [Uc("SBase.SPlayerController.ComputeCrouchOrRoll", Sha1 = "1ff9a2a926a1a3e8631bbc9141e8004a88da6126")]
     [PortOf("uc:SBase.SPlayerController:ComputeCrouchOrRoll", Spec = "spec/movement/input-and-rotation.md#crouch-and-roll-latch-computecrouchorroll")]
@@ -588,10 +577,7 @@ public partial class SPlayerController
 
     // ---- moves ----------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The class-level PlayerMove. Its body (115 bytes) is not described by the movement specs, which only use the
-    /// state versions; here it does nothing.
-    /// </summary>
+    /// <summary>Does nothing: the specs describe only the state versions, not this body (115 bytes).</summary>
     public virtual void PlayerMove(float DeltaTime)
     {
     }
@@ -621,10 +607,7 @@ public partial class SPlayerController
         eventMyProcessMove(DeltaTime, newAccel);
     }
 
-    /// <summary>
-    /// Sends this frame's move: a client saves, applies and sends it (MyReplicateMove, netcode); the server's own
-    /// player runs it here (MyProcessMove).
-    /// </summary>
+    /// <summary>Sends this frame's move (MyReplicateMove), or runs it here for the server's own player.</summary>
     public void SendMove(float DeltaTime, FVector newAccel)
     {
         if (Role < ENetRole.ROLE_Authority)
@@ -661,10 +644,7 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:CanCrouch", Spec = "spec/movement/walking.md#crouch-requests-processcrouch")]
     public virtual bool CanCrouch() => false;
 
-    /// <summary>
-    /// Turns the crouch latch into a stance change: stand up when the latch is off and there is room, crouch when
-    /// it is on, each through the transition state for the hands, at most once per 0.5 s.
-    /// </summary>
+    /// <summary>Turns the crouch latch into a stance change, at most once per 0.5 s. Standing up needs room.</summary>
     [Uc("SBase.SPlayerController.ProcessCrouch", Sha1 = "4a8836e6bf6f5e01b3fffca1460ded1254682581")]
     [PortOf("uc:SBase.SPlayerController:ProcessCrouch", Spec = "spec/movement/walking.md#crouch-requests-processcrouch")]
     public virtual void ProcessCrouch()
@@ -741,10 +721,7 @@ public partial class SPlayerController
 
     // ---- physics events (global versions) -------------------------------------------------------------------
 
-    /// <summary>
-    /// The floor was lost: the client flushes its move, then on the controlling side the fall action and the
-    /// fall state; a slow spy with a ledge behind his feet and no floor below turns to hang from it.
-    /// </summary>
+    /// <summary>The floor was lost: enters the fall state, or a slow spy hangs from a ledge behind.</summary>
     [Uc("SBase.SPlayerController.MyFalling", Sha1 = "3577625c4ce35f33455771f4ced910c343af7a5e")]
     [PortOf("uc:SBase.SPlayerController:MyFalling", Spec = "spec/movement/jump-fall-land.md#leaving-the-ground-without-a-jump-myfalling")]
     public virtual void MyFalling(float LeftTime)
@@ -824,8 +801,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The resting state for the stance and hands, each with its action forced; a spy coming back from the pipe
-    /// fire or Vandamme weapon states returns there without saving the state. Also a server-to-client call.
+    /// Enters the resting state for the stance and hands. A spy back from a pipe-fire or Vandamme weapon state returns
+    /// there instead. Also a server-to-client call.
     /// </summary>
     [Uc("SBase.SPlayerController.GotoWaitingState", Sha1 = "26ff6ad677560f17e0ca4856ae3a69320b5ff3bf")]
     [PortOf("uc:SBase.SPlayerController:GotoWaitingState", Spec = "spec/movement/jump-fall-land.md#landing-states")]
@@ -874,10 +851,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The fall damage rule: (h - Fell_MinHeightForDmg) / (Fell_MaxHeightForDmg - Fell_MinHeightForDmg) x
-    /// default.Health above the minimum height, truncated, with h the drop from the apex.
-    /// </summary>
+    /// <summary>The fall damage for a drop of <paramref name="h"/> from the apex, truncated.</summary>
     [Provenance(ProvenanceKind.Decoded, "jump-fall-land.md fall damage formula; measured spy 100 (h - 600) / 900, merc 100 (h - 450) / 550")]
     public static int FallDamage(SBasePawn pawn, float h)
     {

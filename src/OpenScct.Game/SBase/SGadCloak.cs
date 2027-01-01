@@ -5,15 +5,10 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// Legacy class retained for asset compatibility. Live loadouts reject it; every spy owns the SpyCloak ability.
-/// </summary>
+/// <summary>Kept for asset compatibility. Loadouts reject it and every spy has the SpyCloak ability.</summary>
 public partial class SGadCloak
 {
-    /// <summary>
-    /// The switch-on test: not shocking, not in rain, weapon holstered, at most 240 uu/s, positive
-    /// energy and a state that allows the cloak.
-    /// </summary>
+    /// <summary>Not shocking, dry, weapon holstered, at most 240 uu/s, energy left and a fitting state.</summary>
     [Uc("SBase.SGadCloak.CanTurnOn", Sha1 = "bd72e99c9a3e16991e9878f6659f776a4298eb9e")]
     [PortOf("uc:SBase.SGadCloak:CanTurnOn", Spec = "spec/equipment/spy-energy.md#rules")]
     public bool CanTurnOn() => OwnerPawn is SPawnAttaque spy && SpyCloak.CanActivate(spy);

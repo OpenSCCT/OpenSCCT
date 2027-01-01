@@ -3,9 +3,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController permission predicates: other systems ask the current state what the player may do. Every
-// global version returns false; the walking, ledge and traversal states override them. Written from
-// spec/movement/walking.md (permission predicates).
+// The permission predicates: what the current state allows (spec/movement/walking.md). Every global version returns
+// false.
 public partial class SPlayerController
 {
     public interface ICanInteract

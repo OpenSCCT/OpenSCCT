@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state TopLedgeBarrier: the vault from the hang over a thin wall top, landing beyond it.
-// Written from spec/movement/ledge.md (Climbing up).
+// State TopLedgeBarrier: the vault from the hang over a thin wall (spec/movement/ledge.md, Climbing up).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.TopLedgeBarrier")]

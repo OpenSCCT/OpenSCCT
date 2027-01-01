@@ -7,8 +7,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// What the server allows a remote owner to say about himself and about the players he touches (an intentional
-// OpenSCCT deviation: spec/combat/damage-pipeline.md, "Owner calls"). The original applies these calls as they come.
+// OpenSCCT: what the server lets a remote owner claim (spec/combat/damage-pipeline.md, "Owner calls"). The original
+// applies these calls unchecked.
 public partial class SPlayerController
 {
     private PendingBlasts _blasts;
@@ -18,9 +18,8 @@ public partial class SPlayerController
     private CallAllowance _dropHits;
 
     /// <summary>
-    /// Damage an owner reports for his own pawn: the landing of a blast or knock-out fall, a ledge pull, a sticky
-    /// blast, the charge into a shocking spy, a crush and his own suicide. The server keeps the kind and, for a fall,
-    /// the amount. Everything else comes from its own pawns, so the call can neither heal nor hand out a kill.
+    /// Damage an owner reports for their own pawn, such as falls, blasts and suicide. The server keeps only the kind
+    /// and a fall's amount, so the call can neither heal nor hand out a kill.
     /// </summary>
     private void ReceiveOwnerSelfDamage(in CombatCall c)
     {
@@ -68,16 +67,15 @@ public partial class SPlayerController
         DamagePawn_C2S(pawn, damage, by, pawn.Location, c.Vector2, c.DamageType, 0, refillable);
     }
 
-    // The spy whose suit hurt this pawn. His shock may have ended on the server by the time the report arrives, so
-    // only his side, his life and his distance are tested.
+    // The spy whose suit hurt this pawn. Their shock may already be over on the server, so only side, life and distance
+    // are tested.
     private static Pawn TouchedSpy(SBasePawn pawn, Actor? claimed) =>
         claimed is SPawnAttaque { Health: > 0, bDeleteMe: false } spy && !ReferenceEquals(spy, pawn) &&
         OwnerCallGuard.Met(pawn, spy, K.ElbowServerReach, -K.ElbowServerReach, K.ElbowServerReach) ? spy : pawn;
 
-    /// <summary>The owner is about to report one blast flight.</summary>
     private void AllowBlastFlight() => _blasts.Add(OwnerCallGuard.Now(this) + K.OwnerBlastWindow);
 
-    /// <summary>The owner's blast flight: one for each blast the server knows of, no faster than a blast throws.</summary>
+    /// <summary>The owner's blast flight: one per blast the server knows of, no faster than a blast throws.</summary>
     private void ReceiveOwnerBlastFlight(FVector V)
     {
         if (!_blasts.Take(OwnerCallGuard.Now(this)))
@@ -108,10 +106,7 @@ public partial class SPlayerController
         return size > most ? v * (most / size) : v;
     }
 
-    /// <summary>
-    /// A limp body fell on someone: the sender's body really is limp in the air, it is over the player it names, and
-    /// it has not hit anyone yet in this fall.
-    /// </summary>
+    /// <summary>A limp body fell on someone. Checks that it is limp, over them and has not hit yet.</summary>
     private void ReceiveOwnerFallHit(SBasePawn other)
     {
         if (SBPawn is not { bDeleteMe: false } me || !IsOnTopOf(me, other))
@@ -144,7 +139,7 @@ public partial class SPlayerController
         TellServerToFallAttack(other);
     }
 
-    /// <summary>A zip line rider ran into someone: the two touch, and the rider is at his line.</summary>
+    /// <summary>A zip line rider ran into someone: the two touch and the rider is at their line.</summary>
     private void ReceiveOwnerDrop(SBasePawn victim)
     {
         if (SBPawn is not { Health: > 0, bDeleteMe: false } me || StateNode is not (s_ZipLine or s_DropAttack_Landing) ||
@@ -185,7 +180,7 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>True when the attacker's feet were about at the other's head, with room for the lag between the two.</summary>
+    /// <summary>Whether the attacker's feet were about at the other's head, allowing for lag.</summary>
     private static bool IsOnTopOf(SBasePawn me, SBasePawn other) => IsOther(me, other) && OwnerCallGuard.Met(me, other,
         me.CollisionRadius + other.CollisionRadius + K.OwnerContactSlack,
         me.CollisionHeight + other.CollisionHeight * K.LedgeFallHeadShare - K.OwnerContactSlack,
@@ -203,9 +198,8 @@ public partial class SPlayerController
         other is { Health: > 0, bDeleteMe: false } && ReferenceEquals(me.XLevel, other.XLevel);
 
     /// <summary>
-    /// True when a remote spy may end his grab this way. A release that hurts the merc needs a merc he really holds:
-    /// during the approach nothing is held yet, and after a release the merc's state has moved on. Only the server
-    /// itself ends a grab because the merc got away.
+    /// Whether a remote spy may end the grab this way. Hurting the merc needs a merc who is really held. Only the
+    /// server decides that the merc got away.
     /// </summary>
     private bool CanReleaseGrab(GrabReleaseMethode_ way) =>
         IsReleasePossible(way) || OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
@@ -231,8 +225,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// A remote owner's elbow: he is not already striking and has not been on the ground for long, and nothing stood
-    /// between him and any place his victim was at in the last second.
+    /// A remote owner's elbow: not already striking, not long on the ground, and with a clear line to a place the
+    /// victim was at in the last second.
     /// </summary>
     private bool CanElbow(SBasePawn victim)
     {

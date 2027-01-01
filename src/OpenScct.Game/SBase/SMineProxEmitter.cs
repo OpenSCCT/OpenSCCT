@@ -9,8 +9,8 @@ public partial class SMineProxEmitter
     {
         base.PostBeginPlay();
 
-        // The renderer runs the particles, so AutoDestroy alone cannot retire the actor in the simulation.
-        // Send the stationary effect once per client and let each copy expire locally.
+        // The renderer runs the particles, so AutoDestroy cannot retire the actor here. Sent once per client, then each
+        // copy expires.
         bNetTemporary = true;
         LifeSpan = EffectLifetime;
     }

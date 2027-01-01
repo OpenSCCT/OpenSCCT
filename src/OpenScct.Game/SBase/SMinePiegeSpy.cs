@@ -9,8 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMinePiegeSpy: the spy trap, and the base of the poison mine (spec/equipment/mine-launcher.md rule 23): a
-/// beam from the trap to the opposite wall, checked every 0.05 s on the server.
+/// SBase.SMinePiegeSpy: the spy trap, and the base of the poison mine (spec/equipment/mine-launcher.md rule 23). Its
+/// beam is checked every 0.05 s on the server.
 /// </summary>
 public partial class SMinePiegeSpy
 {
@@ -49,14 +49,13 @@ public partial class SMinePiegeSpy
     protected override void TakeDamage(int Damage, Pawn? EventInstigator, FVector HitLocation, FVector Momentum,
         SDamageType DamageType, int PillTag = 0) => Destroy();
 
-    /// <summary>The trap's beam line (0x80096): level, movers, other actors, world geometry, backdrops skipped.</summary>
+    /// <summary>The trap's beam line (0x80096): level, movers, actors and world geometry, no backdrops.</summary>
     [Provenance(ProvenanceKind.Decoded, "SMinePiegeSpy.CheckForOppositeWall 0x10ab5330: flags 0x80096")]
     public const ETraceFlags BeamTraceFlags = SMineLaser.BeamTraceFlags;
 
     /// <summary>
-    /// CheckForOppositeWall (decoded 0x10ab5330): a line along the trap's facing from 1 uu ahead to fDistanceMax ahead
-    /// (soft bodies passed over); the beam ends at the first hit, or at the trap itself when nothing is hit. The beam
-    /// actor takes the length plus 0.1. The trap's tick does not call it again.
+    /// CheckForOppositeWall (0x10ab5330): measures the beam to the first hit, passing over soft bodies. Without one it
+    /// ends at the trap. Not repeated by the trap's tick.
     /// </summary>
     [UcNative("ASMinePiegeSpy::CheckForOppositeWall", Exe = 0x10ab5330, Editor = 0x111cd300)]
     [PortOf("nat:SBase.SMinePiegeSpy.SpawnLaser", Spec = "spec/equipment/mine-launcher.md#mines")]
@@ -77,10 +76,7 @@ public partial class SMinePiegeSpy
     /// <summary>The beam's length: from the trap to the beam end.</summary>
     public float TrapBeamLength => FVector.Dist(Location, LaserEndLocation);
 
-    /// <summary>
-    /// CheckPresence (native 1325, decoded 0x10ab5140): the first spy within the beam's length plus his radius, not
-    /// behind the beam, whose cylinder the beam crosses, is detected.
-    /// </summary>
+    /// <summary>CheckPresence (native 1325, 0x10ab5140): detects the first spy who crosses the beam.</summary>
     [UcNative("ASMinePiegeSpy::execCheckPresence", Exe = 0x10ab5140, Editor = 0x111cd650)]
     [PortOf("nat:SBase.SMinePiegeSpy.CheckPresence", Spec = "spec/equipment/mine-launcher.md#mines")]
     public virtual void CheckPresence()
@@ -107,11 +103,7 @@ public partial class SMinePiegeSpy
         }
     }
 
-    /// <summary>
-    /// SpawnLaser (native 1791, decoded 0x10ab5510): the beam measured; without a beam actor one is made at the trap,
-    /// turned towards the beam end, without collision, heat 0.4, shown (bLaserHidden off). Its skin scaler and draw
-    /// scale are view effects.
-    /// </summary>
+    /// <summary>SpawnLaser (native 1791, 0x10ab5510). The beam's skin scaler and draw scale are view effects.</summary>
     [UcNative("ASMinePiegeSpy::execSpawnLaser", Exe = 0x10ab5510, Editor = 0x111cd8a0)]
     [PortOf("nat:SBase.SMinePiegeSpy.SpawnLaser", Spec = "spec/equipment/mine-launcher.md#mines")]
     public void SpawnLaser()
@@ -167,7 +159,7 @@ public partial class SMinePiegeSpy
         GotoState(GadgetStates.s_LockedByChaff);
     }
 
-    /// <summary>The beam goes; the server's interaction goes; then the mine's clean-up.</summary>
+    /// <summary>Removes the beam and the server's interaction, then the mine's own clean-up.</summary>
     [Uc("SBase.SMinePiegeSpy.Destroyed", Sha1 = "a089ccb73ac84fe04c4a843345d358388bcee17e")]
     [PortOf("uc:SBase.SMinePiegeSpy:Destroyed", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void Destroyed()

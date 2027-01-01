@@ -4,8 +4,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The merc's squint (spec/equipment/merc-eye-adaptation.md rule 2): a value the original computes every tick and
-// whose only reader, the RendMap 5 light byte of the pre-render, shows nothing on screen. Kept for fidelity.
+// The merc's squint (spec/equipment/merc-eye-adaptation.md rule 2). Its only reader, the RendMap 5 light byte, shows
+// nothing on screen. Kept for fidelity.
 public partial class SPlayerController
 {
     [Provenance(ProvenanceKind.Decoded, "execNativeComputeSquinting game 0x10aafd40: still below 5.0 uu/s (0x10c10b4c)")]
@@ -36,10 +36,9 @@ public partial class SPlayerController
     private const float SquintSecondRate = 0.25f;
 
     /// <summary>
-    /// NativeComputeSquinting (rule 2): standing still and not looking around for 0.5 s with the torch off, the squint
-    /// time grows by dt; the torch or a fast move takes dt off it, a slow move 0.3 dt (and lifts it to at least 1.2).
-    /// The time stays within 0..2 s and SquintingFactor is 0.15 per second up to 1 s, then 0.25 per second (0.4 at 2 s).
-    /// In the scope or without a torch the factor is 0.
+    /// NativeComputeSquinting (rule 2): the squint time grows while the merc stands still with the torch off, and
+    /// shrinks with the torch or movement. It stays within 0..2 s. SquintingFactor is 0.15 per second up to 1 s, then
+    /// 0.25 per second. It is 0 in the scope or without a torch.
     /// </summary>
     [UcNative("ASPlayerController::execNativeComputeSquinting", Exe = 0x10aafc80, Editor = 0x111e7280)]
     [PortOf("nat:SBase.SPlayerController.NativeComputeSquinting", Spec = "spec/equipment/merc-eye-adaptation.md#rules")]

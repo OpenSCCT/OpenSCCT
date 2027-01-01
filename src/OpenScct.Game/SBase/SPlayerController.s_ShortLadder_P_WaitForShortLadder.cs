@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_P_WaitForShortLadder: the boost helper while the climber jumps from his
-// hands (set by the server); the end of the boost clip stands him up. Written from spec/movement/coop.md (short
-// ladder, helper, rule 3).
+// State s_ShortLadder_P_WaitForShortLadder: the helper while the climber jumps from their hands, set by the server
+// (spec/movement/coop.md, short ladder, helper, rule 3).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder")]
@@ -45,7 +44,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The boost clip ended (controlling side): the finish, the smooth camera, standing in s_PlayerWalkingSt0H.</summary>
+        /// <summary>The boost clip ended: the helper stands in s_PlayerWalkingSt0H with the smooth camera.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder.AnimEnd", Sha1 = "2f5cd37bdb9bfde94ef913209bac89b50267c8b2")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_WaitForShortLadder.AnimEnd", Spec = "spec/movement/coop.md#short-ladder-helper")]
         public override void AnimEnd(Actor self, int Channel)

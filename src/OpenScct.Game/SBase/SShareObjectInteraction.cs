@@ -40,11 +40,8 @@ public partial class SShareObjectInteraction
     }
 
     /// <summary>
-    /// Offered while a team mate could take one charge of the selected gadget: the level's pawns in order; the first
-    /// that is alive, not lying on the ground, not the player's own pawn, of the player's side, within the mate reach
-    /// (closer than 200 uu, in front, facing the player), in a clear line (or a line that stops on him) and who holds
-    /// the same gadget with fewer charges than its full load, while the selected gadget has a charge to give, becomes
-    /// <see cref="aActorToInteractWith"/>. With none it is cleared.
+    /// Offered while a mate in reach and in clear line could take one charge of the selected gadget. The first one in
+    /// the level's pawn order becomes <see cref="aActorToInteractWith"/>.
     /// </summary>
     [UcNative("ASShareObjectInteraction::execCanUse", Exe = 0x10AB96F0, Editor = 0x111C9E60)]
     [PortOf("nat:SBase.SShareObjectInteraction.CanUse", Spec = "spec/objectives/interaction-system.md#rules")]
@@ -85,7 +82,7 @@ public partial class SShareObjectInteraction
         return false;
     }
 
-    /// <summary>The mate holds the gadget in one of his four slots with fewer charges than its full load.</summary>
+    /// <summary>The mate holds the gadget in one of their four slots with less than its full load.</summary>
     private static bool CanTake(SBasePawn mate, SGadget gadget)
     {
         int id = SGadget.GetUniqueIDByClass(new ClassRef(gadget.GetUcClass().Path));

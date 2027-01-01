@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_LadderBase: the parent of the ladder states (both teams): binoculars off, the drop
-// with crouch, the floor at the bottom. Written from spec/movement/ladder.md (common ladder behaviour).
+// State s_LadderBase: the parent of the ladder states of both teams (spec/movement/ladder.md, common ladder behaviour).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_LadderBase")]
@@ -37,10 +36,7 @@ public partial class SPlayerController
             pc.LocalMyDesiredRotation = pc.MyDesiredRotation;
         }
 
-        /// <summary>
-        /// Let go of the ladder: crouch latch off, the push-off jump, the merc's camera back off his head, the fall
-        /// clip and the jump state.
-        /// </summary>
+        /// <summary>Lets go of the ladder with a push-off jump.</summary>
         [Uc("SBase.SPlayerController.s_LadderBase.JumpFromLadder", Sha1 = "9fa856f25361be41ebc430ff42b1de8c568367a8")]
         [PortOf("uc:SBase.SPlayerController:s_LadderBase.JumpFromLadder", Spec = "spec/movement/ladder.md#common-ladder-behaviour-s_ladderbase-and-every-state-that-extends-it")]
         public virtual void JumpFromLadder(SPlayerController self)
@@ -66,7 +62,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_LadderBase.CanBeDropAttacked", Spec = "spec/movement/ladder.md#common-ladder-behaviour-s_ladderbase-and-every-state-that-extends-it")]
         public virtual bool CanBeDropAttacked(SPlayerController self) => true;
 
-        /// <summary>The feet reached the floor at the bottom: the spy stands, the merc draws his weapon again.</summary>
+        /// <summary>The feet reached the floor: the spy stands, the merc draws the weapon again.</summary>
         [Uc("SBase.SPlayerController.s_LadderBase.NotifyHitWall", Sha1 = "162bb9676ffbef174ca0faffa9827925aa3f3969")]
         [PortOf("uc:SBase.SPlayerController:s_LadderBase.NotifyHitWall", Spec = "spec/movement/ladder.md#common-ladder-behaviour-s_ladderbase-and-every-state-that-extends-it")]
         public virtual bool NotifyHitWall(SPlayerController self, FVector HitNormal, Actor? Wall)

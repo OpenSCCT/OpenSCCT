@@ -6,10 +6,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SShotGunProjector: one shotgun pellet mark (spec/equipment/merc-guns.md). The gun that throws it sets its
-/// range and size, abandons it for 10 s and destroys it; three marks in ten play an impact sound.
-/// </summary>
+/// <summary>SBase.SShotGunProjector: one shotgun pellet mark (spec/equipment/merc-guns.md).</summary>
 public partial class SShotGunProjector
 {
     private static readonly AssetRef ImpactSound = new("Armes_impacts.Impacts.SW_Impact_Shot");

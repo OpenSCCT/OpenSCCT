@@ -7,11 +7,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFlicFlocEmitter: rain splashing on a pawn (spec/equipment/rain.md rule 4). Every machine spawns one per pawn
-/// (SBasePawn.PostBeginPlay) on its head bone. Sub-emitter 0 splashes over the body while the pawn is in a rain volume,
-/// sub-emitter 1 drips for 10 s after it leaves, sub-emitter 2 is a puff the timer fires every 2.5 s in the rain.
-/// The particles live in the views: this actor keeps what the script writes into its sub-emitters (rates, respawn,
-/// the particle budget, restarts and triggers), and the view applies it to the drawn copy.
+/// SBase.SFlicFlocEmitter: rain splashing on a pawn (spec/equipment/rain.md rule 4). Sub-emitter 0 splashes in the
+/// rain, 1 drips for 10 s after it, 2 puffs every 2.5 s. This actor keeps the values the script sets. The view applies
+/// them to the drawn particles.
 /// </summary>
 public partial class SFlicFlocEmitter
 {
@@ -58,7 +56,6 @@ public partial class SFlicFlocEmitter
     /// <summary>Times sub-emitter 2 was triggered (Timer).</summary>
     public int PuffTriggers { get; private set; }
 
-    /// <summary>The pawn the emitter sits on.</summary>
     public SBasePawn? Pawn => Owner as SBasePawn;
 
     /// <summary>All sub-emitters off, hidden, on the owner's head 3 uu forward and 8 uu aside.</summary>
@@ -82,11 +79,8 @@ public partial class SFlicFlocEmitter
     }
 
     /// <summary>
-    /// When the owner's rain volume changes (always for a spy, for a merc only on machines where he is not the local
-    /// player's pawn): shown; into rain the splashes start at m_RainFalloff / 90 a second with a budget of
-    /// m_RainFalloff / 10 (20 and 80 for another rain actor), the drips stop and the puff timer runs every 2.5 s; out
-    /// of the rain the drips take the splashes' rates and budget for 10 s, the splashes and the timer stop. Past the
-    /// drip time the drips stop.
+    /// Switches between splashes and drips when the owner's rain volume changes. Skipped for a merc who is this
+    /// machine's own player.
     /// </summary>
     [Uc("SBase.SFlicFlocEmitter.Tick", Sha1 = "ee025511f2862fc708589e7f6169b502377f6324")]
     [PortOf("uc:SBase.SFlicFlocEmitter:Tick", Spec = "spec/equipment/rain.md#rules")]

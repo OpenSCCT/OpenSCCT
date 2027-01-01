@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingMario_T_StToCr: the spy crouching down unarmed (Mario walking goes
-// on during the clip). Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingMario_T_StToCr: the spy crouching down unarmed while walking on (spec/movement/walking.md,
+// transition and resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerWalkingMario_T_StToCr")]

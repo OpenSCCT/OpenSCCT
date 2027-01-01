@@ -13,11 +13,9 @@ public partial class SPlayerController
     private static readonly SGameMessages ReminderTexts = new();
 
     /// <summary>
-    /// A player whose pawn has stood still for <c>fTimeMissionMessage</c> (20 s) is reminded of the job: a spy
-    /// carrying the Story disk is told to go to the drop zone (message 53), a spy in Sabotage without a charged
-    /// modem is told so (message 55), and otherwise each mission not yet taken shows its description (the spies')
-    /// or DescriptionDEF (the mercs') in the game message queue, which restarts the wait. Runs on the player's own
-    /// machine, from the global PlayerTick (states that do not call it, like s_Dead, give no reminder).
+    /// Reminds a player who has stood still for <c>fTimeMissionMessage</c> (20 s) of the job: the drop zone (message
+    /// 53), a missing modem (message 55) or else the open missions. Runs on the player's own machine from the global
+    /// PlayerTick, so states without it, like s_Dead, give no reminder.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/hud/messages.md#mission-reminder")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.PlayerTick tail: fLastTimeMoved, fTimeMissionMessage, messages 53 and 55, SetGameMessage(Description, 3)")]

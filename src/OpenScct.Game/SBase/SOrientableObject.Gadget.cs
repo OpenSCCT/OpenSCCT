@@ -6,9 +6,8 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SOrientableObject as the sticky cam's and the network cameras' view: the destroy clean-up and the tick that
-// follows the replicated angles and plays the turn and zoom sounds. Written from spec/equipment/sticky-cam.md rule 13
-// and spec/devices/cam-network.md rule 10.
+// The view side of sticky and network cameras: clean-up, replicated angles, turn and zoom sounds
+// (spec/equipment/sticky-cam.md rule 13, spec/devices/cam-network.md rule 10).
 public partial class SOrientableObject
 {
     /// <summary>The deactivation sound; the server clears the owner pawn's used object when it was this one.</summary>
@@ -30,10 +29,7 @@ public partial class SOrientableObject
         base.Destroyed();
     }
 
-    /// <summary>
-    /// The orientable tick on every machine: a viewer that is not using the object adopts the replicated angles; the
-    /// rotation and zoom sounds; the actor's rotation follows the angles.
-    /// </summary>
+    /// <summary>Turns the actor by its angles. A viewer not using the object takes the replicated ones.</summary>
     [Uc("SBase.SOrientableObject.Tick", Sha1 = "9788ea280e6d283e4a71305738e0bc2d675bc9d0")]
     [PortOf("uc:SBase.SOrientableObject:Tick", Spec = "spec/devices/cam-network.md#turning-and-limits")]
     protected override void Tick(float DeltaTime)
@@ -47,7 +43,7 @@ public partial class SOrientableObject
         Rotation = new FRotator(iPitch, iYaw, Rotation.Roll);
     }
 
-    /// <summary>A viewer that does not steer takes the replicated angles; a jump over 50 units plays the rotation sound.</summary>
+    /// <summary>A viewer who does not steer takes the replicated angles. A jump over 50 units is audible.</summary>
     protected void AdoptReplicatedAngles()
     {
         if (iPitch == iReplicatedPitch && iYaw == iReplicatedYaw)
@@ -64,7 +60,7 @@ public partial class SOrientableObject
         iYaw = iReplicatedYaw;
     }
 
-    /// <summary>The rotation and zoom requests become the ambient sound; it stops 0.2 s after the last request.</summary>
+    /// <summary>Rotation and zoom requests become the ambient sound until 0.2 s after the last one.</summary>
     private void UpdateObjectSounds()
     {
         float now = Level.TimeSeconds;

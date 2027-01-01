@@ -7,11 +7,7 @@ using MK = OpenScct.Game.Modes.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// Source PS2 class 179930 (COM 0x18A75F): a placed, shootable modem. The existing
-/// runtime class is registered with the inherited SGamePlayObject layout; mesh,
-/// skin, ambient sound, collision and destruction use ordinary actor replication.
-/// </summary>
+/// <summary>PS2 class 179930 (COM 0x18A75F): a placed modem that can be shot off the wall.</summary>
 public sealed class Ps2Modem : SGamePlayObject
 {
     public SBombTargetObjectiveTrigger? Target;

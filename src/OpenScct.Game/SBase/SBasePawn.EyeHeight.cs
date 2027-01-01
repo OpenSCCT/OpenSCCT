@@ -5,10 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The eye height of a player's pawn (spec/movement/pawn.md "Eye position"): Engine.Pawn.UpdateEyeHeight, which the
-// pawn's post-tick runs while bUpdateEyeheight (set when a player possesses the pawn, on the server and the owning
-// client), and the controllers' AdjustView it ends with. The eye is where the merc's camera and his rifle's trace
-// start, so crouching lowers both.
+// The eye height of a player's pawn (spec/movement/pawn.md "Eye position"), on the server and the owning client. The
+// merc's camera and rifle trace start at the eye.
 public partial class SBasePawn
 {
     /// <summary>The eye may rise this far above the collision top when nothing is over the head.</summary>
@@ -24,11 +22,8 @@ public partial class SBasePawn
     public const float EyeSmoothRate = 10f;
 
     /// <summary>
-    /// UpdateEyeHeight: no controller, no eye; a torn-off pawn stops updating. The eye may reach CollisionHeight + 34,
-    /// or 14 under whatever a trace above the head hits. Walking (not just landed) the eye keeps its world height
-    /// through this tick's climb or drop (EyeHeight - Location.Z + OldZ) and eases toward BaseEyeHeight by
-    /// min(1, 10 dt / TimeDilation), clamped to -CollisionHeight / 2 .. the maximum; otherwise it eases without the
-    /// climb and bJustLanded clears. Then the controller's AdjustView.
+    /// Eases the eye toward BaseEyeHeight by min(1, 10 dt / TimeDilation), smoothing out steps while walking. It stays
+    /// 14 under whatever is above the head.
     /// </summary>
     [Uc("Engine.Pawn.UpdateEyeHeight", Sha1 = "16117045d487b723062806eb239df191aa246ba3")]
     [PortOf("uc:Engine.Pawn:UpdateEyeHeight", Spec = "spec/movement/pawn.md#eye-position")]
@@ -73,9 +68,8 @@ public partial class SBasePawn
         C.Pawn is { } p && p.Physics == EPhysics.PHYS_Walking && !p.bJustLanded;
 
     /// <summary>
-    /// AdjustView. A player's controller (PlayerController.AdjustView) eases FovAngle toward DesiredFOV: by at least 7
-    /// degrees, or 0.9 dt of the gap, snapping once within 10. Any other controller (Controller.AdjustView) stops the
-    /// pawn's eye updates and sets the eye to its base unless a player views the pawn.
+    /// A player's controller eases FovAngle by 7 degrees or 0.9 dt of the gap, whichever is more, and snaps within 10.
+    /// Any other controller stops the pawn's eye updates unless a player views the pawn.
     /// </summary>
     [Uc("Engine.PlayerController.AdjustView", Sha1 = "86d9f911cc7b2081fba9514d9ad27d35b0399920")]
     [PortOf("uc:Engine.PlayerController:AdjustView", Spec = "spec/movement/pawn.md#eye-position")]

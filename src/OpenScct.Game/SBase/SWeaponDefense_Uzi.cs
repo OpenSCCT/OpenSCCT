@@ -3,11 +3,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SWeaponDefense_Uzi: the merc Uzi (spec/equipment/merc-guns.md). Everything is the rifle's with the Uzi's
-/// defaults (60-round clip, 0.1 s rate of fire, 10 damage, its own spread, recoil and bands, no scope); only its
-/// muzzle effects differ, which the view draws by the weapon's class.
-/// </summary>
+/// <summary>SBase.SWeaponDefense_Uzi: the merc Uzi (spec/equipment/merc-guns.md).</summary>
 public partial class SWeaponDefense_Uzi
 {
     /// <summary>The first-person muzzle flash and casing, without the rifle's barrel flash (a view effect).</summary>

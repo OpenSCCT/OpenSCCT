@@ -9,9 +9,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController scope states s_Binoculars_Def and s_Binoculars_Def_Reloading (spec/equipment/merc-scope.md):
-// the raise and lower, three zoom levels with the zoom animation, the slow aim with the view lag, the breath sway
-// and hold, the fire kick, scoped walking, the scoped shot and the reload inside the scope.
+// The scope states s_Binoculars_Def and s_Binoculars_Def_Reloading (spec/equipment/merc-scope.md).
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_Sniping = new("s_Sniping");
@@ -31,15 +29,12 @@ public partial class SPlayerController
     [PortOf("uc:Engine.PlayerController:ResetFOV", Spec = "spec/equipment/merc-scope.md#rules")]
     public void ScopeResetFOV() => ScopeSetFOV(DefaultFOV);
 
-    /// <summary>The scope's aim speed for the current zoom level.</summary>
     private float ScopeAimSpeed => fBinocularVisionFOV == K.ScopeFov1 ? DES_fJumelleSpeed_Def_Zoom1 :
         fBinocularVisionFOV == K.ScopeFov2 ? DES_fJumelleSpeed_Def_Zoom2 : DES_fJumelleSpeed_Def_Zoom3;
 
-    /// <summary>The breath amplitude for the current zoom level.</summary>
     private float ScopeBreathAmplitude => fBinocularVisionFOV == K.ScopeFov1 ? BinocularBreathAmplitudeZoom1 :
         fBinocularVisionFOV == K.ScopeFov2 ? BinocularBreathAmplitudeZoom2 : BinocularBreathAmplitudeZoom3;
 
-    /// <summary>The exhausted-breath penalty K for the current zoom level.</summary>
     private float ScopeBreathPenalty => fBinocularVisionFOV == K.ScopeFov1 ? K.BreathPenalty1 :
         fBinocularVisionFOV == K.ScopeFov2 ? K.BreathPenalty2 : K.BreathPenalty3;
 
@@ -58,10 +53,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// UpdateRotationDefenseur (rules 6 to 9): the slow aim with the view chasing it, the breath sway and hold, the
-    /// fire kick with its FOV pulse, then the view and the aim committed.
-    /// </summary>
+    /// <summary>UpdateRotationDefenseur (rules 6 to 9): the slow aim, breath sway and fire kick.</summary>
     [Uc("SBase.SPlayerController.s_Binoculars_Def.UpdateRotationDefenseur", Sha1 = "aefdf42467d7fadc651ddb3420237d3b2261bf65")]
     [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.UpdateRotationDefenseur", Spec = "spec/equipment/merc-scope.md#rules")]
     public void ScopeUpdateRotation(float dt)
@@ -137,8 +129,8 @@ public partial class SPlayerController
                     BinocularCannotBlockTime = K.BreathExhaustedLockout;
                 }
 
-                // OpenSCCT's own: the original applies the aim input a second time here, so the aim moves twice as
-                // fast while the breath is held. Ryan asked for the normal scope speed (2026-10-28).
+                // OpenSCCT: the original applies the aim input twice here, so the aim moves twice as fast with held
+                // breath. Ryan asked for the normal speed (2026-10-28).
             }
         }
         else
@@ -209,7 +201,7 @@ public partial class SPlayerController
         if (fBinocularKickTime > 0f)
         {
             fBinocularKickTime = SvmMath.Max(fBinocularKickTime - dt, 0f);
-            // Reloaded's fix (rl:fix.sniper_kick): the same kick for every player, whatever his mouse sensitivity.
+            // Reloaded's fix (rl:fix.sniper_kick): the same kick for every player, whatever their mouse sensitivity.
             float q = K.KickQ * K.KickSensitivity * dt;
             float time = fBinocularKickTime;
             float kick;
@@ -248,8 +240,8 @@ public partial class SPlayerController
         }
         else
         {
-            // The gap is taken the short way round: Des and View sit on either side of the half-turn wrap when the
-            // aim crosses yaw 180, and the raw difference (near 65536) would spin the view about 72 degrees a tick.
+            // The gap the short way round. Across yaw 180 the raw difference would spin the view about 72 degrees a
+            // tick.
             FRotator d = (des - view).Normalize() * K.BreathHoldSnap;
             view = new FRotator(WrapAxis(view.Pitch + d.Pitch), WrapAxis(view.Yaw + d.Yaw), view.Roll);
             Rotation = view;
@@ -345,7 +337,6 @@ public partial class SPlayerController
 
     // ---- s_Binoculars_Def ------------------------------------------------------------------------------------
 
-    /// <summary>s_Binoculars_Def: the merc's scope.</summary>
     [Uc("SBase.SPlayerController.s_Binoculars_Def")]
     public class s_Binoculars_Def : UcActorState, IPlayerTick, IPlayerMove, IUpdateRotation, IFire, IAltFire, ISwitchROF,
         IGadLaserSwitch, IGadTorcheSwitch, IZoom, IWheel, IClientStopBinoculars, IWeaponNotifiedSnipingDrawEnded, IMyFalling,
@@ -359,9 +350,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Rule 2: the laser off (and remembered), the breath reserve restored, the rifle raised in single shot, the
-        /// grenade charge cleared and the first zoom at 30 degrees. The torch stays on: the script unloads it, and
-        /// Reloaded (Enhanced builds) turns it back on at once with no message or sound (rl:fix.flashlight_sniper).
+        /// Rule 2: laser off and remembered, rifle raised in single shot, first zoom at 30 degrees. The torch stays on,
+        /// as in Reloaded (rl:fix.flashlight_sniper). The script unloads it.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.BeginState", Sha1 = "1ecae974c731e23a29a01d340319aa2c2ce2dd7b")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.BeginState", Spec = "spec/equipment/merc-scope.md#rules")]
@@ -427,10 +417,7 @@ public partial class SPlayerController
             pc.fPreviousBinocularVisionFOV = pc.DefaultFOV;
         }
 
-        /// <summary>
-        /// Rule 15: the breath time stamp, the rifle lowered and idle in its previous mode, the view back to the
-        /// default angle, the laser back on if it was on.
-        /// </summary>
+        /// <summary>Rule 15: lowers the rifle, resets the view angle and restores the laser.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.EndState", Sha1 = "7a17f4c79aedbf5a3a6e620ec17b15b7288f52d3")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.EndState", Spec = "spec/equipment/merc-scope.md#rules")]
         public override void EndState(Actor self)
@@ -470,7 +457,7 @@ public partial class SPlayerController
             pc.bBinocularVision = false;
         }
 
-        /// <summary>Rule 13: the reload or ROF key with room in the clip reloads inside the scope; then the frame.</summary>
+        /// <summary>Rule 13: the reload or ROF key with room in the clip reloads inside the scope.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.PlayerTick", Sha1 = "8832791201ae72b2fb1caa50c05f2088ba023dc2")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.PlayerTick", Spec = "spec/equipment/merc-scope.md#rules")]
         public virtual void PlayerTick(PlayerController self, float DeltaTime)
@@ -487,10 +474,7 @@ public partial class SPlayerController
             pc.PlayerTick(DeltaTime);
         }
 
-        /// <summary>
-        /// Rule 4, 10, 11 and 15: leaving when the scope is switched off, the zoom animation, the shot timer, and
-        /// slow walking without jumps.
-        /// </summary>
+        /// <summary>Rules 4, 10, 11 and 15: leaving, the zoom, the shot timer and slow walking.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.PlayerMove", Sha1 = "1449c02c6cfced184c310d817e7a6b9293ec6132")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.PlayerMove", Spec = "spec/equipment/merc-scope.md#rules")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -584,10 +568,7 @@ public partial class SPlayerController
             self.aTurnPrevious = self.aTurn;
         }
 
-        /// <summary>
-        /// Rule 11: an empty clip with a reserve reloads inside the scope; otherwise one shot every 0.5 s once the
-        /// raise clip has ended, with the kick.
-        /// </summary>
+        /// <summary>Rule 11: one shot every 0.5 s, with the kick. An empty clip reloads inside the scope.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.Fire", Sha1 = "80dd6a8c486e155a62c91e1afd17f2e7c3e9ace1")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.Fire", Spec = "spec/equipment/merc-scope.md#rules")]
         public virtual void Fire(SPlayerController self, float F)
@@ -689,10 +670,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.CanBeElbowShocked", Spec = "spec/equipment/merc-scope.md#rules")]
         public bool CanBeElbowShocked(SPlayerController self) => true;
 
-        /// <summary>
-        /// The scope's crouch: the stance changes without leaving the scope, with the two-handed transition clip
-        /// (SA_WAIT_CR2ST_2H, SA_WAIT_ST2CR_2H), at most every 0.5 s. With no room to stand the latch goes back on.
-        /// </summary>
+        /// <summary>Changes the stance in the scope, at most every 0.5 s. Without room it stays crouched.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def.ProcessCrouch", Sha1 = "644f20d3e5297ac471a59ab772488956639a7c53")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def.ProcessCrouch", Spec = "spec/equipment/merc-scope.md#rules")]
         private static void ProcessCrouch(SPlayerController self, SBasePawn pawn)
@@ -766,10 +744,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// Each tick the view angle is reset; once the rifle has left s_Reloading and the merc is not shocked, back
-        /// to the scope (its BeginState runs again).
-        /// </summary>
+        /// <summary>Returns to the scope once the rifle has reloaded and the merc is not shocked.</summary>
         [Uc("SBase.SPlayerController.s_Binoculars_Def_Reloading.PlayerTick", Sha1 = "9d8ae751c0b8b3c2d4ce66e38b2e6d558427a985")]
         [PortOf("uc:SBase.SPlayerController:s_Binoculars_Def_Reloading.PlayerTick", Spec = "spec/equipment/merc-scope.md#rules")]
         public override void PlayerTick(PlayerController self, float DeltaTime)

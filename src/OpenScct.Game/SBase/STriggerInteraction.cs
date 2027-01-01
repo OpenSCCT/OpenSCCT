@@ -101,10 +101,7 @@ public partial class STriggerInteraction
         }
     }
 
-    /// <summary>
-    /// Multicast (flag 0x01000000): on every machine, the hacker's own HUD adds this entry to its draw list (only his
-    /// machine has his HUD); a removal takes it off the local player's HUD.
-    /// </summary>
+    /// <summary>Multicast (flag 0x01000000): adds this entry to the hacker's HUD, or removes it locally.</summary>
     [Uc("SBase.STriggerInteraction.AddRemoveActorOnClientHud", Sha1 = "c0b3569ac1ffc7afc81d561199778ca5da5b9272")]
     [PortOf("uc:SBase.STriggerInteraction:AddRemoveActorOnClientHud", Spec = "spec/objectives/switch-hack.md#rules")]
     [PortOf("rep:SBase.STriggerInteraction.AddRemoveActorOnClientHud", Spec = "spec/objectives/messages.md#network")]
@@ -129,8 +126,8 @@ public partial class STriggerInteraction
     }
 
     /// <summary>
-    /// Fires the switch's Event with the last user as instigator, by the switch's TriggerMethode, and applies
-    /// bTriggerOnceOnly (expected contract, rule 21).
+    /// Fires the switch's Event by its TriggerMethode, with the last user as instigator, and applies bTriggerOnceOnly
+    /// (expected contract, rule 21).
     /// </summary>
     [UcNative("ASTriggerInteraction::execHandleEventInfo", Exe = 0x10AF6650, Editor = 0x111BDBE0)]
     [PortOf("nat:SBase.STriggerInteraction.HandleEventInfo", Spec = "spec/objectives/switch-hack.md#rules")]

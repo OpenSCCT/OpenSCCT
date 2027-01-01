@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BTWCorner: turning round an inside corner onto the next wall. Written from
-// spec/movement/back-to-wall.md (Corner).
+// State s_BTWCorner: turning round an inside corner onto the next wall (spec/movement/back-to-wall.md, Corner).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_BTWCorner")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The pawn turns to face along the new wall normal at 3 x 16384 per second, then holds the wall again.</summary>
+        /// <summary>Turns to the new wall normal at 3 x 16384 per second, then holds the wall again.</summary>
         [Uc("SBase.SPlayerController.s_BTWCorner.PlayerMove", Sha1 = "145ff29c21057e4db38afaddf0c3c4b2b53e855d")]
         [PortOf("uc:SBase.SPlayerController:s_BTWCorner.PlayerMove", Spec = "spec/movement/back-to-wall.md#corner-s_btwcorner-fire-disabled")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

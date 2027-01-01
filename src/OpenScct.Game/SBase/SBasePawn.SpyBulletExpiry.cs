@@ -7,16 +7,13 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// The server part of SBasePawn.Tick: a spy mark (spy bullet, merc laser, trap mine) wears off TimeSpyBullet seconds
-// after it was put on, unless held (bForceSpied). Written from spec/equipment/spy-bullet.md rule 11.
+// A spy mark wears off TimeSpyBullet seconds after it was put on, unless held by bForceSpied
+// (spec/equipment/spy-bullet.md rule 11).
 public partial class SBasePawn
 {
     private static readonly Name CNAME_TellClientToTestAndSetEMFVisible = new("TellClientToTestAndSetEMFVisible");
 
-    /// <summary>
-    /// The mark expiry (authority): the mark goes; when no pawn of this side is marked any more the other side stops
-    /// listening; the other side is told (14 for a merc, 61 for a spy); the owner re-tests EMF visibility.
-    /// </summary>
+    /// <summary>Ends the mark (authority) and tells the other side (14 for a merc, 61 for a spy).</summary>
     [PortOf("uc:SBase.SBasePawn:Tick", Spec = "spec/equipment/spy-bullet.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.Tick: fTimeSpy != 0, !bForceSpied, now - fTimeSpy > TimeSpyBullet (90); messages 14 / 61 to team SPAWNDEFENSE - SPawnType")]
     private void SpyBulletExpiry()

@@ -9,10 +9,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGadGrenLauncher: the grenade gadgets (smoke, chaff, frag). An aimed throw uses the charge strength; the
-/// spy's quick launch throws at the feet. Written from spec/equipment/grenade-throw.md.
-/// </summary>
+/// <summary>SBase.SGadGrenLauncher: the smoke, chaff and frag grenades (spec/equipment/grenade-throw.md).</summary>
 public partial class SGadGrenLauncher
 {
     private static readonly Name CNAME_s_FullReloading = new("s_FullReloading");
@@ -27,10 +24,7 @@ public partial class SGadGrenLauncher
     public SProjGrenade? ProjectileDefaults =>
         _projectileDefaults ??= PawnInventory.IndexOf(this).Find(ProjectileClass)?.Create() as SProjGrenade;
 
-    /// <summary>
-    /// The aimed throw (rule 3): refused while the weapon reloads, throws or elbows; the force grows with the charge
-    /// value; a merc's rifle plays the throw clip.
-    /// </summary>
+    /// <summary>The aimed throw (rule 3). The force grows with the charge <paramref name="Value"/>.</summary>
     [Uc("SBase.SGadGrenLauncher.Use", Sha1 = "b66192a150a031e7ad2bc1790385c0b053623384")]
     [PortOf("uc:SBase.SGadGrenLauncher:Use", Spec = "spec/equipment/grenade-throw.md#rules")]
     public override void Use(float Value)
@@ -55,10 +49,7 @@ public partial class SGadGrenLauncher
         }
     }
 
-    /// <summary>
-    /// UseGren (native 1312, decoded game 0x10aa03e0): the launch origin and rotation from the weapon's FX bone and
-    /// the aim, then ThrowGren.
-    /// </summary>
+    /// <summary>UseGren (native 1312, game 0x10aa03e0): launches from the weapon's FX bone along the aim.</summary>
     [UcNative("ASGadGrenLauncher::execUseGren", Exe = 0x10aa03e0)]
     [Uc("SBase.SGadGrenLauncher.UseGren", Sha1 = "d3377d08be628f09813bfb5c77d1e045ac92db93")]
     [PortOf("nat:SBase.SGadGrenLauncher.UseGren", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -66,14 +57,14 @@ public partial class SGadGrenLauncher
 
     private bool TryUseGren(int Force)
     {
-        // Decoded at game 0x10aa03e0: nothing without a drawn weapon; the throw starts at the weapon's FX bone, a merc's
-        // 40 uu along his aim (MyDesiredRotation, which is also the throw's rotation), a spy's 10 uu along the FX bone.
+        // Decoded at game 0x10aa03e0. The throw starts at the weapon's FX bone: 40 uu along the aim for a merc
+        // (MyDesiredRotation), 10 uu along the bone for a spy.
         if (OwnerPawn is not { WeaponLoaded: not 0 } pawn || pawn.MyWeapon is not { } weapon)
         {
             return false;
         }
 
-        // Then the refire time of this gadget (another gadget has its own LastUsed) and the charge; the clock starts here.
+        // Then this gadget's own refire time and the charge. The clock starts here.
         if (Level.TimeSeconds - LastUsed < RefireRate)
         {
             return false;
@@ -109,13 +100,9 @@ public partial class SGadGrenLauncher
     }
 
     /// <summary>
-    /// QuickUse (native 1313, decoded game 0x10aa0660): the spy's quick launch, dropped from under his right hand.
-    /// Refused for a gadget that cannot be quick launched, inside the refire time, and without charges (unless
-    /// unlimited or on a tutorial map); the refire clock starts here. A spy's launch starts 10 uu under B R Hand when
-    /// a 15 uu box fits between the pawn and that point, else 5 uu above the weapon's FX bone (nothing is thrown
-    /// without a weapon); its rotation is pitched -15000 with the bone's yaw; its force is -200 while the quick throw
-    /// clip runs (bQuickGadgetHasBegun), else 20. A merc's (no merc grenade has CanQuickLaunch) starts 5 uu above the
-    /// FX bone with force 1 and his desired yaw. Then ThrowGren with QuickLaunch, which uses the charge.
+    /// QuickUse (native 1313, game 0x10aa0660): the spy's quick launch at the feet, from 10 uu under B R Hand, or 5 uu
+    /// above the weapon's FX bone when a 15 uu box does not fit. Nothing is thrown without a weapon. The force is -200
+    /// while the throw clip runs, else 20. No merc grenade has CanQuickLaunch.
     /// </summary>
     [UcNative("ASGadGrenLauncher::execQuickUse", Exe = 0x10aa0660)]
     [Uc("SBase.SGadGrenLauncher.QuickUse", Sha1 = "067d5096f219c64b53bb1c7d5e3754285b565a47")]
@@ -171,7 +158,7 @@ public partial class SGadGrenLauncher
         ThrowGren(force, origin, new FRotator(K.QuickThrowPitch, pawn.Rotation.Yaw, 0), true);
     }
 
-    /// <summary>The quick launch's clearance: a 15 uu box swept from the pawn to the start point hits something.</summary>
+    /// <summary>True when a 15 uu box swept from the pawn to the start point hits something.</summary>
     [Provenance(ProvenanceKind.Decoded, "execQuickUse game 0x10aa07ae: SingleLineCheck(pawn, start, Location, 0x86, 15) and Time < 1")]
     private static bool QuickThrowBlocked(SBasePawn pawn, FVector start)
     {
@@ -186,9 +173,8 @@ public partial class SGadGrenLauncher
     }
 
     /// <summary>
-    /// ThrowGren (native 1314, reliable owner to server): the server spawns the projectile, sets QuickLaunch,
-    /// launches it, uses one charge and spawns the launch flash. A local throw is rounded the way a remote one
-    /// arrives (whole units, rotation cut to its high byte), as Reloaded does.
+    /// ThrowGren (native 1314, reliable owner to server). A local throw is rounded the way a remote one arrives (whole
+    /// units, rotation cut to its high byte), as Reloaded does.
     /// </summary>
     [UcNative("ASGadGrenLauncher::execThrowGren")]
     [Uc("SBase.SGadGrenLauncher.ThrowGren", Sha1 = "6f9846bba34405fe33069725f223579c183677d3")]
@@ -227,14 +213,13 @@ public partial class SGadGrenLauncher
     }
 
     /// <summary>
-    /// The server end of a ThrowGren sent by the owner's machine (spec/equipment/grenade-throw.md, "Server checks"): a
-    /// charge that still exists, this gadget's refire time on the server's clock, a force the throw can have, and a
-    /// start at the thrower's hand. A start he cannot reach gives way to the server's own.
+    /// Checks a throw sent by the owner's machine (spec/equipment/grenade-throw.md, "Server checks"). A start the
+    /// thrower cannot reach is replaced with the server's own.
     /// </summary>
     public void ServerThrowGren(int Force, FVector Origin, FRotator Rotation, bool bQuickLaunch)
     {
-        // The owner's charge update can lag behind another queued click. Spend only charges that still
-        // exist on the authority; otherwise rapid throws can spawn extra projectiles and drive Charge negative.
+        // The owner's charge can lag behind a queued click. Spend only charges the server still has, or rapid throws
+        // spawn extra grenades and drive Charge negative.
         if (OwnerPawn is not { } pawn || (bQuickLaunch && !CanQuickLaunch))
         {
             OwnerCallGuard.Refuse(this, OwnerCheck.GadgetState);
@@ -254,7 +239,7 @@ public partial class SGadGrenLauncher
             OwnerCallGuard.Refuse(this, OwnerCheck.GadgetState);
         }
 
-        // A player pressed against a wall holds the grenade a little inside it. It starts on his side of the wall then.
+        // A player pressed against a wall holds the grenade a little inside it, so start on the player's side.
         float far = OwnerCallGuard.Reach(pawn, Origin);
         FVector step = (OwnerCallGuard.Eye(pawn) - Origin) * 0.25f;
         for (int i = 0; i < 3 && far <= K.OwnerThrowReach && !OwnerCallGuard.Sees(pawn, Origin); i++)

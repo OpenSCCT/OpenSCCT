@@ -7,13 +7,10 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController knock-out states: s_Inactive and the states that share its behaviour (falling down, lying,
-// standing up, being revived, landing dead, being finished), the inert falls, and the revive requests. Written from
-// spec/combat/knockout-and-terminate.md and spec/combat/death-and-respawn.md (rules 8, 9 and 11).
-//
-// The decompiler index records no super state for most of these (the specs read the extends chains from the source),
-// so the classes share s_Inactive's behaviour through C# inheritance while their state chains stay as the index has
-// them.
+// The knock-out states, the inert falls and the revive requests (spec/combat/knockout-and-terminate.md,
+// spec/combat/death-and-respawn.md rules 8, 9 and 11).
+// Most of these states have no super state in the decompiler index. They share s_Inactive's behavior through C#
+// inheritance only.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_LyingOnGround = new("s_LyingOnGround");
@@ -40,10 +37,7 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:CanBeReanimated", Spec = "spec/combat/knockout-and-terminate.md#reviving-a-downed-team-mate")]
     public bool CanBeReanimated() => false;
 
-    /// <summary>
-    /// The spy's revive search (rule 33): another living pawn of the same side within 250 uu that sleeps and is in
-    /// front; the server is asked to revive it.
-    /// </summary>
+    /// <summary>The spy's revive search (rule 33): a sleeping team mate within 250 uu in front.</summary>
     [Uc("SBase.SPlayerController.FindPawnToReanimate", Sha1 = "498bfd65904e483007603664f81ca937ef91f592")]
     [PortOf("uc:SBase.SPlayerController:FindPawnToReanimate", Spec = "spec/combat/knockout-and-terminate.md#reviving-a-downed-team-mate")]
     public bool FindPawnToReanimate()
@@ -74,10 +68,7 @@ public partial class SPlayerController
     private static float Facing(SBasePawn me, SBasePawn other) =>
         (other.Location - me.Location).SafeNormal() | me.Rotation.Vector().SafeNormal();
 
-    /// <summary>
-    /// The server revives a team mate (rule 34, reliable owner to server): only a living reviver and a target
-    /// lying on the ground; the target stands up revived, the reviver plays the revive by its weapon state.
-    /// </summary>
+    /// <summary>The server revives a team mate (rule 34, reliable owner to server).</summary>
     [Uc("SBase.SPlayerController.AskServerToReanimatePawn", Sha1 = "840323fdb43fe8fdae7e014a9252b663091465d0")]
     [PortOf("uc:SBase.SPlayerController:AskServerToReanimatePawn", Spec = "spec/combat/knockout-and-terminate.md#reviving-a-downed-team-mate")]
     [PortOf("rep:SBase.SPlayerController.AskServerToReanimatePawn", Spec = "spec/combat/knockout-and-terminate.md#network")]
@@ -119,8 +110,8 @@ public partial class SPlayerController
     // ---- s_Inactive and its family --------------------------------------------------------------------------
 
     /// <summary>
-    /// s_Inactive: fire, gadgets, goggles, binoculars, smoke and the cloak are ignored, the laser is off, a taser is an
-    /// ordinary shock, and the pawn gets no acceleration (a merc's view follows the pawn, a spy's camera turns).
+    /// s_Inactive: weapons, gadgets, vision and smoke are ignored, a taser is an ordinary shock and the pawn does not
+    /// move. A merc's view follows the pawn. A spy's camera still turns.
     /// </summary>
     [Uc("SBase.SPlayerController.s_Inactive")]
     public class s_Inactive : UcActorState, IPlayerTick, IPlayerMove, ICanActivateLaser, ICheckshock, IGoInSmoke, IFire, IAltFire,
@@ -206,9 +197,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The s_Inactive move (rule 2): no acceleration; a merc's view is locked to the pawn yaw, a spy's camera turns
-    /// with the look inputs (32 units per input per second, the horizontal invert option, pitch kept in 15000 up and
-    /// 50536 down).
+    /// The s_Inactive move (rule 2). A spy's camera turns 32 units per input per second, its pitch kept within 15000 up
+    /// and 50536 down.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "s_Inactive.PlayerMove: 32 * DeltaTime turn rate, pitch limits 15000 / 50536")]
     internal void InactiveMove(float DeltaTime)
@@ -249,10 +239,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "s_Inactive.PlayerMove pitch limit 50536 down")]
     private const int InactivePitchDown = 50536;
 
-    /// <summary>
-    /// s_FallDown: the knock-down. Its label plays the fall direction; at the end of the fall the player dies or lies
-    /// on the ground. Damage: state-damage-reactions.md rule 21 (the handler table).
-    /// </summary>
+    /// <summary>s_FallDown: the knock-down. Its damage is in state-damage-reactions.md rule 21.</summary>
     [Uc("SBase.SPlayerController.s_FallDown")]
     public class s_FallDown : s_Inactive
     {
@@ -293,10 +280,7 @@ public partial class SPlayerController
             return actions;
         }
 
-        /// <summary>
-        /// Binoculars, reticle and laser off; the server releases a spy this merc was finishing; the owner resets the
-        /// vision, leaves the back-to-wall pose, shows the knock-out effects while alive and ends a running shock.
-        /// </summary>
+        /// <summary>The server releases a spy this merc was finishing. The owner ends vision and shock.</summary>
         [Uc("SBase.SPlayerController.s_FallDown.BeginState", Sha1 = "19bae1a35a3cf743b40a6d730f3d07e00acb89aa")]
         [PortOf("uc:SBase.SPlayerController:s_FallDown.BeginState", Spec = "spec/combat/knockout-and-terminate.md#s_falldown-falling-down")]
         public override void BeginState(Actor self)
@@ -348,7 +332,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The common entry of the knock-down states (s_FallDown rule 6, s_FallDownDying death spec rule 11).</summary>
+    /// <summary>The entry of the knock-down states (s_FallDown rule 6, s_FallDownDying death spec rule 11).</summary>
     private void KnockDownBegin()
     {
         bBinocularVision = false;
@@ -437,10 +421,7 @@ public partial class SPlayerController
         public override void Code(Actor self, ref LatentFrame frame) => base.Code(self, ref frame);
     }
 
-    /// <summary>
-    /// s_LyingOnGround: the downed player lies for fLyingOnGroundDuration, can be revived, and takes full damage
-    /// (global handler). Voice routing (OtherTeamCantHearMe, TalkToMate) belongs to the voice spec.
-    /// </summary>
+    /// <summary>s_LyingOnGround: downed for fLyingOnGroundDuration. Can be revived and takes full damage.</summary>
     [Uc("SBase.SPlayerController.s_LyingOnGround")]
     public class s_LyingOnGround : s_Inactive, ICanBeReanimated, IPlayAnimDeath
     {
@@ -540,10 +521,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "s_StandUp / s_Reanimating cross-eye blur 1 to 0 over 4.5 s")]
     private const float WakeBlurTime = 4.5f;
 
-    /// <summary>
-    /// s_StandUp: getting up. A merc gets the wake-up shock on the server (rule 16); the owner returns to walking at
-    /// the end of the clip; an explosion blasts like a standing player.
-    /// </summary>
+    /// <summary>s_StandUp: getting up. A merc gets the wake-up shock on the server (rule 16).</summary>
     [Uc("SBase.SPlayerController.s_StandUp")]
     public class s_StandUp : s_Inactive, IExplosionHit
     {
@@ -587,10 +565,7 @@ public partial class SPlayerController
             pc.GotoWaitingStateCombat();
         }
 
-        /// <summary>
-        /// The reticle and laser back, the smoke cough cleared, a new shock and wake window; a merc's view, weapon
-        /// and overlay return; the server clears the lying flag.
-        /// </summary>
+        /// <summary>Restores the view, weapon and laser, and starts a new shock and wake window.</summary>
         [Uc("SBase.SPlayerController.s_StandUp.EndState", Sha1 = "801bf2b5e7a25bb774338c9278a008c9ba8264c4")]
         [PortOf("uc:SBase.SPlayerController:s_StandUp.EndState", Spec = "spec/combat/knockout-and-terminate.md#s_standup-and-s_reanimating")]
         public override void EndState(Actor self)
@@ -612,8 +587,7 @@ public partial class SPlayerController
                 CombatFx.Notify(pc, CombatFx.OverlayFade, 1f, 1f, 0f);
                 if (pawn.MyWeapon is SWeaponDefense rifle)
                 {
-                    // A headless bot can miss the wake clip's draw notify. Restore the
-                    // gameplay hand state as well as the view model before selecting it.
+                    // A headless bot can miss the wake clip's draw notify, so restore the hand state as well.
                     rifle.RestoreAfterBodyMove(pawn);
                 }
 
@@ -667,7 +641,7 @@ public partial class SPlayerController
         public override void BeginState(Actor self) => ((SPlayerController)self).StandUpOwnerEffects(merc: false);
     }
 
-    /// <summary>s_LandingInerte: a dead body that landed; any animation end gives s_Dead, falling again PlayerFallingInerte.</summary>
+    /// <summary>s_LandingInerte: a dead body that landed. An animation end gives s_Dead.</summary>
     [Uc("SBase.SPlayerController.s_LandingInerte")]
     public class s_LandingInerte : s_Inactive, IMyFalling
     {
@@ -701,9 +675,8 @@ public partial class SPlayerController
     // ---- inert falls ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// PlayerFallingInerte: a player killed in the air falls as a body (death spec rule 8): 10 s at most, then
-    /// s_Dead; landing gives s_LandingInerte. Drop attacks are ignored, but the falling body that lands on a pawn's
-    /// head drop-attacks him (or sets off his sticky skin).
+    /// PlayerFallingInerte: killed in the air (death spec rule 8). Landing gives s_LandingInerte, 10 s give s_Dead. A
+    /// body landing on a pawn's head drop-attacks it.
     /// </summary>
     [Uc("SBase.SPlayerController.PlayerFallingInerte")]
     public class PlayerFallingInerte : UcActorState, IMyNotifyLanded, IDropAttack, IMyFalling, INotifyBump
@@ -780,7 +753,7 @@ public partial class SPlayerController
             return true;
         }
 
-        /// <summary>Coming down on a head (owner): a sticky-skinned pawn blasts, anyone else is drop-attacked.</summary>
+        /// <summary>Landing on a head (owner): a sticky-skinned pawn blasts, others are drop-attacked.</summary>
         [Uc("SBase.SPlayerController.PlayerFallingInerte.NotifyBump", Sha1 = "d06cb3f59a430f67708596d3088746b58b7fdf69")]
         [PortOf("uc:SBase.SPlayerController:PlayerFallingInerte.NotifyBump", Spec = "spec/combat/death-and-respawn.md#paths-into-s_dead")]
         public bool NotifyBump(SPlayerController self, Actor Other)
@@ -819,8 +792,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// PlayerFallingKO: knocked off something by a charge (rules 27 and 28). It shares PlayerFallingInerte's
-    /// timeout; landing applies the fall damage (10 hp at least) through the client damage RPC, then lies 3 s.
+    /// PlayerFallingKO: knocked off something by a charge (rules 27 and 28). Landing deals the fall damage, at least 10
+    /// hp, then the player lies for 3 s.
     /// </summary>
     [Uc("SBase.SPlayerController.PlayerFallingKO")]
     public class PlayerFallingKO : PlayerFallingInerte

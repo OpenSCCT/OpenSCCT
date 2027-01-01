@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_S_Jump: the boost climber jumps from the helper's hands; the end of the
-// boost clip is a ledge grab (which drops him through NoGE when no ledge is in reach). Written from
-// spec/movement/coop.md (short ladder, climber, rule 4).
+// State s_ShortLadder_S_Jump: the climber jumps from the helper's hands. The clip ends in a ledge grab, or a drop
+// through NoGE without a ledge (spec/movement/coop.md, short ladder, climber, rule 4).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_S_Jump")]

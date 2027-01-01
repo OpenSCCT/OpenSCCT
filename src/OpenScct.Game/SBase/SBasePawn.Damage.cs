@@ -7,18 +7,14 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn functions of the combat port: the blast and dying flight, the counter-grab match value and the
-// spy bullet mark. Written from spec/combat/blast-and-fall-damage.md, death-and-respawn.md, spy-grab.md and
-// spec/equipment/merc-laser.md. TakeDamage, TakeFallingDamage and EncroachedBy stay empty (Actor's versions): every
-// player damage goes through SPlayerController.PawnTakeDamage.
+// Combat: blast-and-fall-damage.md, death-and-respawn.md and spy-grab.md in spec/combat/, spec/equipment/merc-laser.md.
+// TakeDamage, TakeFallingDamage and EncroachedBy stay empty: player damage goes through
+// SPlayerController.PawnTakeDamage.
 public partial class SBasePawn
 {
     private static readonly ClassRef CombatGameMessages = new("SBase.SGameMessages");
 
-    /// <summary>
-    /// The blast flight (blast spec rule 3): a client owner also sends it to the server at 100 times scale; locally
-    /// the pawn takes the velocity and faces back toward the blast.
-    /// </summary>
+    /// <summary>The blast flight (blast spec rule 3). A client sends it to the server at 100 times scale.</summary>
     [Uc("SBase.SBasePawn.SetVelocityAndOrientationForBlast", Sha1 = "0dce2b2515160c0621ecbdbf6eafa6ef2077a12a")]
     [PortOf("uc:SBase.SBasePawn:SetVelocityAndOrientationForBlast", Spec = "spec/combat/blast-and-fall-damage.md#rules")]
     public void SetVelocityAndOrientationForBlast(FVector V)
@@ -31,7 +27,7 @@ public partial class SBasePawn
         ApplyBlastVelocity(V);
     }
 
-    /// <summary>Falling physics, the blast velocity and the facing opposite to its horizontal direction (pitch and roll 0).</summary>
+    /// <summary>Falling physics, the blast velocity and a facing opposite to its horizontal direction.</summary>
     [Provenance(ProvenanceKind.Estimated, "Owner side also switches to PHYS_Falling as the server does (walking would drop Velocity.Z)")]
     public void ApplyBlastVelocity(FVector V)
     {
@@ -44,10 +40,7 @@ public partial class SBasePawn
         Rotation = (-flat.SafeNormal()).Rotation();
     }
 
-    /// <summary>
-    /// The push of a pawn that dies on a ladder, pipe or fence (death spec rule 8): the owner takes the velocity and
-    /// sends it to the server, which starts the fall.
-    /// </summary>
+    /// <summary>The push of a pawn that dies on a ladder, pipe or fence (death spec rule 8).</summary>
     [Uc("SBase.SBasePawn.SetVelocityForDyingPawn", Sha1 = "39180c647da81e86284b93322ec203420474b037")]
     [PortOf("uc:SBase.SBasePawn:SetVelocityForDyingPawn", Spec = "spec/combat/death-and-respawn.md#rules")]
     public void SetVelocityForDyingPawn(FVector V)
@@ -57,9 +50,8 @@ public partial class SBasePawn
     }
 
     /// <summary>
-    /// The counter-grab match value of one side (spy-grab.md rules 28 and 29, reliable owner to server): stored on
-    /// the spy's controller; once both sides have a value the higher wins (ties go to the spy), the merc's win asks
-    /// the spy's owner for a countered release, and both values reset to -1.
+    /// One side's counter-grab value (spy-grab.md rules 28 and 29, reliable owner to server). With both in, the higher
+    /// wins and a tie goes to the spy. Both then reset to -1.
     /// </summary>
     [Uc("SBase.SBasePawn.GrabSendServerCounterValue", Sha1 = "865d98f1a5162fc67eccbbe9efde6e3ebeafac49")]
     [PortOf("uc:SBase.SBasePawn:GrabSendServerCounterValue", Spec = "spec/combat/spy-grab.md#counter-grab")]
@@ -123,10 +115,7 @@ public partial class SBasePawn
 
     private static readonly Name CNAME_GrabSendServerCounterValue = new("GrabSendServerCounterValue");
 
-    /// <summary>
-    /// Marked by a merc's laser (merc-laser.md rule 11, server): the mark, every controller of the other side may
-    /// listen to the marked pawn (and hears it at once while holding the hack-comm key), and EMF visibility.
-    /// </summary>
+    /// <summary>Marked by a merc's laser: the other side may listen to this pawn (merc-laser.md rule 11).</summary>
     [Uc("SBase.SBasePawn.HitBySpyBullet", Sha1 = "9026ad81c7e99f6c9b2dc9ddda910a47451c21a4")]
     [PortOf("uc:SBase.SBasePawn:HitBySpyBullet", Spec = "spec/equipment/merc-laser.md#rules")]
     public void HitBySpyBullet(int Team)
@@ -151,7 +140,6 @@ public partial class SBasePawn
     [PortOf("uc:SBase.SBasePawn:ServerHitBySpyBullet", Spec = "spec/equipment/merc-laser.md#rules")]
     public void ServerHitBySpyBullet(int Team) => HitBySpyBullet(Team);
 
-    /// <summary>The SGameMessages class of the combat messages.</summary>
     internal static ClassRef GameMessagesClass => CombatGameMessages;
 
     /// <summary>The class default object (UnrealScript <c>default.X</c>) for the combat ports.</summary>

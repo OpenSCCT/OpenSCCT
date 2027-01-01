@@ -5,9 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController walking rules the walking states share: the stick normalisation, the ground speed from
-// the acceleration request, the ceiling probe and the roll start. Written from spec/movement/walking.md and
-// spec/movement/roll.md.
+// The rules the walking states share: stick, ground speed, ceiling probe and roll start (spec/movement/walking.md,
+// spec/movement/roll.md).
 public partial class SPlayerController
 {
     private static readonly FVector CeilingProbeExtent =
@@ -111,10 +110,7 @@ public partial class SPlayerController
     public static float GroundSpeedFor(SBasePawn pawn, FVector newAccel) =>
         pawn.RunningSpeed * newAccel.Size() / MovementK.SpeedDivisor;
 
-    /// <summary>
-    /// The Mario ground speed: the crouched low-ceiling cap at 700, the tiny-request cut, the formula, and the dead
-    /// zone with its 10 uu/s hysteresis.
-    /// </summary>
+    /// <summary>The Mario ground speed: 700 at most under a low ceiling, a dead zone with 10 uu/s hysteresis.</summary>
     [Provenance(ProvenanceKind.Decoded, "walking.md ground speed, Mario movement rules 1 to 4")]
     public void MarioGroundSpeed(SBasePawn pawn, ref FVector newAccel)
     {
@@ -178,10 +174,7 @@ public partial class SPlayerController
         MovementNatives.Trace(pawn, out _, out _, pawn.Location + new FVector(0f, 0f, MovementK.CeilingProbeUp), pawn.Location, true,
             CeilingProbeExtent) is not null;
 
-    /// <summary>
-    /// The unarmed resting states' draw: a fire-mode request (not while sticky-shocking) switches the laser on when
-    /// asked, then throws a carried object or plays the draw and enters the draw transition.
-    /// </summary>
+    /// <summary>The unarmed resting states' draw on a fire-mode request. Throws a held object instead.</summary>
     [Provenance(ProvenanceKind.Decoded, "walking.md s_PlayerWalkingSt0H / Cr0H PlayerTick")]
     public void DrawRequest(int drawAction)
     {
@@ -206,10 +199,7 @@ public partial class SPlayerController
         eventChangeState(MovementStateNames.s_PlayerWalkingMario_T_0HTo2H);
     }
 
-    /// <summary>
-    /// The armed resting states' holster (spy only): a fresh press of the fire mode (after a release) or a forced exit,
-    /// with no input lock and no sticky shock, plays the holster and enters the holster transition.
-    /// </summary>
+    /// <summary>The spy's holster in the armed resting states, on a fresh fire-mode press or a forced exit.</summary>
     [Provenance(ProvenanceKind.Decoded, "walking.md s_PlayerWalkingSt2H / Cr2H PlayerTick")]
     [Provenance(ProvenanceKind.Estimated, "Both requests are cleared when the holster starts")]
     public void HolsterRequest(int holsterAction)
@@ -226,10 +216,7 @@ public partial class SPlayerController
         eventChangeState(MovementStateNames.s_PlayerWalkingMario_T_2HToOH);
     }
 
-    /// <summary>
-    /// The crouch clip of a stand-to-crouch transition ended (base channel, controlling side): the crouched resting
-    /// state for the hands.
-    /// </summary>
+    /// <summary>The crouch clip ended (base channel, controlling side): enters the crouched resting state.</summary>
     public void CrouchClipEnded(int Channel)
     {
         if (Channel != 0 || !IAmOnClient() || SBPawn is not { } pawn)
@@ -249,7 +236,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Leaving an armed resting state: a merc can no longer be grabbed, a spy drops the fire-mode request.</summary>
+    /// <summary>Leaves an armed resting state: no more merc grab, no pending fire-mode request.</summary>
     public void EndArmedRest()
     {
         if (SBPawn is SPAWNDEFENSE merc)
@@ -263,7 +250,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The camera mode (camera port, through the movement hooks); the mode's view window is kept for the limited views.</summary>
+    /// <summary>Sets the camera mode and keeps its view window for the limited views.</summary>
     public void MovementCamera(ECamMode Mode)
     {
         MovementCamMode = Mode;
@@ -273,20 +260,16 @@ public partial class SPlayerController
     /// <summary>The camera mode the movement last asked for.</summary>
     public ECamMode MovementCamMode { get; private set; }
 
-    /// <summary>
-    /// The view limited by the current camera mode's window around a reference (the script's
-    /// UpdateLimitedRotation(dt, m_camera.GetMinYaw(), ...)).
-    /// </summary>
+    /// <summary>The view limited by the current camera mode's window around a reference.</summary>
     public void LimitedViewByCamera(float DeltaTime, int YawRef, int PitchRef)
     {
         CameraWindow w = CameraWindows.WindowOf(MovementCamMode);
         UpdateLimitedRotation(DeltaTime, w.MinYaw, w.MaxYaw, w.MinPitch, w.MaxPitch, YawRef, PitchRef);
     }
 
-    /// <summary>The camera smoothing (camera port, through the movement hooks).</summary>
     public void MovementCameraSmooth(float Smooth) => MovementService.HooksOf(this).CameraSmooth(this, Smooth);
 
-    /// <summary>The death check at the top of the walking moves: a dead pawn plays its death and goes to s_Dead.</summary>
+    /// <summary>The death check of the walking moves: plays the death and enters s_Dead.</summary>
     private bool DeadInWalking(SBasePawn pawn)
     {
         if (pawn.Health > 0 || IsInState(MovementStateNames.GameEnded))
@@ -300,9 +283,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The roll start inside Mario walking (roll.md): moving, pushing the stick and past the cooldown, a box trace
-    /// along the facing (or the velocity when that is close) must be clear; a crouched spy rolls at 3000, a standing
-    /// one dives at clamp(5.83 v + 2625, 3500, 4700). A pawn in the way sets <paramref name="bCantRollCuzColl"/>.
+    /// The roll start inside Mario walking (roll.md). The way ahead must be clear. A crouched spy rolls at 3000, a
+    /// standing one dives at clamp(5.83 v + 2625, 3500, 4700). <paramref name="bCantRollCuzColl"/>: a pawn is in the
+    /// way.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.PlayerMove", Spec = "spec/movement/roll.md#start-inside-s_playerwalkingmarioplayermove-after-the-stick-scaling-and-the-ceiling-check")]
     private void StartRoll(SBasePawn pawn, ref bool bCantRollCuzColl)

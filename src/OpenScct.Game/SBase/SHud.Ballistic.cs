@@ -16,10 +16,7 @@ public partial class SHud
     [Provenance(ProvenanceKind.Decoded, "SHud.SetBallisticValue: int(Value * 6.0) > int(BallisticValue * 6.0)")]
     public const float BallisticTickSteps = 6f;
 
-    /// <summary>
-    /// The throw charge shown by the gauge. The tick sound plays to the player when a charge starts from 0, and each
-    /// time the charge passes another sixth.
-    /// </summary>
+    /// <summary>The throw charge on the gauge. It ticks when a charge starts and at every sixth.</summary>
     [Uc("SBase.SHud.SetBallisticValue", Sha1 = "04635fd36f4d777d1a5dbb2cbeaee8524e977c7f")]
     [PortOf("uc:SBase.SHud:SetBallisticValue", Spec = "spec/equipment/grenade-throw.md#rules")]
     public void SetBallisticValue(float Value)
@@ -36,10 +33,7 @@ public partial class SHud
 
 public partial class SPlayerController
 {
-    /// <summary>
-    /// <c>SHud(myHUD).SetBallisticValue(v)</c>: the HUD's gauge (only where this player has a HUD) and the
-    /// notification the client HUD reads.
-    /// </summary>
+    /// <summary>Sets the HUD's gauge and sends the notification the client HUD reads.</summary>
     internal void SetBallisticValue(float Value)
     {
         CombatFx.Notify(this, CombatFx.SetBallisticValue, Value);

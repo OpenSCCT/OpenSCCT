@@ -3,7 +3,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>SBase.SLaserBeam: a laser beam mesh (tripwires, the spy pistol's and merc's lasers, the mines' beams).</summary>
+/// <summary>SBase.SLaserBeam: a laser beam mesh (tripwires, weapon lasers and mine beams).</summary>
 public partial class SLaserBeam
 {
     /// <summary>A beam that starts in a rain volume is half as warm (spec/equipment/rain.md rule 5).</summary>

@@ -4,17 +4,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn.DetectedByMarqueurSpy, the native that puts a spy mark on a pawn or takes it off (the Unspy Mate
-// entry, the spy bullet projectile and the respawn clean-up call it with bActivate false). Written from
-// spec/objectives/team-interactions.md (unspy mate).
+// DetectedByMarqueurSpy, the native that puts a spy mark on a pawn or takes it off
+// (spec/objectives/team-interactions.md, unspy mate).
 public partial class SBasePawn
 {
     /// <summary>
-    /// With <paramref name="bActivate"/>: marked and held marked (bSpyBulletOn, bForceSpied), every controller of
-    /// the other side may listen to this pawn, iTeamSpying = <paramref name="Team"/>, fTimeSpy = now, then the SetEMF
-    /// event. Without: only when marked, the mark and the hold are cleared; when no pawn of this side is marked any
-    /// more the other side's controllers stop listening; the controller's OtherTeamCantHearMe event; and fTimeSpy is
-    /// set TimeSpyBullet seconds back, so the pawn's tick ends the mark at once (its expiry message and clean-up).
+    /// Marks this pawn for <paramref name="Team"/> and holds the mark, or releases it. A release backdates fTimeSpy, so
+    /// the pawn's tick ends the mark at once with its usual message.
     /// </summary>
     [UcNative("ASBasePawn::execDetectedByMarqueurSpy", Exe = 0x10AE70C0)]
     [PortOf("nat:SBase.SBasePawn.DetectedByMarqueurSpy", Spec = "spec/objectives/team-interactions.md#unspy-mate")]
@@ -68,8 +64,7 @@ public partial class SBasePawn
             }
         }
 
-        // The controller's OtherTeamCantHearMe event is not ported: the voice port reads bSpyBulletOn itself
-        // (OpenScct.Net VoiceRoster), so taking the mark off already closes the other side's channel.
+        // OtherTeamCantHearMe is not ported. The voice port reads bSpyBulletOn itself (OpenScct.Net VoiceRoster).
         fTimeSpy = Level.TimeSeconds - TimeSpyBullet;
     }
 }

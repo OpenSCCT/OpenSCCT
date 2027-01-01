@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_GrabPipe: the grab clip onto a vertical pipe (from the ground, the air or a
-// ledge). Written from spec/movement/pipe-vertical.md (s_GrabPipe).
+// State s_GrabPipe: the grab clip onto a vertical pipe from the ground, the air or a ledge
+// (spec/movement/pipe-vertical.md, s_GrabPipe).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_GrabPipe")]
@@ -65,10 +65,7 @@ public partial class SPlayerController
         public virtual void HandOverHand(SPlayerController self) => self.PipeToHandOverHand();
     }
 
-    /// <summary>
-    /// From a vertical pipe to a hand-over-hand bar (controlling side): camera, the bar's points to the server and the
-    /// orient state up or down, when the hand-over-hand states are ported.
-    /// </summary>
+    /// <summary>From a vertical pipe to a hand-over-hand bar (controlling side), if those states exist.</summary>
     [PortOf("uc:SBase.SPlayerController:s_OnPipe.HandOverHand", Spec = "spec/movement/pipe-vertical.md#to-hand-over-hand-s_tr_pipev2h_oriente--_orientedown-s_tr_pipev2h")]
     internal void PipeToHandOverHand()
     {

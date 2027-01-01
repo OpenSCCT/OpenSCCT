@@ -6,14 +6,12 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjFlare: the merc's flare (spec/equipment/flare.md). Thrown by SGadFlareLauncher (and by an SBallTrap left
-/// at its default class), it flies with a burning trail and catches at the first wall it hits: the server leaves a
-/// replicated SFlareEmitter there (the burning flare, its light and loop), riding what was hit; every machine that
-/// sees its copy hit leaves the burn mark.
+/// SBase.SProjFlare: the merc's flare (spec/equipment/flare.md). It catches at the first wall it hits. The server
+/// leaves a replicated SFlareEmitter there and every machine adds the burn mark.
 /// </summary>
 public partial class SProjFlare
 {
-    /// <summary>The launch sound; off a dedicated server the flight trail (SFlareCourseEmitter) rides the flare.</summary>
+    /// <summary>The launch sound and the flight trail (SFlareCourseEmitter), not on a dedicated server.</summary>
     [Uc("SBase.SProjFlare.PostBeginPlay", Sha1 = "5df98f1268f6036edefdb9daeb8533250a1d14ed")]
     [PortOf("uc:SBase.SProjFlare:PostBeginPlay", Spec = "spec/equipment/flare.md#rules")]
     protected override void PostBeginPlay()
@@ -27,9 +25,8 @@ public partial class SProjFlare
     }
 
     /// <summary>
-    /// HitWall (native override, decoded game 0x10ae8be0): no bounce. The flare marks itself rebounded; on the server
-    /// the wall takes the projectile's damage (int(Damage), the flight direction times MomentumTransfer) and makes a
-    /// noise; the wall becomes BaseToFollow; then, on every machine, Explode at Location + ExploWallOut x HitNormal.
+    /// HitWall (native, decoded game 0x10ae8be0): no bounce. On the server the wall takes damage and makes a noise. The
+    /// flare then follows the wall and explodes at Location + ExploWallOut x HitNormal.
     /// </summary>
     [UcNative("ASProjFlare::HitWall", Exe = 0x10ae8be0)]
     [PortOf("nat:SBase.SProjGrenade.HitWall", Spec = "spec/equipment/flare.md#rules")]
@@ -53,10 +50,9 @@ public partial class SProjFlare
     }
 
     /// <summary>
-    /// ProcessTouch (native override, decoded game 0x10ae8d90), reached for a projectile target or an actor blocking
-    /// actors and players (NativeTouch, game 0x10a31e80): unless it touches its owner before any rebound, the flare's
-    /// velocity is mirrored on the touch normal and scaled by ActorReboundFactor, then loses its horizontal
-    /// part, so it drops off the actor it touched.
+    /// ProcessTouch (native, decoded game 0x10ae8d90) for actors that block or are projectile targets (NativeTouch,
+    /// game 0x10a31e80). The flare rebounds by ActorReboundFactor and loses its horizontal speed, so it drops off the
+    /// actor. Its owner does not count before a rebound.
     /// </summary>
     [UcNative("ASProjFlare::ProcessTouch", Exe = 0x10ae8d90)]
     [PortOf("nat:Engine.Projectile.NativeTouch", Spec = "spec/equipment/flare.md#rules")]
@@ -83,9 +79,8 @@ public partial class SProjFlare
     }
 
     /// <summary>
-    /// The flare catches: on the server the burning SFlareEmitter 15 uu out of the surface, riding BaseToFollow, and
-    /// the catch sound; on every machine the burn mark (SFlareBurnProjector) facing into the surface; the trail goes,
-    /// then the flare.
+    /// The flare catches: the server spawns the SFlareEmitter 15 uu out of the surface, riding BaseToFollow. Every
+    /// machine leaves the burn mark.
     /// </summary>
     [Uc("SBase.SProjFlare.Explode", Sha1 = "1560c2ee89a7f533f51e55fd8cb032842f03a3a6")]
     [PortOf("uc:SBase.SProjFlare:Explode", Spec = "spec/equipment/flare.md#rules")]

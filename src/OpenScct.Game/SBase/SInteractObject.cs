@@ -119,17 +119,13 @@ public partial class SInteractObject
         }
     }
 
-    /// <summary>
-    /// Adds this entry to the Use menu of the player whose pawn touched it. Expected contract (rule 7): a pawn of an
-    /// SPlayerController that has a manager and accepts the entry (CanAddInteract).
-    /// </summary>
+    /// <summary>Adds this entry to the Use menu of the player whose pawn touched it (rule 7).</summary>
     [UcNative("ASInteractObject::execDoTouch", Exe = 0x10AF6BD0, Editor = 0x111BC0B0)]
     [PortOf("nat:SBase.SInteractObject.DoTouch", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Expected DoTouch contract; filters and the client copy are open questions")]
     public virtual void DoTouch(Actor Other)
     {
-        // The authority owns the replicated menu. Client collision events must not edit that list while
-        // its slot updates and reliable add/remove calls are arriving.
+        // Only the server edits the replicated menu. A client edit would clash with the arriving updates.
         if (Role == ENetRole.ROLE_Authority && Other is Pawn { bDeleteMe: false, Controller: SPlayerController { IManager: { } manager } pc } &&
             InteractionMenuRules.CanAddInteract(pc, this))
         {
@@ -139,7 +135,7 @@ public partial class SInteractObject
 
     // ---- use ------------------------------------------------------------------------------------------------
 
-    /// <summary>Server side of a use: the default sends a living instigator back to the state before the menu.</summary>
+    /// <summary>Server side of a use. The default sends a living instigator back to the previous state.</summary>
     [Uc("SBase.SInteractObject.InitInteract", Sha1 = "7767f93592550700e326c8ddea880302e379d096")]
     [PortOf("uc:SBase.SInteractObject:InitInteract", Spec = "spec/objectives/interaction-system.md#rules")]
     protected internal virtual void InitInteract(SPlayerController Instigator, int SubInteraction)
@@ -164,11 +160,7 @@ public partial class SInteractObject
     {
     }
 
-    /// <summary>
-    /// Whether the entry is shown and usable for <paramref name="TheController"/>. Expected and partly measured
-    /// (rule 23): usable, a living pawn of a side UsableBy allows, the reuse delay passed, and facing the object when
-    /// <see cref="bInteractInFront"/>. Subclasses add their own conditions.
-    /// </summary>
+    /// <summary>Whether the entry is shown and usable for the player (rule 23, partly measured).</summary>
     [UcNative("ASInteractObject::execCanUse", Exe = 0x10AB96F0, Editor = 0x111BC330)]
     [PortOf("nat:SBase.SInteractObject.CanUse", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Expected CanUse conditions; reuse rule measured (RE+ lab-power), facing rule estimated")]
@@ -186,8 +178,8 @@ public partial class SInteractObject
             return false;
         }
 
-        // Last use replicates in the server's clock, which can be ahead of a joining client's.
-        // Entries without a cooldown (including laptops) must not wait for that clock to catch up.
+        // The last use is in the server's clock, which can be ahead of a joining client's. Entries without a cooldown
+        // must not wait for it.
         if (iReusableTime > 0 && Level.TimeSeconds - iLastUsedTime < iReusableTime)
         {
             return false;
@@ -199,10 +191,7 @@ public partial class SInteractObject
     /// <summary>The origin used by the facing rule; normally the interaction cylinder itself.</summary>
     protected virtual FVector FacingOrigin => Location;
 
-    /// <summary>
-    /// The in-front rule: the pawn stands on the object's front side (its X axis) and faces the object, both in the
-    /// horizontal plane with a dot product above <see cref="K.InFrontMinDot"/>.
-    /// </summary>
+    /// <summary>True when the pawn is on the object's front side (X axis) and faces it, ignoring height.</summary>
     [Provenance(ProvenanceKind.Estimated, "Facing rule of native Calc/CanUse; threshold and eye or pawn direction are open questions")]
     public bool IsInFrontOf(Pawn pawn)
     {
@@ -213,7 +202,7 @@ public partial class SInteractObject
         return IsOnFrontSide(pawn.Location) && (facing.SafeNormal() | (-toPawn).SafeNormal()) > K.InFrontMinDot;
     }
 
-    /// <summary>The first half of the in-front rule: <paramref name="location"/> is on the object's front side.</summary>
+    /// <summary>First half of the in-front rule: <paramref name="location"/> is on the front side.</summary>
     public bool IsOnFrontSide(FVector location)
     {
         FVector toPawn = location - FacingOrigin;
@@ -237,7 +226,7 @@ public partial class SInteractObject
     public void UnTriggerEventServer(Name EventName, Actor? Other, Pawn? EventInstigator) =>
         UntriggerEvent(EventName, Other, EventInstigator);
 
-    /// <summary>Sets the menu priority; menus read it when they insert the object (already listed menus keep their order).</summary>
+    /// <summary>Sets the menu priority. Menus read it on insertion, so listed menus keep their order.</summary>
     [UcNative("ASInteractObject::execSetPriority", Exe = 0x10AF6E70, Editor = 0x111BC260)]
     [PortOf("nat:SBase.SInteractObject.SetPriority", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Expected iPriority = n plus a re-sort")]

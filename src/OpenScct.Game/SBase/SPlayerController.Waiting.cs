@@ -6,14 +6,13 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController waiting states: s_PlayerWaiting (before the match), WaitingForPawn (the pawn has not
-// replicated yet), and the Engine-style BaseSpectating and PlayerWaiting kept by the class. Written from
-// spec/game/login-and-teams.md and spec/game/respawn-and-spawning.md.
+// The waiting states (spec/game/login-and-teams.md, spec/game/respawn-and-spawning.md): s_PlayerWaiting,
+// WaitingForPawn, BaseSpectating and PlayerWaiting.
 public partial class SPlayerController
 {
     /// <summary>
-    /// Restart from a waiting state: not before WaitDelay, never on a client; marks the player ready while the match
-    /// waits to start, otherwise restarts it (shared by s_PlayerWaiting and PlayerWaiting).
+    /// Restart from a waiting state after WaitDelay, never on a client: marks the player ready before the match starts,
+    /// else restarts them.
     /// </summary>
     private static void WaitingServerReStartPlayer(Controller self)
     {
@@ -36,10 +35,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <remarks>
-    /// Ignores input, movement, damage and PlayerTick. Not ported here: the other ignored functions without state
-    /// dispatch (sight, hearing, bumps, jump, rotation, moves).
-    /// </remarks>
+    /// <remarks>Not ported here: the ignored functions without state dispatch, such as sight and hearing.</remarks>
     [Uc("SBase.SPlayerController.s_PlayerWaiting")]
     public class s_PlayerWaiting : UcActorState, IServerReStartPlayer, IPlayerTick, ITakeDamage
     {
@@ -77,10 +73,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// The state code only waits for the front end: online setup on a game-service client and, outside the entry
-        /// and lobby maps, a 1 s sleep loop until the GUI exists. The simulation has no GUI to wait for, so it stops.
-        /// </summary>
+        /// <summary>The original only waits for the front end here, which the simulation does not have.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWaiting@code", Sha1 = "ea0a9f5fc4c21bae922d528289d599a5b710ebfe")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWaiting@code", Spec = "spec/game/login-and-teams.md#rules")]
         public override void Code(Actor self, ref LatentFrame frame)
@@ -89,7 +82,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The Engine-style base of PlayerWaiting and WaitingForPawn. Its free-fly move needs MoveSmooth (not ported).</summary>
+    /// <summary>The base of PlayerWaiting and WaitingForPawn. Its free-fly move is not ported (MoveSmooth).</summary>
     [Uc("SBase.SPlayerController.BaseSpectating")]
     public class BaseSpectating : UcActorState
     {
@@ -101,7 +94,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Entered only through PlayerController.Reset, which this game never calls; kept for completeness.</summary>
+    /// <summary>Entered only through PlayerController.Reset, which this game never calls.</summary>
     [Uc("SBase.SPlayerController.PlayerWaiting")]
     public class PlayerWaiting : BaseSpectating, IServerReStartPlayer, ITakeDamage
     {
@@ -185,7 +178,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:WaitingForPawn.Timer", Spec = "spec/game/respawn-and-spawning.md#rules")]
         public override void Timer(Actor self) => ((SPlayerController)self).AskForPawn();
 
-        /// <summary>Once the pawn has arrived it is taken (ClientRestart); otherwise the retry timer is kept running.</summary>
+        /// <summary>Takes the pawn once it has arrived (ClientRestart), else keeps the retry timer running.</summary>
         [Uc("SBase.SPlayerController.WaitingForPawn.PlayerTick", Sha1 = "ff0271bbfb2e8c85ebd377371a43739a96f824f7")]
         [PortOf("uc:SBase.SPlayerController:WaitingForPawn.PlayerTick", Spec = "spec/game/respawn-and-spawning.md#rules")]
         public void PlayerTick(PlayerController self, float DeltaTime)

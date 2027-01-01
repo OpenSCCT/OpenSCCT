@@ -8,16 +8,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The SPlayerController natives of the vertical pipe neighbours, the ledge beside a pipe, the merc grab from a hang
-// and the hand-over-hand legs-over stance (spec/native/natives2-traversal.md rules 4 to 7,
-// spec/native/ANSWERS-moveset.md 3), and the script's TestRoomAfterPipe4.
+// Natives of the pipe neighbours, the ledge beside a pipe, the merc grab from a hang and the legs-over stance
+// (spec/native/natives2-traversal.md rules 4 to 7, spec/native/ANSWERS-moveset.md 3).
 public partial class SPlayerController
 {
-    /// <summary>
-    /// A neighbouring vertical pipe across the current one: the GEs whose bounds meet a 5 uu box at the pipe's far
-    /// side (m_PipeArmsZone.X + 16 ahead), the nearest under 10; only a PIPE counts (its points and the normal toward
-    /// its climber).
-    /// </summary>
+    /// <summary>The nearest GE within 10 uu of the pipe's far side. Only a PIPE counts.</summary>
     [UcNative("ASPlayerController::execCheckForOtherPipeV", Exe = 0x10aa4110, Editor = 0x111e92a0)]
     [PortOf("nat:SBase.SPlayerController.CheckForOtherPipeV", Spec = "spec/native/natives2-traversal.md#4-checkforotherpipevout-vzipp1-out-vzipp2-out-vnormal---bool")]
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 4: Q = L + (zone.X + 16) Fwd, box 5, nearest under 10, PIPE only")]
@@ -64,10 +59,7 @@ public partial class SPlayerController
         return true;
     }
 
-    /// <summary>
-    /// Room for the swing round a vertical pipe to its far side: a standing box aside by m_PipeArmsZone.X + 8, then
-    /// forward 2 m_PipeArmsZone.X + 16, then back in behind the pipe; every leg clear.
-    /// </summary>
+    /// <summary>Room to swing round a vertical pipe: a standing box goes aside, forward and back in.</summary>
     [UcNative("ASPlayerController::execCheckRoomToChangePipeV", Exe = 0x10aa3e10, Editor = 0x111e4960)]
     [PortOf("nat:SBase.SPlayerController.CheckRoomToChangePipeV", Spec = "spec/native/natives2-traversal.md#5-checkroomtochangepipevbtoleft---bool")]
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 5: boxes (35, 35, 87.5), flags 0x2df, d = zone.X + 8, f = 2 zone.X + 16")]
@@ -87,11 +79,7 @@ public partial class SPlayerController
                BoxClear(pawn, l + s + fwd * f, l + fwd * f, MovementK.StandingBox);
     }
 
-    /// <summary>
-    /// A ledge beside the pipe on that side: an LG found with the arms zone (40, +-40, 90.3) radius 60 whose ends are
-    /// both clear of the reach point, and room to swing to it (down 27 and 45 aside, then 14 forward). Sets
-    /// NewZipP1 and NewZipP2 to the ledge.
-    /// </summary>
+    /// <summary>A ledge beside the pipe with room to swing to it. Sets NewZipP1 and NewZipP2.</summary>
     [UcNative("ASPlayerController::execbCanTakeLedgeFromPipe", Exe = 0x10ab1de0, Editor = 0x111e81e0)]
     [PortOf("nat:SBase.SPlayerController.bCanTakeLedgeFromPipe", Spec = "spec/native/natives2-traversal.md#6-bcantakeledgefrompipebonright---bool")]
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 6: zone (40, 40 s, 90.3) r 60, Q = L + 14 Fwd - 45 s Right, ends squared above 35, boxes (35, 35, 87.5) 0x2df")]
@@ -141,8 +129,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// OpenSCCT, on Double Agent's maps: Left or Right at rest crosses to a ledge at hand height. Their pipes often
-    /// run on past a ledge, and the top is then no way off.
+    /// OpenSCCT, on Double Agent's maps: Left or Right at rest crosses to a ledge at hand height. Their pipes often run
+    /// past a ledge, with no way off at the top.
     /// </summary>
     private bool LeavePipeForLedge(bool onRight)
     {
@@ -158,12 +146,12 @@ public partial class SPlayerController
         eventChangeState(MovementStateNames.s_TrPipe2Ledge);
     }
 
-    /// <summary>OpenSCCT: the ledge found last lies at his shoulder, so he turns to it (<see cref="PhysicsDriver.LedgeBesidePipe"/>).</summary>
+    /// <summary>OpenSCCT: the last ledge found is at the shoulder (PhysicsDriver.LedgeBesidePipe).</summary>
     private bool bLedgeAtShoulder;
 
     /// <summary>
-    /// A second ledge 90 to 102 above or below the current one, lined up with it within 10, and wide enough for the
-    /// controller's spot 20 either side: the geometry for grabbing a merc from the hang. Writes nothing.
+    /// A second ledge 90 to 102 uu above or below, aligned within 10 uu and wide enough: the geometry for grabbing a
+    /// merc from the hang. Writes nothing.
     /// </summary>
     [UcNative("ASPlayerController::execbTestGrabLedgeGeo", Exe = 0x10aac090, Editor = 0x111e6980)]
     [PortOf("nat:SBase.SPlayerController.bTestGrabLedgeGeo", Spec = "spec/native/natives2-traversal.md#7-btestgrabledgegeo---bool")]
@@ -203,8 +191,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Room for the legs-over stance on the bar: the hands' point 95 ahead must still be on the bar, and a standing box
-    /// 70 ahead clear (spec/native/ANSWERS-moveset.md 3).
+    /// Room for the legs-over stance (spec/native/ANSWERS-moveset.md 3): the bar must reach 95 uu ahead and a standing
+    /// box must be clear 70 uu ahead.
     /// </summary>
     [UcNative("ASPlayerController::execbCanGoInPipe4", Exe = 0x10aab310, Editor = 0x111e6680)]
     [PortOf("nat:SBase.SPlayerController.bCanGoInPipe4", Spec = "spec/native/ANSWERS-moveset.md#3-bcangoinpipe4")]
@@ -228,10 +216,7 @@ public partial class SPlayerController
         return BoxClear(pawn, l, l + fwd * MovementK.HohLegsOverRoom, MovementK.StandingBox);
     }
 
-    /// <summary>
-    /// Room to leave the legs-over stance: a (35, 35, 27.5) box 70 ahead, then down 120, then from 60 up there a
-    /// standing box back 70 must all be clear (script traces with actors).
-    /// </summary>
+    /// <summary>Room to leave the legs-over stance: clear ahead, down and back under the bar.</summary>
     [Uc("SBase.SPlayerController.TestRoomAfterPipe4", Sha1 = "c19c743ab91027289f8e1b996414e87aa5c0eefc")]
     [PortOf("uc:SBase.SPlayerController:TestRoomAfterPipe4", Spec = "spec/movement/pipe-horizontal.md#stance-4-legs-over-the-pipe")]
     public bool TestRoomAfterPipe4()
@@ -260,7 +245,7 @@ public partial class SPlayerController
         return MovementNatives.Trace(pawn, out _, out _, up - x * MovementK.Pipe4RoomAhead, up, true, MovementK.StandingBox) is null;
     }
 
-    /// <summary>The projection of <paramref name="p"/> on the line through a and b (not clamped to the segment).</summary>
+    /// <summary>Projects <paramref name="p"/> on the line through a and b, not clamped to the segment.</summary>
     private static FVector ProjectOnLine(FVector p, FVector a, FVector b)
     {
         FVector d = b - a;

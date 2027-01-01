@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// Where this pawn was during the last second on the server (OpenSCCT). A call from a lagging owner is about bodies as
-/// he saw them, so the checks on owner calls accept any of these places (OwnerCallGuard).
+/// Where this pawn was during the last second on the server (OpenSCCT). OwnerCallGuard accepts any of these places,
+/// because a lagging owner acts on bodies as they saw them.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 public partial class SBasePawn
@@ -19,7 +19,7 @@ public partial class SBasePawn
     private int _recentTick;
     private float _downSince = float.MaxValue;
 
-    /// <summary>The number of places <see cref="RecentPlace"/> knows: the present one and those of the last second.</summary>
+    /// <summary>How many places <see cref="RecentPlace"/> knows: the present one and the last second's.</summary>
     internal int RecentPlaceCount => 1 + System.Math.Min(_recentCount, RecentPlaces);
 
     /// <summary>Place 0 is the present one. The others are up to a second old, newest first.</summary>

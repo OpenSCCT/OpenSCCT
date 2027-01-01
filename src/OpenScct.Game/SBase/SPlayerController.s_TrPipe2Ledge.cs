@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_TrPipe2Ledge: from a vertical pipe across to a ledge beside it (GrabLedge with
-// the ledge the native found). Written from spec/movement/ledge.md (GrabLedge) and pipe-vertical.md.
+// State s_TrPipe2Ledge: from a vertical pipe to a ledge beside it (spec/movement/ledge.md GrabLedge,
+// spec/movement/pipe-vertical.md).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_TrPipe2Ledge")]

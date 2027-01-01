@@ -6,10 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SMagicEvent: a relay that fires groups of named events, each after its own delay and with its own
-/// Trigger/UnTrigger type (spec/devices/magic-event.md). The group logic and the delay queue are native.
-/// </summary>
+/// <summary>SBase.SMagicEvent: a relay that fires event groups after delays (spec/devices/magic-event.md).</summary>
 public partial class SMagicEvent
 {
     // Each queue slot retains its own source; concurrent activations must not overwrite one another.
@@ -43,9 +40,8 @@ public partial class SMagicEvent
     protected override void UnTrigger(Actor? Other, Pawn? EventInstigator) => NativeTrigger(Other, EventInstigator, false);
 
     /// <summary>
-    /// One activation: a call whose Other is StopActor (None matching None too) clears the queue and does nothing
-    /// else; otherwise every enabled group answers (all its entries, or the current step of a sequence) with each
-    /// entry whose ValidOn matches, at once or queued at its delay from now; cycles count down Repeat.
+    /// Fires or queues every matching entry of every enabled group. An activation by StopActor (None matches None) only
+    /// clears the queue.
     /// </summary>
     [UcNative("ASMagicEvent::execNativeTrigger", Exe = 0x10ae9cf0, Editor = 0x111d30f0)]
     [PortOf("nat:SBase.SMagicEvent.NativeTrigger", Spec = "spec/devices/magic-event.md#rules")]
@@ -164,11 +160,7 @@ public partial class SMagicEvent
         }
     }
 
-    /// <summary>
-    /// The native queue update (editor twin 0x111d2ff0): every queued entry that is due, front to back, is removed
-    /// and dispatched (the copy's type change is discarded with it). Entries queued by those dispatches wait for a
-    /// later update.
-    /// </summary>
+    /// <summary>The native queue update (editor twin 0x111d2ff0). Entries queued meanwhile wait for the next.</summary>
     [PortOf("nat:SBase.SMagicEvent.NativeTrigger", Spec = "spec/devices/magic-event.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Queue runs on the 0.05 s timer (magic-event.md open question 1)")]
     protected override void Timer()

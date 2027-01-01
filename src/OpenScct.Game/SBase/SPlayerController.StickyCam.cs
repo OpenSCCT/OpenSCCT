@@ -9,9 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController sticky cam functions: entering a cam, the gas, the predicted cam, the previous cam key,
-// losing and getting back cams, and the orientable angles. Written from spec/equipment/sticky-cam.md rules 8, 20,
-// 24 to 34. The view states are in SPlayerController.s_StickyCam.cs.
+// The sticky cam functions (spec/equipment/sticky-cam.md rules 8, 20, 24 to 34). The view states are in
+// SPlayerController.s_StickyCam.cs.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_ServerStickyCamGas = new("ServerStickyCamGas");
@@ -23,8 +22,8 @@ public partial class SPlayerController
     private static readonly ClassRef CREF_SGadStickyCam = new("SBase.SGadStickyCam");
 
     /// <summary>
-    /// An OpenSCCT addition: a fired sticky cam becomes the used cam but the view stays with the spy. The previous
-    /// cam key enters it. The server learns the choice with each shot (<see cref="ServerSpawnStickyCam"/>).
+    /// OpenSCCT: a fired sticky cam becomes the used cam but the view stays with the spy. The previous cam key enters
+    /// it. Sent with each shot (<see cref="ServerSpawnStickyCam"/>).
     /// </summary>
     public bool bStayOutOfCamView;
 
@@ -49,9 +48,8 @@ public partial class SPlayerController
     // ---- entering a cam ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// UseStickyCam (event, rule 8): the gas edges reset, the predicted cam retired, a previous cam destroyed on the
-    /// server and forgotten, the new cam used, and the smooth entry (keeping the previous state from the menu).
-    /// <see cref="bStayOutOfCamView"/> leaves out the entry.
+    /// UseStickyCam (event, rule 8): drops the previous cam, uses the new one and enters its view, unless
+    /// <see cref="bStayOutOfCamView"/>.
     /// </summary>
     [Uc("SBase.SPlayerController.UseStickyCam", Sha1 = "32fb9f4dc2268eb1ce112fbdafbed68e65050374")]
     [PortOf("uc:SBase.SPlayerController:UseStickyCam", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
@@ -82,10 +80,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// MirrorPredictedState: change state here; a player without a local viewport also gets the state order
-    /// (PCChangeClientState) at once.
-    /// </summary>
+    /// <summary>Changes state here and orders it from a remote player at once (PCChangeClientState).</summary>
     [Uc("SBase.SPlayerController.MirrorPredictedState", Sha1 = "7d4415a7e8b77c8bb61e2afe2033a18bacae650b")]
     [PortOf("uc:SBase.SPlayerController:MirrorPredictedState", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
     public void MirrorPredictedState(Name nomdustate, bool bDontSaveCurrentState = false)
@@ -105,7 +100,7 @@ public partial class SPlayerController
         });
     }
 
-    /// <summary>UsePreviousStickyCam (rule 25): a given cam becomes the used one; alive with a cam, the cam view.</summary>
+    /// <summary>UsePreviousStickyCam (rule 25): a given cam becomes the used one, then its view opens.</summary>
     [Uc("SBase.SPlayerController.UsePreviousStickyCam", Sha1 = "2b8868ad80cc58fd072ddd746c00810c6336d029")]
     [PortOf("uc:SBase.SPlayerController:UsePreviousStickyCam", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
     public void UsePreviousStickyCam(Actor? ObjToUse)
@@ -135,7 +130,7 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:GotoStickyInteractionMenu", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
     public void GotoStickyInteractionMenu() => eventChangeState(GadgetStates.s_StickyCam_MenuInteraction);
 
-    /// <summary>The PrevStickyCam key through the current state (its ignores, an empty override), else the class.</summary>
+    /// <summary>The PrevStickyCam key through the current state, else the class.</summary>
     public void eventPrevStickyCam()
     {
         if (StateNode is IPrevStickyCam s)
@@ -148,10 +143,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The previous cam key (rule 24, spies): with a sticky cam gadget, no used cam shows the "no cam" message;
-    /// otherwise, where the state allows cams and not shocked, back to the used cam.
-    /// </summary>
+    /// <summary>The spy's previous cam key (rule 24): back to the used cam, or the "no cam" message.</summary>
     [Uc("SBase.SPlayerController.PrevStickyCam", Sha1 = "0e5a15afd7237248772e6e669a45c4866822851c")]
     [PortOf("uc:SBase.SPlayerController:PrevStickyCam", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
     public void PrevStickyCam()
@@ -173,7 +165,7 @@ public partial class SPlayerController
 
     // ---- gas ---------------------------------------------------------------------------------------------------
 
-    /// <summary>The gas key in the cam view (rule 20): the server releases a dose; a client sends the cam's angles.</summary>
+    /// <summary>The gas key in the cam view (rule 20). A client sends the cam's angles along.</summary>
     [Uc("SBase.SPlayerController.UseStickyCamGas", Sha1 = "7d7cc12cebb3c9bf2942b1f3baabfbf43358e031")]
     [PortOf("uc:SBase.SPlayerController:UseStickyCamGas", Spec = "spec/equipment/sticky-cam.md#gas")]
     public void UseStickyCamGas()
@@ -192,7 +184,7 @@ public partial class SPlayerController
         ServerStickyCamGas(cam.iPitch, cam.iYaw);
     }
 
-    /// <summary>The server takes the client's cam angles (and turns the cam), then releases the gas (client to server).</summary>
+    /// <summary>The server turns the cam to the client's angles, then releases the gas.</summary>
     [Uc("SBase.SPlayerController.ServerStickyCamGas", Sha1 = "85d87dc6d0cd1b44dfb7a39d68f1e4524e10a648")]
     [PortOf("uc:SBase.SPlayerController:ServerStickyCamGas", Spec = "spec/equipment/sticky-cam.md#gas")]
     public void ServerStickyCamGas(int iPitch, int iYaw)
@@ -251,7 +243,7 @@ public partial class SPlayerController
 
     // ---- prediction ----------------------------------------------------------------------------------------------
 
-    /// <summary>Retires the predicted cam (rule 32): no longer used, destroyed.</summary>
+    /// <summary>Retires the predicted cam (rule 32): unlinks and destroys it.</summary>
     [Uc("SBase.SPlayerController.RetirePredictedStickyCam", Sha1 = "61897245c1cf71e1656931e2ccf86e23827d6f82")]
     [PortOf("uc:SBase.SPlayerController:RetirePredictedStickyCam", Spec = "spec/equipment/sticky-cam.md#prediction-reloaded-40-script")]
     public void RetirePredictedStickyCam()
@@ -271,9 +263,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The predicted cam each tick (rule 31): the server's cam takes over its angles and FOV, the view uses it until
-    /// then, and it is dropped (leaving the view) after its deadline. With <see cref="bStayOutOfCamView"/> it is the
-    /// used cam outside the view too, so the previous cam key works before the server's cam is here.
+    /// The predicted cam each tick (rule 31): used until the server's cam takes over its angles and FOV, dropped after
+    /// its deadline. With <see cref="bStayOutOfCamView"/> the previous cam key needs it outside the view too.
     /// </summary>
     [Uc("SBase.SPlayerController.ReconcilePredictedStickyCam", Sha1 = "48f2803d38c93f592f79ff17eddf84fab53f1a85")]
     [PortOf("uc:SBase.SPlayerController:ReconcilePredictedStickyCam", Spec = "spec/equipment/sticky-cam.md#prediction-reloaded-40-script")]
@@ -311,7 +302,6 @@ public partial class SPlayerController
 
     // ---- losing and getting back cams ---------------------------------------------------------------------------
 
-    /// <summary>StickyCamWasDestroyed through the current state.</summary>
     public void eventStickyCamWasDestroyed(SPlayerController? Instigator, int NbGasCharge)
     {
         if (StateNode is IStickyCamWasDestroyed s)
@@ -333,10 +323,7 @@ public partial class SPlayerController
         Instigator?.ReloadStickyCam((byte)NbGasCharge);
     }
 
-    /// <summary>
-    /// The cam view's clean-up on the owner's machine (rule 30, server to owner): the predicted cam retired, the
-    /// stance flags, no jump, the HUD back, the view levelled, the FOV reset, the palm clip ended.
-    /// </summary>
+    /// <summary>Cleans up the cam view on the owner's machine (rule 30, server to owner).</summary>
     [Uc("SBase.SPlayerController.CleanStickyCamOnClient", Sha1 = "723f36ecab703c5ede617732a69d0e2c7390fda6")]
     [PortOf("uc:SBase.SPlayerController:CleanStickyCamOnClient", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
     public void CleanStickyCamOnClient()
@@ -350,7 +337,6 @@ public partial class SPlayerController
         LeaveCamView();
     }
 
-    /// <summary>The shared end of a cam view: stance flags, no jump, HUD state None, level view, FOV reset, palm off.</summary>
     internal void LeaveCamView()
     {
         bCrouchWithRoll = Pawn is { bIsCrouched: true };
@@ -368,9 +354,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The first sticky cam gadget among the first 4 selectable ones that is missing charges; null when none.
-    /// </summary>
+    /// <summary>The first sticky cam gadget missing charges among the first 4 selectable, or null.</summary>
     private SGadStickyCam? MissingStickyCam()
     {
         SGadget? g = SBPawn?.MyGadget?.SelectNext();
@@ -403,7 +387,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>A cam picked up (rule 29, server to owner): one charge back, and the next cam keeps its doses.</summary>
+    /// <summary>A cam picked up (rule 29, server to owner): one charge back. The next cam keeps its doses.</summary>
     [Uc("SBase.SPlayerController.ReloadStickyCam", Sha1 = "64812f27313523d734bb53fa70471652e12e98e4")]
     [PortOf("uc:SBase.SPlayerController:ReloadStickyCam", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
     public void ReloadStickyCam(byte NbStickyGasCharge)

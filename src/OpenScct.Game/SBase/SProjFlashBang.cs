@@ -6,15 +6,13 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjFlashBang: the spy's flash-bang grenade (spec/equipment/flash-bang.md). Aimed it bounces like every
-/// grenade until the fuse, quick-launched it pops at its first hit, and it goes off when it touches a pawn other
-/// than its thrower. When it goes off every merc within Range who faces it and has a clear line to it is flashed
-/// (a zero-damage SDTFlash hit: the after-image, the white-out and the whistle on his machine), every player hears
-/// the bang and the SFlashBang flare is left at the spot.
+/// SBase.SProjFlashBang: the spy's flash-bang (spec/equipment/flash-bang.md). It goes off on the fuse, on touching a
+/// pawn other than its thrower, or at the first hit when quick-launched. Mercs in Range who face it with a clear line
+/// are flashed.
 /// </summary>
 public partial class SProjFlashBang
 {
-    /// <summary>The launch sound unless quick-launched; the launch trail (SSmokeLaunchEmitter) is a view effect.</summary>
+    /// <summary>The launch sound, unless quick-launched. The trail (SSmokeLaunchEmitter) is a view effect.</summary>
     [Uc("SBase.SProjFlashBang.PostBeginPlay", Sha1 = "53403a48337c491ec68a8e19cf204ee5481d528a")]
     [PortOf("uc:SBase.SProjFlashBang:PostBeginPlay", Spec = "spec/equipment/flash-bang.md#rules")]
     protected override void PostBeginPlay()
@@ -29,8 +27,8 @@ public partial class SProjFlashBang
     }
 
     /// <summary>
-    /// HitWall (native override shared with the chaff grenade, decoded game 0x10ab8760): a quick-launched flash-bang
-    /// goes off at its first hit, floors included; an aimed one bounces.
+    /// HitWall (native, decoded game 0x10ab8760): an aimed grenade bounces. A quick-launched one goes off at its first
+    /// hit, floors included.
     /// </summary>
     [UcNative("ASProjFlashBang::HitWall", Exe = 0x10ab8760)]
     [PortOf("nat:SBase.SProjGrenade.HitWall", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -43,8 +41,8 @@ public partial class SProjFlashBang
     }
 
     /// <summary>
-    /// ProcessTouch (native override, decoded game 0x10ab87b0): touching a pawn other than the thrower, the server
-    /// stops the grenade and sets it off 100 uu back along its flight; a client copy goes.
+    /// ProcessTouch (native, decoded game 0x10ab87b0): a pawn other than the thrower sets it off on the server, 100 uu
+    /// back along its flight.
     /// </summary>
     [UcNative("ASProjFlashBang::ProcessTouch", Exe = 0x10ab87b0)]
     [PortOf("nat:Engine.Projectile.NativeTouch", Spec = "spec/equipment/flash-bang.md#rules")]
@@ -52,13 +50,9 @@ public partial class SProjFlashBang
         PawnTouchPop(Other, Location - (Velocity.SafeNormal() * K.FlashTouchPullBack));
 
     /// <summary>
-    /// Explode (native, decoded game 0x10ab83d0). The launch trail goes. Each SPlayerController playing a merc
-    /// (SPawnType 1) whose SBPawn stands within Range of the grenade is tested from that pawn's eye (Location,
-    /// EyeHeight up, WalkBob): when the grenade lies within the controller's DES_fSeuilFlashBang_Cos of the pawn's
-    /// facing and a line from the grenade to the pawn's location (flags 0x80086) is clear, the controller gets
-    /// PawnTakeDamage(0, Instigator, Location, 0, SDTFlash, 0, PercentDamageRefillable). Then every player hears the
-    /// bang (volume 1, radius 100), the SFlashBang flare is spawned at HitLocation (turned to the rotator of that
-    /// vector, as the native does) with the grenade's owner and instigator, and the grenade is destroyed.
+    /// Explode (native, decoded game 0x10ab83d0): flashes each merc player in Range who sees it (zero-damage SDTFlash),
+    /// plays the bang for everyone and leaves the SFlashBang flare. As in the native, the flare is turned to the
+    /// rotator of the HitLocation vector.
     /// </summary>
     [UcNative("ASProjFlashBang::Explode", Exe = 0x10ab83d0)]
     [PortOf("nat:Engine.Projectile.Explode", Spec = "spec/equipment/flash-bang.md#rules")]

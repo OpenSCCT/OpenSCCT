@@ -11,10 +11,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SLaserTrigger: a laser tripwire (spec/devices/laser-trigger.md). Its beam runs LaserLength ahead of the
-/// emitter; a spy crossing it fires the Event with the spy as instigator (on the server), while every drawing machine
-/// cuts its beam at the spy. Trigger and UnTrigger switch it off and on, chaff or a sticky shot breaks it for a while,
-/// and SpawnPerCent can leave it out of the round altogether.
+/// SBase.SLaserTrigger: a laser tripwire (spec/devices/laser-trigger.md). The server fires the Event with the spy who
+/// crosses it. Every drawing machine cuts its own beam at the spy. SpawnPerCent can leave it out of the round.
 /// </summary>
 public partial class SLaserTrigger
 {
@@ -28,8 +26,8 @@ public partial class SLaserTrigger
     internal static readonly Name NAME_s_Absent = new("s_Absent");
 
     /// <summary>
-    /// The U scale AdjustScale gives the beam's texture scaler (LaserLength over the drawn length), so the texture keeps
-    /// its size when the beam is cut. The original keeps it on a TexScaler object (LaserScaler); the views read it here.
+    /// The U scale of the beam's texture, so it keeps its size when the beam is cut. The original keeps it on a
+    /// TexScaler (LaserScaler). The views read it here.
     /// </summary>
     public float LaserScalerUScale = 1f;
 
@@ -51,11 +49,7 @@ public partial class SLaserTrigger
     [PortOf("uc:SBase.SLaserTrigger:PostBeginPlay", Spec = "spec/devices/laser-trigger.md#rules")]
     protected override void PostBeginPlay() => base.PostBeginPlay();
 
-    /// <summary>
-    /// The server rolls SpawnPerCent (above it the tripwire is absent this round). The beam end is LaserLength ahead;
-    /// a drawing machine spawns the beam actor (the LasDetectBeam mesh, no collision, unlit, full heat, halved in
-    /// rain, hidden in normal vision unless the map says otherwise) and sizes it. Then the tripwire watches.
-    /// </summary>
+    /// <summary>The server rolls SpawnPerCent for this round. Drawing machines spawn the beam.</summary>
     [Uc("SBase.SLaserTrigger.PostNetBeginPlay", Sha1 = "ef3e4e96d57bccc198a11a3f932af37a685f9a9c")]
     [PortOf("uc:SBase.SLaserTrigger:PostNetBeginPlay", Spec = "spec/devices/laser-trigger.md#rules")]
     protected override void PostNetBeginPlay()
@@ -94,8 +88,7 @@ public partial class SLaserTrigger
                 beam.bHideInNormalVision = bHideLaserInNormalVision;
                 beam.bDynamicLight = false;
 
-                // LaserScaler is a new TexScaler over LaserSkin, put first in the beam's skins (its U scale:
-                // LaserScalerUScale).
+                // LaserScaler is a new TexScaler over LaserSkin in the beam's first skin (U scale LaserScalerUScale).
                 AdjustScale(LaserEndLocation);
                 beam.Skins.Insert(0, LaserSkin);
             }
@@ -105,9 +98,8 @@ public partial class SLaserTrigger
     }
 
     /// <summary>
-    /// AdjustScale (native 1326, decoded 0x10ab6970 / 0x10ab6820): the beam is drawn from the emitter to
-    /// <paramref name="LaserEnd"/> (DrawScale3D = (distance - 1, DrawScale, DrawScale), the mesh being 1 uu long), the
-    /// texture scaler's U scale becomes LaserLength over the distance, and the beam is moved back onto the emitter.
+    /// AdjustScale (native 1326, 0x10ab6970 / 0x10ab6820): draws the beam from the emitter to
+    /// <paramref name="LaserEnd"/>. Its mesh is 1 uu long.
     /// </summary>
     [UcNative("ASLaserTrigger::execAdjustScale", Exe = 0x10ab6970)]
     [PortOf("nat:SBase.SLaserTrigger.AdjustScale", Spec = "spec/devices/laser-trigger.md#rules")]
@@ -125,13 +117,10 @@ public partial class SLaserTrigger
     }
 
     /// <summary>
-    /// CheckPresence (native 1327, decoded 0x10ab69c0). The check period starts at 1 s. For each spy pawn of the level
-    /// (SPawnType SPAWNOFFENSE; DetectedClass is not read) level with the beam (its height from the beam point nearest
-    /// it within its half height): a spy away from the beam (flat distance minus radius above 0) brings the period
-    /// down to distance / 650 + 0.01 (0.01 to 1 s); a spy on it sets the period to 0.016 s and blocks the beam at its
-    /// body pills (a line check through its mesh's collision capsules in the current pose, so a curled roll can pass
-    /// under or over the beam), or at the nearest beam point when it crosses at 250 to 460 uu/s. The nearest block cuts
-    /// the drawn beam (AdjustScale when the end moved); on the server it fires the Event with that spy.
+    /// CheckPresence (native 1327, 0x10ab69c0). Spies near the beam shorten the check period to distance / 650 + 0.01
+    /// s, 0.016 s when on it. A spy blocks it with their body pills in the current pose, so a curled roll can pass. One
+    /// crossing at 250 to 460 uu/s blocks it at the nearest beam point. The nearest block cuts the beam and fires the
+    /// Event on the server. DetectedClass is not read.
     /// </summary>
     [UcNative("ASLaserTrigger::execCheckPresence", Exe = 0x10ab69c0)]
     [PortOf("nat:SBase.SLaserTrigger.CheckPresence", Spec = "spec/devices/laser-trigger.md#rules")]
@@ -213,7 +202,7 @@ public partial class SLaserTrigger
     /// <summary>The pills of the pawn CheckPresence is testing (reused between checks).</summary>
     private readonly List<PillShape> _pills = [];
 
-    /// <summary>A visible, unbroken tripwire is locked for StickyNeutralizationTime, whatever the chaff's length.</summary>
+    /// <summary>Locks a visible, unbroken tripwire for StickyNeutralizationTime, not the chaff's length.</summary>
     [Uc("SBase.SLaserTrigger.SetLockedByChaff", Sha1 = "64a44721295809c2793de114d0f2e7e05e4e7a08")]
     [PortOf("uc:SBase.SLaserTrigger:SetLockedByChaff", Spec = "spec/devices/laser-trigger.md#rules")]
     public override void SetLockedByChaff(float Length)
@@ -224,10 +213,7 @@ public partial class SLaserTrigger
         }
     }
 
-    /// <summary>
-    /// The shared Tick of s_Active, s_Inactive and s_LockedByChaff (on every machine): the beam follows bLaserHidden,
-    /// and a broken tripwire shows the malfunction sparks.
-    /// </summary>
+    /// <summary>The Tick of s_Active, s_Inactive and s_LockedByChaff, on every machine.</summary>
     internal void SyncLaserAndSparks()
     {
         if (Laser is { } beam && bLaserHidden != beam.bHidden)
@@ -246,7 +232,6 @@ public partial class SLaserTrigger
         }
     }
 
-    /// <summary>Sets bLaserHidden and the beam's bHidden together.</summary>
     internal void HideLaser(bool hidden)
     {
         bLaserHidden = hidden;
@@ -256,7 +241,7 @@ public partial class SLaserTrigger
         }
     }
 
-    /// <summary>The point of the segment from <paramref name="a"/> to <paramref name="b"/> nearest <paramref name="p"/>.</summary>
+    /// <summary>The point of the segment a to b nearest <paramref name="p"/>.</summary>
     [Provenance(ProvenanceKind.Decoded, "0x10952b10: projection clamped to the segment's ends")]
     internal static FVector ClosestPointOnSegment(FVector a, FVector b, FVector p)
     {

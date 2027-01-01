@@ -7,8 +7,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The co-op moves' controller functions: starting one (key T, PerformCoopMvt), the mate search natives and the
-// server request that starts both halves (spec/movement/coop.md, spec/native/ANSWERS-moveset.md M1 and M2).
+// The co-op moves: start (key T, PerformCoopMvt), mate search and the server request (spec/movement/coop.md,
+// spec/native/ANSWERS-moveset.md M1 and M2).
 public partial class SPlayerController
 {
     /// <summary>The co-op key handler of a state (PerformCoopMvt).</summary>
@@ -38,9 +38,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Starts a co-op move: with no ready mate this player becomes the helper (the short ladder at a spot under a
-    /// ledge, or the hoist while hanging); with a mate ready to boost or hanging ready to hoist, the climber's
-    /// approach. Nothing in the tutorial levels.
+    /// Starts a co-op move. Without a ready mate this player becomes the helper, otherwise the climber. Does nothing in
+    /// the tutorial levels.
     /// </summary>
     [Uc("SBase.SPlayerController.DoCoopInteraction", Sha1 = "3135abcd2b862dfa84816f087c2dee4bc258faa3")]
     [PortOf("uc:SBase.SPlayerController:DoCoopInteraction", Spec = "spec/movement/coop.md#starting-docoopinteraction-from-performcoopmvt-in-mario-walking-or-onledge")]
@@ -103,7 +102,7 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>The mate to the server (reliable client to server); on the server, the pawn's interaction target.</summary>
+    /// <summary>Sends the mate to the server, which sets the pawn's interaction target.</summary>
     [Uc("SBase.SPlayerController.SetMateTarget", Sha1 = "bd16a48fda88a48659f37ae2202d84d375d9ec09")]
     [PortOf("uc:SBase.SPlayerController:SetMateTarget", Spec = "spec/movement/coop.md#network")]
     [PortOf("rep:SBase.SPlayerController.SetMateTarget", Spec = "spec/movement/coop.md#network")]
@@ -122,9 +121,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The climber reached the spot (reliable client to server): the server starts both halves at once (the
-    /// climber's jump and the helper's wait for it), or sends the climber back to walking when the mate is gone,
-    /// dead or no longer ready.
+    /// The climber reached the spot (reliable client to server): starts both halves at once, or sends the climber back
+    /// to walking when the mate is no longer ready.
     /// </summary>
     [Uc("SBase.SPlayerController.AskServerToStartCoopInteraction", Sha1 = "a3b71d829c20d0344f8383abd4debdbc0d198efd")]
     [PortOf("uc:SBase.SPlayerController:AskServerToStartCoopInteraction", Spec = "spec/movement/coop.md#short-ladder-climber")]
@@ -164,9 +162,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The mate search (ANSWERS-moveset.md M2): 1 for a team mate ready to boost in front and facing this player
-    /// (the boost spot's ledge then goes to ZipP), 3 for one hanging ready to hoist above, 0 for none. The pawns are
-    /// walked in the level's order; the first match decides.
+    /// The mate search (ANSWERS-moveset.md M2): 1 for a mate ready to boost (the spot's ledge goes to ZipP), 3 for one
+    /// ready to hoist above, 0 for none. The first match in level order decides.
     /// </summary>
     [UcNative("ASPlayerController::CheckIfCanInteractWithMate", Exe = 0x10aae290, Editor = 0x111effc0)]
     [Uc("SBase.SPlayerController.CheckIfCanInteractWithMate", Sha1 = "e38e27ade6e94c6332c3c305ca9ce51c631b021e")]
@@ -175,9 +172,8 @@ public partial class SPlayerController
     public byte CheckIfCanInteractWithMate(out Actor? MateFound) => CheckIfCanInteractWithMate(out MateFound, false);
 
     /// <summary>
-    /// The mate search with the native's second argument: with <paramref name="bNoBoostSpot"/> (the spy HUD's coop
-    /// icons) a ready boost helper in reach answers 1 at once, without the boost spot test and without touching
-    /// ZipP; the key's call (exec) passes false.
+    /// The mate search with the native's second argument. <paramref name="bNoBoostSpot"/> (the spy HUD's coop icons)
+    /// skips the boost spot test and leaves ZipP alone.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "CheckIfCanInteractWithMate game 0x10aadc30: param_2 skips FUN_10ae6d40 and the ZipP writes; the spy HUD driver 0x10b2db20 passes 1")]
     public byte CheckIfCanInteractWithMate(out Actor? MateFound, bool bNoBoostSpot)
@@ -231,7 +227,7 @@ public partial class SPlayerController
         return CA_None;
     }
 
-    /// <summary>Room for the boost approach: the spot 70 before the mate reachable and on a floor (ANSWERS-moveset.md M1).</summary>
+    /// <summary>Room for the boost approach, 70 uu before the mate (ANSWERS-moveset.md M1).</summary>
     [UcNative("ASPlayerController::execAreaIsSafeToInteract", Exe = 0x10aad9f0, Editor = 0x111e6d20)]
     [Uc("SBase.SPlayerController.AreaIsSafeToInteract", Sha1 = "f5e91d51d184226bc1ffe2e2a1aafc62cbf27706")]
     [PortOf("nat:SBase.SPlayerController.AreaIsSafeToInteract", Spec = "spec/native/ANSWERS-moveset.md#m1-areaissafetointeracttarget---bool-editor-exec-0x111e6d20")]
@@ -242,10 +238,7 @@ public partial class SPlayerController
     public bool CoopTutorialLevel() =>
         TutorialMaps.CurLevelIsTutorial(GameFlowServices.Host(this).GetURLMap());
 
-    /// <summary>
-    /// The helpers' cancel inputs (short ladder and hoist waiting states): reload, rate of fire, jump, fire mode,
-    /// fire, or the stick outside the 100 square.
-    /// </summary>
+    /// <summary>The inputs that cancel a helper's wait: most action keys or a stick outside the 100 square.</summary>
     [Provenance(ProvenanceKind.Decoded, "s_ShortLadder_P_Waiting.PlayerMove, s_Hoist_P_Waiting.PlayerMove: the 100 square")]
     private bool CoopHelperCancels() =>
         bReload > 0 || bROF > 0 || bPressedJump || bFireMode > 0 || bFire > 0 || aForward > MovementK.CoopCancelStick ||

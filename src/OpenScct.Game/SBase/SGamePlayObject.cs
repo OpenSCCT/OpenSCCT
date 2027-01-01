@@ -10,14 +10,12 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGamePlayObject: breakable, swappable and explosive props (doors, extinguishers, lamps, the crane wall and
-/// collision swaps, hidden explosives), written from spec/devices/gameplay-object.md. Damage goes through
-/// <see cref="ProcessDamage"/> (native contract), Trigger toggles TriggeredMesh / TriggeredSkin or destroys the
-/// object for a sender named in DestroyOnEventFrom.
+/// SBase.SGamePlayObject: breakable, swappable and explosive props such as doors, lamps and hidden explosives
+/// (spec/devices/gameplay-object.md).
 /// </summary>
 public partial class SGamePlayObject
 {
-    /// <summary>Authoritative glass impact for the cosmetic fracture; ordinary glass damage and collision stay unchanged.</summary>
+    /// <summary>Where the glass was hit, for the cosmetic fracture. Damage and collision do not use it.</summary>
     public FVector GlassImpactLocation { get; set; }
     public FVector GlassImpactDirection { get; set; }
     public int GlassImpactSerial { get; set; }
@@ -104,7 +102,7 @@ public partial class SGamePlayObject
         OnResetEventType = type;
     }
 
-    /// <summary>Fires <paramref name="eventName"/> from this object by <paramref name="type"/> (alternating types flip).</summary>
+    /// <summary>Fires <paramref name="eventName"/> by <paramref name="type"/>. Alternating types flip.</summary>
     private void FireTypedEvent(Name eventName, ref EEventType type, Pawn? instigator)
     {
         if (eventName.IsNone)
@@ -138,10 +136,7 @@ public partial class SGamePlayObject
 
     // ---- trigger and untrigger ----------------------------------------------------------------------------
 
-    /// <summary>
-    /// A damageable object dies by a DestroyOnEventFrom sender (and ignores triggers once dead); otherwise the
-    /// trigger toggles the skin or the mesh, and is passed on to the object's lights.
-    /// </summary>
+    /// <summary>Destroys a damageable object for a DestroyOnEventFrom sender, else toggles the skin or mesh.</summary>
     [Uc("SBase.SGamePlayObject.Trigger", Sha1 = "f59b192f4df2d1ad250d655ab6028a6abac4df6a")]
     [PortOf("uc:SBase.SGamePlayObject:Trigger", Spec = "spec/devices/gameplay-object.md#trigger-and-untrigger")]
     protected override void Trigger(Actor? Other, Pawn? EventInstigator)
@@ -216,7 +211,6 @@ public partial class SGamePlayObject
         }
     }
 
-    /// <summary>Sets Skins[0] and the replicated RepSkin.</summary>
     private void SetSkin(AssetRef skin)
     {
         RepSkin = skin;
@@ -233,9 +227,8 @@ public partial class SGamePlayObject
     // ---- damage -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Only the listed damage types count; the damage sound; a sticky shot locks a sticky-as-chaff object; then the
-    /// momentum is normalised (a pushable object is pushed) and the damage is processed with the instigator
-    /// recorded as SGameInfo.GPODamageInstigator, so everything the damage causes is credited to it.
+    /// Damage of the listed types. The instigator is kept in SGameInfo.GPODamageInstigator while it is processed, so
+    /// everything the damage causes is credited to them.
     /// </summary>
     [Uc("SBase.SGamePlayObject.TakeDamage", Sha1 = "1fe4f245c8aae33a63a6fa61f576d7fe5652be6e")]
     [PortOf("uc:SBase.SGamePlayObject:TakeDamage", Spec = "spec/devices/gameplay-object.md#damage")]
@@ -297,11 +290,7 @@ public partial class SGamePlayObject
         }
     }
 
-    /// <summary>
-    /// The native damage processing (natives2-damage.md rule 1): hit points down; at 0 the destruction (sound, noise,
-    /// the radius blast and shake, lights off, the reset wait); then, on every call, the spawn bands and the damage
-    /// stage of the current damage percent.
-    /// </summary>
+    /// <summary>The native damage processing (natives2-damage.md rule 1). Updates the looks on every call.</summary>
     [UcNative("ASGamePlayObject::execProcessDamage", Exe = 0x10a8fc40)]
     [PortOf("nat:SBase.SGamePlayObject.ProcessDamage", Spec = "spec/native/natives2-damage.md#1-sgameplayobjectprocessdamagedamage")]
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 1 (game 0x10a8fc40): order, percent formula, bands, stage and collision")]
@@ -346,13 +335,12 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// <c>int((1 - HitPoints / InitialHitPoints) x 100)</c>, 100 without initial hit points. The game computes it on
-    /// the x87 stack; the ratio is taken in double before truncating (natives2-damage.md rule 1.4).
+    /// The damage percent, 100 without initial hit points. Taken in double before truncating, because the game computes
+    /// it on the x87 stack (natives2-damage.md rule 1.4).
     /// </summary>
     private int DamagePercent() =>
         InitialHitPoints > 0 ? (int)((1.0 - ((double)HitPoints / InitialHitPoints)) * 100.0) : 100;
 
-    /// <summary>Dispatches ProcessDamage through the current state (s_WaitForDamageReset ignores it).</summary>
     public void eventProcessDamage(int Damage)
     {
         if (StateNode is IProcessDamage s)
@@ -366,11 +354,9 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// The damage stage, re-applied on every call (natives2-damage.md rule 1.6): the DamagedMeshes entry with the
-    /// highest Percent not above <paramref name="percent"/> (the first on a tie). A Skin stage only changes the skin;
-    /// otherwise a None mesh stops drawing the object (DrawType none, the mesh is kept) and a mesh is swapped in.
-    /// Collision goes off for a stage that leaves nothing at 0 hit points or that disables it (attached actors are
-    /// destroyed), else back to the initial blocking. The stage's event is fired with no instigator.
+    /// Applies the DamagedMeshes entry with the highest Percent not above <paramref name="percent"/>, the first on a
+    /// tie, on every call (natives2-damage.md rule 1.6). A None mesh stops drawing the object but keeps the mesh. The
+    /// stage's event has no instigator.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 1.6 (game 0x10a8fc40)")]
     private void ApplyDamageStage(int percent)
@@ -399,8 +385,8 @@ public partial class SGamePlayObject
         {
             SetDrawType(EDrawType.DT_None);
 
-            // This port's collision is the mesh's own colliders: an object no longer drawn has none, on every machine
-            // (a client does the same when the draw type arrives, PawnProxies NetReceive).
+            // Collision is the mesh's own colliders, so an object no longer drawn has none. Clients do the same
+            // (PawnProxies NetReceive).
             Natives?.SetStaticMesh(this, default);
         }
         else
@@ -449,9 +435,8 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// The SpawnableObjects bands, on every call (natives2-damage.md rule 1.5): an entry with nothing spawned whose band
-    /// holds <paramref name="percent"/> spawns (its particle effect on every machine, else its class with the object's
-    /// owner and instigator); an entry whose percent went past its band removes what it spawned.
+    /// Spawns the SpawnableObjects entries whose band holds <paramref name="percent"/> and removes those it has passed
+    /// (natives2-damage.md rule 1.5).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 1.5 (game 0x10a8fc40)")]
     private void UpdateDamageBands(int percent)
@@ -493,12 +478,8 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// The destruction blast (natives2-damage.md rule 1.3.4): for every actor of a copy of the level's list (no hidden
-    /// actors, not the object) with <c>int(d2) &lt; DamageActorRange^2</c> and a clear 0x286 line from the object to
-    /// it, <c>int((DamageActorRange - dist) DamageActorPoints / DamageActorRange)</c> of DamageActorType with no
-    /// instigator and momentum <c>A - object</c>: pawns through their player controller's PawnTakeDamage (spy hold
-    /// rule, the spy first), other actors through TakeDamage (other gameplay objects chain). No team test. A pawn out
-    /// of reach but within ShakeRange is shaken.
+    /// The destruction blast (natives2-damage.md rule 1.3.4): damage falls off linearly to DamageActorRange, needs a
+    /// clear 0x286 line and has no instigator or team test. Pawns out of reach but within ShakeRange are shaken.
     /// </summary>
     [UcNative("ASGamePlayObject::execProcessDamage", Exe = 0x10a8fc90)]
     [PortOf("nat:SBase.SGamePlayObject.ProcessDamage", Spec = "spec/native/natives2-damage.md#rules")]
@@ -656,8 +637,8 @@ public partial class SGamePlayObject
         {
             FVector start = pawn.Location;
             Objectives.ObjectiveNatives.DetachFromBone(this);
-            // The overlap test must not refuse the move: the object would fly from where it was picked up. s_Flying
-            // turns world collision on again.
+            // Otherwise the overlap test refuses the move and the object flies from its pickup spot. s_Flying turns it
+            // on again.
             bCollideWorld = false;
             SetLocation(start);
             PickupInteraction?.SetLocation(start);
@@ -667,7 +648,7 @@ public partial class SGamePlayObject
         GotoState(nameof(s_Flying));
     }
 
-    /// <summary>The object came to rest: pickup re-enabled, owner cleared, blocking restored, reset wait if dead.</summary>
+    /// <summary>The object came to rest: pickup and blocking restored, owner cleared, reset wait if dead.</summary>
     [Uc("SBase.SGamePlayObject.StoppedMoving", Sha1 = "905f548524f293fe34e2de55f7bb2bf8d4f20147")]
     [PortOf("uc:SBase.SGamePlayObject:StoppedMoving", Spec = "spec/devices/gameplay-object.md#pushable-and-pickable-props")]
     protected internal virtual void StoppedMoving()
@@ -683,9 +664,8 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// Native bounce: half the mirrored velocity and three quarters of the spin are kept. The object settles on a
-    /// floor (never on a pawn) once that is below 60 uu/s, or on anything without bBounce, and StoppedMoving follows.
-    /// Settling on a mover rides it, so a lift that leaves does not strand the object in the air.
+    /// Native bounce: keeps half the mirrored velocity and three quarters of the spin. It settles on a floor below 60
+    /// uu/s, never on a pawn. Settling on a mover rides it, or a leaving lift would strand the object in the air.
     /// </summary>
     [UcNative("ASGamePlayObject::execNativeHitWall", Exe = 0x10a90870)]
     [PortOf("nat:SBase.SGamePlayObject.NativeHitWall", Spec = "spec/devices/gameplay-object.md#pushable-and-pickable-props")]
@@ -717,7 +697,6 @@ public partial class SGamePlayObject
 
     private static bool Settles(float speed, FVector HitNormal) => speed < BounceSettleSpeed && HitNormal.Z > BounceFloorNormalZ;
 
-    /// <summary>The share of its spin a bounce keeps.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall (natives2-damage.md rule 2): rotation rates x 0.75")]
     private const float BounceSpinKeep = 0.75f;
 
@@ -725,14 +704,13 @@ public partial class SGamePlayObject
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90a08: (V - 2 (V.N) N) x 0.5")]
     private const float BounceKeep = 0.5f;
 
-    /// <summary>Below this bounce speed on a floor (normal Z above 0.7) the object settles instead of bouncing.</summary>
+    /// <summary>Below this bounce speed on a floor (normal Z above 0.7) the object settles.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90b32: speed < 60 and HitNormal.Z > 0.7 stop it")]
     private const float BounceSettleSpeed = 60f;
 
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90b3f: HitNormal.Z > 0.7")]
     private const float BounceFloorNormalZ = 0.7f;
 
-    /// <summary>A bounce slower than this makes no sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90d26: speed > 40")]
     private const float BounceSoundSpeed = 40f;
 
@@ -741,9 +719,8 @@ public partial class SGamePlayObject
     private const float BounceSoundRadius = 100f;
 
     /// <summary>
-    /// NativeHitWall's sound (game 0x10a90d26): the object bounces with half its mirrored velocity; when it bounces on
-    /// (it hit a pawn, or it is not settling on a floor below 60 uu/s) faster than 40 uu/s and has a static mesh,
-    /// every player hears its BounceSound at radius 100. The native then raises a noise event (not ported).
+    /// NativeHitWall's sound (game 0x10a90d26), for an object that bounces on faster than 40 uu/s. The noise event the
+    /// native raises next is not ported.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The class the native tests the wall against (0x10cc1568) is read as Pawn")]
     private void PlayBounceSound(FVector HitNormal, Actor? Wall)
@@ -762,10 +739,7 @@ public partial class SGamePlayObject
 
     // ---- effects ------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Spawns the particle effect of SpawnableObjects entry <paramref name="i"/> on the object (sent to every
-    /// client by the authority): an SSpawnableEmitter based on the object carrying the entry's emitter.
-    /// </summary>
+    /// <summary>Spawns the effect of SpawnableObjects entry <paramref name="i"/> for every client.</summary>
     [Uc("SBase.SGamePlayObject.SpawnDamageEmitter", Sha1 = "bcd21e99400377078866b991c656fbae71e0e694")]
     [PortOf("uc:SBase.SGamePlayObject:SpawnDamageEmitter", Spec = "spec/devices/gameplay-object.md#effects-and-helpers")]
     public void SpawnDamageEmitter(int i)
@@ -805,7 +779,6 @@ public partial class SGamePlayObject
         SpawnableObjects[i] = info;
     }
 
-    /// <summary>The full reset after ResetDamageTime (s_WaitForDamageReset.Timer).</summary>
     private void ResetAfterDamage()
     {
         bAlreadyDestroyed = false;
@@ -862,9 +835,8 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// A None damage stage stops drawing the object (DT_None) and the reset's SetStaticMesh does not change the draw
-    /// type, so a reset object would come back solid but unseen (CpusS has two that vanish and reset after 12 s).
-    /// It is drawn again here.
+    /// Draws the object again after a None damage stage (DT_None). SetStaticMesh leaves the draw type alone, so a reset
+    /// object would be solid but unseen (two in CpusS reset after 12 s).
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "gameplay-object.md open question: does the original draw a reset object whose stage set DT_None")]
     private void RestoreDrawType()

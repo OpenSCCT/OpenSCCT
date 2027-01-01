@@ -7,21 +7,14 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjoFixe: a fixed searchlight a merc mans (SProjoInteraction, "Use Mirador") and turns within its pitch
-/// and yaw limits; while it is in use (or always, bPersistentLight) it carries an SProjoLight spot (an ESpotShadow
-/// light) at CameraOffset that follows its rotation, and swaps Skins[LightOnSkinIndex] to LightOnSkin. Written from
-/// spec/devices/projector.md. Runs on every machine; bInUse replicates from the interaction's bInUse.
+/// SBase.SProjoFixe: a fixed searchlight a merc steers (spec/devices/projector.md). While in use, or always with
+/// bPersistentLight, it carries an SProjoLight spot and a lit lens skin. bInUse replicates from the interaction.
 /// </summary>
 public partial class SProjoFixe
 {
     private static readonly ClassRef ProjoLightClass = new("SBase.SProjoLight");
 
-    /// <summary>
-    /// Every machine: the authority copies the interaction's use; a persistent light is always in use. Going in use
-    /// spawns the spot with the projector's light values and lights the lens skin; going out of use removes it and
-    /// puts the lens back. In use, a viewer not steering it adopts the replicated angles, and the projector and its
-    /// spot follow the angles (the spot at CameraOffset in the projector's axes).
-    /// </summary>
+    /// <summary>Spawns or removes the spot with use. A viewer not steering adopts the replicated angles.</summary>
     [Uc("SBase.SProjoFixe.Tick", Sha1 = "ff0a393b779f26a34978bed7eafb1e45433b0cfc")]
     [PortOf("uc:SBase.SProjoFixe:Tick", Spec = "spec/devices/projector.md#rules")]
     protected override void Tick(float DeltaTime)

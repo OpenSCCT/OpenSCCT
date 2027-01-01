@@ -8,10 +8,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SFlag
 {
-    /// <summary>
-    /// The disk at home or at rest away from home (disk-flag.md rules 20 to 23): touches return or pick it up, and
-    /// a disk resting away goes home after ResetTime.
-    /// </summary>
+    /// <summary>At home, or at rest away from it until ResetTime is over (disk-flag.md rules 20 to 23).</summary>
     [Uc("SBase.SFlag.s_Initial")]
     public new class s_Initial : SObjectiveTrigger.s_Initial
     {

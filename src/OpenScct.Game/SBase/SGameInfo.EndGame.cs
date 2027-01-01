@@ -11,18 +11,16 @@ public partial class SGameInfo
     private static readonly Name NAME_s_MatchOver = new("s_MatchOver");
 
     /// <summary>
-    /// True when the round is over, with the winner and reason published. Only once the match has begun, in this
-    /// order: time out (mercs win), Merc Deathmatch kill limit and survivors, offline both sides out of lives,
-    /// network one side out of lives, then every objective taken (spies win). A network level without objectives
-    /// ends with a spy win at the first check that reaches the objective test.
+    /// True when the round is over, with the winner and reason published. The order of the tests decides ties: time out
+    /// first, every objective taken last. A network level without objectives ends with a spy win at the first check
+    /// that gets that far.
     /// </summary>
     [Uc("SBase.SGameInfo.sCheckEndGame", Sha1 = "2e66ff39356da30f621a72e1ff1acddf7161b39a")]
     [PortOf("uc:SBase.SGameInfo:sCheckEndGame", Spec = "spec/game/end-of-round.md#rules")]
     public bool sCheckEndGame()
     {
         UpdateTeamNumLives();
-        // The published result belongs to the completed round. Later logout/damage callbacks must not
-        // recompute it from a smaller roster or a clock that has reached its limit.
+        // The published result is final. Later logout or damage callbacks must not compute it again.
         if (bGameEnded) return false;
         WinnerTeam = K.NoResult;
         GameReplicationInfo? gri = GameReplicationInfo;

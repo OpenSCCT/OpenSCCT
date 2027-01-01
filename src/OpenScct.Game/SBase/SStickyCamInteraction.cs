@@ -6,12 +6,10 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SStickyCamInteraction: picking a sticky cam back up (spies only; spec/equipment/sticky-cam.md rule 17).
-/// </summary>
+/// <summary>SBase.SStickyCamInteraction: picks a sticky cam back up (spec/equipment/sticky-cam.md rule 17).</summary>
 public partial class SStickyCamInteraction
 {
-    /// <summary>A 75 x 75 cylinder based on the cam (PostNetBeginPlay later sets the interaction's own 30 x 50).</summary>
+    /// <summary>A 75 x 75 cylinder on the cam. PostNetBeginPlay later sets its own 30 x 50.</summary>
     [Uc("SBase.SStickyCamInteraction.PostBeginPlay", Sha1 = "55ae88be843b306e7a2eaafcd7216130e27710ad")]
     [PortOf("uc:SBase.SStickyCamInteraction:PostBeginPlay", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]
     protected override void PostBeginPlay()

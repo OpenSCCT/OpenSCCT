@@ -5,15 +5,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The pawn's own gadget charges as every machine sees them. The Use menu's "Give" entry reads them on a team mate
-// (spec/objectives/interaction-system.md rule 27).
+// The pawn's gadget charges on every machine, for the Use menu's "Give" entry (spec/objectives/interaction-system.md
+// rule 27).
 public partial class SBasePawn
 {
-    /// <summary>
-    /// The server's copy of the first four gadgets (torches left out, as in the back pack's slots): each one's id and
-    /// charges. They already travel with the pawn (spec/net/rep-pawn.md block 5); nothing wrote them, so nobody ever
-    /// seemed to need a charge and "Give" never came up.
-    /// </summary>
+    /// <summary>Fills the replicated gadget charges that "Give" looks at (spec/net/rep-pawn.md block 5).</summary>
     [Provenance(ProvenanceKind.Estimated, "The game's writer of aGadgetType and aNbChargesGad0..3 is not decoded; the slots follow the back pack's order (SBackPackInteraction)")]
     private void MirrorGadgetCharges()
     {

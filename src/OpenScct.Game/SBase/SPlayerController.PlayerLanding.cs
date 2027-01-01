@@ -6,14 +6,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state PlayerLanding: the landing clip after a fall. A low landing can be walked out of, a
-// high one holds the player for its clip. Written from spec/movement/jump-fall-land.md (landing states).
-//
-// The source declares it as extending s_PlayerWalkingMario; the generated state metadata lists no super state, so
-// the state chain follows the metadata while the C# class keeps the Mario behaviour.
+// State PlayerLanding: the landing clip after a fall (spec/movement/jump-fall-land.md).
+// The source extends s_PlayerWalkingMario, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps the Mario behaviour.
 public partial class SPlayerController
 {
-    /// <remarks>Not ported here: the ignored GadgetQuickChoice, PlayAnimDmg and SwitchBinocularVision (other areas).</remarks>
+    /// <remarks>Not ported here: the ignored GadgetQuickChoice, PlayAnimDmg and SwitchBinocularVision.</remarks>
     [Uc("SBase.SPlayerController.PlayerLanding")]
     public class PlayerLanding : s_PlayerWalkingMario
     {
@@ -33,7 +31,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>No back-ledge turn; the merc's weapon lands; an unarmed standing spy makes a landing noise.</summary>
+        /// <summary>No back-ledge turn. An unarmed standing spy makes a landing noise.</summary>
         [Uc("SBase.SPlayerController.PlayerLanding.BeginState", Sha1 = "6e5c1b5c8fd791114344a659b33c82db197c08ca")]
         [PortOf("uc:SBase.SPlayerController:PlayerLanding.BeginState", Spec = "spec/movement/jump-fall-land.md#landing-states")]
         public override void BeginState(Actor self)
@@ -49,10 +47,7 @@ public partial class SPlayerController
             base.BeginState(self);
         }
 
-        /// <summary>
-        /// No jump; moving the stick out of a low landing ends it at once; the view turns (the merc keeps facing it)
-        /// and the pawn gets no acceleration.
-        /// </summary>
+        /// <summary>The stick ends a low landing at once. A high one plays out without moving.</summary>
         [Uc("SBase.SPlayerController.PlayerLanding.PlayerMove", Sha1 = "91513bcf457be059e366ec540e795ea62524e79e")]
         [PortOf("uc:SBase.SPlayerController:PlayerLanding.PlayerMove", Spec = "spec/movement/jump-fall-land.md#landing-states")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -88,7 +83,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, default);
         }
 
-        /// <summary>The landing clip ended: the resting state (a sticky shock in progress plays its clip again).</summary>
+        /// <summary>The landing clip ended: the resting state. A running sticky shock plays its clip again.</summary>
         [Uc("SBase.SPlayerController.PlayerLanding.AnimEnd", Sha1 = "ad7bb00d2ad851c209327963bda49f86e880f74c")]
         [PortOf("uc:SBase.SPlayerController:PlayerLanding.AnimEnd", Spec = "spec/movement/jump-fall-land.md#landing-states")]
         public override void AnimEnd(Actor self, int Channel)

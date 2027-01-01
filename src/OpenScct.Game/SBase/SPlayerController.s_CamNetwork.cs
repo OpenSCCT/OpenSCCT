@@ -8,9 +8,8 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController camera network view: entering and stepping round the ring, the vision switches, the zoom
-// on the server, and the wait and view states. Written from spec/equipment/camera-network-gadget.md and
-// spec/devices/cam-network.md rules 2 to 5 (FreeCurrentCamera and ClampRotation are in SPlayerController.Devices.cs).
+// The camera network view: entering, stepping round the ring, vision and zoom (spec/equipment/camera-network-gadget.md,
+// spec/devices/cam-network.md rules 2 to 5). FreeCurrentCamera and ClampRotation are in SPlayerController.Devices.cs.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_UseCamNetwork = new("UseCamNetwork");
@@ -18,9 +17,8 @@ public partial class SPlayerController
     private static readonly ClassRef CREF_SGadCamNetwork = new("SBase.SGadCamNetwork");
 
     /// <summary>
-    /// UseCamNetwork (client to server): frees the current camera; leaving clears the used object; otherwise, in a
-    /// camera state, picks the next (2), previous (1) or first (0) camera, takes control when it is free (its vision
-    /// from the goggles), plays its activation sound and enters the view.
+    /// UseCamNetwork (client to server): frees the current camera, then leaves the network or enters the next (2),
+    /// previous (1) or first (0) camera.
     /// </summary>
     [Uc("SBase.SPlayerController.UseCamNetwork", Sha1 = "a24a52d5637e8716f56e442da4fa94bdc56dc295")]
     [PortOf("uc:SBase.SPlayerController:UseCamNetwork", Spec = "spec/devices/cam-network.md#ring-and-entry")]
@@ -98,10 +96,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// ChangeCamNetworkVision (rule 4): the goggles' mode for the camera view: 1 motion and 2 EMF (mercs only), 3 the
-    /// cycle; the same mode again goes back to normal; then the mode takes effect.
-    /// </summary>
+    /// <summary>ChangeCamNetworkVision (rule 4): 1 motion and 2 EMF (mercs only), 3 cycles. Again is off.</summary>
     [Uc("SBase.SPlayerController.ChangeCamNetworkVision", Sha1 = "59c4bfa5cddf001300097b952f524ae8cf0dea60")]
     [PortOf("uc:SBase.SPlayerController:ChangeCamNetworkVision", Spec = "spec/equipment/camera-network-gadget.md#rules")]
     public void ChangeCamNetworkVision(float i = 0f)
@@ -229,7 +224,7 @@ public partial class SPlayerController
         public override void PlayerMove(SPlayerController self, float DeltaTime) => self.CamNetworkWaitMove(DeltaTime);
     }
 
-    /// <summary>The camera network view (rule 3): steer, zoom, switch vision and step round the ring as controller.</summary>
+    /// <summary>The camera network view (rule 3): steer, zoom, switch vision and step round the ring.</summary>
     [Uc("SBase.SPlayerController.s_UseObject_CamNetwork")]
     public class s_UseObject_CamNetwork : s_UseObject_StickyCam, ICanBeGrabbed, IGadLaserSwitch, IGadTorcheSwitch, ISwitchHeadset,
         IClientChaffed
@@ -255,7 +250,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The controller's torch key: the camera's vision reset, the goggles moved by their mode, the torch key.</summary>
+        /// <summary>The controller's torch key: resets the camera's vision and steps the goggles by mode.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.GadTorcheSwitch", Sha1 = "f55f3a03d48f4e5a63ecfa20e1ccd11e95ff2f1a")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.GadTorcheSwitch", Spec = "spec/equipment/camera-network-gadget.md#rules")]
         public void GadTorcheSwitch(SPlayerController self)
@@ -271,7 +266,7 @@ public partial class SPlayerController
             self.GadTorcheSwitch();
         }
 
-        /// <summary>The controller's goggle keys switch the camera and the goggles (only modes the server allows).</summary>
+        /// <summary>The controller's goggle keys switch the camera and goggles to modes the server allows.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.SwitchHeadset", Sha1 = "c0a09c5286d90cb4ad3f7e21de5579172563d618")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.SwitchHeadset", Spec = "spec/equipment/camera-network-gadget.md#rules")]
         public void SwitchHeadset(SPlayerController self, int i)
@@ -328,10 +323,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// Grabs allowed for a merc; behind view; on the input machine the palm, the lights off, the camera action and
-        /// the goggles saved and reset; the controlling merc's camera takes his FOV; the camera HUD.
-        /// </summary>
+        /// <summary>Enters the camera view: lights off, goggles saved and reset, the camera's FOV set.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.BeginState", Sha1 = "52e4a45c0f29fef905774a180232d76353ef7925")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.BeginState", Spec = "spec/equipment/camera-network-gadget.md#rules")]
         public override void BeginState(Actor self)
@@ -374,10 +366,7 @@ public partial class SPlayerController
             GadgetHud.SetHudState(pc, GadgetStates.s_Hud_UseObject_CamNetwork);
         }
 
-        /// <summary>
-        /// The goggles' saved mode back (alive and not shocked), the camera left, the camera action ended, the
-        /// camera's sounds and vision request settled; a dead merc's camera freed on the server; then the view's end.
-        /// </summary>
+        /// <summary>Leaves the camera view: restores the goggles and frees a dead merc's camera.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.EndState", Sha1 = "d0adcc5cefb1c2430f861ab36daf0e22537d8824")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.EndState", Spec = "spec/equipment/camera-network-gadget.md#rules")]
         public override void EndState(Actor self)
@@ -437,7 +426,6 @@ public partial class SPlayerController
             Leave(self);
         }
 
-        /// <summary>Alt-fire leaves the view.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.AltFire", Sha1 = "ea77da91b1c4f7c69c800f2ac0a227a964968a55")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.AltFire", Spec = "spec/equipment/camera-network-gadget.md#rules")]
         public override void AltFire(SPlayerController self, float F) => Leave(self);
@@ -483,8 +471,8 @@ public partial class SPlayerController
         };
 
         /// <summary>
-        /// The controller zooms, switches vision and steps round the ring with Use (next) and back-to-wall (previous),
-        /// keeps the camera FOV and turns; a passenger follows the controller's vision and FOV; a still move.
+        /// The controller zooms, turns, switches vision and steps through the cameras with Use (next) and back-to-wall
+        /// (previous). A passenger follows the controller's vision and FOV.
         /// </summary>
         [Uc("SBase.SPlayerController.s_UseObject_CamNetwork.PlayerMove", Sha1 = "1470de125cfa02a05a97e7d84099e2b3ab9760cd")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_CamNetwork.PlayerMove", Spec = "spec/equipment/camera-network-gadget.md#rules")]

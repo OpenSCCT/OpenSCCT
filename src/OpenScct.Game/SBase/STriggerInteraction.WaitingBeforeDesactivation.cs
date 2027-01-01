@@ -8,7 +8,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class STriggerInteraction
 {
-    /// <summary>After a delayed activation, waits iAttenteAvantDesactivation seconds and fires again (rule 19).</summary>
+    /// <summary>After a delayed activation, waits iAttenteAvantDesactivation seconds, fires again (rule 19).</summary>
     [Uc("SBase.STriggerInteraction.WaitingBeforeDesactivation")]
     public class WaitingBeforeDesactivation : UcActorState, IInitInteract
     {

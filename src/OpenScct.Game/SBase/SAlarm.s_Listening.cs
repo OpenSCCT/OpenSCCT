@@ -7,7 +7,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SAlarm
 {
-    /// <summary>Waiting (auto state): a trigger raises the alarm; an untrigger, or a stale timer, keeps it quiet.</summary>
+    /// <summary>Waiting (auto state): a trigger raises the alarm. An untrigger or a stale timer does not.</summary>
     [Uc("SBase.SAlarm.s_Listening")]
     public class s_Listening : UcActorState, ISimulateActivated
     {
@@ -18,10 +18,7 @@ public partial class SAlarm
         {
         }
 
-        /// <summary>
-        /// Tells the instigating player (priority 2 and up), marks a gameplay object that raised it, counts it for a
-        /// spy, then raises the alarm.
-        /// </summary>
+        /// <summary>Tells the instigator, marks the device that raised it and raises the alarm.</summary>
         [Uc("SBase.SAlarm.s_Listening.Trigger", Sha1 = "4bbd24bc4943af41ebe9a260688082fbcaae59df")]
         [PortOf("uc:SBase.SAlarm:s_Listening.Trigger", Spec = "spec/devices/alarm.md#rules")]
         public override void Trigger(Actor self, Actor? Other, Pawn? EventInstigator)
@@ -47,7 +44,7 @@ public partial class SAlarm
             self.SetAlarmActive();
         }
 
-        /// <summary>A countdown left running from s_ActiveDefPresent: clears the marked device and the alarm flag.</summary>
+        /// <summary>A leftover countdown from s_ActiveDefPresent: clears the marked device and alarm flag.</summary>
         [Uc("SBase.SAlarm.s_Listening.Timer", Sha1 = "bf6a90e4f0e6d3d93399925ee672c6a7c5fda221")]
         [PortOf("uc:SBase.SAlarm:s_Listening.Timer", Spec = "spec/devices/alarm.md#rules")]
         public override void Timer(Actor self)

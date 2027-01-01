@@ -5,11 +5,7 @@ namespace OpenScct.Game.SBase;
 // SBase.SPlayerController's part of the "Refill" entry (spec/objectives/team-interactions.md, refill).
 public partial class SPlayerController
 {
-    /// <summary>
-    /// Each refillable gadget (torches left out) below its class's charges takes what the mate's backpack slot for
-    /// this player holds for it (slot A when the mate's aBackPackOwner_A is this pawn, else slot B), up to the
-    /// missing charges; the slot gives them up. The gadgets are counted in their list order, torches not counted.
-    /// </summary>
+    /// <summary>Refills this player's gadgets, except torches, from their slot of the mate's backpack.</summary>
     [Uc("SBase.SPlayerController.UpdateMyInventoryChargeBaseOnMateBackpack", Sha1 = "e704e4f190fcd5b328403b622142c6f4a7714971")]
     [PortOf("uc:SBase.SPlayerController:UpdateMyInventoryChargeBaseOnMateBackpack", Spec = "spec/objectives/team-interactions.md#refill")]
     public void UpdateMyInventoryChargeBaseOnMateBackpack(SBasePawn Mate)

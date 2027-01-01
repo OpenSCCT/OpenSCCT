@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerRollingUp: the spy's dive roll from a run, which ends standing when there is
-// room and the crouch latch is off. Written from spec/movement/roll.md.
+// State s_PlayerRollingUp: the dive roll from a run. Ends standing when there is room and no crouch latch
+// (spec/movement/roll.md).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerRollingUp")]
@@ -20,7 +20,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The dive clip ended (roll channel): stand up through the stand transition, or end crouched.</summary>
+        /// <summary>The dive clip ended: stands up through the transition, or ends crouched.</summary>
         [Uc("SBase.SPlayerController.s_PlayerRollingUp.AnimEnd", Sha1 = "d718c8f2f53d553830ba44dba05b1bf1d11dee02")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerRollingUp.AnimEnd", Spec = "spec/movement/roll.md#rolling-s_playerrolling-also-the-parent-of-s_playerrollingup")]
         public override void AnimEnd(Actor self, int Channel)

@@ -9,13 +9,9 @@ using OK = OpenScct.Game.Objectives.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController damage pipeline: PawnTakeDamage and its per-state handlers, StandardReactionsToDamage
-// (protection, hit zones, health, statistics, history and the kill hand-off), the client-reported damage RPC and
-// the owner feedback (ClientDamage, PlayAnimDmg, PlayAnimDeath). Written from spec/combat/damage-pipeline.md and
-// spec/combat/state-damage-reactions.md.
-//
-// State versions: a ported state implements the nested interface; states without a port use the handler the spec's
-// dispatch table gives them (CombatDispatch), so the reactions hold before every state is ported.
+// The damage pipeline (spec/combat/damage-pipeline.md, spec/combat/state-damage-reactions.md).
+// A ported state implements the nested interface. CombatDispatch gives the other states the handler from the spec's
+// table.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_Dead = new("s_Dead");
@@ -82,20 +78,15 @@ public partial class SPlayerController
         void ExplosionHit(SPlayerController self, FVector Momentum);
     }
 
-    /// <summary>The level's combat ports.</summary>
     protected ICombatPorts CombatPorts => CombatServices.Ports(this);
 
-    /// <summary>The level's combat network.</summary>
     protected ICombatNet CombatNet => CombatServices.Net(this);
 
     private bool CombatInGameEnded => IsInState(CNAME_GameEnded);
 
     // ---- entry points --------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Damage to this controller's pawn. On a client the call is sent to the server (rule 1); on the server the
-    /// current state's handler runs (state-damage-reactions.md).
-    /// </summary>
+    /// <summary>Damage to this controller's pawn (rule 1). The server runs the current state's handler.</summary>
     [Uc("SBase.SPlayerController.PawnTakeDamage", Sha1 = "088e308b126d64a7c676591f9334c7e9ca3dfe6a")]
     [PortOf("uc:SBase.SPlayerController:PawnTakeDamage", Spec = "spec/combat/damage-pipeline.md#rules")]
     [PortOf("rep:Engine.Controller.PawnTakeDamage", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -117,8 +108,7 @@ public partial class SPlayerController
             return;
         }
 
-        // Damage history and the victim's incapacitation/death effects belong to world time,
-        // even when a rolling or melee attacker invokes this from an older input command.
+        // Damage and death run on world time, even when an older input command calls this.
         using var clock = WorldEventTime();
 
         // An OpenSCCT addition: a level whose rules take no damage at all (PlayRules).
@@ -145,10 +135,7 @@ public partial class SPlayerController
 
     private static readonly Name CNAME_PawnTakeDamageCall = new("PawnTakeDamage");
 
-    /// <summary>
-    /// Client-reported damage (reliable client to server): the server applies it to the target's controller with no
-    /// validation, then counts a charge hit or a death from a ledge grab (rule 3).
-    /// </summary>
+    /// <summary>Client-reported damage (reliable client to server, rule 3). Applied with no validation.</summary>
     [Uc("SBase.SPlayerController.DamagePawn_C2S", Sha1 = "4d94ca474482f4f1f309546fbdc74cc83cb94736")]
     [PortOf("uc:SBase.SPlayerController:DamagePawn_C2S", Spec = "spec/combat/damage-pipeline.md#rules")]
     [PortOf("rep:SBase.SPlayerController.DamagePawn_C2S", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -189,16 +176,14 @@ public partial class SPlayerController
 
     private static readonly Name CNAME_DamagePawn_C2S = new("DamagePawn_C2S");
 
-    /// <summary>True in Merc Deathmatch (GameMode 7).</summary>
     public bool IsMercDeathMatch => GameReplicationInfo?.GameMode == EGameMode.GM_MercDeathMatch ||
         (Level.Game as SGameInfo)?.MatchInfo?.GameMode == EGameMode.GM_MercDeathMatch;
 
     // ---- StandardReactionsToDamage --------------------------------------------------------------------------
 
     /// <summary>
-    /// The shared damage reactions (server, rules 10 to 31): instigator fallbacks, spawn protection, the hit marker,
-    /// the hit zone and the damage number, statistics, the refill pool, the history, the owner feedback and the kill
-    /// hand-off. <paramref name="PillTag"/> receives the pill the hit was resolved to.
+    /// The shared damage reactions (server, rules 10 to 31). <paramref name="PillTag"/> receives the pill the hit was
+    /// resolved to.
     /// </summary>
     [Uc("SBase.SPlayerController.StandardReactionsToDamage", Sha1 = "3d3a25f936e2380b79f8cda607c8b8c1310bdd9c")]
     [PortOf("uc:SBase.SPlayerController:StandardReactionsToDamage", Spec = "spec/combat/damage-pipeline.md#standardreactionstodamage-server-only")]
@@ -217,8 +202,8 @@ public partial class SPlayerController
         {
             if (PillTag == K.TaserPill)
                 incomingActivity = new(CombatDeathCause.Taser);
-            // This is the charge collision's existing RPC signature, not an ordinary zero-damage shocker shot.
-            // Decode it on the authority: an owner-local scope would be lost across DamagePawn_C2S.
+            // This is the charge collision's existing call signature, not a zero-damage shocker shot. Decoded on the
+            // server, because an owner-local scope would be lost across DamagePawn_C2S.
             else if (victim.SPawnType == PawnType.SPAWNDEFENSE && PillTag == 0 && Damage > 0 &&
                 Damage == (int)iChargeDamage && PercentDamageRefillable == K.MeleeRefillable)
                 incomingActivity = new(CombatDeathCause.ShockCollision);
@@ -363,8 +348,8 @@ public partial class SPlayerController
             Time = SvmMath.Trunc(Level.TimeSeconds),
         };
 
-        // Count accepted effects, after authority/state damage gates. Held mercs and mine-placement states
-        // suppress the owner's flash presentation; the owner also repeats the eye-facing and sight test.
+        // Counts accepted effects only. Held mercs and mine-placement states suppress the flash, and the owner repeats
+        // the facing and sight test.
         if (DamageType == SDamageType.SDTFlash && Role == ENetRole.ROLE_Authority &&
             victim.SPawnType == PawnType.SPAWNDEFENSE && instigatedBy is SPawnAttaque { Controller: { } flasher } &&
             SGameInfo.TeamIndexOf(flasher) != SGameInfo.TeamIndexOf(this) &&
@@ -489,10 +474,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// Poison statistics (health.md rule 5): the health drained since the last check counts as damage taken and
-    /// given; the instigator is dropped once the pawn is cured or dead.
-    /// </summary>
+    /// <summary>Counts the health drained since the last check as damage (health.md rule 5).</summary>
     [Uc("SBase.SPlayerController.CountPoisonDrain", Sha1 = "8a770b7f4a3e874ec8db84ae24f18a253f81c8be")]
     [PortOf("uc:SBase.SPlayerController:CountPoisonDrain", Spec = "spec/combat/health.md#rules")]
     public void CountPoisonDrain()
@@ -1649,15 +1631,12 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The script GotoWaitingState (the movement port owns it): the resting state through ChangeState, so a client's
-    /// change reaches the server, and from the server a reliable call to the owning client.
-    /// </summary>
+    /// <summary>The script GotoWaitingState, which the movement port owns.</summary>
     public void GotoWaitingStateCombat() => GotoWaitingState();
 
     // ---- damage reactions shared by the handlers -------------------------------------------------------------
 
-    /// <summary>A charge or berserk hit (melee spec rule 21): the attacker is remembered and the victim knocked back.</summary>
+    /// <summary>A charge or berserk hit (melee spec rule 21): remembers the attacker, knocks the victim back.</summary>
     [Uc("SBase.SPlayerController.Handle_ChargedDmg", Sha1 = "6ecd17817a4f8aa6d6bf7ca8115160dc08dcbc8d")]
     [PortOf("uc:SBase.SPlayerController:Handle_ChargedDmg", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-charge")]
     public void Handle_ChargedDmg(FVector Momentum, Pawn? instigatedBy)
@@ -1674,9 +1653,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// An elbow strike (melee spec rules 10 and 11): knock-back strength from the momentum and the controller
-    /// facing; a crouched victim, or the 12th strike in 8 s (unreachable with a 10-entry history), is knocked down
-    /// with the direction label of the strike, any other is knocked back.
+    /// An elbow strike (melee spec rules 10 and 11). A crouched victim is knocked down, any other knocked back. The
+    /// 12th strike in 8 s would also knock down, but the history only holds 10.
     /// </summary>
     [Uc("SBase.SPlayerController.Handle_ElbowDmg", Sha1 = "72106229812f4674a5cc60f32e08a4da061d10cf")]
     [PortOf("uc:SBase.SPlayerController:Handle_ElbowDmg", Spec = "spec/combat/melee-elbow-charge-berserk.md#elbow-strike")]
@@ -1723,7 +1701,7 @@ public partial class SPlayerController
         eventMirrorState(CNAME_s_FallDown, label);
     }
 
-    /// <summary>A drop attack on a walking victim (drop-attack.md rule 10): knocked down in the strike's direction.</summary>
+    /// <summary>A drop attack on a walking victim (drop-attack.md rule 10): knocked down along the strike.</summary>
     [Uc("SBase.SPlayerController.Handle_DropAttackedDmg", Sha1 = "c0811640c03aa8600607fe3188485e525e167df4")]
     [PortOf("uc:SBase.SPlayerController:Handle_DropAttackedDmg", Spec = "spec/combat/drop-attack.md#rules")]
     public void Handle_DropAttackedDmg(Pawn? Attacker)
@@ -1764,10 +1742,7 @@ public partial class SPlayerController
 
     // ---- owner feedback -------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Hit feedback on the owner (rules 33 to 38): the explosion blast, the flash test, rumble, the HUD overlay and
-    /// the camera shake. Runs in the owner's current state.
-    /// </summary>
+    /// <summary>Hit feedback on the owner (rules 33 to 38), in the owner's current state.</summary>
     [Uc("SBase.SPlayerController.ClientDamage", Sha1 = "8b5fc3e1064dffde2961775db1883f0f1847b28c")]
     [PortOf("uc:SBase.SPlayerController:ClientDamage", Spec = "spec/combat/damage-pipeline.md#clientdamage-reliable-server-to-owner-rpc-runs-in-the-owners-current-state")]
     [PortOf("rep:SBase.SPlayerController.ClientDamage", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -1820,7 +1795,7 @@ public partial class SPlayerController
     /// <summary>When a flash last reached this player's eyes (the bots' sight).</summary>
     internal float FlashedAt = -100f;
 
-    /// <summary>The direction the last hit came from, against its push (the bots' sense of it; no place, no length).</summary>
+    /// <summary>The direction the last hit came from, against its push, for the bots.</summary>
     internal FVector HitFrom;
 
     internal void ApplyCloneFlash()
@@ -1835,7 +1810,6 @@ public partial class SPlayerController
 
     private static readonly Name CNAME_ClientDamage = new("ClientDamage");
 
-    /// <summary>The global ClientDamage.</summary>
     public void GlobalClientDamage(FVector Momentum, SDamageType DamageType, FVector HitLocation, Pawn? instigatedBy)
     {
         if (bViewingHelp)
@@ -1898,7 +1872,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The flash-bang test (rule 34): the flash is in front of the eyes and nothing in the world hides it.</summary>
+    /// <summary>The flash-bang test (rule 34): the flash is in front of the eyes and in plain sight.</summary>
     private bool FlashReachesEyes(FVector HitLocation)
     {
         FVector origin;
@@ -1982,18 +1956,14 @@ public partial class SPlayerController
         else if (DamageType is not (SDamageType.SDTExtincteurProjection or SDamageType.SDTFlash or SDamageType.SDTStickyShocker) &&
                  Pawn is not null)
         {
-            // Every other hit perturbs a merc's HUD for 1.5 s (reload, goggles and the scope are refused meanwhile);
-            // SetHudPerturbationLength does nothing for spies.
+            // Every other hit perturbs a merc's HUD for 1.5 s. Does nothing for spies.
             SetHudPerturbationLength(K.DamageHudPerturbation);
         }
 
         CombatFx.Notify(this, CombatFx.ClientDamageHudEffect, 0f, 0f, 0f, (int)DamageType);
     }
 
-    /// <summary>
-    /// The hit animation on the owner (rules 39 to 41): the heartbeat for the local player, then the action by
-    /// momentum (global) or by pill when standing still (walking states). Runs in the owner's current state.
-    /// </summary>
+    /// <summary>The hit animation on the owner (rules 39 to 41), in the owner's current state.</summary>
     [Uc("SBase.SPlayerController.PlayAnimDmg", Sha1 = "9d8325f0ab4509b82d670f1bd5c57c8be65475d4")]
     [PortOf("uc:SBase.SPlayerController:PlayAnimDmg", Spec = "spec/combat/damage-pipeline.md#rules")]
     [PortOf("rep:SBase.SPlayerController.PlayAnimDmg", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -2001,7 +1971,7 @@ public partial class SPlayerController
     {
         if (IsRemotePlayer)
         {
-            // The owner's adrenaline starts with this call. The server notes it, to check the speed his moves claim.
+            // The owner's adrenaline starts with this call. The server notes it to check the speed of their moves.
             fTimeWhenHit = Level.TimeSeconds;
             CombatNet.ClientCall(this, new CombatCall(CNAME_PlayAnimDmg) { Int1 = PillTag, Vector1 = Momentum });
             return;
@@ -2071,10 +2041,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The death animation on the owner (rules 44 to 46): the owner's health is set first; momentum (0,0,1) is the
-    /// falling death, any other the native's direction.
-    /// </summary>
+    /// <summary>The death animation on the owner (rules 44 to 46). Momentum (0,0,1) is the falling death.</summary>
     [Uc("SBase.SPlayerController.PlayAnimDeath", Sha1 = "6e8befd2bc53d125b53f80abac46c1338562a10f")]
     [PortOf("uc:SBase.SPlayerController:PlayAnimDeath", Spec = "spec/combat/damage-pipeline.md#playanimdeath-reliable-server-to-owner-rpc-simulated")]
     [PortOf("rep:SBase.SPlayerController.PlayAnimDeath", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -2110,10 +2077,7 @@ public partial class SPlayerController
 
     private static readonly Name CNAME_PlayAnimDeath = new("PlayAnimDeath");
 
-    /// <summary>
-    /// A death the server waits to resolve through the owner's blast (rule 47): when the owner did not start one, it
-    /// dies on the ground or falls inert.
-    /// </summary>
+    /// <summary>The server waits for the owner's fatal blast (rule 47). An owner without one dies here.</summary>
     [Uc("SBase.SPlayerController.TellClientServerWaitForFatalBlast", Sha1 = "8943647cc4dbf2393f7042e17f4e27e10b9bc01b")]
     [PortOf("uc:SBase.SPlayerController:TellClientServerWaitForFatalBlast", Spec = "spec/combat/damage-pipeline.md#rules")]
     [PortOf("rep:SBase.SPlayerController.TellClientServerWaitForFatalBlast", Spec = "spec/combat/damage-pipeline.md#network")]
@@ -2170,10 +2134,7 @@ public partial class SPlayerController
 
     // ---- blasts ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// CanBeBlasted for the damage handlers (the server's copy of the owner's blast decision): a state that defines
-    /// it answers through eventCanBeBlasted, a state without a port through the blast spec's state table.
-    /// </summary>
+    /// <summary>CanBeBlasted for the damage handlers. A state without a port uses the blast spec's table.</summary>
     public bool CombatCanBeBlasted(FVector Momentum)
     {
         if (StateNode is ICanBeBlasted)
@@ -2241,7 +2202,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The global ExplosionHit: nothing (no blast; the death resolves through the fatal blast notice).</summary>
+    /// <summary>The global ExplosionHit: no blast. The fatal blast notice handles the death.</summary>
     [Uc("SBase.SPlayerController.ExplosionHit", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SPlayerController:ExplosionHit", Spec = "spec/combat/blast-and-fall-damage.md#rules")]
     public void ExplosionHit(FVector Momentum)
@@ -2315,10 +2276,7 @@ public partial class SPlayerController
         CombatFx.Notify(this, CombatFx.HeadCamera, 0f);
     }
 
-    /// <summary>
-    /// Server side of the owner's blast flight (reliable owner to server): falling physics, the velocity sent at 100
-    /// times scale, and the pawn facing back toward the blast.
-    /// </summary>
+    /// <summary>Server side of the owner's blast flight (reliable, velocity at 100 times scale).</summary>
     [Uc("SBase.SPlayerController.ServerSetVelocityAndOrientationForBlast", Sha1 = "bd321db165308aa25a7a9f426693bb2638e6e2f8")]
     [PortOf("uc:SBase.SPlayerController:ServerSetVelocityAndOrientationForBlast", Spec = "spec/combat/blast-and-fall-damage.md#rules")]
     [PortOf("rep:SBase.SPlayerController.ServerSetVelocityAndOrientationForBlast", Spec = "spec/combat/blast-and-fall-damage.md#rules")]

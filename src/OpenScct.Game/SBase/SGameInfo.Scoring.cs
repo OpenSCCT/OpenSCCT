@@ -8,16 +8,15 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SGameInfo: kill bookkeeping, lives, points, statistics and the messages that announce them. Written from
-// spec/game/death-lives-respawn.md and spec/game/scoring-and-stats.md.
+// Kills, lives, points, statistics and their messages (spec/game/death-lives-respawn.md,
+// spec/game/scoring-and-stats.md).
 public partial class SGameInfo
 {
     private static readonly ClassRef SGameMessagesClass = new("SBase.SGameMessages");
 
     /// <summary>
-    /// A player died: a death and one life less for the victim, the kill (or team kill, or suicide) for the killer,
-    /// environmental kill and flag-carrier credit, the death message, the last-life team message, then the end
-    /// check. Points are awarded by the caller afterwards (AddPoint).
+    /// A player died: updates both players' counts, sends the messages and runs the end check. The caller awards the
+    /// points afterwards (AddPoint).
     /// </summary>
     [Uc("SBase.SGameInfo.Killed", Sha1 = "b10d5a56b22bfc16a296888b65cc6a3a9af2f33f")]
     [PortOf("uc:SBase.SGameInfo:Killed", Spec = "spec/game/death-lives-respawn.md#rules")]
@@ -116,7 +115,7 @@ public partial class SGameInfo
         }
     }
 
-    /// <summary>Sums the lives of each side's playing controllers into GRI.TotalTeamLives (no team reads side 0).</summary>
+    /// <summary>Sums the lives of each side's players into GRI.TotalTeamLives (no team reads side 0).</summary>
     [Uc("SBase.SGameInfo.UpdateTeamNumLives", Sha1 = "58e0ce862751adf5cdb1d2a3d9dec47bef7c7cbd")]
     [PortOf("uc:SBase.SGameInfo:UpdateTeamNumLives", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void UpdateTeamNumLives()
@@ -143,10 +142,7 @@ public partial class SGameInfo
         }
     }
 
-    /// <summary>
-    /// Adds the points of action <paramref name="IndexScore"/> to the attack counter (team 0) or the defence counter,
-    /// and to the player's score, then runs the end check. The caller chooses the team.
-    /// </summary>
+    /// <summary>Scores action <paramref name="IndexScore"/> for a side and a player. May end the round.</summary>
     [Uc("SBase.SGameInfo.AddPoint", Sha1 = "e277c89ebd4dae301da231c5c7fc619e922a54a0")]
     [PortOf("uc:SBase.SGameInfo:AddPoint", Spec = "spec/game/scoring-and-stats.md#rules")]
     public void AddPoint(int Team, PlayerController? P, int IndexScore)
@@ -181,10 +177,7 @@ public partial class SGameInfo
         Level.NbPointsDefense = DP;
     }
 
-    /// <summary>
-    /// Announces a death to everyone: the damage type is the message switch, 23 for a sniper head shot (counted in
-    /// the killer's statistics), 24 for a resigned player.
-    /// </summary>
+    /// <summary>Announces a death. The switch is the damage type, 23 for a head shot or 24 for resigning.</summary>
     [Uc("SBase.SGameInfo.BroadcastDeathMessage", Sha1 = "5c4b1759f3617aaeb1a512c49fb5b333ac90dd33")]
     [PortOf("uc:SBase.SGameInfo:BroadcastDeathMessage", Spec = "spec/game/scoring-and-stats.md#rules")]
     public override void BroadcastDeathMessage(Controller? Killer, Controller? Other, SDamageType DamageType)
@@ -217,10 +210,7 @@ public partial class SGameInfo
             activity.Trigger != CombatDeathTrigger.None && activity.Detonator is { bDeleteMe: false } ? activity.Detonator : null);
     }
 
-    /// <summary>
-    /// The first active damage volume of the same damage type, set off by a controller, that the victim's pawn
-    /// touches.
-    /// </summary>
+    /// <summary>The active damage volume of this type that a controller set off and the victim touches.</summary>
     [Uc("SBase.SGameInfo.FindDamageVolume", Sha1 = "1488dcce31b33e7cac11e2375fa453f9b9694088")]
     [PortOf("uc:SBase.SGameInfo:FindDamageVolume", Spec = "spec/game/scoring-and-stats.md#rules")]
     public SDamageVolume? FindDamageVolume(Pawn? Victim, SDamageType DamageType)

@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SPresenceTrigger: fires its Event on entry of a pawn of DetectedClass (the SteeE merc doors), or of
-/// a spy carrying a grabbed DetectedClass pawn. Its occupancy also holds automatic doors open.
+/// SBase.SPresenceTrigger: fires its Event when a DetectedClass pawn enters, or a spy carrying one (the SteeE merc
+/// doors). While occupied it holds automatic doors open.
 /// </summary>
 public partial class SPresenceTrigger : IPresenceTrigger
 {
@@ -35,8 +35,8 @@ public partial class SPresenceTrigger : IPresenceTrigger
         ClassIsChildOf(spy.m_AttackTarget?.GetUcClass(), DetectedClass);
 
     /// <summary>
-    /// A DetectedClass toucher fires (UnTrigger when bUntrigger); otherwise, with bDetectGrab, a spy whose controller
-    /// is exactly in s_GrabbingPlayer and whose grab target is a DetectedClass pawn fires a Trigger.
+    /// A DetectedClass toucher fires (UnTrigger when bUntrigger). With bDetectGrab, so does a spy in exactly
+    /// s_GrabbingPlayer holding such a pawn.
     /// </summary>
     [Uc("SBase.SPresenceTrigger.Touch", Sha1 = "a28272d02a47d0ca07d48587b0d01e2024575147")]
     [PortOf("uc:SBase.SPresenceTrigger:Touch", Spec = "spec/devices/triggers.md#spresencetrigger")]

@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SHud.LocalizedMessage: the sounds of a message (spec/native/audio.md rule 31). The text side (queue, stack,
-// alarms) is the HUD's (spec/hud/messages.md); this is the sound side, run with it on the player's machine.
+// LocalizedMessage: the sounds of a message (spec/native/audio.md rule 31). The HUD does the text
+// (spec/hud/messages.md).
 public partial class SHud
 {
     [Provenance(ProvenanceKind.Decoded, "SHud.LocalizedMessage: the alarm jingles by side")]
@@ -16,25 +16,20 @@ public partial class SHud
 
     private const string GameMessagesClass = "SBase.SGameMessages";
 
-    /// <summary>The SGameMessages switches that go to the game message queue rather than the stack (no alarm jingle).</summary>
+    /// <summary>The SGameMessages switches for the game message queue, which play no alarm jingle.</summary>
     [Provenance(ProvenanceKind.Decoded, "SHud.LocalizedMessage: SetGameMessage cases")]
     private static readonly int[] GameQueueSwitches = [0, 2, 3, 4, 5, 6, 7, 15, 16, 17, 20, 53, 54, 55];
     private const string DeathMessageClass = "SBase.SDeathMessage";
 
-    /// <summary>Volume of the alarm jingles and the score sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "SHud.LocalizedMessage: PlaySound(..., SLOT_Misc, 1.5, , 150.0, , true)")]
     public const float MessageSoundVolume = 1.5f;
 
-    /// <summary>Radius of the alarm jingles and the score sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "SHud.LocalizedMessage: PlaySound(..., SLOT_Misc, 1.5, , 150.0, , true)")]
     public const float MessageSoundRadius = 150f;
 
     /// <summary>
-    /// The sounds of a localized message. SGameMessages: an alarm (<paramref name="OptionalObject"/> an SAlarm) of
-    /// priority above 0 plays the side's alarm jingle; then by switch, 2, 6 and 7 play SndScoreLives, 5 the losing
-    /// jingle, 10, 27, 33 and 36 the attack jingle, 12 and 34 the defence jingle, 23 the stop jingle (the jingles
-    /// through ClientSetMusic with no transition). SDeathMessage of a teammate (not the player) killed: a spy
-    /// killed by a merc plays the defence jingle.
+    /// Plays the sound or jingle of a localized message. An alarm of priority above 0 plays the side's alarm jingle. A
+    /// spy teammate killed by a merc plays the defence jingle.
     /// </summary>
     [PortOf("uc:SBase.SHud:LocalizedMessage", Spec = "spec/native/audio.md#controller-sound-calls")]
     public void LocalizedMessageSounds(string MessageClass, int Switch, PlayerReplicationInfo? RelatedPRI_1,

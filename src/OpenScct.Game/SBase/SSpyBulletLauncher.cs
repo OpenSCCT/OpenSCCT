@@ -10,8 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SSpyBulletLauncher: the spy bullet (spec/equipment/spy-bullet.md rules 1 to 5). The owner's machine aims from
-/// the drawn Shocker; the server traces the shot, marks the merc it hits or leaves a radar zone marker on a wall.
+/// SBase.SSpyBulletLauncher: the spy bullet (spec/equipment/spy-bullet.md rules 1 to 5), aimed with the drawn Shocker.
+/// It marks a merc or leaves a radar zone marker on a wall.
 /// </summary>
 public partial class SSpyBulletLauncher
 {
@@ -31,10 +31,7 @@ public partial class SSpyBulletLauncher
         base.Use(Value);
     }
 
-    /// <summary>
-    /// UseSpyBullet (native 1295, decoded 0x10aa17d0): with the Shocker drawn and the refire time over, a shot from
-    /// the right hand 15000 uu along its X axis goes to the server (ThrowBullet). No charge is taken here.
-    /// </summary>
+    /// <summary>UseSpyBullet (native 1295, decoded 0x10aa17d0): sends a 15000 uu shot to the server.</summary>
     [UcNative("ASSpyBulletLauncher::execUseSpyBullet", Exe = 0x10aa17d0)]
     [PortOf("nat:SBase.SSpyBulletLauncher.UseSpyBullet", Spec = "spec/equipment/spy-bullet.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "spy-bullet.md rule 2: mesh, weapon and WeaponLoaded, refire, empty sound, LastUsed, 'B R Hand' + 30 X - 4 Y + 8 Z, 15000 uu")]
@@ -64,10 +61,9 @@ public partial class SSpyBulletLauncher
     }
 
     /// <summary>
-    /// ThrowBullet (native 1296, decoded 0x10aa1a00; client to server): the first hit along the shot that is not a
-    /// laser projector decides. A living pawn is marked (a merc also takes himself out of the zone markers around him
-    /// and the spies are told); anything else but a mover gets a zone marker. Either way the charge goes and the shot
-    /// is heard. Nothing hit, a mover or a dead pawn: no charge.
+    /// ThrowBullet (native 1296, decoded 0x10aa1a00; client to server). The first hit that is not a laser projector
+    /// decides: a living pawn is marked, other actors get a zone marker. Nothing hit, a mover or a dead pawn costs no
+    /// charge.
     /// </summary>
     [UcNative("ASSpyBulletLauncher::execThrowBullet", Exe = 0x10aa1a00)]
     [PortOf("nat:SBase.SSpyBulletLauncher.ThrowBullet", Spec = "spec/equipment/spy-bullet.md#rules")]
@@ -125,7 +121,7 @@ public partial class SSpyBulletLauncher
         }
     }
 
-    /// <summary>Rule 3, a pawn: marked when alive, the spies told of a merc, and his zone markers forget him.</summary>
+    /// <summary>Rule 3, a pawn: marks a living one, tells the spies of a merc, removes old zone marks.</summary>
     private void HitPawn(SBasePawn Shooter, SBasePawn Target)
     {
         if (Target.Health <= 0)
@@ -147,7 +143,7 @@ public partial class SSpyBulletLauncher
 
         Shooter.PlaySound(FireSound, ESoundSlot.SLOT_Misc, 1f, false, K.SpyBulletSoundRadius);
 
-        // The direct mark outlives the zone: a zone that drops him later must not clear it.
+        // The direct mark outlives the zone. A zone that drops them later must not clear it.
         if (Target is SPAWNDEFENSE merc && merc.bSpyBulletOn)
         {
             foreach (SProjMarqueurSpy zone in XLevel.AllActors<SProjMarqueurSpy>())
@@ -171,7 +167,7 @@ public partial class SSpyBulletLauncher
         }
     }
 
-    /// <summary>Rule 3, anything else: a zone marker at the hit facing out along the normal, the owner's text.</summary>
+    /// <summary>Rule 3, anything else: a zone marker at the hit, facing out along the normal.</summary>
     private void HitWall(SBasePawn Shooter, in FCheckResult Hit)
     {
         Spawn<SProjMarqueurSpy>(Shooter, Name.None, Hit.Location, Hit.Normal.Rotation());

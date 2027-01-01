@@ -8,8 +8,8 @@ using EK = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_P_Waiting: the boost helper crouches with cupped hands; at the end of
-// the begin clip he is ready. Written from spec/movement/coop.md (short ladder, helper, rule 2).
+// State s_ShortLadder_P_Waiting: the helper crouches with cupped hands, ready at the end of the begin clip
+// (spec/movement/coop.md, short ladder, helper, rule 2).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_P_Waiting")]
@@ -25,7 +25,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The controlling side plays the begin clip (forced) and crouches a standing helper (latch on).</summary>
+        /// <summary>The controlling side plays the begin clip and crouches a standing helper.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_P_Waiting.BeginState", Sha1 = "23db223ee77356d7a660630548c296b3f9940b26")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_Waiting.BeginState", Spec = "spec/movement/coop.md#short-ladder-helper")]
         public override void BeginState(Actor self)
@@ -57,10 +57,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// Any of reload, rate of fire, jump, fire mode, fire or the stick outside the 100 square stops the help unless
-        /// the boost clip plays; held still, the view turning.
-        /// </summary>
+        /// <summary>Holds still while the view turns. The cancel inputs work unless the boost clip plays.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_P_Waiting.PlayerMove", Sha1 = "f71525997822b573c402baeb665b233637809093")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_Waiting.PlayerMove", Spec = "spec/movement/coop.md#short-ladder-helper")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -78,10 +75,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// A quick gadget key while boosting (spies only, not during the boost clip, 2 s after the last quick launch,
-        /// with no fire mode pending; slot 1 refused while the cloak is selected): the slot is selected; a grenade that
-        /// can be quick-launched (a charge, or the tutorial) by a helper able to stand stops the help and is thrown
-        /// from the walking state; a cloak is used at once and the help goes on.
+        /// A quick gadget key while boosting, for spies only and 2 s after the last quick launch. A grenade stops the
+        /// help and is thrown from the walking state. A cloak is used at once and the help goes on.
         /// </summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_P_Waiting.GadgetQuickChoice", Sha1 = "a70e4f2a2439a4b75ee05b87dbfa36a39859d745")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_Waiting.GadgetQuickChoice", Spec = "spec/movement/coop.md#short-ladder-helper")]

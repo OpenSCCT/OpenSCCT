@@ -5,8 +5,8 @@ using OpenScct.Game.Equipment;
 
 namespace OpenScct.Game.SBase;
 
-// The mid-round gear change's calls (an OpenSCCT addition, spec/additions/gear-change.md): the owner asks the server
-// to put its newly saved kit on, and the server answers whether it went on now or waits for the next spawn.
+// OpenSCCT: the mid-round gear change (spec/additions/gear-change.md). The owner asks for the new kit and the server
+// answers now or next spawn.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_ServerChangeGear = new("ServerChangeGear");

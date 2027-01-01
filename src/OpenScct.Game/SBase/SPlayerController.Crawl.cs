@@ -10,9 +10,8 @@ namespace OpenScct.Game.SBase;
 public partial class SPlayerController
 {
     /// <summary>
-    /// The PlayerMove of a crawling spy: he turns toward the push and crawls along his facing, or backs out when the
-    /// push is behind him. Every other request of the walk is dropped. In a crawlspace a push roughly along it turns
-    /// him exactly along it, so he does not scrape the walls.
+    /// The PlayerMove of a crawling spy: turns toward the push and crawls along the facing, or backs out of a push from
+    /// behind. In a crawlspace a push roughly along it aligns the spy exactly, so they do not scrape the walls.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SCDA_Online.exe execSpyHyperCrouch_PawnMove 0x10bc5490: turn rate, backing out, no other action (docs/CRAWLSPACES.md)")]
     private void CrawlMove(SBasePawn pawn, float DeltaTime)

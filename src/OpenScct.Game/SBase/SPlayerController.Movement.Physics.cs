@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController as the SCCT natives see it (docs/PHYSICS.md, pawn movement API): the fields the physics
-// writes, handed out by reference, and the events it raises (the dispatchers live with the movement functions).
+// The controller as the SCCT natives see it (docs/PHYSICS.md, pawn movement API): the fields the physics writes by
+// reference and the events it raises.
 public partial class SPlayerController : ISPlayerControllerPhysics
 {
     ref float ISPlayerControllerPhysics.fZMaxFalling => ref fZMaxFalling;
@@ -23,8 +23,8 @@ public partial class SPlayerController : ISPlayerControllerPhysics
     }
 
     /// <summary>
-    /// The walking or falling physics found a sticky-skinned pawn to land on (drop-attack.md rule 13): the state's
-    /// version, nothing in the states that ignore it (the blast states), else the global StickyBlast.
+    /// The pawn physics found a sticky-skinned pawn to land on (drop-attack.md rule 13). Runs the state's version, else
+    /// the global one unless the state ignores it.
     /// </summary>
     public void eventStickyBlast(Actor? Other)
     {

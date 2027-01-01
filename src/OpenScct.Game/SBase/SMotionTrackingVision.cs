@@ -9,10 +9,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMotionTrackingVision: the merc's motion tracker (spec/equipment/motion-tracking.md). Local to the merc's
-/// machine; twice a second it locks onto pawns and projectiles that move fast enough within range and in sight
-/// (<see cref="GetActors"/>, the Reloaded binding). Every frame the merc's client projects each lock to a screen box
-/// (<see cref="ProjectLocks"/>) and the HUD draws the brackets (<see cref="BuildHud"/>).
+/// SBase.SMotionTrackingVision: the merc's motion tracker, local to their machine (spec/equipment/motion-tracking.md).
+/// <see cref="GetActors"/> finds the locks twice a second, <see cref="ProjectLocks"/> places them each frame and
+/// <see cref="BuildHud"/> draws them.
 /// </summary>
 public partial class SMotionTrackingVision
 {
@@ -33,13 +32,9 @@ public partial class SMotionTrackingVision
     public bool IsActive() => StateNode is s_Active;
 
     /// <summary>
-    /// GetActors (native 1422, the Reloaded binding Reloaded.Core 0x100ca650; spec rule "GetActors"): every lock
-    /// stale; the viewer point (the used camera in the camera network, the controller while spectating, else the
-    /// pawn); pawns other than the viewer pawn and projectiles, not hidden, within MaxDetectedDistance plus their
-    /// radius and at least MinDetectedVelocity, a cloaked spy skipped, in sight (<see cref="InSight"/>), are locked:
-    /// a lock already held is marked fresh, a new one goes first in the list (StartTime now) and plays the detect
-    /// sound at the viewer point. Then each stale lock starts its hold (EndTime now + KeepLockTime) or, once
-    /// EndTime + OutTime has passed, is removed.
+    /// GetActors (native 1422, Reloaded.Core 0x100ca650, spec rule "GetActors"): locks pawns and projectiles that move
+    /// fast enough, in range and in sight. A new lock goes first in the list. One no longer found is held for
+    /// KeepLockTime, then removed after OutTime.
     /// </summary>
     [UcNative("ASMotionTrackingVision::execGetActors", Exe = 0x10ac0a30)]
     [PortOf("nat:SBase.SMotionTrackingVision.GetActors", Spec = "spec/equipment/motion-tracking.md#getactors")]
@@ -117,7 +112,7 @@ public partial class SMotionTrackingVision
         }
     }
 
-    /// <summary>The lock on <paramref name="actor"/>, or -1 (a loop, not FindIndex: a lambda made a closure per actor per tick).</summary>
+    /// <summary>The lock on <paramref name="actor"/>, or -1. A loop, because a lambda allocates each call.</summary>
     private int IndexOfLock(Actor actor)
     {
         for (int i = 0; i < LockedObjects.Count; i++)
@@ -131,10 +126,7 @@ public partial class SMotionTrackingVision
         return -1;
     }
 
-    /// <summary>
-    /// The point the tracker looks from: the used object's location while the owner runs the camera network
-    /// (s_UseObject_CamNetwork), the controller's location while it spectates with a view target, else the pawn's.
-    /// </summary>
+    /// <summary>Where the tracker looks from: a network camera, a spectating controller or the pawn.</summary>
     [Provenance(ProvenanceKind.Decoded, "GetActors: state name 0x7ef with Pawn.UsedObject; names 0x193, 0x194, 0x1fe with ViewTarget")]
     public static FVector ViewerPoint(PlayerController Owner, Pawn Viewer)
     {
@@ -158,10 +150,7 @@ public partial class SMotionTrackingVision
         return Viewer.Location;
     }
 
-    /// <summary>
-    /// The class rule: a spy pawn (the SPawnAttaque vtable, its one-mesh subclass shares it) whose DesiredGlassEffect
-    /// is 255 is skipped (the cloak); then a projectile, or a pawn other than the viewer pawn, is a candidate.
-    /// </summary>
+    /// <summary>A projectile, or another pawn that is not a cloaked spy (DesiredGlassEffect 255).</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded GetActors: vtable 0x10bf9ec8 (SPawnAttaque) and byte +0xab5 == 0xff, then IsA Projectile, IsA Pawn and not the viewer")]
     public static bool IsCandidate(Actor A, Pawn Viewer)
     {
@@ -179,11 +168,9 @@ public partial class SMotionTrackingVision
     }
 
     /// <summary>
-    /// The Reloaded sight rule. First a line from the viewer point to the actor with the sight flags (0x20086: movers,
-    /// level, level geometry, every hit): SingleLineCheck passes over the hits on bullet-passable actors (reported,
-    /// skipped) and keeps the first other hit with the hits after it. Only when that finds nothing, the stock line
-    /// (0x86, single result: a bullet-passable actor is an ordinary hit there). Then the hits are walked past actors
-    /// seen through in motion vision (glass); walking off the end, or stopping on nothing or on the actor, is clear.
+    /// The Reloaded sight rule. The first line (0x20086) passes over bullet-passable actors. Only when it finds
+    /// nothing, the stock line (0x86) runs, where they are ordinary hits. The hits are then walked past actors seen
+    /// through in motion vision (glass).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded GetActors: SingleLineCheck 0x10a1d200 with 0x20086, then 0x86; walk while Actor.bSeeThroughInMotionVision (+0x2f4 bit 0x100000)")]
     [Provenance(ProvenanceKind.Decoded, "SingleLineCheck 0x10a1d200: hits whose pass-through word is set are skipped; the word is set when the hit actor has bBulletGoTru (+0x2ec bit 0x100000) and the flags have 0x20000 (0x10a188c0)")]
@@ -229,22 +216,21 @@ public partial class SMotionTrackingVision
             return true;
         }
 
-        // Every kept entry is a hit: only the actor itself lets the line through. The original's "no actor" case is
-        // the no-hit result, which never reaches here; a level hit names the LevelInfo.
+        // Only the actor itself lets the line through. The original's "no actor" case never reaches here, and a level
+        // hit names the LevelInfo.
         return ReferenceEquals(_hits[k].Actor, A);
     }
 
     /// <summary>
-    /// Every hit of a world line (movers, level, level geometry) in time order, into <see cref="_hits"/>. The engine's
-    /// ShouldTrace gives a bWorldGeometry actor to the level geometry flag only (collision-traces.md rule 3): SVitre
-    /// panes and other world-geometry gameplay meshes are collected through the actor flag and kept when
-    /// bWorldGeometry, other actors' hits are dropped.
+    /// Every world hit of a line in time order, into <see cref="_hits"/>. ShouldTrace gives a bWorldGeometry actor to
+    /// the level geometry flag only (collision-traces.md rule 3), so SVitre panes are collected through the actor flag
+    /// and other actors' hits dropped.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "collision-traces.md ShouldTrace rule 3: bWorldGeometry actors return Flags & 0x80; SVitre defaults bWorldGeometry=True")]
     private void WorldLine(ICollisionWorld world, FVector From, FVector To, ETraceFlags Flags) =>
         WorldLineHits(world, this, From, To, Flags, _hits);
 
-    /// <summary>The hits a world line of <paramref name="Flags"/> reports in the original (see <see cref="WorldLine"/>).</summary>
+    /// <summary>The hits a world line reports in the original (see <see cref="WorldLine"/>).</summary>
     public static void WorldLineHits(ICollisionWorld world, Actor? Source, FVector From, FVector To, ETraceFlags Flags, List<FCheckResult> Hits)
     {
         world.MultiLineCheck(Hits, Source, To, From, FVector.Zero, Flags | ETraceFlags.TRACE_Others);
@@ -287,10 +273,7 @@ public partial class SMotionTrackingVision
                (cw.GetCollider(hit.Collider).Flags & OpenScct.Content.Collision.ColliderFlags.BulletGoesThrough) != 0;
     }
 
-    /// <summary>
-    /// The detect sound: played by the audio subsystem for the viewer pawn at the viewer point, volume 1, radius 64,
-    /// pitch 1, no override (sound id 1).
-    /// </summary>
+    /// <summary>The detect sound, for the viewer pawn at the point the tracker looks from (sound id 1).</summary>
     [Provenance(ProvenanceKind.Decoded, "GetActors: Audio->PlaySound(viewer, 1, detectsound, &V, 1.0, 64.0, 1.0, 0x10, ...)")]
     private void PlayDetectSound(Pawn Viewer, FVector At)
     {
@@ -315,7 +298,6 @@ public partial class SMotionTrackingVision
         });
     }
 
-    /// <summary>Removes every lock.</summary>
     public void ClearLocks() => LockedObjects.Clear();
 
     /// <summary>The lock on <paramref name="A"/>, or -1.</summary>

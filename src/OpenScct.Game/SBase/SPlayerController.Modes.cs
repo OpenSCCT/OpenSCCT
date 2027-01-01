@@ -6,10 +6,8 @@ using MK = OpenScct.Game.Modes.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController: the mode-specific server functions. Disk Hunt's disk drop (spec/objectives/disk-hunt.md),
-// the pickup entry points the pickup states call (spec/objectives/disk-flag.md, disk-hunt.md) and the bomb plant
-// request (spec/objectives/bomb-target.md). Each one is a reliable client-to-server function: on a client it is
-// sent to the server's copy of the controller, which runs it.
+// The mode-specific server functions: the disk drop, the pickups and the bomb plant request (disk-hunt.md, disk-flag.md
+// and bomb-target.md in spec/objectives/). Each is a reliable call from client to server.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_SetHandItemFromInteraction = new("SetHandItemFromInteraction");
@@ -30,10 +28,7 @@ public partial class SPlayerController
         return true;
     }
 
-    /// <summary>
-    /// Disk Hunt (rule 11): a dying carrier throws every disk he holds, the next one a little faster than the last,
-    /// and everyone hears that disks were dropped (message 30 for a merc carrier, 31 for a spy).
-    /// </summary>
+    /// <summary>Disk Hunt (rule 11): a dying carrier throws every disk, each a little faster.</summary>
     [Uc("SBase.SPlayerController.DropDisks", Sha1 = "3f61e23aababd918cfb400a0d04434fb5ea4cada")]
     [PortOf("uc:SBase.SPlayerController:DropDisks", Spec = "spec/objectives/disk-hunt.md#rules")]
     public void DropDisks()
@@ -63,7 +58,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>A carrier who falls out of the world: his disks and his Story disk go home. Dropped later, they would lie at his start spot.</summary>
+    /// <summary>Sends the disks of a carrier who falls out of the world home. Otherwise they drop at a start.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original drops them at the start spot (s_PlayerFalling_OutOfWorld.EndState, then s_Dead)")]
     internal void SendDisksHome()
     {
@@ -91,9 +86,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The server takes the object behind a menu pickup for this player (disk-flag.md rule 11, disk-hunt.md rule 7).
-    /// </summary>
+    /// <summary>Takes the object behind a menu pickup (disk-flag.md rule 11, disk-hunt.md rule 7).</summary>
     [Uc("SBase.SPlayerController.SetHandItemFromInteraction", Sha1 = "8aeb893503f573519f72df7564def7e16d843df1")]
     [PortOf("rep:SBase.SPlayerController.SetHandItemFromInteraction", Spec = "spec/objectives/disk-hunt.md#network")]
     public void SetHandItemFromInteraction(SInteractObject? IntObj)
@@ -131,9 +124,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// A controller that goes away (a player who disconnects) drops his flag and his Disk Hunt disks on the server first,
-    /// so they do not leave with him (disk-flag.md rule 16, disk-hunt.md rule 11). The pawn must still exist, so the server destroys the controller before
-    /// the pawn.
+    /// A leaving player drops the flag and the disks first (disk-flag.md rule 16, disk-hunt.md rule 11). The pawn must
+    /// still exist, so the server destroys the controller before the pawn.
     /// </summary>
     [Uc("SBase.SPlayerController.Destroyed", Sha1 = "5de7db05a9439460ffcc6eb895c0764956873def")]
     [PortOf("uc:SBase.SPlayerController:Destroyed", Spec = "spec/objectives/disk-flag.md#rules")]

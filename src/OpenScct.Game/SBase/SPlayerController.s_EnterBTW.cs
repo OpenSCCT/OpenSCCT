@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_EnterBTW: the clip putting the spy's back to the wall. Written from
-// spec/movement/back-to-wall.md (Entering). The class metadata gives no parent; the spec gives it the s_BTW_Base
-// moves, so the C# class extends s_BTW_Base with no state parent.
+// State s_EnterBTW: the clip putting the spy's back to the wall (spec/movement/back-to-wall.md, Entering). The metadata
+// gives no parent state. The class extends s_BTW_Base for its moves.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_EnterBTW")]

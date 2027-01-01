@@ -11,10 +11,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGadNoiseEmitter: the spy's alarm snare (spec/equipment/alarm-snare.md rules 1 to 4). Shot from the Shocker
-/// onto a wall; the owner's machine aims and the server makes the emitter.
-/// </summary>
+/// <summary>SBase.SGadNoiseEmitter: the spy's alarm snare (spec/equipment/alarm-snare.md rules 1 to 4).</summary>
 public partial class SGadNoiseEmitter
 {
     private static readonly Name CNAME_SpawnNoiseEmitter = new("SpawnNoiseEmitter");
@@ -32,10 +29,7 @@ public partial class SGadNoiseEmitter
         base.Use(Value);
     }
 
-    /// <summary>
-    /// UseEmitter (native 1304, decoded 0x10aa1240): with the Shocker drawn and the refire time over, the first
-    /// surface along the aim that takes a snare gets one (laser projectors are passed through).
-    /// </summary>
+    /// <summary>UseEmitter (native 1304, 0x10aa1240): places a snare on the first surface that takes one.</summary>
     [UcNative("ASGadNoiseEmitter::execUseEmitter", Exe = 0x10aa1240)]
     [PortOf("nat:SBase.SGadNoiseEmitter.UseEmitter", Spec = "spec/equipment/alarm-snare.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "alarm-snare.md rule 2: FX bone aim, multi line 0xc10bf, world geometry or stickable GPO, laser projectors skipped")]
@@ -90,9 +84,8 @@ public partial class SGadNoiseEmitter
     }
 
     /// <summary>
-    /// SpawnNoiseEmitter (native 1305, decoded 0x10aa1570; client to server): the emitter at the pose for Duration
-    /// seconds, owned by the spy's controller, riding a gameplay object it was put on; the launch sound and the owner's
-    /// "on" text.
+    /// SpawnNoiseEmitter (native 1305, 0x10aa1570, client to server). The snare lasts Duration seconds and rides a
+    /// gameplay object it was put on.
     /// </summary>
     [UcNative("ASGadNoiseEmitter::execSpawnNoiseEmitter", Exe = 0x10aa1570)]
     [PortOf("nat:SBase.SGadNoiseEmitter.SpawnNoiseEmitter", Spec = "spec/equipment/alarm-snare.md#rules")]
@@ -136,7 +129,7 @@ public partial class SGadNoiseEmitter
         LocalSystemMessage();
     }
 
-    /// <summary>The server's word that the snare is on: the owner's "noise emitter on" text (server to owner).</summary>
+    /// <summary>The snare is on: the owner's "noise emitter on" text (server to owner).</summary>
     [Uc("SBase.SGadNoiseEmitter.LocalSystemMessage", Sha1 = "66ece3c84e63f30368114cac15598fd137a16724")]
     [PortOf("uc:SBase.SGadNoiseEmitter:LocalSystemMessage", Spec = "spec/equipment/alarm-snare.md#rules")]
     [PortOf("rep:SBase.SGadNoiseEmitter.LocalSystemMessage", Spec = "spec/equipment/alarm-snare.md#network")]

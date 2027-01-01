@@ -9,8 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMineLaser: the laser mine (spec/equipment/mine-launcher.md rules 15 to 19 and 22). Armed after 5 s, its beam
-/// crosses to the opposite wall; a spy crossing the beam starts a 0.5 s warning, then the blast.
+/// SBase.SMineLaser: the laser mine (spec/equipment/mine-launcher.md rules 15 to 19 and 22). It arms after 5 s. A spy
+/// in its beam starts a 0.5 s warning, then the blast.
 /// </summary>
 public partial class SMineLaser
 {
@@ -19,7 +19,7 @@ public partial class SMineLaser
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>The beam probe (decoded 0x10a93a4b): flags 0x80096 (level, movers, other actors, world geometry, backdrops skipped).</summary>
+    /// <summary>The beam probe's flags 0x80096 (decoded 0x10a93a4b). Backdrops are skipped.</summary>
     [Provenance(ProvenanceKind.Decoded, "CheckForOppositeWall 0x10a93a4b: flags 0x80096")]
     public const ETraceFlags BeamTraceFlags = ETraceFlags.TRACE_BackdropSkip | ETraceFlags.TRACE_LevelGeometry | ETraceFlags.TRACE_Others |
         ETraceFlags.TRACE_Level | ETraceFlags.TRACE_Movers;
@@ -58,7 +58,7 @@ public partial class SMineLaser
         base.PostBeginPlay();
     }
 
-    /// <summary>Enhanced B5: delay initial arming while the opposite surface is absent, retrying every 0.25 s.</summary>
+    /// <summary>Enhanced B5: retries the first arming every 0.25 s while the opposite surface is missing.</summary>
     [Provenance(ProvenanceKind.Decoded, "Enhanced 4.0 Beta 5 SMineLaser.Timer: reverse trace from maximum reach to 2 uu ahead; retry 0.25 s when clear")]
     protected override void Timer()
     {
@@ -115,10 +115,7 @@ public partial class SMineLaser
         }
     }
 
-    /// <summary>
-    /// The mine's native tick (decoded 0x10a93c40): after the actor tick, on the server, a moving support mover blows
-    /// it, and the beam is re-measured every 2 s.
-    /// </summary>
+    /// <summary>Native tick (0x10a93c40). A moving support blows the mine. Remeasures the beam every 2 s.</summary>
     [UcNative("ASMineLaser::Tick", Exe = 0x10a93c40)]
     [PortOf("eng:ASMineLaser::Tick", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void NativeTick(float DeltaSeconds)
@@ -142,9 +139,8 @@ public partial class SMineLaser
     }
 
     /// <summary>
-    /// CheckForOppositeWall (decoded 0x10a93930): the mine's axes; the beam from 2 uu ahead to fDistanceMax ahead stops
-    /// at the first wall (soft bodies passed over); with no wall the beam end is the mine itself and the length
-    /// fDistanceMax + 0.1. The beam actor takes the length.
+    /// CheckForOppositeWall (0x10a93930): measures the beam to the first wall, passing over soft bodies. Without a wall
+    /// it ends at the mine and is hidden.
     /// </summary>
     [UcNative("ASMineLaser::CheckForOppositeWall", Exe = 0x10a93930)]
     [PortOf("eng:ASMineLaser::Tick", Spec = "spec/equipment/mine-launcher.md#mines")]
@@ -176,7 +172,7 @@ public partial class SMineLaser
         fLastUpadtedLaser = Level.TimeSeconds;
     }
 
-    /// <summary>SpawnLaser (native 1324, decoded 0x10a93b80): the beam measured, then spawned at the mine towards the wall.</summary>
+    /// <summary>SpawnLaser (native 1324, decoded 0x10a93b80): measures and spawns the beam.</summary>
     [UcNative("ASMineLaser::execSpawnLaser", Exe = 0x10a93b80)]
     [PortOf("nat:SBase.SMineLaser.SpawnLaser", Spec = "spec/equipment/mine-launcher.md#mines")]
     public void SpawnLaser()
@@ -187,10 +183,7 @@ public partial class SMineLaser
         if (pLaser is { } beam) beam.bHidden = fTailleFaisceau > fDistanceMax;
     }
 
-    /// <summary>
-    /// CheckPresence (native 1323, decoded 0x10a93ce0): an opposing pawn near the beam (within its length plus the
-    /// pawn's radius, close and in front or inside the 0.9 cone) whose cylinder the beam segment crosses.
-    /// </summary>
+    /// <summary>CheckPresence (native 1323, 0x10a93ce0): detects an opposing pawn that crosses the beam.</summary>
     [UcNative("ASMineLaser::execCheckPresence", Exe = 0x10a93ce0)]
     [PortOf("nat:SBase.SMineLaser.CheckPresence", Spec = "spec/equipment/mine-launcher.md#mines")]
     public void CheckPresence()
@@ -224,7 +217,7 @@ public partial class SMineLaser
         }
     }
 
-    /// <summary>Explosion (native 1068, natives2-damage.md rule 5): the shared mine blast, reach MyDamageRange from refloc.</summary>
+    /// <summary>Explosion (native 1068, natives2-damage.md rule 5): reach MyDamageRange from refloc.</summary>
     [UcNative("ASMineLaser::execExplosion", Exe = 0x10a93f00)]
     [PortOf("nat:SBase.SMineLaser.Explosion", Spec = "spec/native/natives2-damage.md#rules")]
     public void Explosion()
@@ -306,7 +299,7 @@ public partial class SMineLaser
         public override void Timer(Actor self) => ((SMineLaser)self).Explosion();
     }
 
-    /// <summary>Chaffed: the deactivation sound, no beam, no ambient sound; at the end the mine re-arms (a new beam).</summary>
+    /// <summary>Chaffed: no beam and no ambient sound. At the end the mine re-arms with a new beam.</summary>
     [Uc("SBase.SMineLaser.s_LockedByChaff")]
     public new class s_LockedByChaff : SBasicGamePlayObject.s_LockedByChaff
     {

@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ChangePipeV: the swap clip to a neighbouring vertical pipe. Written from
-// spec/movement/pipe-vertical.md (s_GrabPipe).
+// State s_ChangePipeV: the swap clip to a neighbouring vertical pipe (spec/movement/pipe-vertical.md, s_GrabPipe).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ChangePipeV")]

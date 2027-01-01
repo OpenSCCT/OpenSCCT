@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingSt0H: the spy standing unarmed (Mario walking). Written from
-// spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingSt0H: the spy standing unarmed (spec/movement/walking.md, transition and resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerWalkingSt0H")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The normal zones, the walking camera, no pending stand-and-holster, a pending quick gadget launched.</summary>
+        /// <summary>Normal zones and the walking camera. Launches a pending quick gadget.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingSt0H.BeginState", Sha1 = "011f4c9ec21042c15753b166b8315a252c851199")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingSt0H.BeginState", Spec = "spec/movement/walking.md#transition-and-resting-states")]
         public override void BeginState(Actor self)
@@ -35,10 +34,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// A fire-mode request draws the weapon (with the laser when asked; a carried object is thrown instead), then
-        /// the walking tick.
-        /// </summary>
+        /// <summary>A fire-mode request draws the weapon or throws a carried object, then the walking tick.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingSt0H.PlayerTick", Sha1 = "84d57e1f5ac03e0c7ce44c0b88a660fb6419609b")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingSt0H.PlayerTick", Spec = "spec/movement/walking.md#transition-and-resting-states")]
         [Provenance(ProvenanceKind.Estimated, "The draw check runs before the walking tick (the spec gives no order for this state)")]

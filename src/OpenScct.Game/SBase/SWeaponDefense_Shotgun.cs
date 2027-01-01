@@ -10,10 +10,9 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SWeaponDefense_Shotgun: the merc shotgun (spec/equipment/merc-guns.md). The rifle's trigger, clip and
-/// states with a six-shell clip, no fire-mode switch, a pump on the third-person body after each shot, a reload that
-/// stops after the shells it needs, and a nine-pellet trace on the server with OpenSCCT's own
-/// damage model (<see cref="ShotgunDamage"/>).
+/// SBase.SWeaponDefense_Shotgun: the merc shotgun (spec/equipment/merc-guns.md): the rifle with six shells, no
+/// fire-mode switch, a pump after each shot and a shell-by-shell reload. Its nine pellets use OpenSCCT's own damage
+/// model (<see cref="ShotgunDamage"/>).
 /// </summary>
 public partial class SWeaponDefense_Shotgun
 {
@@ -50,10 +49,7 @@ public partial class SWeaponDefense_Shotgun
         }
     }
 
-    /// <summary>
-    /// Legacy script entry point. Pellet marks now come from the same nine traces as damage, rather than a
-    /// separately randomized projector pattern. Owner prediction runs through PredictTraceFire.
-    /// </summary>
+    /// <summary>Empty: pellet marks come from the nine damage traces, not the script's random pattern.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.SpawnImpacts", Sha1 = "23634eafdb43f0533b798bdb8b6f95b04d88e4ca")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: actual pellet impacts replace the original decorative projectors")]
     public void SpawnImpacts()
@@ -64,7 +60,7 @@ public partial class SWeaponDefense_Shotgun
     protected override void PredictTraceFire(int ShotId, float Accuracy, FVector TraceStartLocation = default) =>
         TracePellets(Accuracy, ShotId, TraceStartLocation, prediction: true);
 
-    /// <summary>The barrel smoke of each shot: an SSmokeCanonEmitter at each barrel, 22 uu along the FX bone, 3 uu to each side.</summary>
+    /// <summary>The smoke of each shot: one SSmokeCanonEmitter per barrel, 22 uu along the FX bone.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.CreateSmoke1", Sha1 = "d75ca1e15a97bd9960893ce4b334a2f728cdb4f7")]
     [PortOf("uc:SBase.SWeaponDefense_Shotgun:CreateSmoke1", Spec = "spec/equipment/merc-guns.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "SWeaponDefense_Shotgun.CreateSmoke1: SetRelativeLocation(vect(22, 3, -1)) and vect(22, -3, -1)")]
@@ -95,9 +91,8 @@ public partial class SWeaponDefense_Shotgun
     // ---- the pellet trace --------------------------------------------------------------------------------------
 
     /// <summary>
-    /// TraceFire (server): nine pellets in a fixed pattern around the aim. What an actor takes follows from how many
-    /// hit it, where and how far away (<see cref="ShotgunDamage"/>), never from chance.
-    /// World impacts use those same rays; responsive smoke retains every traversed segment.
+    /// TraceFire (server): nine pellets in a fixed pattern. Damage depends on how many hit, where and how far away
+    /// (<see cref="ShotgunDamage"/>), never on chance.
     /// </summary>
     [UcNative("ASWeaponDefense_Shotgun::execTraceFire", Exe = 0x10ab9d00, Editor = 0x111d69c0)]
     [Uc("SBase.SWeaponDefense_Shotgun.TraceFire", Sha1 = "205915467dd36e8dcbd313d69a76ff8fee165888")]
@@ -156,8 +151,8 @@ public partial class SWeaponDefense_Shotgun
             if (victim is SBasePawn pawn)
             {
                 pawn.LastBulletWeapon = this;
-                // The zones are in the shares already. Without a pill the damage is not scaled again, and the reaction
-                // takes its pill from the hit point.
+                // The shares already include the zones. Pill 0, so the damage is not scaled again and the reaction uses
+                // the hit point.
                 pawn.Controller?.PawnTakeDamage(damage, shooter, hit, momentum, MyDamageType, 0, PercentDamageRefillable);
                 if (pawn is SPawnAttaque spy) spy.BloodDropStartTime = Level.TimeSeconds;
             }
@@ -250,8 +245,8 @@ public partial class SWeaponDefense_Shotgun
         int shells = ShellsToLoad();
         if (shells is >= 1 and <= 5)
         {
-            // The owner skips to frame 39 at the last required shell notify. Authority follows that same
-            // shortened clip, without replaying the owner's reload sound or third-person action.
+            // The owner skips to frame 39 at the last shell notify. The server uses the same shortened clip, without
+            // sound or third-person action.
             float tail = (K.FirstReloStFd2S.Frames - 1 - EndOfReloadFrame) / K.FirstReloStFd2S.Fps;
             return K.ShotgunShellNotifySeconds[shells - 1] + System.Math.Max(0, tail);
         }
@@ -270,10 +265,7 @@ public partial class SWeaponDefense_Shotgun
         _ => -1,
     };
 
-    /// <summary>
-    /// The view-model notifies of the shotgun's clips (the engine fires them as the clip passes them): the pump sound
-    /// of the shot clip, and the shell notifies of the reload clip, before the channels advance.
-    /// </summary>
+    /// <summary>Fires the pump and shell notifies as their clips pass them, before the channels advance.</summary>
     protected override void NativeTick(float DeltaSeconds)
     {
         if (ViewAnim.IsAnimating(ACTIONCHANNEL))
@@ -305,7 +297,7 @@ public partial class SWeaponDefense_Shotgun
         base.NativeTick(DeltaSeconds);
     }
 
-    /// <summary>After shell <paramref name="n"/>: a reload of n shells skips to the clip's end (frame 39). True when it did.</summary>
+    /// <summary>After shell <paramref name="n"/>: a reload of n shells skips to frame 39 and returns true.</summary>
     private bool EventReloadFirst(int n)
     {
         if (iNbAmmoToReload != n)
@@ -337,7 +329,7 @@ public partial class SWeaponDefense_Shotgun
     [PortOf("uc:SBase.SWeaponDefense_Shotgun:EventReloadFirst5", Spec = "spec/equipment/merc-guns.md#rules")]
     public void EventReloadFirst5() => EventReloadFirst(5);
 
-    /// <summary>s_Reloading: the rifle's reload with the shell count; nothing to do with a full clip or no ammo.</summary>
+    /// <summary>s_Reloading: the rifle's reload with the shell count.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.s_Reloading")]
     public new class s_Reloading : SWeaponDefense.s_Reloading
     {
@@ -365,7 +357,7 @@ public partial class SWeaponDefense_Shotgun
         }
     }
 
-    /// <summary>s_FullReloading: the ammo crate's reload with the shell count (the low-ammo flash is left as it is).</summary>
+    /// <summary>s_FullReloading: the ammo crate's reload with the shell count.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.s_FullReloading")]
     public new class s_FullReloading : SWeaponDefense.s_FullReloading
     {

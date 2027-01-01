@@ -6,18 +6,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingMario_T_0HTo2H: the spy drawing the weapon: he keeps moving on the
-// stick in view axes while the pawn turns to the view, then goes to the armed resting state. Written from
-// spec/movement/walking.md (transition and resting states).
-//
-// The source declares it as extending s_PlayerWalkingMario; the generated state metadata lists no super state, so
-// the state chain follows the metadata while the C# class keeps the Mario events.
+// State s_PlayerWalkingMario_T_0HTo2H: the spy draws the weapon while moving and turning to the view
+// (spec/movement/walking.md, transition and resting states).
+// The source extends s_PlayerWalkingMario, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps the Mario events.
 public partial class SPlayerController
 {
-    /// <remarks>
-    /// The armed states set the camera. AltFire can start an aimed grenade during this transition so a quick tap
-    /// launches once the draw notify has attached the Shocker.
-    /// </remarks>
+    /// <remarks>AltFire can start an aimed grenade here, so a quick tap launches after the draw.</remarks>
     [Uc("SBase.SPlayerController.s_PlayerWalkingMario_T_0HTo2H")]
     public class s_PlayerWalkingMario_T_0HTo2H : s_PlayerWalkingMario
     {
@@ -48,8 +43,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// The stick moves the pawn in view axes (no Mario turn, no standing boost), the pawn turns to the view, and
-        /// once the draw finishes the spy is armed. Continued mouse movement cannot postpone the completed draw.
+        /// Moves in view axes while the pawn turns to the view. The spy is armed once the draw finishes, even while the
+        /// mouse still moves.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario_T_0HTo2H.PlayerMove", Sha1 = "4e4d28dd5b543e1edd22b9f07d94664039b0e14a")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario_T_0HTo2H.PlayerMove", Spec = "spec/movement/walking.md#transition-and-resting-states")]
@@ -83,9 +78,8 @@ public partial class SPlayerController
             int diff = (self.Rotation - pawn.Rotation).Normalize().Yaw;
             if (self.bTransitionFinished)
             {
-                // The view can turn faster than DrawTurnRate. Waiting for its moving yaw target after
-                // AnimEnd left the completed draw stuck until the player stopped looking around.
-                // Armed walking follows this same yaw directly, so finish that handoff here too.
+                // The view can turn faster than DrawTurnRate, so waiting for its yaw would leave the draw stuck while
+                // the player looks around. Armed walking follows this yaw directly, so take it here too.
                 FRotator r = pawn.Rotation;
                 r.Yaw = self.Rotation.Yaw;
                 pawn.Rotation = r;
@@ -111,7 +105,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, newAccel);
         }
 
-        /// <summary>The draw clip ended (draw channel): the transition can finish (a low ceiling asks to holster again).</summary>
+        /// <summary>The draw clip ended. A low ceiling asks to holster again.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario_T_0HTo2H.AnimEnd", Sha1 = "4b30ef0a4583064f61de1c15b746cabb65fe004c")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario_T_0HTo2H.AnimEnd", Spec = "spec/movement/walking.md#transition-and-resting-states")]
         public override void AnimEnd(Actor self, int Channel)

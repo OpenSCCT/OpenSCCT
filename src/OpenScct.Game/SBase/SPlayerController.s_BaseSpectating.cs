@@ -5,14 +5,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BaseSpectating: the auto state of every new controller and the root of the
-// spectating states. Written from spec/game/spectating.md (rules 1 to 6).
+// State s_BaseSpectating: the auto state of every new controller and the root of the spectating states
+// (spec/game/spectating.md rules 1 to 6).
 public partial class SPlayerController
 {
     /// <remarks>
-    /// Not ported here: the free-fly PlayerMove and MyProcessMove (they need the MoveSmooth native) and the
-    /// ignored input functions that have no state dispatch yet. Fire and AltFire are
-    /// ignored (the spectating states below give Fire its meaning); damage is ignored by the combat dispatch.
+    /// Not ported here: the free-fly PlayerMove and MyProcessMove (they need MoveSmooth) and the ignored input
+    /// functions without state dispatch. The combat dispatch ignores damage.
     /// </remarks>
     [Uc("SBase.SPlayerController.s_BaseSpectating")]
     public class s_BaseSpectating : UcActorState, IPlayerTick, IAntiBugTellServerIAmDead, IFire, IAltFire, ISwitchHeadset,
@@ -149,9 +148,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// Input and the view rotation, then the view to the server. Not ported here: the client position update (net).
-        /// </summary>
+        /// <summary>Input and view rotation, then the view to the server. No client position update yet.</summary>
         [Uc("SBase.SPlayerController.s_MultiSpectating.PlayerTick", Sha1 = "10e92149ac517996057b4f088a41342797a016cf")]
         [PortOf("uc:SBase.SPlayerController:s_MultiSpectating.PlayerTick", Spec = "spec/game/spectating.md#rules")]
         public override void PlayerTick(PlayerController self, float DeltaTime)
@@ -162,16 +159,11 @@ public partial class SPlayerController
             pc.UpdatePositionForServer(pc.Location, pc.Rotation);
         }
 
-        /// <summary>Rotation only, no movement.</summary>
         [Uc("SBase.SPlayerController.s_MultiSpectating.PlayerMove", Sha1 = "0e7726633f6677a9dc875925dc73a13518837c07")]
         [PortOf("uc:SBase.SPlayerController:s_MultiSpectating.PlayerMove", Spec = "spec/game/spectating.md#rules")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime) => UpdateRotation(self, DeltaTime, 1f);
 
-        /// <summary>
-        /// Look rate 50 * sensitivity * input per second, truncated toward zero, yaw mirrored for a spy with the
-        /// inverted spy camera, pitch mirrored with the inverted vertical axis, then pitch wrapped and clamped to
-        /// -15000..15000.
-        /// </summary>
+        /// <summary>The spectator's look: 50 * sensitivity * input per second, pitch within -15000..15000.</summary>
         [Uc("SBase.SPlayerController.s_MultiSpectating.UpdateRotation", Sha1 = "abe7d41e70bff18e355a68f54336bdd713ea505e")]
         [PortOf("uc:SBase.SPlayerController:s_MultiSpectating.UpdateRotation", Spec = "spec/game/spectating.md#rules")]
         public override void UpdateRotation(SPlayerController self, float DeltaTime, float maxPitch)
@@ -212,8 +204,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// The respawn timer (TimesRespawn, at least 0.2 s, with the due time kept for the HUD), every spectator
-        /// watching this body loses it, and the player looks for a living teammate. TalkToMate (voice) is not ported.
+        /// Starts the respawn timer (TimesRespawn, at least 0.2 s), detaches everyone watching this body and looks for
+        /// a living teammate. TalkToMate (voice) is not ported.
         /// </summary>
         [Uc("SBase.SPlayerController.s_MultiSpectating_WhenKilled.BeginState", Sha1 = "463f217b6f0a9a7fcdd5215733a7fa777acc3876")]
         [PortOf("uc:SBase.SPlayerController:s_MultiSpectating_WhenKilled.BeginState", Spec = "spec/game/death-lives-respawn.md#rules")]
@@ -240,7 +232,7 @@ public partial class SPlayerController
             pc.Server_FindNextFriend(false);
         }
 
-        /// <summary>On the server, a player with lives left gets the HUD back and respawns; otherwise it stays here.</summary>
+        /// <summary>On the server, a player with lives left gets the HUD back and respawns.</summary>
         [Uc("SBase.SPlayerController.s_MultiSpectating_WhenKilled.Timer", Sha1 = "8b465213337e4325f613e2f2bc5a49e2e1f240cb")]
         [PortOf("uc:SBase.SPlayerController:s_MultiSpectating_WhenKilled.Timer", Spec = "spec/game/death-lives-respawn.md#rules")]
         public override void Timer(Actor self)
@@ -281,7 +273,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <remarks>Not ported here: the non-playing host's menu (ShowMenu) and the ignored SwitchEnhancedReality.</remarks>
+    /// <remarks>Not ported here: the non-playing host's ShowMenu and the ignored SwitchEnhancedReality.</remarks>
     [Uc("SBase.SPlayerController.s_Spectating_Visitor")]
     public class s_Spectating_Visitor : s_MultiSpectating
     {
@@ -320,7 +312,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>Every second the target is checked again; the non-playing host's spying mode ends with its target.</summary>
+        /// <summary>Checks the target again every second. The non-playing host's spying mode ends with it.</summary>
         [Uc("SBase.SPlayerController.s_Spectating_Visitor.PlayerTick", Sha1 = "f72354953d07a496e2491b71f3f1bc13dd4de3be")]
         [PortOf("uc:SBase.SPlayerController:s_Spectating_Visitor.PlayerTick", Spec = "spec/game/spectating.md#rules")]
         public override void PlayerTick(PlayerController self, float DeltaTime)

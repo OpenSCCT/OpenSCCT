@@ -4,10 +4,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SMineProxInteraction: "Remove" on a placed mine (spec/equipment/mine-launcher.md rule 24). The sticky cam's
-/// pick-up interaction derives from it.
-/// </summary>
+/// <summary>SBase.SMineProxInteraction: "Remove" on a placed mine (spec/equipment/mine-launcher.md rule 24).</summary>
 public partial class SMineProxInteraction
 {
     /// <summary>The user gets the mine back as a charge and the mine is gone.</summary>

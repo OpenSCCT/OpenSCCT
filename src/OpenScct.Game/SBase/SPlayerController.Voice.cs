@@ -7,12 +7,10 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController voice eavesdropping (spec/game/voice-chat.md rules 12 to 14): the Hack Comm key and grab
-// talk sent to the server, and the voice trace of the merc's scope and the spy's binoculars. The original changes
-// mutes at each event (HearVoiceChatter, TalkToMate, MuteVoiceChattersByPlayer, the HackCommUnmuted list); the
-// rewrite's relay routes from the state these calls leave on the server's copy of the controller (bSpecialsChat,
-// bVoiceComWhenGrabbing, VoiceChatTargetPC, read by OpenScct.Server.Online.SessionVoiceLinks), so only that state is
-// kept here.
+// Voice eavesdropping (spec/game/voice-chat.md rules 12 to 14): the Hack Comm key, grab talk and the voice trace of
+// scope and binoculars. The original changes mutes at each event. Here the relay
+// (OpenScct.Server.Online.SessionVoiceLinks) routes from bSpecialsChat, bVoiceComWhenGrabbing and VoiceChatTargetPC, so
+// only those are set.
 public partial class SPlayerController
 {
     private static readonly Name VNAME_ReplicateSpecialsChatOnServer = new("ReplicateSpecialsChatOnServer");
@@ -24,15 +22,14 @@ public partial class SPlayerController
     private static readonly Name VNAME_ServerGetVoiceChatters = new("ServerGetVoiceChatters");
 
     /// <summary>
-    /// Server: a spy holding a merc pressed the Hack Comm key and talks with him (ServerSetVoiceComWhenGrabbing).
-    /// The original keeps no flag (it mutes and unmutes at once); the voice links read this one.
+    /// Server: a spy holding a merc holds the Hack Comm key. The original mutes and unmutes at once. Here the voice
+    /// links read this flag.
     /// </summary>
     public bool bVoiceComWhenGrabbing;
 
     /// <summary>
-    /// Auto hack (an OpenSCCT addition, not in the original): hacked comms are heard whenever rule 13 allows it, as if
-    /// the Hack Comm key were held. On the owner's machine it is the player's choice; the server's copy, set by
-    /// <see cref="ServerSetAutoHackComms"/>, is what the voice links read. Grab talk and downed chat still need the key.
+    /// OpenSCCT: auto hack, as if the Hack Comm key were held for rule 13. Grab talk and downed chat still need the
+    /// key. The owner chooses it and the voice links read the server's copy (<see cref="ServerSetAutoHackComms"/>).
     /// </summary>
     public bool bAutoHackComms;
 
@@ -45,7 +42,6 @@ public partial class SPlayerController
         void VoiceChatButtonToggle(SPlayerController self, bool bActivate);
     }
 
-    /// <summary>VoiceChatButtonToggle through the state.</summary>
     public void eventVoiceChatButtonToggle(bool bActivate)
     {
         if (StateNode is IVoiceChatButtonToggle s)
@@ -58,10 +54,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The Hack Comm key changed (or a forced update): the state's toggle, then the key to the server. Runs in the
-    /// owning machine's PlayerTick after the move.
-    /// </summary>
+    /// <summary>Sends a changed Hack Comm key to the server. Runs in the owner's PlayerTick after the move.</summary>
     [Uc("SBase.SPlayerController.UpdateSpecialsChat", Sha1 = "5a7d50aae5bd6bfd238b66c4196d241e8b76c327")]
     [PortOf("uc:SBase.SPlayerController:UpdateSpecialsChat", Spec = "spec/game/voice-chat.md#rules")]
     public void UpdateSpecialsChat(bool bForce = false)
@@ -93,9 +86,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The global toggle asks the server to hear (or stop hearing) the tagged enemies (ServerHearSpybullets). The
-    /// server's routing hears them for as long as its copy of the key is down (rule 13), so the key itself, sent by
-    /// <see cref="ReplicateSpecialsChatOnServer"/>, is all it needs.
+    /// The original asks the server to hear the tagged enemies here (ServerHearSpybullets). The voice links need only
+    /// the key, which <see cref="ReplicateSpecialsChatOnServer"/> sends (rule 13).
     /// </summary>
     [Uc("SBase.SPlayerController.VoiceChatButtonToggle", Sha1 = "dfe87d15a2ce346d4ff7d5e3a7ab34f29af8209a")]
     [PortOf("uc:SBase.SPlayerController:VoiceChatButtonToggle", Spec = "spec/game/voice-chat.md#rules")]
@@ -119,11 +111,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Owner to server, then server to the owner: the voice mode goes to this player's machine (the GRI's native list
-    /// never sends VoiceChatMode). The stock client asks once its voice starts; the rewrite's client asks once it has
-    /// its GRI, and the server also sends it at PostLogin and when the host changes the mode. Only the asker's own
-    /// machine is answered. Not ported: the chatter id list (the rewrite's relay has no chatter ids) and
-    /// UpdateVoiceChatMuting (the relay routes from the current state).
+    /// Owner to server: asks for the match's voice mode, which the GRI never replicates. The server also sends it at
+    /// PostLogin and when the host changes it. Not ported: the chatter id list and UpdateVoiceChatMuting, which the
+    /// voice relay does not need.
     /// </summary>
     [Uc("SBase.SPlayerController.ServerGetVoiceChatters", Sha1 = "50f35671750d24ace89ab791aace2a54040ee24c")]
     [PortOf("uc:SBase.SPlayerController:ServerGetVoiceChatters", Spec = "spec/game/voice-chat.md#network")]
@@ -142,9 +132,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Server to client: the match's voice mode. It goes into the client's GRI (CanHackEnemyComs reads it there),
-    /// and Team mode takes the downed chat distance to 0. A call that arrives before the client has its GRI is kept
-    /// until the GRI is there.
+    /// Server to client: the match's voice mode. Team mode turns the downed chat off (distance 0). Kept until the
+    /// client has its GRI.
     /// </summary>
     [Uc("SBase.SPlayerController.ClientSetVoiceChatMode", Sha1 = "5887e40ab30f295077b3c10e100162df286096cb")]
     [PortOf("uc:SBase.SPlayerController:ClientSetVoiceChatMode", Spec = "spec/game/voice-chat.md#network")]
@@ -169,10 +158,7 @@ public partial class SPlayerController
         fDistToTalkWhenOnGround = _mode == EVoiceChatMode.VCM_Team ? 0f : VoiceDefaultDistToTalkWhenOnGround;
     }
 
-    /// <summary>
-    /// Client, each tick: once the GRI is there, a voice mode that came before it goes in, and the player's own
-    /// controller asks the server for the mode once (ServerGetVoiceChatters).
-    /// </summary>
+    /// <summary>Client, each tick: once the GRI is there, applies an early voice mode and asks for it once.</summary>
     private void ApplyPendingVoiceChatMode()
     {
         if (GameReplicationInfo is not { } gri)
@@ -196,7 +182,6 @@ public partial class SPlayerController
     private EVoiceChatMode? _pendingVoiceChatMode;
     private bool _askedVoiceChatMode;
 
-    /// <summary>The class default of fDistToTalkWhenOnGround (300 uu).</summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.u SPlayerController defaults fDistToTalkWhenOnGround")]
     private const float VoiceDefaultDistToTalkWhenOnGround = 300f;
 
@@ -207,8 +192,8 @@ public partial class SPlayerController
         Level.Game is not null && Level.NetMode is ENetMode.NM_DedicatedServer or ENetMode.NM_ListenServer;
 
     /// <summary>
-    /// Owner to server: the trace found an enemy, who is now heard one way (rule 12). The server also checks that
-    /// the pawn is on the other side and within the trace's reach, so a client cannot pick any enemy to listen to.
+    /// Owner to server: the trace found an enemy, now heard one way (rule 12). The server checks side and reach, so a
+    /// client cannot pick any enemy to listen to.
     /// </summary>
     [Uc("SBase.SPlayerController.ServerSetVoiceChatTarget", Sha1 = "f4b887dd70a54577811fd25cb5976a9685f045f3")]
     [PortOf("uc:SBase.SPlayerController:ServerSetVoiceChatTarget", Spec = "spec/game/voice-chat.md#rules")]
@@ -251,8 +236,8 @@ public partial class SPlayerController
             return false;
         }
 
-        // The owner supplies a candidate, never permission to hear it. Use the authoritative view and collision
-        // scene. Keep the existing network range tolerance; zoom levels are local presentation state.
+        // The owner only suggests a candidate. Check it with the server's view and collision. Zoom is local, so the
+        // range keeps its tolerance.
         Rotation.GetAxes(out FVector direction, out _, out _);
         FVector eye = own.Location + CombatServices.Ports(this).EyePosition(own);
         Actor? hit = MovementNatives.Trace(this, out _, out _,
@@ -276,8 +261,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Owner to server: the holding spy's Hack Comm key went down or up (rule 14): down, he and the merc he holds
-    /// talk both ways and his own team stops hearing him; up, both go back.
+    /// Owner to server: the holding spy's Hack Comm key (rule 14). While down, spy and merc hear each other and the
+    /// spy's own team does not hear the spy.
     /// </summary>
     [Uc("SBase.SPlayerController.ServerSetVoiceComWhenGrabbing", Sha1 = "59ace50b3d48842f45d3ae29ee835f69a9f30742")]
     [PortOf("uc:SBase.SPlayerController:ServerSetVoiceComWhenGrabbing", Spec = "spec/game/voice-chat.md#rules")]
@@ -293,11 +278,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The voice trace of the merc's scope (s_Binoculars_Def) and the spy's binoculars (s_Binoculars_Att), rule 12:
-    /// once per whole second of level time a line along the view from 50 uu ahead of the eyes to AudioZoomFactor x
-    /// 6000. An enemy hit (a spy for the scope, a merc for the binoculars) with enemy comms open becomes the voice
-    /// target, with the hacking sound; nothing, or anything else, clears it. The original also sets the audio zoom
-    /// here; the game's sound reads AudioZoomFactor itself (SetAudioZoom, docs/VOICE.md).
+    /// The voice trace of the scope and the binoculars (rule 12), once per second of level time, from 50 uu ahead of
+    /// the eyes to AudioZoomFactor x 6000. An enemy hit becomes the voice target when enemy comms are open. Anything
+    /// else clears it. The audio zoom is not set here (SetAudioZoom, docs/VOICE.md).
     /// </summary>
     internal void BinocularVoiceTrace(SBasePawn pawn, FVector X, bool bSpyTarget)
     {

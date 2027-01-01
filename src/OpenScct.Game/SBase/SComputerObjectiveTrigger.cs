@@ -28,8 +28,8 @@ public partial class SComputerObjectiveTrigger
     [PortOf("uc:SBase.SComputerObjectiveTrigger:PostBeginPlay", Spec = "spec/objectives/terminal-hack.md#rules")]
     protected override void PostBeginPlay()
     {
-        // Initial network properties supply the authored PS2 profile after
-        // this remote spawn. Console interaction creation is authority-only.
+        // The replicated properties bring the PS2 profile after this remote spawn. Only the server creates the
+        // interaction.
         if (Role != ENetRole.ROLE_Authority && !bNoDelete)
         {
             base.PostBeginPlay();
@@ -52,8 +52,7 @@ public partial class SComputerObjectiveTrigger
         SetCollision(false, false, false);
         Rotation.GetAxes(out FVector x, out FVector y, out FVector z);
         FVector at = Location + x * InteractionDistanceToCenter + y * UseRelativeLocation.Y + z * UseRelativeLocation.Z;
-        // Server only (not simulated): a client copy would join the client's Use menu as an entry the server does
-        // not know; clients get the server's by replication.
+        // Server only: a client copy would join its Use menu as an entry the server does not know.
         if (Role == ENetRole.ROLE_Authority)
         {
             InteractionObj = ObjectiveNatives.Spawn<SComputerInteraction>(this, this, at, Rotation);
@@ -114,10 +113,9 @@ public partial class SComputerObjectiveTrigger
     }
 
     /// <summary>
-    /// Whether a shown terminal blocks players: the script's Reset and Prepare call SetCollision(true, true, true).
-    /// Players collide with the mesh's simple collision (two boxes reaching X 28.2), not its per-poly triangles (X
-    /// 33.2), so a 35 uu spy fits at the 64 uu use spot (CollisionWorld.PairMeshSets). bBlockPlayers replicates, so
-    /// clients follow the server.
+    /// A shown terminal blocks players: Reset and Prepare call SetCollision(true, true, true). Players collide with the
+    /// simple collision (boxes reaching X 28.2), not the triangles (X 33.2), so a 35 uu spy fits at the 64 uu use spot
+    /// (CollisionWorld.PairMeshSets).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.SComputerObjectiveTrigger.Reset / Prepare SetCollision(true, true, true)")]
     public const bool BlocksPlayers = true;
@@ -126,9 +124,8 @@ public partial class SComputerObjectiveTrigger
     private int? _authoredCaptureTime;
 
     /// <summary>
-    /// The map's hack seconds plus the host's extra time. Both the timer and the HUD percent read
-    /// <see cref="DominationCaptureTime"/>, which replicates. Always counted from the map's value, so a second reset
-    /// adds nothing.
+    /// Sets <see cref="DominationCaptureTime"/> to the map's hack seconds plus the host's extra time. Counted from the
+    /// map's value, so a second reset adds nothing.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: Alternate Mode's extra hack time")]
     internal void ApplyHostHackTime()
@@ -140,10 +137,7 @@ public partial class SComputerObjectiveTrigger
 
     // ---- the hack ------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Starts or stops a hack (rules 15 to 19). Stopping keeps the whole seconds hacked: CaptureTime loses the
-    /// truncated elapsed time and never drops below 1.
-    /// </summary>
+    /// <summary>Starts or stops a hack (rules 15 to 19). Stopping keeps the whole seconds hacked.</summary>
     [Uc("SBase.SComputerObjectiveTrigger.Triggering", Sha1 = "03dc151b2a96d2f703ffd8228aa62d70a78c5466")]
     [PortOf("uc:SBase.SComputerObjectiveTrigger:Triggering", Spec = "spec/objectives/terminal-hack.md#rules")]
     protected internal override void Triggering(bool Status)
@@ -212,12 +206,8 @@ public partial class SComputerObjectiveTrigger
     }
 
     /// <summary>
-    /// Takes the terminal out of play. First the taker, if any (alive or not, and not cleared), is sent back to
-    /// walking with MirrorState('s_PlayerWalkingSt0H'): on a completed hack that runs inside the take, before
-    /// s_Computer_Use.Timer sends him on to s_Computer_Leave, and a spy still hacking another terminal of a mission that
-    /// completes is kicked out of it. In s_TemporaryInactive (an alarm lock) it then only clears the flags, sends
-    /// Triggering(false) and turns the EMF glow off, keeping the state and the screen. Otherwise the trigger version,
-    /// then the screen shows hacked.
+    /// Takes the terminal out of play and sends its taker back to walking, even one hacking another terminal of a
+    /// mission that just completed. Under an alarm lock (s_TemporaryInactive) it keeps the state and the screen.
     /// </summary>
     [UcNative("ASComputerObjectiveTrigger::execDesactivate", Exe = 0x10AE9C60)]
     [PortOf("nat:SBase.SComputerObjectiveTrigger.Desactivate", Spec = "spec/objectives/terminal-hack.md#rules")]
@@ -275,7 +265,7 @@ public partial class SComputerObjectiveTrigger
     {
     }
 
-    // While hacking, the living taker is sent back to walking and the trigger forgets him.
+    // While hacking, the living taker is sent back to walking and the trigger forgets them.
     internal void KickTaker()
     {
         // A spy at a distance walks already.
@@ -295,11 +285,8 @@ public partial class SComputerObjectiveTrigger
     // ---- natives -----------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Per-tick native update (game 0x10ABDDD0, rule 31), on every machine: the screen material follows
-    /// <see cref="SkinState"/>. Only the server advances the hack: <see cref="DeltaCaptureTime"/> grows by the tick
-    /// while the terminal is triggering, active, unlocked and its objective not taken (CaptureTime only changes when a
-    /// run stops). A client never touches the progress and shows the replicated value; it only clears its local
-    /// bTriggering on a locked terminal.
+    /// Native tick (game 0x10ABDDD0, rule 31). Only the server advances <see cref="DeltaCaptureTime"/>. A client shows
+    /// the replicated value, and clears its local bTriggering on a locked terminal.
     /// </summary>
     [UcNative("ASComputerObjectiveTrigger::Tick", Editor = 0x111CF690)]
     [PortOf("eng:ASComputerObjectiveTrigger::Tick", Spec = "spec/objectives/terminal-hack.md#rules")]
@@ -333,8 +320,8 @@ public partial class SComputerObjectiveTrigger
 
         if (Role == ENetRole.ROLE_Authority)
         {
-            // The native reads Objective without a guard; a terminal without an objective keeps counting here.
-            // A hack from a distance has its own speed (SComputerObjectiveTrigger.Remote.cs).
+            // The native reads Objective without a guard. Here a terminal without one keeps counting. A remote hack has
+            // its own speed (SComputerObjectiveTrigger.Remote.cs).
             if (bTriggering && bActive && !bLocked && !_remoteRun && Objective is not { ObjectiveTaken: true })
             {
                 DeltaCaptureTime += DeltaSeconds;
@@ -346,10 +333,7 @@ public partial class SComputerObjectiveTrigger
         }
     }
 
-    /// <summary>
-    /// The terminal's capture percent (game 0x10ABDF80, rule 32): hacked seconds plus the current run, truncated
-    /// toward zero. Not clamped here: it reaches 100 when the run reaches CaptureTime. The HUD clamps it to 0..99.
-    /// </summary>
+    /// <summary>The capture percent (game 0x10ABDF80, rule 32), truncated. The HUD clamps it to 99.</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABDF80: trunc(((DominationCaptureTime - CaptureTime) + DeltaCaptureTime) * 100.0 / DominationCaptureTime)")]
     public int GetHackPercent()
     {
@@ -363,11 +347,7 @@ public partial class SComputerObjectiveTrigger
         return SvmMath.Trunc(percent);
     }
 
-    /// <summary>
-    /// The spy's use spot (s_Computer_GoTo rule 10): <c>Location + X * UseRelativeLocation.X + Y *
-    /// UseRelativeLocation.Y</c> in the terminal's axes at the pawn's height, facing the terminal's yaw plus
-    /// <c>UseRelativeRotation.Yaw</c> (the terminal's pitch and roll kept).
-    /// </summary>
+    /// <summary>Where the spy stands to use the terminal, at the pawn's own height (s_Computer_GoTo rule 10).</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_Computer_GoTo.PlayerTick use spot")]
     public void GetUseSpot(Pawn pawn, out FVector Spot, out FVector Facing)
     {

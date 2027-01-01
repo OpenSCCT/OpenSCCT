@@ -8,8 +8,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SMineProx: the proximity mine (spec/equipment/mine-launcher.md rules 13, 14 and 21). Armed at once; every
-/// 0.5 s a spy moving faster than 200 uu/s within 400 uu in sight triggers it, and it blows 0.5 s later.
+/// SBase.SMineProx: the proximity mine (spec/equipment/mine-launcher.md rules 13, 14 and 21). A spy faster than 200
+/// uu/s within 400 uu in sight sets it off. It blows 0.5 s later.
 /// </summary>
 public partial class SMineProx
 {
@@ -17,7 +17,7 @@ public partial class SMineProx
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>A moving mover touching the mine blows it (server); any mover touching it is remembered as its support.</summary>
+    /// <summary>A moving mover touching the mine blows it (server). Any mover becomes its support.</summary>
     [Uc("SBase.SMineProx.Touch", Sha1 = "0a21d25854f7e9710e235d6cdaf4e71895efe2de")]
     [PortOf("uc:SBase.SMineProx:Touch", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void Touch(Actor Other)
@@ -71,11 +71,7 @@ public partial class SMineProx
         base.Destroyed();
     }
 
-    /// <summary>
-    /// The mine's native tick (decoded 0x10ac1960): on the server, the area check on the tick its 0.5 s timer fires
-    /// (while not triggered), or the blast once triggered for longer than TempsAvantExplosion; after the actor tick a
-    /// moving support mover blows it. Clients show the replicated light; the bip runs while the light is on.
-    /// </summary>
+    /// <summary>Native tick (0x10ac1960). The server checks the area, clients show the replicated light.</summary>
     [UcNative("ASMineProx::Tick", Exe = 0x10ac1960)]
     [PortOf("eng:ASMineProx::Tick", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void NativeTick(float DeltaSeconds)
@@ -122,10 +118,7 @@ public partial class SMineProx
         }
     }
 
-    /// <summary>
-    /// CheckArea (decoded 0x10ac0fa0): a spy within MyRange of refloc, faster than VitesseMin (3D when going up, else
-    /// horizontal) and in sight triggers the mine: the trigger time, the warning bip for everyone, Explode.
-    /// </summary>
+    /// <summary>CheckArea (0x10ac0fa0). A spy's speed is 3D when going up, else horizontal.</summary>
     [UcNative("ASMineProx::CheckArea", Exe = 0x10ac0fa0)]
     [PortOf("eng:ASMineProx::Tick", Spec = "spec/equipment/mine-launcher.md#mines")]
     public void CheckArea()
@@ -152,7 +145,7 @@ public partial class SMineProx
         }
     }
 
-    /// <summary>Explosion (native 1322, natives2-damage.md rule 5): marked exploded, then the shared mine blast.</summary>
+    /// <summary>Explosion (native 1322, natives2-damage.md rule 5): the shared mine blast, once.</summary>
     [UcNative("ASMineProx::execExplosion", Exe = 0x10ac1190)]
     [PortOf("nat:SBase.SMineProx.Explosion", Spec = "spec/native/natives2-damage.md#rules")]
     public void Explosion()

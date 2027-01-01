@@ -7,9 +7,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController melee states (spec/combat/melee-elbow-charge-berserk.md): the elbow strike and its knock-back,
-// the merc charge with its hit states, the charge victim's knock-back and the berserk spin. Their damage handlers are
-// in SPlayerController.Combat.cs.
+// The melee states (spec/combat/melee-elbow-charge-berserk.md): elbow, merc charge, charge knock-back and berserk spin.
+// Their damage handlers are in SPlayerController.Combat.cs.
 public partial class SPlayerController
 {
     private static readonly Name MNAME_s_PlayerCharging_HitEnemy = new("s_PlayerCharging_HitEnemy");
@@ -22,7 +21,7 @@ public partial class SPlayerController
 
     internal bool ChargeKnockbackPlaying { get; set; }
 
-    /// <summary>The knock-back blur (rule 12): strength from the hit direction, 0 to 1; length 2 + 5 c seconds.</summary>
+    /// <summary>The knock-back blur (rule 12), by hit direction (c from 0 to 1), for 2 + 5 c seconds.</summary>
     private void KnockBackBlur()
     {
         float c = SvmMath.Clamp(1f - (fElbowDamage + 1f) / 2f, 0f, 1f);
@@ -38,7 +37,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The pawn stays put with the view locked to its yaw (knock-back and spin clips move it by root motion).</summary>
+    /// <summary>The view locked to the pawn's yaw. Root motion moves the knock-back and spin clips.</summary>
     private void LockedViewMove(float DeltaTime, bool bCameraFree)
     {
         if (Pawn is not { } pawn)
@@ -77,7 +76,7 @@ public partial class SPlayerController
 
     // ---- elbow -----------------------------------------------------------------------------------------------
 
-    /// <summary>s_ElbowShooting: the attacker's strike (rule 8); the labels choose the standing or ground clip.</summary>
+    /// <summary>s_ElbowShooting: the attacker's strike (rule 8). Labels choose the standing or ground clip.</summary>
     [Uc("SBase.SPlayerController.s_ElbowShooting")]
     public class s_ElbowShooting : UcActorState, IPlayerMove
     {
@@ -162,7 +161,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, FVector.Zero);
         }
 
-        /// <summary>The labels (owner): standing plays the strike (and the merc's rifle butt), crouched the ground strike.</summary>
+        /// <summary>The labels (owner): the standing strike with a merc's rifle butt, or the ground strike.</summary>
         [Uc("SBase.SPlayerController.s_ElbowShooting@code", Sha1 = "6e79e9fa40ad63397b33336842511b0af27df52b")]
         [PortOf("uc:SBase.SPlayerController:s_ElbowShooting@code", Spec = "spec/combat/melee-elbow-charge-berserk.md#elbow-strike")]
         public override void Code(Actor self, ref LatentFrame frame)
@@ -377,10 +376,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerCharging.ComputeTargetDistance", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-charge")]
         public bool ComputeTargetDistance(SPlayerController self) => self.FindTargetToCharge();
 
-        /// <summary>
-        /// Rule 16: the heading blends toward the aim (or the target) with the weights 9 or 14 (t + 1) against
-        /// 50 dt; pawn and view follow; the speed ramps from 400 to 770.
-        /// </summary>
+        /// <summary>Rule 16: the heading blends toward the aim or target. The speed ramps from 400 to 770.</summary>
         [Uc("SBase.SPlayerController.s_PlayerCharging.PlayerMove", Sha1 = "729a42abc141b9364a2933612de2568f69b1b2c3")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerCharging.PlayerMove", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-charge")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -416,8 +412,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Rule 19 (owner): a spy in front is charged (or, shocking, shocks the merc); a merc in front shares the hit;
-        /// anything else is a wall (a gameplay object takes 35).
+        /// Rule 19 (owner): what the charge hit decides the next state. A shocking pawn shocks the merc, a merc shares
+        /// the hit and anything else is a wall. A gameplay object takes 35.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerCharging.NotifyBump", Sha1 = "10d704c04106afd7b50f0d7ae95dcc4567251dc8")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerCharging.NotifyBump", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-charge")]
@@ -447,8 +443,8 @@ public partial class SPlayerController
                 {
                     self.eventChangeState(MNAME_s_PlayerCharging_HitFriend);
                     self.ChargeDamage(other, me, SDamageType.SDamage_Charged);
-                    // The original also gives the charger 35 SDamage_Charged from the team mate here. OpenSCCT leaves
-                    // it out (Ryan 2026-11-13): the charger bounces off (SA_BUMP_WALL) and keeps his health.
+                    // The original also gives the charger 35 SDamage_Charged here. OpenSCCT leaves it out (Ryan
+                    // 2026-11-13): the charger bounces off (SA_BUMP_WALL) unhurt.
                 }
 
                 return false;
@@ -669,7 +665,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>s_PlayerCharging_HitStickyShocked: the merc charged a shocked pawn and shocked himself (3.5 s).</summary>
+    /// <summary>s_PlayerCharging_HitStickyShocked: the merc charged a shocked pawn and is shocked (3.5 s).</summary>
     [Uc("SBase.SPlayerController.s_PlayerCharging_HitStickyShocked")]
     public class s_PlayerCharging_HitStickyShocked : s_PlayerCharging_Hit, IPlayAnimDmg
     {
@@ -726,7 +722,7 @@ public partial class SPlayerController
         public override bool CanBeGrabbed(SPlayerController self) => false;
     }
 
-    /// <summary>s_Charge_GoBackward: the charge or berserk victim's knock-back, then a 3 s lie down (rule 22).</summary>
+    /// <summary>s_Charge_GoBackward: the charge or berserk victim's knock-back, then 3 s down (rule 22).</summary>
     [Uc("SBase.SPlayerController.s_Charge_GoBackward")]
     public class s_Charge_GoBackward : UcActorState, IPlayerMove, IMyFalling, IFire, IAltFire, IGadgetQuickChoice, IGadLaserSwitch,
         IGadTorcheSwitch, ISwitchHeadset, ISwitchROF, ICanActivateCloak
@@ -867,8 +863,7 @@ public partial class SPlayerController
                 CombatFx.Notify(pc, CombatFx.CrossEyeBlur, 1f, 0f, K.ChargeVictimOverlay);
             }
 
-            // Rule 31, on every machine that enters the state: the camera on 'B Head' (13, 0, 9), the behind view
-            // with the pawn drawn, the rifle's view model hidden (the same calls as the merc's ladder camera).
+            // Rule 31, on every machine: the camera on 'B Head' (13, 0, 9), as on a ladder.
             pc.MercLadderCamera();
         }
 
@@ -898,10 +893,7 @@ public partial class SPlayerController
             pc.bNoReticule = false;
         }
 
-        /// <summary>
-        /// Rule 24 (server): a pawn bumped early in the spin and not already knocked back takes 35 (approximate
-        /// pill), counted for an enemy, with the rifle butt sound and the owner's rumble.
-        /// </summary>
+        /// <summary>Rule 24 (server): a pawn bumped early in the spin takes 35 (approximate pill).</summary>
         [Uc("SBase.SPlayerController.s_Berserk360.NotifyBump", Sha1 = "8117ddb9b15a91f5bf41a93f84b269dff848e0bd")]
         [PortOf("uc:SBase.SPlayerController:s_Berserk360.NotifyBump", Spec = "spec/combat/melee-elbow-charge-berserk.md#merc-berserk-spin")]
         public bool NotifyBump(SPlayerController self, Actor Other)

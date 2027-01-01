@@ -5,10 +5,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_P_Out: the boost helper stands down; the end of the leave clip is
-// walking. Written from spec/movement/coop.md (short ladder, helper, rule 4).
-//
-// The source declares it as extending s_ShortLadder_P_Base; the generated state metadata lists no super state.
+// State s_ShortLadder_P_Out: the boost helper stands down, then walks (spec/movement/coop.md, short ladder, helper,
+// rule 4).
+// The source extends s_ShortLadder_P_Base. The generated metadata lists no super state.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_P_Out")]

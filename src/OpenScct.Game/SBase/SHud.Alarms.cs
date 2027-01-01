@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The HUD side of alarms and map messages that runs in the simulation on the player's machine (spec/devices/alarm.md
-// rules 12 and 13, spec/devices/message-trigger.md). The HUD pages draw from AlarmsList and the message stacks.
+// The simulation side of HUD alarms and map messages (spec/devices/alarm.md rules 12 and 13,
+// spec/devices/message-trigger.md). The HUD pages draw AlarmsList and the message stacks.
 public partial class SHud
 {
     /// <summary>Volume, radius and pitch of the high-priority alarm loop.</summary>
@@ -21,11 +21,7 @@ public partial class SHud
     [Provenance(ProvenanceKind.Decoded, "ASHud::execAddAlarm / execRemoveAlarm: MessagePriority > 4")]
     public const byte HiPrioAlarmAbove = 4;
 
-    /// <summary>
-    /// Adds <paramref name="Al"/> to <see cref="AlarmsList"/> once (into the first empty slot, else at the front).
-    /// When it is the first alarm of priority above 4 on the list, the high-priority alarm sound starts on the
-    /// HUD's player (2D, looping).
-    /// </summary>
+    /// <summary>Adds an alarm once. The first of priority above 4 starts the looping high-priority sound.</summary>
     [UcNative("ASHud::execAddAlarm", Exe = 0x10a91a60)]
     [PortOf("nat:SBase.SHud.AddAlarm", Spec = "spec/devices/alarm.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10a91a60: dedupe, first None slot or Insert(0,1), sound when no other alarm above 4 was listed")]
@@ -65,10 +61,7 @@ public partial class SHud
         }
     }
 
-    /// <summary>
-    /// Removes <paramref name="Al"/> from <see cref="AlarmsList"/>; when no alarm of priority above 4 is left, the
-    /// high-priority alarm sound stops.
-    /// </summary>
+    /// <summary>Removes an alarm. The high-priority sound stops when none above priority 4 is left.</summary>
     [UcNative("ASHud::execRemoveAlarm", Exe = 0x10a91b90)]
     [PortOf("nat:SBase.SHud.RemoveAlarm", Spec = "spec/devices/alarm.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10a91b90: Remove(index), then StopSound(PlayerOwner, Snd_HiPrioAlarm) when none above 4 is left")]
@@ -93,9 +86,8 @@ public partial class SHud
     }
 
     /// <summary>
-    /// Clears every alarm and gameplay object marker at death or while spectating: the high-priority alarm sound
-    /// stops, the alarm list and the GPO markers empty, and in Neutralization a merc's drawn markers (ActorToDraw) go
-    /// too. The mode is read from the game, so that last part only runs where the game is (the host).
+    /// Clears the alarms and object markers at death or while spectating. A merc's markers in Neutralization only clear
+    /// on the host, because the mode is read from the game.
     /// </summary>
     [Uc("SBase.SHud.EmptyAlarmsList", Sha1 = "d0d9657399e06aad068a2588d09884da78a2909e")]
     [PortOf("uc:SBase.SHud:EmptyAlarmsList", Spec = "spec/hud/counters-and-prompts.md#rules")]
@@ -111,9 +103,8 @@ public partial class SHud
     }
 
     /// <summary>
-    /// SHud.AddInfoMessageToStack (the zone message area, one entry): an empty text is ignored; a text already there
-    /// stays max(time, MessageMustStayTime) from now; otherwise it is appended and, past one entry, the first entry
-    /// of the lowest priority goes. The client HUD's copy is HudMessages.AddInfoMessageToStack.
+    /// SHud.AddInfoMessageToStack (the zone message area, one entry). A repeated text only stays longer. The client
+    /// HUD's copy is HudMessages.AddInfoMessageToStack.
     /// </summary>
     [PortOf("uc:SBase.SHud:AddInfoMessageToStack", Spec = "spec/hud/messages.md#rules")]
     public void AddInfoMessageToStack(string? Message, int Time, byte prio = 0)
@@ -151,11 +142,7 @@ public partial class SHud
         }
     }
 
-    /// <summary>
-    /// SHud.AddHudNumberMessageToStack: the numbered HUD texts on the main stack (1 detected; 2 detected, or area
-    /// isolated in a versus match; 3 to 8 the gadget texts). The client HUD's copy is
-    /// HudMessages.AddHudNumberMessageToStack.
-    /// </summary>
+    /// <summary>The numbered HUD texts. The client HUD's copy is HudMessages.AddHudNumberMessageToStack.</summary>
     [PortOf("uc:SBase.SHud:AddHudNumberMessageToStack", Spec = "spec/hud/messages.md#rules")]
     public void AddHudNumberMessageToStack(int Message, int Time, byte prio = 0)
     {

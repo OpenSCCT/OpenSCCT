@@ -5,13 +5,13 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// The moment a round-deciding death gets before the result (an OpenSCCT addition, spec/game/end-of-round.md
-// rules 23 to 25). The winner, the reason and the clock are fixed at once, as in the original.
+// OpenSCCT: a pause between a round-deciding death and the result (spec/game/end-of-round.md rules 23 to 25). Winner,
+// reason and clock are fixed at once, as in the original.
 public partial class SPlayerController
 {
     private static readonly Name NAME_DeadBody = new("s_Dead");
 
-    /// <summary>The server: the round is over and this player enters GameEnded once his death has played.</summary>
+    /// <summary>The server: the round is over. The player enters GameEnded once their death has played.</summary>
     internal bool bEndsAfterDeath;
 
     private SBasePawn? _diedBody;
@@ -28,17 +28,13 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The server: this player is dead but his death has not reached s_Dead yet, so entering GameEnded now would stop
-    /// it (a body in the air never lands, and a landing body keeps the pose of a living one).
-    /// </summary>
+    /// <summary>The server: dead but not yet in s_Dead. Entering GameEnded now would freeze the body.</summary>
     internal bool DeathStillStarting => !bGameEnded && Pawn is { bDeleteMe: false, Health: <= 0 } &&
         !IsInState(NAME_DeadBody) && !IsSpectating();
 
     /// <summary>
-    /// GameEnded began: the result of a round that a death decided is due <see cref="K.DeathResultHold"/> seconds after
-    /// that death. The player who died was let into GameEnded that much later, so his result and his end menu count
-    /// from his death.
+    /// GameEnded began: the result is due <see cref="K.DeathResultHold"/> seconds after the death that decided the
+    /// round. Counted from the player's own death when that was it.
     /// </summary>
     private void BeginResultHold()
     {
@@ -53,7 +49,7 @@ public partial class SPlayerController
         fGrabDate = now - SvmMath.Min(since, K.DeathResultHold);
     }
 
-    /// <summary>The end banner and the end music may start: the winner is known and a deciding death had its moment.</summary>
+    /// <summary>The end banner and music may start: the winner is known and the pause is over.</summary>
     public bool RoundResultShown => bGameEnded && GameReplicationInfo is { WinningTeam: not K.NoResult } gri &&
         (!DecidedByDeath(gri) || Level.TimeSeconds >= _resultDate);
 

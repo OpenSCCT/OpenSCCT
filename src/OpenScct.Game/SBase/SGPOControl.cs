@@ -6,11 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGPOControl: a named control zone (ZoneDescription, a cylinder of CylinderWidth by CylinderHeight) that
-/// gameplay objects name as their ERControl. A chaff or sticky lock on such an object passes the lock length on
-/// (LockChaff): the zone is "on" (state s_On) for that long and then returns to the state it had at start. The
-/// description and cylinder replicate once; the zone itself is hidden and always relevant. See
-/// spec/devices/gpo-control.md.
+/// SBase.SGPOControl: a named control zone that gameplay objects use as their ERControl (spec/devices/gpo-control.md).
+/// A chaff or sticky lock on such an object puts the zone in s_On for the same time.
 /// </summary>
 public partial class SGPOControl
 {
@@ -26,7 +23,7 @@ public partial class SGPOControl
     [PortOf("uc:SBase.SGPOControl:PostNetBeginPlay", Spec = "spec/devices/gpo-control.md#rules")]
     protected override void PostNetBeginPlay() => PreviousState = GetStateName();
 
-    /// <summary>A lock of <paramref name="Length"/> seconds on one of its objects: (re)starts the timer and enters s_On.</summary>
+    /// <summary>Locks one of its objects for <paramref name="Length"/> seconds and enters s_On.</summary>
     [Uc("SBase.SGPOControl.LockChaff", Sha1 = "52585e52d7e624e7db68a77db1f0c0c02af22fb9")]
     [PortOf("uc:SBase.SGPOControl:LockChaff", Spec = "spec/devices/gpo-control.md#rules")]
     public void LockChaff(float Length)

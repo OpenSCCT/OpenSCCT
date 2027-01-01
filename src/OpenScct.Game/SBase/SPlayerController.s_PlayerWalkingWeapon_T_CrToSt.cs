@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingWeapon_T_CrToSt: standing up in weapon movement (the merc, the armed
-// spy). Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingWeapon_T_CrToSt: standing up in weapon movement (spec/movement/walking.md, transition and
+// resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerWalkingWeapon_T_CrToSt")]
@@ -41,7 +41,7 @@ public partial class SPlayerController
             base.PlayerMove(self, DeltaTime);
         }
 
-        /// <summary>The stand-up clip ended: standing armed, or holstering when a stand-and-holster is pending.</summary>
+        /// <summary>The stand-up clip ended: stands armed, or holsters when that is pending.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingWeapon_T_CrToSt.AnimEnd", Sha1 = "b50ae62bf83442c0c14515f737c3a44da9bc5247")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon_T_CrToSt.AnimEnd", Spec = "spec/movement/walking.md#transition-and-resting-states")]
         public override void AnimEnd(Actor self, int Channel)

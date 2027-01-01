@@ -5,7 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>SBase.SEndZoneTip: a zone tip that ends the game when a player reaches it (spec/devices/zone-tips.md).</summary>
+/// <summary>SBase.SEndZoneTip: a zone tip that ends the game (spec/devices/zone-tips.md).</summary>
 public partial class SEndZoneTip
 {
     public static new readonly StateTable ClassStates = new(Actor.ClassStates, s_DelayBeforeEnd.Instance);

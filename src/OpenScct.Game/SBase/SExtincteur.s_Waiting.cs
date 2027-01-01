@@ -19,7 +19,7 @@ public partial class SExtincteur
         {
         }
 
-        /// <summary>Spawns the cloud facing back along the shot, a noise for every player, the burst and a 10 s timer.</summary>
+        /// <summary>Spawns the cloud facing back along the shot, a noise, the burst and a 10 s timer.</summary>
         [Uc("SBase.SExtincteur.s_Waiting.TakeDamage", Sha1 = "4713ff3c98274c9deff2f9f7a07ec24d9d40ae0d")]
         [PortOf("uc:SBase.SExtincteur:s_Waiting.TakeDamage", Spec = "spec/devices/extincteur.md#rules")]
         public void TakeDamage(Actor self, int Damage, Pawn? EventInstigator, FVector HitLocation, FVector Momentum,

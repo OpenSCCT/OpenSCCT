@@ -8,9 +8,8 @@ using K = OpenScct.Game.Objectives.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController Use menu states: the base interact state, the menu, and the press-button states, with the
-// three reliable client-to-server interaction calls. Written from spec/objectives/interaction-system.md (rules 10 to
-// 20); the objective rules they call are in Objectives/InteractionMenuRules.cs.
+// The Use menu states and the three interaction calls to the server (spec/objectives/interaction-system.md rules 10 to
+// 20). The objective rules are in Objectives/InteractionMenuRules.cs.
 public partial class SPlayerController
 {
     private static readonly Name INAME_s_InteractWithObjectWaitingEvent = new("s_InteractWithObjectWaitingEvent");
@@ -37,7 +36,7 @@ public partial class SPlayerController
     /// <summary>The menu entry the manager has selected, or null.</summary>
     internal SInteractObject? SelectedInteraction => IManager?.GetCurrentInteraction();
 
-    /// <summary>The use states' move: no jump, the crouch wish kept in the air, the camera turns, no acceleration.</summary>
+    /// <summary>The use states' move: the camera turns, the pawn stands. Keeps the crouch wish in the air.</summary>
     internal void InteractionStillMove(float DeltaTime)
     {
         bPressedJump = false;
@@ -157,10 +156,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_MenuInteraction.WheelDown", Spec = "spec/objectives/interaction-system.md#rules")]
         public void WheelDown(SPlayerController self) => self.IManager?.SelectNextItem();
 
-        /// <summary>
-        /// Releasing Use acts on the selection (Exit, Give, a button press or InteractionInit to the server); the
-        /// pawn stands still; a new press of up or down moves the selection.
-        /// </summary>
+        /// <summary>Releasing Use acts on the selection. Up and down move it. The pawn stands still.</summary>
         [Uc("SBase.SPlayerController.s_MenuInteraction.PlayerMove", Sha1 = "3a9193e29e3c3aea762145118b0c882a7fa34e1b")]
         [PortOf("uc:SBase.SPlayerController:s_MenuInteraction.PlayerMove", Spec = "spec/objectives/interaction-system.md#rules")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -191,9 +187,8 @@ public partial class SPlayerController
     // ---- press-button entries (rules 19, 20) -----------------------------------------------------------------------
 
     /// <summary>
-    /// The press-button animation for a plain switch or a wall gadget: the player faces the entry; the interact
-    /// channel's end tells the server to use it. The class metadata gives it no super state; the source extends
-    /// s_InteractWithObject, whose functions it repeats.
+    /// The press-button animation for a switch or a wall gadget. Its end tells the server to use it. The class metadata
+    /// gives no super state, but the source extends s_InteractWithObject.
     /// </summary>
     [Uc("SBase.SPlayerController.s_InteractWithObjectWaitingEvent")]
     public class s_InteractWithObjectWaitingEvent : UcActorState, IPlayerMove, ICanBeDropAttacked, ICanBeGrabbed, ICanBeElbowShocked,
@@ -273,7 +268,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, FVector.Zero);
         }
 
-        /// <summary>The press animation ended on the interact channel: the server uses the entry, the player walks on.</summary>
+        /// <summary>The press animation ended: the server uses the entry, the player walks on.</summary>
         [Uc("SBase.SPlayerController.s_InteractWithObjectWaitingEvent.AnimEnd", Sha1 = "0f27e380c87135472794dfd551eb1eb29a2cd5df")]
         [PortOf("uc:SBase.SPlayerController:s_InteractWithObjectWaitingEvent.AnimEnd", Spec = "spec/objectives/interaction-system.md#rules")]
         public override void AnimEnd(Actor self, int Channel)

@@ -9,10 +9,8 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SGameInfo: the Versus game rules. This file holds the setup order (InitGame, PreBeginPlay, PostBeginPlay,
-// InitGameReplicationInfo) and the 1 s rules timer. Written from spec/game/match-options.md and
-// spec/game/match-lifecycle.md; the other SGameInfo.*.cs files hold login, spawning, scoring, the end of the round
-// and travel.
+// SBase.SGameInfo: the Versus game rules (spec/game/match-options.md, spec/game/match-lifecycle.md). This file holds
+// the setup and the 1 s rules timer.
 public partial class SGameInfo
 {
     private static readonly UcClassIndex SBaseIndex = new(CorePackage.Info, EnginePackage.Info, SBasePackage.Info);
@@ -21,16 +19,13 @@ public partial class SGameInfo
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>Core, Engine and SBase classes.</summary>
     public override UcClassIndex GetClassIndex() => SBaseIndex;
 
     private USPersistentData? _persistentData;
 
     /// <summary>
-    /// GetPersistentData(): the host's settings and profile the rules read (dedicated host, random maps, ability
-    /// switches, gadget limits, voice chat mode, disk counts, auto-balance). It outlives the map in the original; here
-    /// the host installs it as the level's <see cref="USPersistentData"/> service before the map loads (the front end
-    /// or <see cref="Modes.MatchSetup"/> fills it), else the rules use one as the engine makes it (InitPersistentData).
+    /// GetPersistentData(): the host's settings and profile. The host installs them as a level service before the map
+    /// loads (the front end or <see cref="Modes.MatchSetup"/>). Without one the engine's defaults apply.
     /// </summary>
     public USPersistentData PersistentData
     {
@@ -38,14 +33,14 @@ public partial class SGameInfo
         set => _persistentData = value;
     }
 
-    /// <summary>Seconds Alternate Mode adds to every hack on this server; 0 on a client and without Alternate Mode.</summary>
+    /// <summary>Seconds Alternate Mode adds to every hack on this server. 0 on a client.</summary>
     public static int ExtraHackSeconds(LevelInfo? level) =>
         level?.Game is SGameInfo { PersistentData: { bAlternateMode: true } settings }
             ? SvmMath.Min(settings.ExtraHackSeconds, USPersistentData.MaxExtraHackSeconds) : 0;
 
     /// <summary>
-    /// Puts the extra hack time on the map's terminals. The host calls it before anyone joins, because clients get a
-    /// terminal's total only once, when its channel opens.
+    /// Puts the extra hack time on the map's terminals. Call it before anyone joins: clients get a terminal's total
+    /// only once, when its channel opens.
     /// </summary>
     public void ApplyHostHackTime()
     {
@@ -69,10 +64,7 @@ public partial class SGameInfo
 
     // ---- setup ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Reads the URL options once, before PreBeginPlay: player caps, difficulty, speed, the broadcast handler and
-    /// access control, the match settings, the scoring table and, in a revenge game, the carried team points.
-    /// </summary>
+    /// <summary>Reads the URL options once, before PreBeginPlay. A revenge game also carries the team points.</summary>
     [Uc("SBase.SGameInfo.InitGame", Sha1 = "029a22ef8080ccdf24227f3a203d9635eb0eed87")]
     [PortOf("uc:SBase.SGameInfo:InitGame", Spec = "spec/game/match-options.md#rules")]
     public override void InitGame(string Options, ref string Error)
@@ -89,8 +81,7 @@ public partial class SGameInfo
 
         BroadcastHandler = Spawn<BroadcastHandler>();
 
-        // AdminName with AdminPassword marks the access control class default bDontAddDefaultAdmin; the admin list
-        // and passwords belong to access control, which is not ported.
+        // AdminName with AdminPassword marks the class default bDontAddDefaultAdmin. The admin list is not ported.
         AccessControl = Spawn<AccessControl>();
 
         inOpt = ParseOption(Options, "AllowThrowing");
@@ -124,8 +115,7 @@ public partial class SGameInfo
 
         MatchInfo.GamesInARow = GetIntOption(Options, "GamesInARow", 0);
 
-        // The original also writes GameReplicationInfo.GamesInARow here; the GRI does not exist yet, so it has no
-        // effect (PreBeginPlay and PostLogin copy the value later).
+        // The original also writes GamesInARow here. The GRI does not exist yet, so it has no effect.
         if (GameReplicationInfo is not null)
         {
             GameReplicationInfo.GamesInARow = MatchInfo.GamesInARow;
@@ -142,8 +132,8 @@ public partial class SGameInfo
     }
 
     /// <summary>
-    /// Spawns the network cable watcher and the two teams (spies at index 0, mercs at 1), then clears the dog tag
-    /// count. The watcher's Initialize (LAN service) is not ported.
+    /// Spawns the network cable watcher and the two teams (spies 0, mercs 1). The watcher's Initialize (LAN service) is
+    /// not ported.
     /// </summary>
     [Uc("SBase.SGameInfo.PostBeginPlay", Sha1 = "53506c5e2ab66b44d5904d1a102289124ac9a0e3")]
     [PortOf("uc:SBase.SGameInfo:PostBeginPlay", Spec = "spec/game/match-lifecycle.md#rules")]
@@ -201,10 +191,7 @@ public partial class SGameInfo
 
     // ---- the rules timer -----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Every game second until the match is over: poison drain, the welcome message for new spectators, the time
-    /// limit, and the level's timed event. The broadcast handler's sent-text reset is not ported.
-    /// </summary>
+    /// <summary>Every game second until the match is over. The sent-text reset is not ported.</summary>
     [Uc("SBase.SGameInfo.Timer", Sha1 = "4a9e8934382b7975d61ffbbd78b0aa40ef8ba48c")]
     [PortOf("uc:SBase.SGameInfo:Timer", Spec = "spec/game/match-lifecycle.md#rules")]
     protected override void Timer()

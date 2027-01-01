@@ -5,11 +5,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_P_WaitForHoist: the hanging helper while the climber jumps (set by the
-// server; the climber's s_Hoist_S_Jump.EndState returns him to OnLedge). Written from spec/movement/coop.md (hoist,
-// helper, rule 2).
-//
-// The source declares it as extending s_Hoist_P_Base; the generated state metadata lists no super state.
+// State s_Hoist_P_WaitForHoist: the hanging helper while the climber jumps (spec/movement/coop.md, hoist, helper, rule
+// 2). The climber's s_Hoist_S_Jump.EndState ends it.
+// The source extends s_Hoist_P_Base. The generated metadata lists no super state.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_P_WaitForHoist")]

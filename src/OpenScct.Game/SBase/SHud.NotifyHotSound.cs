@@ -26,11 +26,7 @@ public partial class SHud
     [Provenance(ProvenanceKind.Decoded, "spec/hud/merc-reticle.md rule 10")]
     public const float HotSoundArrowLife = 1f;
 
-    /// <summary>
-    /// A noise of <paramref name="NoiseLoudness"/> at <paramref name="NoisyActor"/>: lights the arrows toward it
-    /// (above or below, and one of forward, behind, right or left) for a second, with the echo cue when an arrow was
-    /// off for a second.
-    /// </summary>
+    /// <summary>Lights the arrows toward a noise for a second. One that was off also plays the echo cue.</summary>
     [Uc("SBase.SHud.NotifyHotSound", Sha1 = "eb69306f83298c86954d0c99eba0e2a8cc6a9c1c")]
     [PortOf("uc:SBase.SHud:NotifyHotSound", Spec = "spec/hud/merc-reticle.md#rules")]
     public void NotifyHotSound(Actor? NoisyActor, float NoiseLoudness)

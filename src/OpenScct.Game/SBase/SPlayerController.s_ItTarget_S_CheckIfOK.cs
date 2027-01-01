@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ItTarget_S_CheckIfOK: the base of the climber's one-frame check before the
-// co-op approach (no move, the view only). Written from spec/movement/coop.md (short ladder, climber).
+// State s_ItTarget_S_CheckIfOK: the climber's one-frame check before the co-op approach (spec/movement/coop.md, short
+// ladder, climber).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ItTarget_S_CheckIfOK")]

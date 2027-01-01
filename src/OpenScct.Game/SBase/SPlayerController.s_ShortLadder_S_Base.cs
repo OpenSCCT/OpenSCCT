@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_S_Base: the parent of the short-ladder climber's jump. Written from
-// spec/movement/coop.md (short ladder, climber).
+// State s_ShortLadder_S_Base: the parent of the short-ladder climber's jump (spec/movement/coop.md, short ladder,
+// climber).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_S_Base")]

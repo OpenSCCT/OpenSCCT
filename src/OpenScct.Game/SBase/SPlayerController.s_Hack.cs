@@ -7,24 +7,22 @@ using K = OpenScct.Game.Objectives.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController panel hack states: the walk to the panel, the enter animation, the hack, the leaves.
-// Written from spec/objectives/switch-hack.md (rules 9 to 17); the objective rules are in
-// Objectives/SwitchHackRules.cs, the damage handlers in Combat/CombatDispatch.cs.
+// The panel hack states: walk, enter, hack and leave (spec/objectives/switch-hack.md rules 9 to 17). The objective
+// rules are in Objectives/SwitchHackRules.cs, the damage handlers in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
-    /// <summary>How long the walk to a panel may stand still before he works from where he is (s).</summary>
+    /// <summary>How long the walk to a panel may stand still before the player works from there (s).</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
     private const float HackWalkPatience = 0.2f;
 
     /// <summary>
-    /// How long he stands at a panel before he gets up and hacks (s). A crouched spy used to stand up on the way, so
-    /// he could arrive while the server still had him crouched. Its correction then lifted him twice, so he fell and the hack
-    /// was off.
+    /// How long the spy stands at a panel before hacking (s). The server may still have them crouched on arrival. Its
+    /// correction would then lift them twice and the fall would end the hack.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
     private const float HackWalkSettle = 0.15f;
 
-    /// <summary>He counts as walking while he gets this far in that time. Against a slope he creeps on.</summary>
+    /// <summary>Getting this far in that time counts as walking. Against a slope the player creeps on.</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
     private const float HackWalkStep = 5f;
 
@@ -37,9 +35,8 @@ public partial class SPlayerController
         !AtDoorPanel || SBPawn is not { bIsCrouched: true } || Level.TimeSeconds - _hackWalkMoved > HackWalkSettle;
 
     /// <summary>
-    /// OpenSCCT, the door panels of converted maps: racks, steps and sloped walls stand close to some of them. This walk
-    /// takes no keys, so a spy who met one pushed against it until the match ended. He hacks from where he stands then:
-    /// the key was offered there, so the panel is in reach.
+    /// OpenSCCT: racks, steps and sloped walls block some door panels of converted maps, and this walk takes no keys. A
+    /// blocked spy hacks from where they stand. The key was offered there, so the panel is in reach.
     /// </summary>
     private void WorkFromHereWhenBlocked()
     {
@@ -197,7 +194,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_Hack_Enter.PlayerMove", Spec = "spec/objectives/switch-hack.md#rules")]
         public void PlayerMove(SPlayerController self, float DeltaTime) => self.InteractionStillMove(DeltaTime);
 
-        /// <summary>Hit on the owner (rule 17): the panel is freed (a spy killed here would otherwise keep it locked).</summary>
+        /// <summary>Hit on the owner (rule 17): frees the panel, which a killed spy would keep locked.</summary>
         [Uc("SBase.SPlayerController.s_Hack_Enter.ClientDamage", Sha1 = "4f0ccec352b81e327f9bfb6756db814c26b47870")]
         [PortOf("uc:SBase.SPlayerController:s_Hack_Enter.ClientDamage", Spec = "spec/objectives/switch-hack.md#rules")]
         public void ClientDamage(SPlayerController self, FVector Momentum, SDamageType DamageType, FVector HitLocation, Pawn? instigatedBy)
@@ -279,7 +276,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_Hack_Use.CanBeGrabbed", Spec = "spec/objectives/switch-hack.md#rules")]
         public bool CanBeGrabbed(SPlayerController self) => self.SBPawn is SPAWNDEFENSE;
 
-        /// <summary>Hit on the owner (rule 17): the panel is freed, so a spy killed mid-hack does not lock it.</summary>
+        /// <summary>Hit on the owner (rule 17): frees the panel, which a killed spy would keep locked.</summary>
         [Uc("SBase.SPlayerController.s_Hack_Use.ClientDamage", Sha1 = "58d9921033567bb50e5648790d65839d30c7e5b9")]
         [PortOf("uc:SBase.SPlayerController:s_Hack_Use.ClientDamage", Spec = "spec/objectives/switch-hack.md#rules")]
         public void ClientDamage(SPlayerController self, FVector Momentum, SDamageType DamageType, FVector HitLocation, Pawn? instigatedBy)
@@ -289,8 +286,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// A merc about to be grabbed at the panel frees it (server, rule 17). The server's menu selection can lag the
-        /// owner's (scrolling is local), so without a selected switch entry the hacked switch's entry is used.
+        /// A merc about to be grabbed frees the panel (server, rule 17). Menu scrolling is local, so without a selected
+        /// switch entry the hacked switch's entry is used.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Hack_Use.ServerWillStartGrabOnMe", Sha1 = "ba67cdd671cff0f7f874cae16093a43a7403651b")]
         [PortOf("uc:SBase.SPlayerController:s_Hack_Use.ServerWillStartGrabOnMe", Spec = "spec/objectives/switch-hack.md#rules")]
@@ -301,10 +298,7 @@ public partial class SPlayerController
             self.InteractionPost(entry, K.SubFailed);
         }
 
-        /// <summary>
-        /// The quick gadget keys (rule 17; with the default keys the mouse buttons): a quick grenade ends the hack
-        /// (the throw follows from the walking state), a cloak is used without leaving.
-        /// </summary>
+        /// <summary>The quick gadget keys (rule 17): a grenade ends the hack, a cloak does not.</summary>
         [Uc("SBase.SPlayerController.s_Hack_Use.GadgetQuickChoice", Sha1 = "041dd0ccbb092bdcd7972be2a4b02617bba90f48")]
         [PortOf("uc:SBase.SPlayerController:s_Hack_Use.GadgetQuickChoice", Spec = "spec/objectives/switch-hack.md#rules")]
         public void GadgetQuickChoice(SPlayerController self, int i)
@@ -327,10 +321,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The leave (rule 14): the success or failure label reports the result to the server on the input machine, the
-    /// spy's back animation ends it.
-    /// </summary>
+    /// <summary>The leave (rule 14). The state label says whether the owner reports success or failure.</summary>
     [Uc("SBase.SPlayerController.s_Hack_Leave")]
     public class s_Hack_Leave : UcActorState, IPlayerMove, IClientDamage
     {

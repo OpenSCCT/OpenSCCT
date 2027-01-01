@@ -8,18 +8,14 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The SPlayerController functions the map devices call: camera shake, the merc charge on gameplay objects, the
-// ammo crate, the camera network limits and hand-over.
+// The calls of the map devices: camera shake, charge on gameplay objects, ammo crate, network cameras.
 public partial class SPlayerController
 {
     private static readonly ClassRef GadBombClass = new("SBase.SGadBomb");
 
     private static readonly AssetRef AmmoStockSound = new("Armes_impacts.Armes.Munitions_caisses1");
 
-    /// <summary>
-    /// Shakes this player's view (sent reliably from the server to the owning client): the camera's tilt and/or
-    /// shake with the given strength, speed and fade-out. Pad rumble is not used by the versus maps.
-    /// </summary>
+    /// <summary>Shakes or tilts this player's view (reliable server to owner). Pad rumble is unused.</summary>
     [Uc("SBase.SPlayerController.ClientShake", Sha1 = "04fbbe39cf585e7c8c9f568e76951990322dab30")]
     [PortOf("uc:SBase.SPlayerController:ClientShake", Spec = "spec/devices/shaker.md#rules")]
     public virtual void ClientShake(int strenght, int speed, int FadeOut, bool bTilt, bool bShake, bool bRumble = false)
@@ -54,14 +50,14 @@ public partial class SPlayerController
             Damage != (int)iChargeDamage || Type != SDamageType.SDamage_Charged ||
             (charging && GameReplicationInfo is { bAvlb_MERC_Charge: false })) return;
 
-        // Mesh origins need not be near the point of contact. Sweep toward the actual object's collider and
-        // require its first contact to be within a small allowance of the pawn's body.
+        // Mesh origins can be far from the point of contact, so sweep toward the object's collider and require a
+        // contact near the pawn.
         FVector offset = gpo.Location - pawn.Location;
         if (GadgetWorld.Collision(this) is { } world)
         {
             var extent = new FVector(pawn.CollisionRadius, pawn.CollisionRadius, System.Math.Max(0f, pawn.CollisionHeight - 2f));
-            // The sight trace alone passes objects that are not level geometry, such as a planted charge. Only what
-            // blocks the pawn counts: he stands inside the charge's use area.
+            // The sight trace passes objects that are not level geometry, such as a planted charge. Only what blocks
+            // the pawn counts.
             var flags = (GadgetWorld.SightFlags | OpenScct.Physics.Collision.ETraceFlags.TRACE_Others | OpenScct.Physics.Collision.ETraceFlags.TRACE_Blocking) &
                 ~OpenScct.Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit;
             if (!world.LineCheck(out var hit, pawn, gpo.Location, pawn.Location, extent, flags) ||
@@ -82,8 +78,8 @@ public partial class SPlayerController
     private readonly System.Collections.Generic.HashSet<SBasicGamePlayObject> _meleeDamagedObjects = new();
 
     /// <summary>
-    /// The ammo crate (server to the owning client, where it runs): a merc, or anyone carrying a bomb gadget (which is
-    /// refilled and recharged), gets the weapon refilled and the crate sound. A practice server's <c>!ammo</c> sends it too.
+    /// The ammo crate (server to owner): refills a merc's weapon and anyone's bomb gadget. A practice server's
+    /// <c>!ammo</c> sends it too.
     /// </summary>
     [Uc("SBase.SPlayerController.ReloadAmmoStock", Sha1 = "49fdd95af9f7448491c021b759791241a7afd45d")]
     [PortOf("uc:SBase.SPlayerController:ReloadAmmoStock", Spec = "spec/devices/infirmary-ammo.md#rules")]
@@ -99,7 +95,7 @@ public partial class SPlayerController
                     primary.Ammo = primary.MaxAmmo; primary.ClipAmmo = primary.ClipMaxAmmo; primary.PublishCarriedAmmo();
                 }
             }
-            // His machine asks for the modem's charge in return (SGadget.FullReload).
+            // The owner's machine asks for the modem's charge in return (SGadget.FullReload).
             for (SGadget? g = SBPawn?.MyGadget; g is not null; g = g.MyGadget)
             {
                 if (PawnInventory.IsA(g, GadBombClass)) g.IssueFullReload();
@@ -150,9 +146,7 @@ public partial class SPlayerController
 
     private static readonly Name CNAME_ReloadAmmoStock = new("ReloadAmmoStock");
 
-    /// <summary>
-    /// Clamps a camera angle to within [Min, Max] of its limit centre, the short way round.
-    /// </summary>
+    /// <summary>Clamps a camera angle to within [Min, Max] of its limit centre, the short way round.</summary>
     [Uc("SBase.SPlayerController.ClampRotation", Sha1 = "f4194c0aba37c26c4d52df3eb7ffdad820112ffa")]
     [PortOf("uc:SBase.SPlayerController:ClampRotation", Spec = "spec/devices/cam-network.md#turning-and-limits")]
     public static int ClampRotation(int Value, int Target, int Min, int Max)
@@ -173,15 +167,12 @@ public partial class SPlayerController
                 : (Value - System.Math.Abs(SvmMath.Clamp(Value - Target, 0, -Min))) & 65535;
         }
 
-        // The decoded script falls through to zero here. Keep an unchanged centre stable instead: entering a
-        // placed camera with no mouse input must not turn it toward world yaw zero.
+        // The script falls through to zero here, which would turn an untouched camera toward world yaw zero. Keep the
+        // value.
         return Value;
     }
 
-    /// <summary>
-    /// Leaves the network camera this player controls: control passes to another merc watching the same camera,
-    /// or the camera's zoom and vision are reset and it becomes free.
-    /// </summary>
+    /// <summary>Leaves the network camera: another merc watching it takes control, else it is reset and free.</summary>
     [Uc("SBase.SPlayerController.FreeCurrentCamera", Sha1 = "0c89ee5c417c2ff08e8fb4efebcd24e8cbe7ad16")]
     [PortOf("uc:SBase.SPlayerController:FreeCurrentCamera", Spec = "spec/devices/cam-network.md#ring-and-entry")]
     public void FreeCurrentCamera()

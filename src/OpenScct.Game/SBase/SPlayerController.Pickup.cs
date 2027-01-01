@@ -9,14 +9,12 @@ using MK = OpenScct.Game.Modes.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController pickup states: the walk to a pickable object and its pickup (Disk Hunt disks and other
-// pickables), and the walk to the Story disk or its drop zone with the drop. Written from
-// spec/objectives/interaction-system.md rule 22, spec/objectives/disk-flag.md rules 9 to 14 and 25 to 29 and
-// spec/objectives/disk-hunt.md rules 7 and 10; the objective rules are in Objectives/DiskCarryRules.cs and the damage
-// handlers in Combat/CombatDispatch.cs.
+// The pickup states: the walk to a disk or other pickable, and the Story disk's drop zone
+// (spec/objectives/interaction-system.md rule 22, disk-flag.md rules 9 to 14 and 25 to 29, disk-hunt.md rules 7 and
+// 10). Objective rules are in Objectives/DiskCarryRules.cs, damage in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
-    /// <summary>The walking action for the pawn's stance and weapon (the GoTo states' end, on the input machine).</summary>
+    /// <summary>The walking action for the pawn's stance and weapon, at the end of the GoTo states.</summary>
     private void WalkActionForStance()
     {
         if (SBPawn is not { } pawn)
@@ -30,7 +28,7 @@ public partial class SPlayerController
             : (armed ? SBasePawn.SA_WALK_ST_2H : SBasePawn.SA_WALK_ST_0H));
     }
 
-    /// <summary>The GoTo states' end (EndState): the repositioning target cleared, the walking action restored.</summary>
+    /// <summary>The GoTo states' end: clears the target and restores the walking action.</summary>
     private void EndPickupWalk()
     {
         if (!IAmOnClient() || SBPawn is not { } pawn)
@@ -76,17 +74,16 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The generic stand spot in front of a pickable entry (interaction-system.md rule 22): along the line from the
-    /// pawn to the entry, at the pawn's height, one collision radius short of it when the entry is low, two
-    /// otherwise; facing the entry.
+    /// The stand spot in front of a pickable (interaction-system.md rule 22): one collision radius short of a low
+    /// entry, two of a higher one, facing it.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_Pickup_GoTo.BeginState stand spot")]
     public static void GetPickupSpot(SInteractObject entry, Pawn pawn, out FVector Spot, out FVector Facing)
     {
         if (entry.Owner is SFlag { bPS2Objective: true } flag)
         {
-            // PS2 controller stateG546928.BeginState, COM0xECF13:
-            // owner+forward80, current pawnZ, plus27.5 when crouched.
+            // PS2 controller stateG546928.BeginState, COM0xECF13: owner + forward 80, current pawn Z, plus 27.5 when
+            // crouched.
             Spot = flag.Location + flag.Rotation.Vector() * K.Ps2PickupStandDistance;
             Spot.Z = pawn.Location.Z + (pawn.bIsCrouched ? K.Ps2PickupCrouchLift : 0f);
             FRotator rotation = flag.Rotation;
@@ -105,10 +102,7 @@ public partial class SPlayerController
         Spot -= x * back;
     }
 
-    /// <summary>
-    /// Where the object behind a pickup entry is. On a client the entry of a dropped disk can still be at the disk's old
-    /// home, and the walk went there.
-    /// </summary>
+    /// <summary>Where the pickable is. A client's entry for a dropped disk can still be at its old home.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original's entry follows its disk on clients too")]
     private static FVector PickupPoint(SInteractObject entry) => entry.Owner is SDisk { bDeleteMe: false } disk ? disk.Location : entry.Location;
 
@@ -124,7 +118,7 @@ public partial class SPlayerController
         _pickupStickRested = false;
     }
 
-    /// <summary>The player wants to walk away: a new movement, or one held longer than the walk to the object takes.</summary>
+    /// <summary>The player walks away: a new movement, or one held longer than the walk takes.</summary>
     private bool PickupCancelled()
     {
         bool moving = SvmMath.Abs(aForward) > MovementK.CoopCancelStick || SvmMath.Abs(aStrafe) > MovementK.CoopCancelStick;
@@ -254,10 +248,7 @@ public partial class SPlayerController
             self.PickupStillMove(DeltaTime, false);
         }
 
-        /// <summary>
-        /// At the spot (or stopped): with a clear line to the entry, the pickup with the low or forward action for the
-        /// stance and the entry's height; otherwise back to walking.
-        /// </summary>
+        /// <summary>At the spot: starts the pickup when the line to the entry is clear, else walks on.</summary>
         [Uc("SBase.SPlayerController.s_Pickup_GoTo.TopSynchro", Sha1 = "a3f1a864092aa3f26a1fa89e459586a83331ad5b")]
         [PortOf("uc:SBase.SPlayerController:s_Pickup_GoTo.TopSynchro", Spec = "spec/objectives/interaction-system.md#rules")]
         public void TopSynchro(SPlayerController self)
@@ -269,8 +260,7 @@ public partial class SPlayerController
 
             if (self.Ps2PickupSelected)
             {
-                // SourceTopSynchro only hands off; the pickup BeginState
-                // chooses its stance/height action before taking the object.
+                // SourceTopSynchro only hands off. The pickup BeginState chooses the action.
                 self.eventChangeState(K.s_Pickup);
                 return;
             }
@@ -349,9 +339,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// The carried flag, or else the newest disk, moves to the thigh (server). The pickup clip's AnimNotifyPickup
-        /// normally freed the hand already (Movement/MovementNotifies.cs); a disk still in the hand (a pawn with no
-        /// animation, or a pickup cut short before the notify) gets the notify here first, so the hand is free.
+        /// The carried flag, or else the newest disk, moves to the thigh (server). AnimNotifyPickup normally freed the
+        /// hand already (Movement/MovementNotifies.cs). Without an animation, or when cut short, it runs here first.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Pickup.EndState", Sha1 = "974d465f9b303f25b1ba69542ff802acea6ffd03")]
         [PortOf("uc:SBase.SPlayerController:s_Pickup.EndState", Spec = "spec/objectives/disk-hunt.md#rules")]
@@ -410,7 +399,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>On the input machine: reposition 67 uu in front of the entry; on both machines: drop any hand item.</summary>
+        /// <summary>Repositions 67 uu in front of the entry (input machine) and drops any hand item.</summary>
         [Uc("SBase.SPlayerController.s_FlagAndDropZone_GoTo.BeginState", Sha1 = "31ee4c89e68649fccce0ce7534fe42e796807626")]
         [PortOf("uc:SBase.SPlayerController:s_FlagAndDropZone_GoTo.BeginState", Spec = "spec/objectives/disk-flag.md#rules")]
         public override void BeginState(Actor self)

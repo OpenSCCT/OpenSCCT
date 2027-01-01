@@ -8,11 +8,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController states s_ThrowGoTo, s_ThrowReady, s_Throw, s_ThrowLeave and ThrowObject: throwing the
-// carried hand item (a pickable gameplay object; the Disk Hunt disk while it is still in the hand). Entered from the
-// unarmed resting states when the fire mode is asked with a hand item (DrawRequest). Written from
-// spec/objectives/disk-flag.md (Throwing a hand item). The release frame is the clip notify AnimNotifyThrow
-// (SBasePawn.BtwFireNotifies.cs); the throw itself is SGamePlayObject.Throw, a client-to-server function.
+// Throwing the carried hand item, started by the fire mode in the unarmed resting states (spec/objectives/disk-flag.md,
+// Throwing a hand item). The clip notify AnimNotifyThrow releases it (SBasePawn.BtwFireNotifies.cs).
+// SGamePlayObject.Throw runs on the server.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_Throw = new("Throw");
@@ -20,10 +18,7 @@ public partial class SPlayerController
     private static readonly Name CNAME_s_Throw = new("s_Throw");
     private static readonly Name CNAME_s_ThrowLeave = new("s_ThrowLeave");
 
-    /// <summary>
-    /// The release (owner's machine): the hand item flies along the pawn's forward and up axes, faster with the
-    /// charge (1 to 4 times 250 uu/s per axis); the charge gauge clears.
-    /// </summary>
+    /// <summary>The release (owner): the item flies forward and up at 1 to 4 times 250 uu/s per axis.</summary>
     [Uc("SBase.SPlayerController.ThrowObject", Sha1 = "d860041a609edd759abc9b4de9c5af09da361f92")]
     [PortOf("uc:SBase.SPlayerController:ThrowObject", Spec = "spec/objectives/disk-flag.md#throwing-a-hand-item")]
     public void ThrowObject()
@@ -149,10 +144,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// Holding the item up: a Fire press starts the charge, its release throws (s_Throw) with the force the hold
-    /// gave; the spy's fire-mode key puts the item down again (s_ThrowLeave). A merc holding an item can be grabbed.
-    /// </summary>
+    /// <summary>Holding the item up: Fire charges and throws on release, fire mode puts it down.</summary>
     [Uc("SBase.SPlayerController.s_ThrowReady")]
     public class s_ThrowReady : s_Throw_Shared, ICanBeGrabbed
     {
@@ -229,7 +221,7 @@ public partial class SPlayerController
 
         /// <summary>
         /// The charge on the input machine: a tap under MinimumThrowObjectDelay throws at full force, a longer hold
-        /// grows from 0 to 1 over MaximumThrowObjectDelay with the gauge; the release throws. Then the global tick.
+        /// grows from 0 to 1 over MaximumThrowObjectDelay.
         /// </summary>
         [Uc("SBase.SPlayerController.s_ThrowReady.PlayerTick", Sha1 = "0b22ad3d7c2295e87b5c35eb555022630d07c5eb")]
         [PortOf("uc:SBase.SPlayerController:s_ThrowReady.PlayerTick", Spec = "spec/objectives/disk-flag.md#throwing-a-hand-item")]
@@ -329,7 +321,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Lowering the item without throwing: the walking camera, the raise clip backward, then the rest.</summary>
+    /// <summary>Lowers the item without throwing: the raise clip played backward.</summary>
     [Uc("SBase.SPlayerController.s_ThrowLeave")]
     public class s_ThrowLeave : s_Throw_Shared
     {

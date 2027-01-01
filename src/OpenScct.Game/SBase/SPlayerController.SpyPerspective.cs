@@ -21,10 +21,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The optional eye view is active only for the owning live spy's ordinary camera. Scripted head cameras,
-    /// binoculars, back-to-wall stances, remote cameras, free cameras and spectating keep their own view and resume
-    /// the preference later.
-    /// Movement and combat continue to use the original behind-view flags and camera mode.
+    /// The optional eye view, only for the owning live spy's ordinary camera. Scripted, binocular, back-to-wall,
+    /// remote, free and spectator cameras keep their own view. Movement and combat still use the original behind-view
+    /// flags and camera mode.
     /// </summary>
     public bool SpyFirstPersonActive => SpyFirstPersonRequested && !SpyPerspectiveBlockedByBackToWall && Player is UViewport &&
         FreeCameraFlying == 0 && bBehindView && !bFirstPersonWithPawn && !bBinocularVision &&

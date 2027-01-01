@@ -8,9 +8,8 @@ namespace OpenScct.Game.SBase;
 
 public partial class SPlayerController
 {
-    // The owner decides when its cough becomes a fall. The server independently observes gas exposure so a
-    // generic fall RPC cannot turn an old smoke attribution into a fresh sleep event. Use world time here:
-    // accepted network commands temporarily install their older input clock on Level.TimeSeconds.
+    // The server checks gas exposure itself, so a generic fall call cannot turn an old smoke into a fresh sleep event.
+    // In world time, because network commands put their older input clock on Level.TimeSeconds.
     private const float GasSleepDeliveryGrace = 0.75f;
     private SBasePawn? _gasActivityPawn;
     private PlayerReplicationInfo? _gasActivityInstigator;
@@ -19,8 +18,7 @@ public partial class SPlayerController
     private float _gasActivityFaintAt;
     private int _gasActivitySwitch;
 
-    // Who gets the knock-out statistic of each kind of gas, kept apart from the instigator pawns: a spy who died
-    // after throwing still made the knock-out.
+    // Who gets each gas knock-out. Not the instigator pawn, because a spy who died after throwing still made it.
     private PlayerReplicationInfo? _stickyGasThrower;
     private PlayerReplicationInfo? _smokeGasThrower;
 
@@ -38,7 +36,7 @@ public partial class SPlayerController
     internal void ObserveGasActivity(Actor source, float coughTime, float faintTime, bool stickyCamera,
         PlayerReplicationInfo? thrower = null)
     {
-        // A dead thrower's pawn has no player record any more; the emitter keeps the one it had while he lived.
+        // A dead thrower's pawn has no player record. The emitter keeps the one from before.
         thrower ??= source.Instigator?.PlayerReplicationInfo;
         if (!CanObserveGasSleep())
         {

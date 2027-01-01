@@ -13,15 +13,14 @@ public partial class SWeaponDefense
     private int _seenAmmoRevision;
     private bool _hasClientShotClock;
     private float _clientShotOrigin, _serverShotOrigin, _lastClientShotTime, _nextClientShotTime;
-    // A reliable batch may recover one second of previously fired shots. The client's rate still has to
-    // match the weapon, and its total clock advance may never run arbitrarily ahead of real server time.
+    // How far the client's shot clock may run ahead of the server's: one second of delayed shots in a reliable batch.
     private const float MaximumShotClockLead = 1f;
     private CallAllowance _shots;
     private float _burst, _burstAt = float.MinValue;
 
     /// <summary>
-    /// The laser bit of the attachments that releases up to 0.8.172 had. Their clients use the laser only when the gun
-    /// says it carries one, so a server always says so. Nothing here reads the mask.
+    /// The laser bit for clients up to 0.8.172, which use the laser only when the gun says it carries one. The server
+    /// always sets it and nothing here reads it.
     /// </summary>
     public const int BuiltInLaserMask = 1;
     public int AttachmentMask;
@@ -75,8 +74,8 @@ public partial class SWeaponDefense
     protected virtual float AuthoritativeReloadSeconds() => ViewModelClips.DataOf(AFirstReloSt).Seconds(1f);
 
     /// <summary>
-    /// A remote owner's reload. It carries his shot count: shots can get lost on the way (a movement reset drops the
-    /// calls behind it), and with an old count here he would go on taking them off his new magazine.
+    /// A remote owner's reload with their shot count. Shots can get lost (a movement reset drops the calls behind it).
+    /// An old count would take them off the new magazine.
     /// </summary>
     public void ReceiveOwnerReload(int shots)
     {
@@ -91,8 +90,7 @@ public partial class SWeaponDefense
             CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this, Int1 = ShotCounter });
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
         {
-            // The world's clock, as the test in TickCarriedAmmo: inside a movement command Level.TimeSeconds is the
-            // owner's own clock, which would end the reload early or late by the difference.
+            // The world's clock, as in TickCarriedAmmo. In a movement command Level.TimeSeconds is the owner's clock.
             _carriedReloadUntil = XLevel.WorldTimeSeconds + AuthoritativeReloadSeconds();
         }
     }
@@ -133,9 +131,9 @@ public partial class SWeaponDefense
                 return OwnerCallGuard.Refuse(this, OwnerCheck.ShotRate);
         }
 
-        // The owner's clock may fall behind for good, which would let him bank an idle spell and spend it in one tick.
-        // The server's own clock holds him to about a second of saved shots. That is a delayed batch, never a magazine.
-        // The refill is a little faster than the gun, so an honest steady fire always saves up for the next delay.
+        // The owner's clock may fall behind, which would let them save up an idle spell and spend it in one tick. The
+        // server's clock allows about a second of saved shots. The refill is a little faster than the gun, so steady
+        // fire recovers.
         if (!OwnerCallGuard.Take(ref _shots, this, rate * K.OwnerShotRefill,
                 System.Math.Max(K.OwnerShotBurst, rate + K.OwnerRefireSlack), OwnerCheck.ShotRate)) return false;
         if (!_hasClientShotClock)
@@ -150,9 +148,8 @@ public partial class SWeaponDefense
     }
 
     /// <summary>
-    /// How far into a burst a remote owner's accepted shot is. The server counts the accepted shots by the same rule as
-    /// NativeTickSWeaponDefense, at that rule's fastest decay. The owner's number stands when it is not lower than the
-    /// count allows, because a higher one only spreads his own shots.
+    /// How far into a burst a remote owner's shot is, counted like NativeTickSWeaponDefense at its fastest decay. A
+    /// higher claim stands, because it only spreads the owner's own shots.
     /// </summary>
     private int CountedBurst(int claimed)
     {

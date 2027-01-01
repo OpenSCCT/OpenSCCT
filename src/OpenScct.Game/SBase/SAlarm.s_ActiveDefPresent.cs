@@ -8,8 +8,8 @@ namespace OpenScct.Game.SBase;
 public partial class SAlarm
 {
     /// <summary>
-    /// Raised while a merc stands in the alarm zone: the mercs are told (switch 40) but nothing is triggered or
-    /// locked; a later trigger with the zone empty raises it for real.
+    /// Raised while a merc stands in the alarm zone: the mercs are told (switch 40) but nothing is locked. A later
+    /// trigger with the zone empty raises it for real.
     /// </summary>
     [Uc("SBase.SAlarm.s_ActiveDefPresent")]
     public class s_ActiveDefPresent : s_Active

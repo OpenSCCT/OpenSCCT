@@ -7,10 +7,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController sticky shock, taser, jammer and smoke: Checkshock and its immunity window,
-// ClientStickyShock on the owner, the shock, jammer and cough timers of PlayerTick, GoInSmoke and the gas
-// knock-out credit. Written from spec/combat/shock-and-taser.md, spec/equipment/sticky-shock-effect.md,
-// spec/equipment/smoke-grenade.md and spec/combat/knockout-and-terminate.md (smoke and gas faint).
+// The sticky shock, taser, jammer and smoke (spec/combat/shock-and-taser.md, spec/equipment/sticky-shock-effect.md,
+// spec/equipment/smoke-grenade.md, and the smoke and gas faint in spec/combat/knockout-and-terminate.md).
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_Dmg_Electric = new("s_Dmg_Electric");
@@ -38,7 +36,7 @@ public partial class SPlayerController
         void ClientStickyShock(SPlayerController self, int PillTag, bool bPlayAnim);
     }
 
-    /// <summary>A state version of <see cref="GoInSmoke"/> (owner; states that ignore smoke implement it empty).</summary>
+    /// <summary>A state version of <see cref="GoInSmoke"/>. States that ignore smoke leave it empty.</summary>
     public interface IGoInSmoke
     {
         void GoInSmoke(SPlayerController self, float tCough, float tFaint, float tHud, float blur);
@@ -52,7 +50,7 @@ public partial class SPlayerController
 
     // ---- Checkshock ------------------------------------------------------------------------------------------
 
-    /// <summary>Checkshock through the current state (the s_Inactive pill conversion, the charge-hit forced animation).</summary>
+    /// <summary>Checkshock through the current state.</summary>
     public void eventCheckshock(int PillTag, bool bPlayAnim = false)
     {
         if (StateNode is ICheckshock s)
@@ -77,9 +75,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The shock test (server, rules 1 to 4): accepted after the immunity window, or for a taser when the pawn is not
-    /// shocking; an accepted shock opens the next window and tells the owner; a merc head shot counts for the
-    /// shooter; a refused shock sounds the immune cue for a spy shooter.
+    /// The shock test (server, rules 1 to 4). A taser ignores the immunity window unless the pawn is shocking. A
+    /// refused shock plays the immune cue for a spy shooter.
     /// </summary>
     [Uc("SBase.SPlayerController.Checkshock", Sha1 = "ce696f2e991ee6b68af72facfa32b4282dc66739")]
     [PortOf("uc:SBase.SPlayerController:Checkshock", Spec = "spec/combat/shock-and-taser.md#checkshockpilltag-bplayanim-server-called-from-damage-handlers")]
@@ -144,11 +141,7 @@ public partial class SPlayerController
 
     // ---- ClientStickyShock -----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The shock on the owner (rules 7 to 18, sticky-shock-effect.md rule 3): use and fire cancelled, the freeze and
-    /// electric deadlines, the shock action, the merc weapon's electric state, vision reset, torch malfunction, the
-    /// HUD perturbation (and the head-shot shutdown) and the shock sounds. Runs in the owner's current state.
-    /// </summary>
+    /// <summary>The shock on the owner (rules 7 to 18, sticky-shock-effect.md rule 3), by its state.</summary>
     [Uc("SBase.SPlayerController.ClientStickyShock", Sha1 = "e01d43dfb1b013c00198d32f388907d884cd0dc6")]
     [PortOf("uc:SBase.SPlayerController:ClientStickyShock", Spec = "spec/combat/shock-and-taser.md#clientstickyshockpilltag-bplayanim-owner-in-the-owners-current-state")]
     [PortOf("rep:SBase.SPlayerController.ClientStickyShock", Spec = "spec/combat/shock-and-taser.md#network")]
@@ -176,7 +169,6 @@ public partial class SPlayerController
         GlobalClientStickyShock(PillTag, bPlayAnim);
     }
 
-    /// <summary>The global ClientStickyShock.</summary>
     public void GlobalClientStickyShock(int PillTag, bool bPlayAnim)
     {
         if (SBPawn is not { } pawn)
@@ -241,7 +233,7 @@ public partial class SPlayerController
         bUsingNow = false;
     }
 
-    /// <summary>s_TerminatePawn_Base: the finishing move is abandoned (view, reticle, weapon), then the global shock.</summary>
+    /// <summary>s_TerminatePawn_Base: abandons the finishing move, then the global shock.</summary>
     [Uc("SBase.SPlayerController.s_TerminatePawn_Base.ClientStickyShock", Sha1 = "161e92ddd04bec25913654b54baf97f15d373bde")]
     [PortOf("uc:SBase.SPlayerController:s_TerminatePawn_Base.ClientStickyShock", Spec = "spec/combat/shock-and-taser.md#clientstickyshockpilltag-bplayanim-owner-in-the-owners-current-state")]
     public void TerminateClientStickyShock(int PillTag, bool bPlayAnim)
@@ -254,7 +246,7 @@ public partial class SPlayerController
         GlobalClientStickyShock(PillTag, bPlayAnim);
     }
 
-    /// <summary>s_GrabbingPlayer: a taser first tries a knock-out release; without room the spy is shocked in pill 2.</summary>
+    /// <summary>s_GrabbingPlayer: a taser first tries a knock-out release. Without room the spy is shocked.</summary>
     [Uc("SBase.SPlayerController.s_GrabbingPlayer.ClientStickyShock", Sha1 = "2be2dda2b401e9f4c53a260e6222f0dfe7406105")]
     [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.ClientStickyShock", Spec = "spec/combat/shock-and-taser.md#clientstickyshockpilltag-bplayanim-owner-in-the-owners-current-state")]
     public void GrabbingClientStickyShock(int PillTag)
@@ -303,7 +295,6 @@ public partial class SPlayerController
         GotoWaitingStateCombat();
     }
 
-    /// <summary>Shock rumble for the freeze time.</summary>
     [Uc("SBase.SPlayerController.Vibration_StickyShock", Sha1 = "a739fe4b46bb370fc9af4dc23ea5032f4322c684")]
     [PortOf("uc:SBase.SPlayerController:Vibration_StickyShock", Spec = "spec/equipment/sticky-shock-effect.md#rules")]
     public void Vibration_StickyShock(float Time) => CombatFx.Notify(this, CombatFx.Vibration_StickyShock, Time);
@@ -335,11 +326,8 @@ public partial class SPlayerController
     // ---- the combat sections of PlayerTick ---------------------------------------------------------------
 
     /// <summary>
-    /// The combat and equipment parts of SPlayerController.PlayerTick that the movement port's PlayerTick leaves out
-    /// (it already runs the freeze end, the taser knock-down, the jammer and the heartbeat timer): the electric end
-    /// and the rifle's electric clip, the HUD perturbation, the equipment input (gadget cycling, throw charge, spy
-    /// energy, the cloak button), the merc's squint and cough, and the target snap. The global PlayerTick calls it once
-    /// per frame.
+    /// The combat and equipment parts of SPlayerController.PlayerTick, once per frame. The movement port's PlayerTick
+    /// has the rest, including the freeze end, the taser knock-down and the jammer.
     /// </summary>
     [Uc("SBase.SPlayerController.PlayerTick", Sha1 = "5e6178b93ec98230e270a689b61159665cd12ee7")]
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/combat/shock-and-taser.md#shock-end-owner-playertick-every-frame")]
@@ -358,10 +346,7 @@ public partial class SPlayerController
         SnapPlayerTick();
     }
 
-    /// <summary>
-    /// The end of the electric state (rule 21) and the rifle's electric end clip, at the freeze end (rule 20) and at
-    /// the electric end.
-    /// </summary>
+    /// <summary>Ends the electric state (rule 21). The end clip also plays at the freeze end (rule 20).</summary>
     private void ElectricTick()
     {
         if (SBPawn is not { } pawn)
@@ -489,10 +474,7 @@ public partial class SPlayerController
         GoInSmoke(tCough, tFaint, tHud, blur);
     }
 
-    /// <summary>
-    /// Inside a smoke or gas cloud (KO spec rule 29, smoke spec rule 5): a merc that did not just wake starts or keeps
-    /// coughing, the faint date only moves earlier, the HUD blurs, and the server copy records the gasser.
-    /// </summary>
+    /// <summary>A merc inside a smoke or gas cloud (KO spec rule 29, smoke spec rule 5).</summary>
     [Uc("SBase.SPlayerController.GoInSmoke", Sha1 = "8150e8a560a987d29bced2b298c9a39cce848447")]
     [PortOf("uc:SBase.SPlayerController:GoInSmoke", Spec = "spec/equipment/smoke-grenade.md#rules")]
     public void GoInSmoke(float tCough, float tFaint, float tHud, float blur)
@@ -540,10 +522,7 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:s_GrabbedByPlayer.GoInSmoke", Spec = "spec/equipment/smoke-grenade.md#rules")]
     public void GrabbedGoInSmoke(float tHud, float blur) => CombatFx.Notify(this, CombatFx.SmokeBlur, blur, tHud);
 
-    /// <summary>
-    /// The nearest smoke cloud within its effect radius gives the gas instigator, unless a shock was credited more
-    /// recently (stats only).
-    /// </summary>
+    /// <summary>Credits the nearest smoke cloud, unless a shock was credited more recently (stats only).</summary>
     [Uc("SBase.SPlayerController.FindGasInstigator", Sha1 = "6694d54e72ab52aa290a7a450ec0d7c35bee203e")]
     [PortOf("uc:SBase.SPlayerController:FindGasInstigator", Spec = "spec/combat/knockout-and-terminate.md#smoke-and-gas-faint-mercs")]
     public void FindGasInstigator()
@@ -602,7 +581,7 @@ public partial class SPlayerController
             return;
         }
 
-        // The gas outlives its thrower's pawn: a spy who died since keeps the credit through his remembered record.
+        // The gas outlives its thrower's pawn. A spy who died since keeps the credit through their record.
         USPlayerStats? gasserStats = (thrower ?? gasser?.Controller?.PlayerReplicationInfo)?.Stats;
         if (sticky)
         {
@@ -628,9 +607,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The gas knock-out credit of PCChangeServerState (KO spec rule 31): when the server follows a client into
-    /// s_FallDown at DIE_InPlace or into s_FallDropAttacked, the nearest cloud is the instigator. The game-flow port of
-    /// PCChangeServerState calls it before following.
+    /// The gas knock-out credit of PCChangeServerState (KO spec rule 31): the nearest cloud is the instigator. Called
+    /// before the server follows the client into the new state.
     /// </summary>
     [Uc("SBase.SPlayerController.PCChangeServerState", Sha1 = "cc31e893422013af3f50a4f84f08b33c96e05059")]
     [PortOf("uc:SBase.SPlayerController:PCChangeServerState", Spec = "spec/combat/knockout-and-terminate.md#smoke-and-gas-faint-mercs")]
@@ -653,7 +631,7 @@ public partial class SPlayerController
 
     // ---- small owner calls -------------------------------------------------------------------------------
 
-    /// <summary>The dying push on the server (death spec rule 8): falling physics and the velocity at 1/100 scale.</summary>
+    /// <summary>The dying push on the server (death spec rule 8): falling, velocity at 1/100 scale.</summary>
     [Uc("SBase.SPlayerController.ServerSetVelocityForDyingPawn", Sha1 = "281e781023cf187b496c062fecc895ba4f1b3857")]
     [PortOf("uc:SBase.SPlayerController:ServerSetVelocityForDyingPawn", Spec = "spec/combat/death-and-respawn.md#rules")]
     public void ServerSetVelocityForDyingPawn(FVector V)
@@ -681,7 +659,6 @@ public partial class SPlayerController
             Pri2 = RelatedPRI_2,
         });
 
-    /// <summary>ClientPlaySound for this player.</summary>
     public void ClientPlaySoundCombat(AssetRef Sound)
     {
         if (Level.NetMode != ENetMode.NM_Client || IsRemotePlayer)
@@ -690,9 +667,8 @@ public partial class SPlayerController
         }
         else
         {
-            // ClientStickyShock already runs on the owner. Its nested sound calls must execute here;
-            // the view host only handles unported presentation requests and may be absent. Authority
-            // keeps routing through the host so a bot's interface cues never become world sounds.
+            // ClientStickyShock already runs on the owner, so its sounds play here. The server keeps going through the
+            // host, so a bot's interface cues never become world sounds.
             ClientPlaySound(Sound);
         }
     }
@@ -700,8 +676,8 @@ public partial class SPlayerController
     // ---- HUD perturbation -------------------------------------------------------------------------------
 
     /// <summary>
-    /// SHud.SetHudPerturbationLength (native): the HUD is perturbed for <paramref name="Length"/> seconds; while it
-    /// lasts reload, full reload, goggle switching and the scope are refused.
+    /// SHud.SetHudPerturbationLength (native): disturbs a merc's HUD for <paramref name="Length"/> seconds. Reload,
+    /// goggle switching and the scope are refused meanwhile.
     /// </summary>
     [UcNative("ASHud::execSetHudPerturbationLength")]
     [Uc("SBase.SHud.SetHudPerturbationLength", Sha1 = "8e9837b6ae09e7892167b82e504f65ffd00e9729")]
@@ -745,13 +721,11 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>True while the HUD is perturbed (shock, chaff).</summary>
     public bool IsHudPerturbed => myHUD is { bPerturbation: true };
 
     /// <summary>
-    /// The merc head-shot HUD shutdown (sticky-shock-effect.md rule 3.11, spec/hud/screen-effects.md rule 12); spies
-    /// are not affected. The HUD keeps the times and shutdown flag and plays Snd_HudShutdown; the "System malfunction"
-    /// message and the "Rebooting" one 12 s later are the client HUD's (HudEffects, MercHudPage).
+    /// The merc's HUD shutdown after a head shot (sticky-shock-effect.md rule 3.11, spec/hud/screen-effects.md rule
+    /// 12). The client HUD shows the two messages (HudEffects, MercHudPage).
     /// </summary>
     [Uc("SBase.SHud.HudShutDown", Sha1 = "9b48ba9d88d58ed12b14cd49ffe9199eea2082e3")]
     [PortOf("uc:SBase.SHud:HudShutDown", Spec = "spec/hud/screen-effects.md#rules")]

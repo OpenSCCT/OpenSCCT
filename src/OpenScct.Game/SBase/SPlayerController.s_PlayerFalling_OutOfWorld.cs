@@ -6,18 +6,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerFalling_OutOfWorld: a fall below the world: the player is dead at once and
-// the fall goes on until a respawn line or a stop. Written from spec/movement/jump-fall-land.md (falling out of the
-// world).
-//
-// The source declares it as extending s_Inactive; the generated state metadata lists no super state, so this port
-// keeps the parts it needs (no input movement, view only) itself.
+// State s_PlayerFalling_OutOfWorld: a fall below the world. The player is dead at once and falls on until a respawn
+// line or a stop (spec/movement/jump-fall-land.md, falling out of the world).
+// The source extends s_Inactive, but the generated metadata lists no super state, so this state keeps the parts it
+// needs itself.
 public partial class SPlayerController
 {
     /// <remarks>
-    /// Not ported here: the camera position memory and the screen fades (view), the flag drop, the fire and throw
-    /// input clears and the suicide score (objectives, equipment and scoring specs); the ignored
-    /// ClientUpdatePosition, PawnTakeDamage and ReinitPawnBecauseOfDivergences (netcode and combat).
+    /// Not ported here: camera position memory, screen fades, flag drop, input clears, suicide score and the
+    /// ignored ClientUpdatePosition, PawnTakeDamage and ReinitPawnBecauseOfDivergences.
     /// </remarks>
     [Uc("SBase.SPlayerController.s_PlayerFalling_OutOfWorld")]
     public class s_PlayerFalling_OutOfWorld : UcActorState, IPlayerTick, IPlayerMove, IMyNotifyLanded, IMyFalling, IFellOutOfWorld
@@ -29,10 +26,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// The dead fall: the respawn line 8 cylinder heights above the ground straight below (or 1500 below the
-        /// pawn), the world counted as the killer on the server, no health and an instant respawn.
-        /// </summary>
+        /// <summary>The respawn line is 8 cylinder heights above the ground, or 1500 below the pawn.</summary>
         [Uc("SBase.SPlayerController.s_PlayerFalling_OutOfWorld.BeginState", Sha1 = "55579f97f14cd73daf2772edbfc5bac657e95143")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerFalling_OutOfWorld.BeginState", Spec = "spec/movement/jump-fall-land.md#falling-out-of-the-world")]
         public override void BeginState(Actor self)

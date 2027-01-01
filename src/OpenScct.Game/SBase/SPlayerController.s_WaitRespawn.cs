@@ -5,8 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_WaitRespawn: the server restarts the player. Written from
-// spec/game/death-lives-respawn.md (rule 14).
+// State s_WaitRespawn: the server restarts the player (spec/game/death-lives-respawn.md rule 14).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_WaitRespawn")]

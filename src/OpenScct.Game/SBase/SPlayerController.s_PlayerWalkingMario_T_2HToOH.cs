@@ -6,11 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingMario_T_2HToOH: the spy holstering (Mario walking goes on during the
-// clip, on the draw channel). Written from spec/movement/walking.md (transition and resting states).
-//
-// The source declares it as extending s_PlayerWalkingMario; the generated state metadata lists no super state, so
-// the state chain follows the metadata while the C# class keeps the Mario behaviour.
+// State s_PlayerWalkingMario_T_2HToOH: the spy holsters while Mario walking goes on (spec/movement/walking.md,
+// transition and resting states).
+// The source extends s_PlayerWalkingMario, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps the Mario behaviour.
 public partial class SPlayerController
 {
     /// <remarks>Not ported here: the ignored SwitchBinocularVision (equipment spec).</remarks>

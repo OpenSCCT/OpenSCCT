@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLineSpeedTR: tucking into the zip speed pose. Written from
-// spec/movement/zip-line.md (Sliding).
+// State s_ZipLineSpeedTR: tucking into the speed pose (spec/movement/zip-line.md, Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLineSpeedTR")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The tuck: no drop without room to leave the speed pose; the end wall; the slide.</summary>
+        /// <summary>The tuck: no drop without room to leave the speed pose. Checks the end wall, slides.</summary>
         [Uc("SBase.SPlayerController.s_ZipLineSpeedTR.PlayerMove", Sha1 = "fc02ab43ec5367b348a58fe6e7b84e94393049e5")]
         [PortOf("uc:SBase.SPlayerController:s_ZipLineSpeedTR.PlayerMove", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

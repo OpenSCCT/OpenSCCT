@@ -6,17 +6,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController exec DisplayStrategicMap, the state part, and the page's position request: the page itself
-// (StopAllControls, ClientOpenMenu('StrategicMap_InGame')) is the play scene's (game/Scripts/Play/PlayMenu.cs), which
-// asks here first. Written from spec/hud/strategic-map.md.
+// The state part of exec DisplayStrategicMap and its position request (spec/hud/strategic-map.md). The page itself is
+// in game/Scripts/Play/PlayMenu.cs, which asks here first.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_UpdateMinimapParams = new("UpdateMinimapParams");
 
     /// <summary>
-    /// The DisplayStrategicMap key (F7 in both stock layouts) on the player's own machine: true when the strategic map
-    /// may open. Not on a dedicated server's own controller, not on a tutorial map, and not while interacting with an
-    /// object (s_InteractWithObject ignores the key).
+    /// Whether the DisplayStrategicMap key (F7 in both stock layouts) may open the map. Not on a dedicated server or a
+    /// tutorial map, nor while interacting with an object.
     /// </summary>
     [Uc("SBase.SPlayerController.DisplayStrategicMap", Sha1 = "152b2362073afb2e16e50399ead3c911bc1286d2")]
     [PortOf("uc:SBase.SPlayerController:DisplayStrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
@@ -32,10 +30,7 @@ public partial class SPlayerController
             s != CNAME_s_InteractWithObjectWaitingEventCrToSt;
     }
 
-    /// <summary>
-    /// The strategic map's request for positions (<c>PlayerReplicationInfo.UpdateMinimapParams</c>, reliable client to
-    /// server): run on the server for this player's PRI; a client sends it.
-    /// </summary>
+    /// <summary>The strategic map asks the server for positions (UpdateMinimapParams, reliable).</summary>
     public void RequestMinimapParams()
     {
         if (Role < ENetRole.ROLE_Authority)

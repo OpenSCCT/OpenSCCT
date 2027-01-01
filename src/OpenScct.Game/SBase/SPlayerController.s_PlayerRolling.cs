@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerRolling: the spy's roll from a crouch (and the parent of the dive roll):
-// its direction fixed when it starts and turned toward at the Mario turn rate, ending crouched. Written from
-// spec/movement/roll.md.
+// State s_PlayerRolling: the spy's roll from a crouch and the parent of the dive roll. Its direction is fixed at the
+// start (spec/movement/roll.md).
 public partial class SPlayerController
 {
     private FVector _rollAcceleration;
@@ -40,8 +39,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// A broken roll falls; fire mode asks to draw at the end; the roll vector captured at its start drives the
-        /// Mario turn and speed, with no dead zone. The optional camera turn leaves that world-space vector fixed.
+        /// Steers by the roll vector captured at the start, which the optional camera turn never changes. A broken roll
+        /// falls. Fire mode asks to draw at the end.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerRolling.PlayerMove", Sha1 = "eb8b7cf5ad50558c02eddc7d37b2307dad9372fe")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerRolling.PlayerMove", Spec = "spec/movement/roll.md#rolling-s_playerrolling-also-the-parent-of-s_playerrollingup")]
@@ -129,8 +128,8 @@ public partial class SPlayerController
         public override void DropAttack(SPlayerController self, SBasePawn PawnToAttack) => performDropAttack(self, PawnToAttack);
 
         /// <summary>
-        /// The roll knock: on the server, a living spy deals 17 drop-attack damage (pill tag 1) to the pawn. Not ported
-        /// here: the score type 16 and the SGameMessages switch 16 broadcast (scoring spec).
+        /// The roll knock: 17 drop-attack damage (pill tag 1) on the server. Not ported here: score type 16 and its
+        /// SGameMessages broadcast (scoring spec).
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerRolling.performDropAttack", Sha1 = "807849b9c6bc5bcaba411b69514bb374f57d1cf2")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerRolling.performDropAttack", Spec = "spec/movement/roll.md#rolling-s_playerrolling-also-the-parent-of-s_playerrollingup")]
@@ -149,7 +148,7 @@ public partial class SPlayerController
         private const int RollKnockPillTag = 1;
     }
 
-    /// <summary>The end of a roll that stays crouched: the draw when asked, else the crouched resting state for the hands.</summary>
+    /// <summary>The end of a roll that stays crouched: draws when asked, else rests crouched.</summary>
     [Provenance(ProvenanceKind.Decoded, "roll.md rolling rule 3")]
     public void EndRollCrouched(SBasePawn pawn)
     {

@@ -11,7 +11,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SMines: a mine placed by a merc (spec/equipment/mine-launcher.md rules 12 and 20). It arms after
-/// TempsActivation (s_Activated), counts towards its owner's limit, and blasts with the shared mine explosion.
+/// TempsActivation and counts towards its owner's limit.
 /// </summary>
 public partial class SMines
 {
@@ -46,7 +46,6 @@ public partial class SMines
     [PortOf("uc:SBase.SMines:SetInitialState", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void SetInitialState() => bScriptInitialized = true;
 
-    /// <summary>Nothing sticks to a mine.</summary>
     [Uc("SBase.SMines.AcceptStickableGPO", Sha1 = "8567be1d106d88e612e9866eb7503ad103460bfb")]
     [PortOf("uc:SBase.SMines:AcceptStickableGPO", Spec = "spec/equipment/mine-launcher.md#mines")]
     public override bool AcceptStickableGPO() => false;
@@ -106,7 +105,7 @@ public partial class SMines
         }
     }
 
-    /// <summary>The placement sound; on the server the arming timer and the gameplay object's start; the placement time.</summary>
+    /// <summary>The placement sound and time, and on the server the arming timer.</summary>
     [Uc("SBase.SMines.PostBeginPlay", Sha1 = "3de15c4c02e2817df65f9c8bfe5633e57f7cfff0")]
     [PortOf("uc:SBase.SMines:PostBeginPlay", Spec = "spec/equipment/mine-launcher.md#mines")]
     protected override void PostBeginPlay()
@@ -146,8 +145,8 @@ public partial class SMines
     }
 
     /// <summary>
-    /// The mine explosion (natives2-damage.md rule 5): the explosion visual, the noise, the sound for everyone
-    /// (radius 1000), the blast from <paramref name="RefLoc"/> with the falloff from the mine, and the mine is gone.
+    /// The mine explosion (natives2-damage.md rule 5). <paramref name="RefLoc"/> is the blast's start. The falloff is
+    /// from the mine.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-damage.md rule 5: shared shape of SMineProx.Explosion and SMineLaser.Explosion")]
     protected void MineExplosion(ClassRef Effect, AssetRef Sound, FVector RefLoc, float Range, bool bIntRange, int Damage,
@@ -167,7 +166,7 @@ public partial class SMines
         Destroy();
     }
 
-    /// <summary>The spy whose hit (or whose earlier mine's blast) set this mine off; OpenSCCT's own, for achievements.</summary>
+    /// <summary>OpenSCCT: the spy whose hit or earlier mine set this mine off, for achievements.</summary>
     protected Pawn? DetonatedBy { get; private set; }
 
     private CombatDeathSource _activityDeathSource;
@@ -182,7 +181,6 @@ public partial class SMines
             _activityDeathSource = CombatDeathContext.Triggered(CombatDeathContext.MineCause(this), EventInstigator, damageType);
     }
 
-    /// <summary>A moving mover under the mine (MoverWhereIAm).</summary>
     protected bool MoverUnderMineMoves => MoverWhereIAm is { } mover && !mover.Velocity.IsZero();
 
     protected override void CleanupDestroyedReferences()

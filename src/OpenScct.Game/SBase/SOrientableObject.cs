@@ -5,10 +5,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>SBase.SOrientableObject: a prop a player can turn and zoom (sticky and network cameras), spec/devices/cam-network.md.</summary>
+/// <summary>SBase.SOrientableObject: a prop a player can turn and zoom (spec/devices/cam-network.md).</summary>
 public partial class SOrientableObject
 {
-    /// <summary>The turn limits centre on the placed rotation; the view starts there; the activation sound plays.</summary>
+    /// <summary>The turn limits and the view start at the placed rotation. Plays the activation sound.</summary>
     [Uc("SBase.SOrientableObject.PostNetBeginPlay", Sha1 = "ba74e06ce64f4178ecb08c061fa50023d13d354e")]
     [PortOf("uc:SBase.SOrientableObject:PostNetBeginPlay", Spec = "spec/devices/cam-network.md#turning-and-limits")]
     protected override void PostNetBeginPlay()

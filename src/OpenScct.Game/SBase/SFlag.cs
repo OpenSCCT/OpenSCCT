@@ -6,14 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The Story disk ("Secret Files"): taken from its rack, carried, dropped, returned and delivered. Written from
-// spec/objectives/disk-flag.md.
+// The Story disk ("Secret Files"): taken, carried, dropped, returned and delivered (spec/objectives/disk-flag.md).
 public partial class SFlag
 {
-    /// <summary>
-    /// Takes the flag out of play: a carrier drops it (LeaveCarrier), it hides and is no longer pickable, then the
-    /// trigger version.
-    /// </summary>
+    /// <summary>Takes the flag out of play. A carrier drops it first.</summary>
     [UcNative("ASFlag::execDesactivate", Exe = 0x10AE9C60)]
     [PortOf("nat:SBase.SFlag.Desactivate", Spec = "spec/objectives/disk-flag.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10AE9C80 (vtable +0x138): FlagCarrier ? LeaveCarrier; bHidden = true; with a PickupInteraction bPickable = false and its bCanPickup = false; ASObjectiveTrigger::Desactivate")]
@@ -62,9 +58,8 @@ public partial class SFlag
     [PortOf("uc:SBase.SFlag:PostBeginPlay", Spec = "spec/objectives/disk-flag.md#rules")]
     protected override void PostBeginPlay()
     {
-        // A remote dynamic replacement has not received its authored mesh or
-        // PS2 opt-in yet. Its authority already created the pickup/home actors;
-        // do not run the PC rack/disk substitution on factory defaults here.
+        // A remote replacement has no authored mesh or PS2 opt-in yet, so it must not run the PC rack and disk swap.
+        // The server already made the pickup and home actors.
         if (Role != ENetRole.ROLE_Authority && !bNoDelete)
         {
             base.PostBeginPlay();
@@ -77,8 +72,7 @@ public partial class SFlag
             Ps2PlaceAtConsole();
             InitialLocation = Location;
             InitialRotation = Rotation;
-            // The PS2 GamePlayObject base has no PC-only bNoDelete default.
-            // Its Spawn creates an invisible home return volume.
+            // Without the PC's bNoDelete default, the PS2 spawn creates an invisible home return volume.
             var home = new SFlagDropZone
             {
                 bPS2Objective = true, bStatic = false, bNoDelete = false,
@@ -136,10 +130,7 @@ public partial class SFlag
         UpdateInactiveVisibility();
     }
 
-    /// <summary>
-    /// Sends the disk home (rule 6): back on its rack, touchable, takeable through the menu again, unless a lock is
-    /// pending. No message and no drop zone change.
-    /// </summary>
+    /// <summary>Sends the disk home (rule 6) without a message or a drop zone change.</summary>
     [Uc("SBase.SFlag.Reset", Sha1 = "09c18f14524a04df65abc980d125f2a226b8d11d")]
     [PortOf("uc:SBase.SFlag:Reset", Spec = "spec/objectives/disk-flag.md#rules")]
     public override void Reset()
@@ -191,8 +182,8 @@ public partial class SFlag
     }
 
     /// <summary>
-    /// Straight home from a carrier or from flight: he fell out of the world with it, or it fell where nobody can fetch
-    /// it. The reset alone leaves a flying one falling and its last carrier as owner, and then nobody could take it.
+    /// Straight home from a carrier or from flight, when it fell where nobody can fetch it. The reset alone leaves it
+    /// falling with its last carrier as owner.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original destroys it below the world and drops a fallen carrier's at his start spot")]
     public void SendHome()
@@ -231,10 +222,7 @@ public partial class SFlag
 
     // ---- carry ------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// A player takes the disk (rule 12): the carrier is recorded and told where to go, everyone hears it was
-    /// stolen, the listed drop zones open for a spy, and the mercs are told to get it back.
-    /// </summary>
+    /// <summary>A player takes the disk (rule 12): everyone is told and a spy's drop zones open.</summary>
     [Uc("SBase.SFlag.NotifyPickup", Sha1 = "e3bc10d776996d2388950ad99cea695fa38f4d6b")]
     [PortOf("uc:SBase.SFlag:NotifyPickup", Spec = "spec/objectives/disk-flag.md#rules")]
     protected internal override bool NotifyPickup(Controller Instigator)
@@ -283,10 +271,7 @@ public partial class SFlag
         return false;
     }
 
-    /// <summary>
-    /// The carrier lets go (rule 17): the disk falls from his hand, nobody carries it, and the zones no carried disk
-    /// lists close their entries (their lids stay open).
-    /// </summary>
+    /// <summary>The carrier lets go (rule 17). Zones no carried disk lists close their entries.</summary>
     [Uc("SBase.SFlag.Throw", Sha1 = "b43920bc270aa553dd0912d5689870e96f768f23")]
     [PortOf("uc:SBase.SFlag:Throw", Spec = "spec/objectives/disk-flag.md#rules")]
     protected internal override void Throw(Controller? Thrower, FVector ThrowVelocity)
@@ -321,7 +306,7 @@ public partial class SFlag
         }
     }
 
-    /// <summary>The disk came to rest (rule 19): it can be touched, never taken through the menu, until it goes home.</summary>
+    /// <summary>The disk came to rest (rule 19): touchable, but not through the menu, until it goes home.</summary>
     [Uc("SBase.SFlag.StoppedMoving", Sha1 = "0f18bd754eb092b724af43ad949d947324c70f81")]
     [PortOf("uc:SBase.SFlag:StoppedMoving", Spec = "spec/objectives/disk-flag.md#rules")]
     protected internal override void StoppedMoving()
@@ -362,10 +347,7 @@ public partial class SFlag
 
     // ---- delivery ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Whether <paramref name="A"/> takes this disk (rule 26): a listed zone while the objective is open (the
-    /// carrier becomes the taker), or the default zone for a merc carrier (the disk goes home).
-    /// </summary>
+    /// <summary>Whether this zone takes the disk (rule 26). A merc's default zone sends it home.</summary>
     [Uc("SBase.SFlag.CheckDropZone", Sha1 = "cefc66933afcae1bdb74b5dd8a46984470286352")]
     [PortOf("uc:SBase.SFlag:CheckDropZone", Spec = "spec/objectives/disk-flag.md#rules")]
     public bool CheckDropZone(Actor? A)
@@ -445,10 +427,7 @@ public partial class SFlag
 
     // ---- positioning ------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The carrier's stand spot in front of a disk or zone entry (<c>s_FlagAndDropZone_GoTo</c> rule 9): 67 uu
-    /// along the entry's facing at the pawn's height, looking back at it.
-    /// </summary>
+    /// <summary>Where the carrier stands: 67 uu in front of the entry (s_FlagAndDropZone_GoTo rule 9).</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_FlagAndDropZone_GoTo.BeginState stand spot")]
     public static void GetStandSpot(SInteractObject entry, Pawn pawn, out FVector Spot, out FVector Facing)
     {
