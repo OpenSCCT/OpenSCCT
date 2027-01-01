@@ -30,7 +30,7 @@ public sealed class ShellPartTests : IDisposable
     private static Work Of(WorkGate gate, LauncherProduct? owner = LauncherProduct.Game) => new(gate, owner, "OpenSCCT is being updated.", new WorkStatus("Checking", ""));
 
     [Fact]
-    public void OnlyOnePieceOfWorkRunsAndTheGateOpensAfterIt()
+    public async Task OnlyOnePieceOfWorkRunsAndTheGateOpensAfterIt()
     {
         WorkGate gate = Gate();
         var end = new TaskCompletionSource();
@@ -41,11 +41,11 @@ public sealed class ShellPartTests : IDisposable
         Assert.True(gate.Busy);
         Task<WorkResult?> second = gate.RunAsync(Of(gate), _ => throw new InvalidOperationException("must not run"), () => Task.CompletedTask);
         _ui.Until(() => second.IsCompleted);
-        Assert.Null(second.Result);
+        Assert.Null(await second);
 
         end.SetResult();
         _ui.Until(() => first.IsCompleted && freed);
-        Assert.Equal(WorkEnd.Done, first.Result!.End);
+        Assert.Equal(WorkEnd.Done, (await first)!.End);
         Assert.True(settled);
         Assert.False(gate.Busy);
     }
@@ -95,7 +95,7 @@ public sealed class ShellPartTests : IDisposable
     }
 
     [Fact]
-    public void CancelShowsStoppingUntilTheWorkHasStopped()
+    public async Task CancelShowsStoppingUntilTheWorkHasStopped()
     {
         WorkGate gate = Gate();
         Work work = Of(gate);
@@ -105,7 +105,7 @@ public sealed class ShellPartTests : IDisposable
         Assert.True(work.Stopping);
         Assert.True(gate.Busy);
         _ui.Until(() => run.IsCompleted);
-        Assert.Equal(WorkEnd.Stopped, run.Result!.End);
+        Assert.Equal(WorkEnd.Stopped, (await run)!.End);
     }
 
     [Fact]
@@ -122,16 +122,17 @@ public sealed class ShellPartTests : IDisposable
     }
 
     [Fact]
-    public void ATimeoutIsAFailureAndNotAStopOfThePlayer()
+    public async Task ATimeoutIsAFailureAndNotAStopOfThePlayer()
     {
         WorkGate gate = Gate();
         Task<WorkResult?> run = gate.RunAsync(Of(gate), _ => throw new TaskCanceledException(), () => Task.CompletedTask);
 
         _ui.Until(() => run.IsCompleted);
 
-        Assert.Equal(WorkEnd.Failed, run.Result!.End);
-        Assert.Equal(Problems.NoAnswer, Problems.Text(run.Result.Problem!));
-        Assert.Equal("The download stopped", Failure.From(run.Result, "The update", () => { }).Heading);
+        WorkResult ended = (await run)!;
+        Assert.Equal(WorkEnd.Failed, ended.End);
+        Assert.Equal(Problems.NoAnswer, Problems.Text(ended.Problem!));
+        Assert.Equal("The download stopped", Failure.From(ended, "The update", () => { }).Heading);
     }
 
     [Fact]
@@ -241,8 +242,8 @@ public sealed class ShellPartTests : IDisposable
         var editor = new GitHubReleaseClient(http, new ReleaseSource("o", "editor", null), dir.Combine("b"), _time, limit);
         CancellationToken cancel = TestContext.Current.CancellationToken;
 
-        Assert.NotNull((await game.GetReleasesAsync(cancel).ConfigureAwait(false)).RateLimitReset);
-        ReleaseFeed second = await editor.GetReleasesAsync(cancel).ConfigureAwait(false);
+        Assert.NotNull((await game.GetReleasesAsync(cancel)).RateLimitReset);
+        ReleaseFeed second = await editor.GetReleasesAsync(cancel);
 
         Assert.Equal(1, asked);
         Assert.NotNull(second.RateLimitReset);
@@ -269,7 +270,7 @@ public sealed class ShellPartTests : IDisposable
     }
 
     [Fact]
-    public void QuestionsComeOneAfterAnotherAndADoubleClickAnswersOnce()
+    public async Task QuestionsComeOneAfterAnotherAndADoubleClickAnswersOnce()
     {
         var questions = new Questions(() => { });
         Task<bool> first = questions.ConfirmAsync("one", "", "Yes");
@@ -285,8 +286,8 @@ public sealed class ShellPartTests : IDisposable
         questions.Current.Answers[0].Run();
         _ui.Until(() => first.IsCompleted && second.IsCompleted);
 
-        Assert.True(first.Result);
-        Assert.Equal(new Chosen(0, false), second.Result);
+        Assert.True(await first);
+        Assert.Equal(new Chosen(0, false), await second);
         Assert.Null(questions.Current);
     }
 
@@ -387,6 +388,6 @@ public sealed class ShellPartTests : IDisposable
         Assert.Equal(1, saved.RootElement.GetProperty("FromTheFuture").GetProperty("a").GetInt32());
         foreach (string name in new[] { "CheckOnStart", "EditorCheckOnStart", "UnrealCheckOnStart", "IncludePrereleases", "EditorIncludePrereleases", "UnrealIncludePrereleases" })
             Assert.True(saved.RootElement.GetProperty(name).GetBoolean());
-        Assert.Empty(Directory.GetFiles(dir.Path).Where(f => f != file));
+        Assert.DoesNotContain(Directory.GetFiles(dir.Path), f => f != file);
     }
 }

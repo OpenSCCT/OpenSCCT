@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Launcher.Content;
 using OpenScct.Launcher.Launch;
@@ -105,9 +106,10 @@ public sealed class LauncherSwapAndSettingsTests
         if (undo) swap.Swap();
         // Without FileShare.Delete nobody can rename or replace the file while it is read.
         var scanner = new FileStream(undo ? exe : swap.NewPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        Task letGo = Task.Delay(400).ContinueWith(_ => scanner.Dispose(), TaskScheduler.Default);
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+        Task letGo = Task.Delay(400, cancel).ContinueWith(_ => scanner.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
-        await Task.Run(() => { if (undo) swap.Undo(exe); else swap.Swap(); });
+        await Task.Run(() => { if (undo) swap.Undo(exe); else swap.Swap(); }, cancel);
         await letGo;
 
         Assert.Equal(undo ? "old" : "new", File.ReadAllText(exe));

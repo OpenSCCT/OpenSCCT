@@ -456,7 +456,7 @@ public sealed class LauncherWorkTests
     }
 
     [Fact]
-    public void ALinkWaitsForAQuestionAndCanBeDismissed()
+    public async Task ALinkWaitsForAQuestionAndCanBeDismissed()
     {
         using var shell = new ShellFixture();
         shell.Release("0.8.188");
@@ -477,7 +477,7 @@ public sealed class LauncherWorkTests
         shell.Until(() => shell.Blade().Heading == "Ready to play");
         shell.Ui.Quiet();
         Assert.Empty(shell.Programs.Started);
-        Assert.False(question.Result);
+        Assert.False(await question);
     }
 
     [Fact]
