@@ -23,9 +23,10 @@ function Resolve-LauncherExe {
     if ($launcherVersion -notmatch $semver) { throw "LauncherVersion '$launcherVersion' is not MAJOR.MINOR.PATCH[-PRERELEASE]." }
     $linux = $Platform -eq 'linux-x64'
     $projectDir = if ($linux) { 'src/OpenScct.Launcher.Linux' } else { 'src/OpenScct.Launcher' }
-    $sources = $projectDir, 'src/OpenScct.Launcher.Core', 'src/OpenScct.Maps', 'game/branding/icon.ico', 'shared/ProjectLinks.cs', 'shared/SteamVersusMaps.txt'
-    if ($linux) { $sources += 'Directory.Packages.props', 'src/OpenScct.Launcher/branding/operation.jpg' }
-    else { $sources += 'docs/images/launcher-maps' }
+    # Everything that goes into the exe: a file left out here could change it under an old version.
+    $sources = $projectDir, 'src/OpenScct.Launcher.UI', 'src/OpenScct.Launcher.Core', 'src/OpenScct.Maps', 'Directory.Packages.props',
+        'docs/images/launcher', 'docs/images/launcher-maps', 'game/branding/icon.ico', 'shared/ProjectLinks.cs', 'shared/SteamVersusMaps.txt',
+        'packaging/licenses/Dotnet-LICENSE.txt', 'packaging/licenses/Dotnet-ThirdPartyNotices.txt'
     $fingerprint = if ($LauncherExe) { '' } else { ($sources | ForEach-Object { (& git -C $RepoRoot rev-parse "${Commit}:$_").Trim() }) -join ' ' }
     # Kept locally (and its checksum published) under the versioned name; released under the plain name.
     $launcherName = if ($linux) { "OpenSCCT.Launcher-$launcherVersion-linux-x64" } else { "OpenSCCT.Launcher-$launcherVersion-win-x64.exe" }

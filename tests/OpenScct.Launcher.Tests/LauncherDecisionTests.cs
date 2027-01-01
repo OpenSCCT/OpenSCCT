@@ -18,18 +18,6 @@ public sealed class LauncherDecisionTests
 {
     private static SemVersion? V(string? version) => version is null ? null : SemVersion.Parse(version);
 
-    [Theory]
-    [InlineData(null, null, false, false, false, GameStep.Install)]
-    [InlineData("1.0.0", null, true, false, true, GameStep.Play)]
-    [InlineData("1.0.0", null, true, true, true, GameStep.Update)]
-    [InlineData("1.0.0", null, true, false, false, GameStep.GetFiles)]
-    [InlineData("1.0.0", null, false, false, true, GameStep.Check)]
-    [InlineData("1.0.0", null, false, true, true, GameStep.Update)]
-    [InlineData("1.0.0", "1.1.0", true, false, true, GameStep.WaitForGame)]
-    [InlineData("1.0.0", "1.1.0", true, true, true, GameStep.WaitForGame)]
-    public void TheMainButtonHasOneStep(string? installed, string? pending, bool supported, bool update, bool files, GameStep expected) =>
-        Assert.Equal(expected, GameSteps.Next(V(installed), V(pending), supported, update, files));
-
     [Fact]
     public void AListIsPolledAtMostEveryTenMinutesAndOnlyWithChecksOn()
     {

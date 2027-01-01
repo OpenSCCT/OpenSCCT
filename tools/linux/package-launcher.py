@@ -22,7 +22,7 @@ def package(binary: Path, output: Path, repo: Path) -> tuple[Path, Path]:
     files.append((repo / "game/branding/icon.svg", "openscct.svg", 0o644))
     for name in ("Dotnet-LICENSE.txt", "Dotnet-ThirdPartyNotices.txt"):
         files.append((repo / "packaging/licenses" / name, "licenses/" + name, 0o644))
-    for license_file in sorted((repo / "src/OpenScct.Launcher.Linux/licenses").glob("*")):
+    for license_file in sorted((repo / "src/OpenScct.Launcher.UI/licenses").glob("*")):
         if license_file.is_file():
             files.append((license_file, "licenses/" + license_file.name, 0o644))
     with tarfile.open(str(archive) + ".tmp", "w:gz", format=tarfile.PAX_FORMAT) as tar:
