@@ -255,6 +255,16 @@ public sealed class OwnerCallTests
         Assert.Equal(grabs, p.Spy.m_AttackTarget is not null);
     }
 
+    [Fact]
+    public void ASpyOnALedgeHearsThatHisPullWasRefused()
+    {
+        Pair p = Apart();
+        p.MercPc.GotoState(new Name("s_LyingOnGround"));
+        Send(p.SpyPc, "AskServerToGrabPawnFromLedge", new CombatCall { Actor1 = p.Merc });
+        Assert.Contains(p.Net.ToClients, c => ReferenceEquals(c.To, p.SpyPc) && c.Call.Function == new Name("ServerSendAnEvent") &&
+            c.Call.Int1 == (int)SentEventType_.SE_GrabFromLedgePb);
+    }
+
     [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]

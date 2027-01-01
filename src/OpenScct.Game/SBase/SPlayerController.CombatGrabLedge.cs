@@ -55,8 +55,8 @@ public partial class SPlayerController
         P.m_LedgeGrabArmsZone.X + K.LedgeGrabArmsMargin + P.CollisionRadius + K.LedgeGrabRadiusMargin;
 
     /// <summary>
-    /// The server's ledge grab (rule 32): a crouched spy is refused; a merc whose state cannot be grabbed gets no
-    /// answer; the refusal test is the original's inverted one (only a merc woken within 3.8 s and not recently
+    /// The server's ledge grab (rule 32): a crouched spy and a merc whose state cannot be grabbed are refused (the
+    /// original sends no answer for the merc, so the spy reaches until his timeout); the refusal test is the original's inverted one (only a merc woken within 3.8 s and not recently
     /// shocked is checked against the box); the merc needs a clear path to the pull spot. Then the merc is moved to
     /// the spot and both players enter their ledge grab states.
     /// </summary>
@@ -86,6 +86,7 @@ public partial class SPlayerController
         if (PawnToGrab.Controller is not SPlayerController merc || !CombatStateEvents.CanBeGrabbed(merc) ||
             (PawnToGrab.bIsCrouched && !PawnToGrab.CanUnCrouch()))
         {
+            ServerSendAnEvent(SentEventType_.SE_GrabFromLedgePb);
             return;
         }
 
