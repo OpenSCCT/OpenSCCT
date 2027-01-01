@@ -39,7 +39,8 @@ internal sealed class MapsPage : Grid
     private readonly List<ChoiceBox> _choices = new();
     private readonly List<ActionSlot> _actions = new();
     private (MapFilter Filter, string Search, string Choices) _last;
-    private bool _narrow, _low, _typing;
+    private string? _asked, _marked;
+    private bool _narrow, _low, _typing, _reveal;
 
     public MapsPage(ILauncher launcher, Func<string, Stream?>? pictures)
     {
@@ -95,7 +96,7 @@ internal sealed class MapsPage : Grid
         _updates.Chosen = state.Filter == MapFilter.Updates;
         ToolTip.SetTip(_installed, Count(state.Installed, "installed"));
         ToolTip.SetTip(_updates, Count(state.Updates, "with an update"));
-        if (!_search.IsFocused && _search.Text != state.Search && !(_search.Text is null && state.Search.Length == 0))
+        if ((!_search.IsFocused || state.Highlight != _asked) && _search.Text != state.Search && !(_search.Text is null && state.Search.Length == 0))
         {
             _typing = true;
             _search.Text = state.Search;
@@ -110,13 +111,23 @@ internal sealed class MapsPage : Grid
         _none.IsVisible = !state.Loading && state.Cards.Count == 0 && state.Message is null;
 
         (MapFilter, string, string) now = (state.Filter, state.Search, string.Join(',', state.Choices.Select(c => c.Selected)));
+        if (state.Highlight != _asked)
+        {
+            (_asked, _marked, _reveal) = (state.Highlight, state.Highlight, state.Highlight is not null);
+        }
+        else if (now != _last)
+        {
+            // The player looks for something else now.
+            (_marked, _reveal) = (null, false);
+        }
+
         if (now != _last)
         {
             _last = now;
             _scroll.Offset = default;
         }
 
-        _wall.Show(state.Cards);
+        if (_wall.Show(state.Cards, _marked, _reveal)) _reveal = false;
     }
 
     private static string Count(int maps, string what) => maps == 1 ? $"1 map {what}" : $"{maps} maps {what}";

@@ -26,6 +26,7 @@ internal sealed class MapCardView : PushButton
     private readonly Icon _problem = new(Shape.Warning, 15) { Margin = new Thickness(0, 0, 6, 0) };
     private readonly Label _verb = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _verbBox;
+    private readonly Border _mark = new() { BorderBrush = Look.Yellow, BorderThickness = new Thickness(3), IsHitTestVisible = false, IsVisible = false };
     private MapCard? _card;
 
     public MapCardView(MapPictures pictures) : base(Rest, Bright, new(Look.PaperDown, Look.Ink))
@@ -42,7 +43,8 @@ internal sealed class MapCardView : PushButton
         var words = new StackPanel { Margin = new Thickness(14, 8, 14, 10), Children = { _title, line } };
         var art = new Panel { Children = { _none, _picture } };
         var track = new Panel { Height = Bar, Children = { _done } };
-        Content = new Grid { RowDefinitions = new RowDefinitions($"*,{Bar},Auto"), Children = { art, track, words } };
+        Content = new Grid { RowDefinitions = new RowDefinitions($"*,{Bar},Auto"), Children = { art, track, words, _mark } };
+        Grid.SetRowSpan(_mark, 3);
         Grid.SetRow(track, 1);
         Grid.SetRow(words, 2);
         Painted += Colour;
@@ -54,7 +56,8 @@ internal sealed class MapCardView : PushButton
 
     public int Index { get; set; }
 
-    public void Show(MapCard card, int index, int count)
+    /// <param name="marked">A link asked for this map.</param>
+    public void Show(MapCard card, int index, int count, bool marked)
     {
         bool other = _card?.Code != card.Code;
         if (other)
@@ -84,6 +87,9 @@ internal sealed class MapCardView : PushButton
         _done.Width = Math.Max(0, Bounds.Width * Math.Clamp(card.Progress, 0, 1));
         string name = $"{card.Main.Text} {card.Title}, {card.Status}";
         if (AutomationProperties.GetName(this) != name) AutomationProperties.SetName(this, name);
+        if (ToolTip.GetTip(this) as string != card.Detail) ToolTip.SetTip(this, card.Detail);
+        AutomationProperties.SetHelpText(this, card.Detail);
+        _mark.IsVisible = marked;
         AutomationProperties.SetPositionInSet(this, index + 1);
         AutomationProperties.SetSizeOfSet(this, count);
         Colour();

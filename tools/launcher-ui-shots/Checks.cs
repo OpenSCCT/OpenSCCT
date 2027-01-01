@@ -128,6 +128,11 @@ internal static class Checks
         That(demo.State.Maps.Cards.Count == 1, "typing searches");
         Press(window, Key.Down);
         That(Focused(window) is MapCardView, "Down goes from the search to the maps");
+        demo.SetMapSearch("");
+        string far = demo.State.Maps.Cards[150].Code;
+        demo.Open(new LauncherRequest(LauncherRequestKind.Map, far.ToLowerInvariant()));
+        Program.Settle(window);
+        That(Focused(window) is MapCardView asked && asked.Code == far && ToolTip.GetTip(asked) is string { Length: > 0 } && scroll.Offset.Y > 1000, $"a map link goes to its map, not to {Name(Focused(window))}");
         window.CloseNow();
     }
 

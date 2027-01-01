@@ -46,6 +46,7 @@ internal sealed class DemoLauncher : ILauncher
     private LauncherPage _page = LauncherPage.Play;
     private LauncherProduct _selected = LauncherProduct.Game, _news = LauncherProduct.Game;
     private MapFilter _filter = MapFilter.All;
+    private string? _wanted;
     private string _search = "";
     private bool _film = true;
 
@@ -115,7 +116,12 @@ internal sealed class DemoLauncher : ILauncher
 
     public bool RequestClose() => true;
 
-    public void Open(LauncherRequest request) { }
+    public void Open(LauncherRequest request)
+    {
+        if (request.Kind != LauncherRequestKind.Map) return;
+        _wanted = request.Value;
+        ShowPage(LauncherPage.Maps);
+    }
 
     public void Refresh()
     {
@@ -228,7 +234,7 @@ internal sealed class DemoLauncher : ILauncher
             new("Order", ["Name", "Newest", "Size"], _choices[2], i => Choose(2, i)),
         ];
         List<UiAction> actions = updates > 0 && !FewMaps ? [new UiAction("Update all", () => { }, "34 MB", Style: ActionStyle.Primary)] : [];
-        return new MapsState(_filter, _search, 181, _maps.Count(m => m.State == MapCardState.Installed), updates, pass.Select(Card).ToList(), choices, actions, MapWork, MapMessage, MapsLoading);
+        return new MapsState(_filter, _search, 181, _maps.Count(m => m.State == MapCardState.Installed), updates, pass.Select(Card).ToList(), choices, actions, MapWork, MapMessage, MapsLoading) { Highlight = _wanted };
     }
 
     private void Choose(int which, int option) { _choices[which] = option; Refresh(); }
@@ -250,7 +256,7 @@ internal sealed class DemoLauncher : ILauncher
             map.State = map.State is MapCardState.Available or MapCardState.UpdateAvailable or MapCardState.Failed ? MapCardState.Waiting : MapCardState.Available;
             map.Progress = 0;
             Refresh();
-        }), [new UiAction("Show on GitHub", () => { }, Icon: ActionIcon.Link), new UiAction("Open the map folder", () => { })]);
+        }), [new UiAction("Show on GitHub", () => { }, Icon: ActionIcon.Link), new UiAction("Open the map folder", () => { })]) { Detail = $"{map.Title}\n{map.Size} MB, Story and Deathmatch" };
     }
 
     private NewsState BuildNews()

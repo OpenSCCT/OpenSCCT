@@ -23,7 +23,7 @@ internal sealed class MapWall : Panel
     private readonly Stack<MapCardView> _spare = new();
     private readonly MapPictures _pictures;
     private IReadOnlyList<MapCard> _cards = [];
-    private string? _current;
+    private string? _current, _marked;
     private int _currentIndex;
     private ScrollViewer? _scroll;
     private int _columns = 1;
@@ -39,18 +39,26 @@ internal sealed class MapWall : Panel
 
     public int Count => _cards.Count;
 
-    public void Show(IReadOnlyList<MapCard> cards)
+    /// <param name="marked">The map a link asked for, or null.</param>
+    /// <param name="reveal">Scroll to that map and put the focus on it.</param>
+    /// <returns>False while that map is not in the list yet.</returns>
+    public bool Show(IReadOnlyList<MapCard> cards, string? marked = null, bool reveal = false)
     {
         bool focused = IsKeyboardFocusWithin;
         bool resized = cards.Count != _cards.Count;
         _cards = cards;
-        int at = IndexOf(_current);
+        _marked = marked;
+        int at = IndexOf(reveal ? marked : _current);
+        bool found = reveal && at >= 0;
+        if (found) Move(at);
         // The map left the list, such as an update that is done. Its neighbour takes its place.
         if (at < 0) Move(Math.Clamp(_currentIndex, 0, Math.Max(0, cards.Count - 1)));
         else _currentIndex = at;
         if (resized) InvalidateMeasure();
         Realise();
-        if (focused && !IsKeyboardFocusWithin) Dispatcher.UIThread.Post(FocusCurrent, DispatcherPriority.Loaded);
+        // The layout comes first. Before it there is nothing to scroll to.
+        if (found || focused && !IsKeyboardFocusWithin) Dispatcher.UIThread.Post(FocusCurrent, DispatcherPriority.Loaded);
+        return found;
     }
 
     public void FocusCurrent()
@@ -79,8 +87,9 @@ internal sealed class MapWall : Panel
     private int IndexOf(string? code)
     {
         if (code is null) return -1;
-        if (_currentIndex < _cards.Count && _cards[_currentIndex].Code == code) return _currentIndex;
-        for (int i = 0; i < _cards.Count; i++) if (_cards[i].Code == code) return i;
+        // A link may spell the code in its own way.
+        if (_currentIndex < _cards.Count && _cards[_currentIndex].Code.Equals(code, StringComparison.OrdinalIgnoreCase)) return _currentIndex;
+        for (int i = 0; i < _cards.Count; i++) if (_cards[i].Code.Equals(code, StringComparison.OrdinalIgnoreCase)) return i;
         return -1;
     }
 
@@ -140,7 +149,7 @@ internal sealed class MapWall : Panel
             }
 
             moved |= view.Index != index;
-            view.Show(_cards[index], index, _cards.Count);
+            view.Show(_cards[index], index, _cards.Count, _marked is not null && _marked.Equals(code, StringComparison.OrdinalIgnoreCase));
         }
 
         Stops();
