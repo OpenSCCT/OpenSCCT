@@ -14,12 +14,6 @@ public sealed class ActorRef
     private readonly ActorIndex? _index;
     private object? _target;
 
-    /// <summary>A reference that is not attached to a document (for authoring); <see cref="Target"/> is null.</summary>
-    public ActorRef(string id)
-        : this(id, null)
-    {
-    }
-
     internal ActorRef(string id, ActorIndex? index)
     {
         ArgumentNullException.ThrowIfNull(id);

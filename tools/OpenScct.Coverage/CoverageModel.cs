@@ -105,8 +105,6 @@ internal sealed class CoverageInputs
     /// <summary>The sim runner report, or null when there is none (then nothing is verified by scenarios).</summary>
     public IReadOnlyList<SimResult>? Report { get; init; }
 
-    public string? ReportPath { get; init; }
-
     public bool AllTimings { get; init; }
 
     /// <summary>Problems found while reading the inputs; they are reported with the rest.</summary>

@@ -398,7 +398,7 @@ public sealed partial class TeamAi
             {
                 Consider(TeamGoal.ClimbBoost, mate, mate.bReadyForShortLadder && d < TeamAiK.ClimbRange, 0.7f, d);
                 Consider(TeamGoal.ClimbHoist, mate, mate.bReadyForHoistClimb && d < TeamAiK.ClimbRange, 0.7f, d);
-                Consider(TeamGoal.OfferBoost, mate, WantsBoost(pawn, mate, now), 0.55f, d);
+                Consider(TeamGoal.OfferBoost, mate, WantsBoost(mate, now), 0.55f, d);
             }
         }
 
@@ -504,7 +504,7 @@ public sealed partial class TeamAi
     }
 
     /// <summary>True when a person stands at a boost spot and looks up for a moment.</summary>
-    private bool WantsBoost(SBasePawn pawn, SBasePawn mate, float now)
+    private bool WantsBoost(SBasePawn mate, float now)
     {
         bool candidate = mate.Controller is SPlayerController { Player: not AiViewport } human && mate.Physics == EPhysics.PHYS_Walking &&
             mate.Velocity.SizeSquared() < 25f * 25f && Pitch(human.Rotation) > TeamAiK.OfferLookUpPitch && BoostSpot(mate, out _, out _);

@@ -133,9 +133,6 @@ public sealed class LightReach
         for (int i = 0; i < _spawned.Length; i++) _spawned[i] = new Source(spot: false);
     }
 
-    /// <summary>Meshes registered with at least one twin.</summary>
-    public int Meshes => _nodes.Count;
-
     /// <summary>Meshes drawing their twins without the spot term this frame.</summary>
     public int NoSpotMeshes => _inState[(int)State.NoSpot] + _inState[(int)State.NormalNoSpot];
 

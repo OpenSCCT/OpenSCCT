@@ -870,34 +870,6 @@ public sealed partial class PawnAnimation
     }
 
     /// <summary>
-    /// Loops a clip without restarting its frame, at rate 0 until <see cref="SetPlayRate"/>. Not the engine's
-    /// <see cref="SetAnimSequence"/>.
-    /// </summary>
-    public void SetSequence(int channel, PawnClip clip)
-    {
-        using var change = TrackAuthoredChange(channel);
-        ArgumentNullException.ThrowIfNull(clip);
-        PawnAnimChannel c = _channels[channel];
-        if (c.Sequence == clip.Name && c.Clip is not null)
-        {
-            return;
-        }
-
-        bool wasPlaying = c.Clip is not null;
-        SetAnimSequence(channel, clip);
-        c.bLoop = true;
-        c.bBackward = false;
-        c.bMirror = false;
-        c.TweenRate = 0f;
-        c.Rate = 0f;
-        c.AnimLast = clip.Frames <= 1 ? 0f : 1f - (1f / clip.Frames);
-        if (!wasPlaying)
-        {
-            c.Frame = 0f;
-        }
-    }
-
-    /// <summary>
     /// SetAnimSequence (ANSWERS-anim.md A3): changes the sequence and keeps frame, rate and direction.
     /// </summary>
     [UcNative("USkeletalMeshInstance::SetAnimSequence", Editor = 0x11102a10)]
@@ -943,9 +915,6 @@ public sealed partial class PawnAnimation
         c.bAnimNotify = false;
         c.BaseRate = 0f;
     }
-
-    /// <summary>A channel's play rate (1 plays its clip at the clip's own rate, 0 holds the frame).</summary>
-    public void SetPlayRate(int channel, float playRate) => SetChannelRateScale(channel, playRate);
 
     /// <summary>SetChannelRateScale: AnimRate = scale x base rate (0 freezes the channel).</summary>
     [UcNative("USkeletalMeshInstance::SetChannelRateScale", Editor = 0x11102730)]

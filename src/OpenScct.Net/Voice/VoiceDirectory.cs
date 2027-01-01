@@ -171,8 +171,6 @@ public sealed class StaticVoiceDirectory : IVoiceDirectory
         _members[i] = change(_members[i]);
     }
 
-    public void AddMutualMute(ushort a, ushort b) => _mutes.Add((a, b));
-
     public void Fill(VoiceRoster roster)
     {
         ArgumentNullException.ThrowIfNull(roster);

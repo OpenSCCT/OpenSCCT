@@ -162,7 +162,7 @@ public partial class FpsBenchmark : Node
             // Settle the final screenshot at the same pose; the measured window otherwise traverses a full loop.
             _projectorReceivers.Update(_index >= 0 && receiverPhase >= _seconds - .15 ? 0 : receiverPhase);
         }
-        if (_index < 0) { Next(elapsed); _last = now; return; }
+        if (_index < 0) { Next(); _last = now; return; }
         double ms = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
         _last = now;
         // Sampled in warm-up too, so viewports have measurement on and a baseline before the window starts.
@@ -211,10 +211,10 @@ public partial class FpsBenchmark : Node
         if (_profiling) AppendAux();
         if (elapsed - _start < _warmup + _seconds) return;
         SaveCase();
-        Next(elapsed);
+        Next();
     }
 
-    private void Next(double elapsed)
+    private void Next()
     {
         if (++_index >= _shots.Count)
         {

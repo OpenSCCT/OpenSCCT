@@ -200,8 +200,6 @@ public sealed class BotMatch : IDisposable
 
     public NavCache Nav { get; }
 
-    public long Frame { get; private set; }
-
     public GameReplicationInfo? ServerGri => Server.Game?.GameReplicationInfo;
 
     /// <summary>True when the server's round has a winner.</summary>
@@ -217,7 +215,6 @@ public sealed class BotMatch : IDisposable
     /// <summary>The bots' half of a frame, for a server that is ticked elsewhere.</summary>
     public void StepBots(long nowMicros)
     {
-        Frame++;
         if (!Settings.TerminalsBlockPlayers)
         {
             UnblockTerminals(Server.World);

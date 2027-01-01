@@ -85,8 +85,6 @@ internal sealed class SoftBodySim
 
     public FVector Position(int i) => _pos[i];
 
-    public bool IsFixed(int i) => _fixed[i];
-
     /// <summary>Reads an instance's softBody block. Null when it is not valid.</summary>
     public static SoftBodySim? Read(JsonElement body)
     {

@@ -22,9 +22,6 @@ public static class MovementMath
 
     public static int Yaw(FVector v) => Rotator(v).Yaw;
 
-    /// <summary>The horizontal part of a vector.</summary>
-    public static FVector Flat(FVector v) => new(v.X, v.Y, 0f);
-
     /// <summary>The X and Y axes of a rotation flattened to the ground (Z = 0, not renormalised).</summary>
     public static void FlatAxes(FRotator r, out FVector X, out FVector Y)
     {
@@ -38,18 +35,5 @@ public static class MovementMath
     {
         rotation.GetAxes(out FVector X, out FVector Y, out FVector Z);
         return location + X * local.X + Y * local.Y + Z * local.Z;
-    }
-
-    /// <summary>The projection of <paramref name="p"/> on the infinite line through a and b.</summary>
-    public static FVector ProjectOnLine(FVector p, FVector a, FVector b)
-    {
-        FVector d = b - a;
-        float len2 = d.SizeSquared();
-        if (len2 <= 0f)
-        {
-            return a;
-        }
-
-        return a + d * (((p - a) | d) / len2);
     }
 }

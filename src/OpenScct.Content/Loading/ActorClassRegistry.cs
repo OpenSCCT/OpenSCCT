@@ -15,7 +15,6 @@ namespace OpenScct.Content.Loading;
 public sealed class ActorClassRegistry
 {
     private readonly Dictionary<string, Entry> _entries = new(AsciiCaseComparer.Instance);
-    private readonly List<string> _order = new();
 
     /// <summary>A registry with the generated actor classes of Core and Engine (Engine.PlayerStart, Engine.Mover...).</summary>
     public static ActorClassRegistry CreateDefault() => Create(CorePackage.Info, EnginePackage.Info);
@@ -31,9 +30,6 @@ public sealed class ActorClassRegistry
 
         return registry;
     }
-
-    /// <summary>Registered class paths in registration order.</summary>
-    public IReadOnlyList<string> ClassPaths => _order;
 
     /// <summary>
     /// Registers every concrete actor class of a generated package. Earlier registrations stay unless
@@ -53,7 +49,7 @@ public sealed class ActorClassRegistry
             if (replace || !_entries.ContainsKey(info.Path))
             {
                 Func<UObject> factory = info.Factory;
-                Set(info.Path, new Entry(() => (Actor)factory(), info, Generated: true));
+                Set(info.Path, new Entry(() => (Actor)factory(), Generated: true));
                 count++;
             }
         }
@@ -70,18 +66,13 @@ public sealed class ActorClassRegistry
     {
         ArgumentNullException.ThrowIfNull(classPath);
         ArgumentNullException.ThrowIfNull(factory);
-        Set(classPath, new Entry(factory, null, Generated: false));
+        Set(classPath, new Entry(factory, Generated: false));
     }
-
-    public bool IsKnown(string classPath) => _entries.ContainsKey(classPath);
 
     /// <summary>
     /// Whether the class came from a generated package rather than an explicit <see cref="Register{T}"/>.
     /// </summary>
     public bool IsGenerated(string classPath) => _entries.TryGetValue(classPath, out Entry? e) && e.Generated;
-
-    /// <summary>The generated metadata of a class registered from a package, or null.</summary>
-    public UcClassInfo? GeneratedClass(string classPath) => _entries.TryGetValue(classPath, out Entry? e) ? e.Info : null;
 
     /// <summary>Creates the registered class, or returns false for an unknown class.</summary>
     public bool TryCreate(string classPath, out Actor? actor)
@@ -103,13 +94,8 @@ public sealed class ActorClassRegistry
             throw new ArgumentException($"'{classPath}' is not Package.Class.", nameof(classPath));
         }
 
-        if (!_entries.ContainsKey(classPath))
-        {
-            _order.Add(classPath);
-        }
-
         _entries[classPath] = entry;
     }
 
-    private sealed record Entry(Func<Actor> Factory, UcClassInfo? Info, bool Generated);
+    private sealed record Entry(Func<Actor> Factory, bool Generated);
 }

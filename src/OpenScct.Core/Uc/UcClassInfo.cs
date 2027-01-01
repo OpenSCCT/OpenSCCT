@@ -165,20 +165,6 @@ public sealed class UcClassInfo
     /// <summary>A state declared (or redefined) by this class only.</summary>
     public UcStateInfo? FindOwnState(string name) => _states.GetValueOrDefault(name);
 
-    /// <summary>The nearest declaration of a state in this class or an ancestor.</summary>
-    public UcStateInfo? FindState(string name)
-    {
-        for (UcClassInfo? c = this; c is not null; c = c.Super)
-        {
-            if (c._states.TryGetValue(name, out UcStateInfo? s))
-            {
-                return s;
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>A state of this class by name; throws when the class does not declare it.</summary>
     public UcStateInfo State(string name) =>
         FindOwnState(name) ?? throw new KeyNotFoundException($"{Path} declares no state {name}.");

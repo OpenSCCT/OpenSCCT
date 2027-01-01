@@ -15,10 +15,6 @@ public sealed record LocalMatchSettings
 
     /// <summary>Bot clients connected over loopback next to the local player.</summary>
     public int Bots { get; init; } = 3;
-
-    public string PlayerName { get; init; } = "Player";
-
-    public int MaxPlayers { get; init; } = 4;
 }
 
 /// <summary>
@@ -43,14 +39,14 @@ public sealed class LocalMatch : IDisposable
         var server = new ServerSettings
         {
             Map = Settings.Map,
-            MaxPlayers = Math.Max(Settings.MaxPlayers, Settings.Bots + 1),
+            MaxPlayers = Math.Max(4, Settings.Bots + 1),
         };
         Server = new ListenServer(Clock, server);
         _start = Clock.NowMicroseconds;
         _bots = new ClientSession[Settings.Bots];
         try
         {
-            LocalPlayer = Server.ConnectLocalPlayer(_start, new ClientSettings { PlayerName = Settings.PlayerName });
+            LocalPlayer = Server.ConnectLocalPlayer(_start, new ClientSettings { PlayerName = "Player" });
             for (int i = 0; i < _bots.Length; i++)
             {
                 string name = "Bot" + (i + 1).ToString(CultureInfo.InvariantCulture);
@@ -86,9 +82,6 @@ public sealed class LocalMatch : IDisposable
 
     /// <summary>Input for the local player per client tick, for scripted runs.</summary>
     public Func<long, CubeInput>? LocalPilot { get; set; }
-
-    /// <summary>Client ticks run so far.</summary>
-    public long TicksRun => _ticks;
 
     public bool IsStopped { get; private set; }
 

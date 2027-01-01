@@ -55,20 +55,6 @@ public sealed class ActorNetState
 
     internal void RemoveChannel(ActorChannel channel) => _channels.Remove(channel);
 
-    /// <summary>The channel on <paramref name="connection"/>, or null.</summary>
-    public ActorChannel? FindChannel(NetConnection connection)
-    {
-        for (int i = 0; i < _channels.Count; i++)
-        {
-            if (ReferenceEquals(_channels[i].Connection, connection))
-            {
-                return _channels[i];
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>Takes the snapshot of <paramref name="stamp"/> unless it already exists.</summary>
     internal void EnsureCaptured(long stamp)
     {

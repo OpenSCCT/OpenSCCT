@@ -682,8 +682,6 @@ internal sealed class Scene
     }
 
     public void Step(int ticks) => World.Step(ticks);
-
-    public static TestController ControllerOf(Pawn p) => (TestController)p.Controller!;
 }
 
 /// <summary>Small geometry helpers.</summary>
@@ -707,9 +705,6 @@ internal static class Geo
     /// is 0.1 uu short of the contact (the BSP box pull-back of the 36 uu probe).
     /// </summary>
     public const float BspRestGap = 1.405f + 0.1f;
-
-    /// <summary>The same above a static mesh floor (the mesh pull-back of the 36 uu probe is 1 uu).</summary>
-    public const float MeshRestGap = 1.405f + 1f;
 
     /// <summary>Location of a spy walking on a BSP floor at <paramref name="floorZ"/> (the middle of the band).</summary>
     public static float WalkZ(float floorZ = 0f) => floorZ + 87.5f + BspRestGap;

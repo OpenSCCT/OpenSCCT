@@ -60,14 +60,11 @@ public sealed class ScriptedPilot
 
     public string? Failure { get; private set; }
 
-    /// <summary>The planned route (pawn locations), once planned.</summary>
-    public IReadOnlyList<FVector>? Route => _route;
-
     /// <summary>Ticks the Use key is held before it is released.</summary>
     public int UseHoldTicks { get; init; } = 20;
 
     /// <summary>The drop the route may take (below the spy's fall damage).</summary>
-    public float MaxDrop { get; init; } = 590f;
+    private const float MaxDrop = 590f;
 
     /// <summary>The next waypoint index.</summary>
     public int Waypoint => _waypoint;

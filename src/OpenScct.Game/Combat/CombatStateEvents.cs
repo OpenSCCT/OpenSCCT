@@ -32,16 +32,16 @@ public static class CombatStateEvents
     }
 
     /// <summary>CanBeGrabbed through the current state, else the grab spec's table of states that allow it.</summary>
-    public static bool CanBeGrabbed(SPlayerController pc) => PlayRules.Of(pc).PawnsAttackPawns &&
-        (pc.StateNode is SPlayerController.ICanBeGrabbed ? pc.eventCanBeGrabbed() : CombatServices.Ports(pc).CanBeGrabbed(pc));
+    public static bool CanBeGrabbed(SPlayerController pc) =>
+        pc.StateNode is SPlayerController.ICanBeGrabbed ? pc.eventCanBeGrabbed() : CombatServices.Ports(pc).CanBeGrabbed(pc);
 
     /// <summary>CanBeElbowShocked through the current state, else the melee spec's states.</summary>
-    public static bool CanBeElbowShocked(SPlayerController pc) => PlayRules.Of(pc).PawnsAttackPawns &&
-        (pc.StateNode is SPlayerController.ICanBeElbowShocked ? pc.eventCanBeElbowShocked() : CombatServices.Ports(pc).CanBeElbowShocked(pc));
+    public static bool CanBeElbowShocked(SPlayerController pc) =>
+        pc.StateNode is SPlayerController.ICanBeElbowShocked ? pc.eventCanBeElbowShocked() : CombatServices.Ports(pc).CanBeElbowShocked(pc);
 
     /// <summary>CanBeDropAttacked through the current state, else the walking family and the scope.</summary>
-    public static bool CanBeDropAttacked(SPlayerController pc) => PlayRules.Of(pc).PawnsAttackPawns &&
-        (pc.StateNode is SPlayerController.ICanBeDropAttacked ? pc.eventCanBeDropAttacked() : CombatServices.Ports(pc).CanBeDropAttacked(pc));
+    public static bool CanBeDropAttacked(SPlayerController pc) =>
+        pc.StateNode is SPlayerController.ICanBeDropAttacked ? pc.eventCanBeDropAttacked() : CombatServices.Ports(pc).CanBeDropAttacked(pc);
 
     /// <summary>CanActivateLaser through the current state, else the shocker spec's state table.</summary>
     public static bool CanActivateLaser(SPlayerController pc) =>

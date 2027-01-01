@@ -341,9 +341,6 @@ public sealed class DeviceViews
     private readonly HashSet<Actor> _bound = new(ReferenceEqualityComparer.Instance);
     private int _rebindActorCount = -1;
 
-    /// <summary>The trigger lights followed (map light name = actor id).</summary>
-    public int TriggerLights => _lights.Count;
-
     private readonly record struct LightSwitch(string Id, STriggerLight Light, bool? Shown = null);
 
     /// <summary>Places, shows and swaps for a frame <paramref name="alpha"/> of the way from the previous tick to the last.</summary>

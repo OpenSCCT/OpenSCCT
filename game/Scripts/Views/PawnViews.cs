@@ -27,9 +27,6 @@ public partial class PawnViews : Node3D
 
     public string? SharedRoot { get; set; }
 
-    /// <summary>Pawns whose mesh the shared packs do not have (drawn as nothing).</summary>
-    public int Unbound => _unbound.Count;
-
     public IReadOnlyCollection<SimPawnView> Views => _views.Values;
 
     /// <summary>The view of <paramref name="pawn"/>, or null.</summary>

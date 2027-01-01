@@ -109,9 +109,6 @@ public partial class FaithfulView : Node3D
             Materials.MaterialCompiler.SetVision(_rendMap, value);
         }
     }
-    private CanvasLayer? _overlayLayer;
-    private TextureRect? _overlayRect;
-    private bool _binocularsOn;
 
     /// <summary>
     /// PlayerController.RendMap: 5 normal, 34 night, 36 thermal, 37 motion, 38 EMF (docs/RENDERING.md#vision-modes).
@@ -129,30 +126,6 @@ public partial class FaithfulView : Node3D
 
     /// <summary>Clean rectangles of motion vision (RendMap 37) this frame, as parts of the picture (0..1).</summary>
     public Rect2[] MotionCleanRects { get; set; } = [];
-
-    /// <summary>SBasePawn.bBinocularsOn: shows <see cref="BinocularsOverlay"/> over the current vision mode.</summary>
-    public bool BinocularsOn
-    {
-        get => _binocularsOn;
-        set
-        {
-            _binocularsOn = value;
-            EnsureOverlay();
-            _overlayRect!.Visible = value && _overlayRect.Texture is not null;
-        }
-    }
-
-    /// <summary>The binocular page (the HUD's texture), drawn at 4:3 in the middle of the view while <see cref="BinocularsOn"/>.</summary>
-    public Texture2D? BinocularsOverlay
-    {
-        get => _overlayRect?.Texture;
-        set
-        {
-            EnsureOverlay();
-            _overlayRect!.Texture = value;
-            _overlayRect.Visible = _binocularsOn && value is not null;
-        }
-    }
 
     /// <summary>The glow composite's dark gate.</summary>
     public bool GlowGate { get; set; } = true;
@@ -762,26 +735,6 @@ public partial class FaithfulView : Node3D
 
         Map?.ShowVisionOnly(sceneVision);
         UpdateEffect();
-    }
-
-    private void EnsureOverlay()
-    {
-        if (_overlayRect is not null)
-        {
-            return;
-        }
-
-        _overlayLayer = new CanvasLayer { Name = "Overlay", Layer = 10 };
-        _overlayRect = new TextureRect
-        {
-            Name = "Binoculars",
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            Visible = false,
-        };
-        _overlayRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _overlayLayer.AddChild(_overlayRect);
-        AddChild(_overlayLayer);
     }
 
     /// <summary>The UE camera last set.</summary>

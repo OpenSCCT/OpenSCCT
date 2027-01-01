@@ -129,15 +129,6 @@ public readonly record struct UvAffine(Vector3 RowU, Vector3 RowV)
         float ia = d / det, ic = -c / det, ib = -b / det, id = a / det;
         return new UvAffine(new Vector3(ia, ic, -((ia * e) + (ic * f))), new Vector3(ib, id, -((ib * e) + (id * f))));
     }
-
-    /// <summary>This transform applied after <paramref name="first"/>.</summary>
-    public UvAffine After(UvAffine first)
-    {
-        Vector3 u = first.RowU, v = first.RowV;
-        return new UvAffine(
-            new Vector3((RowU.X * u.X) + (RowU.Y * v.X), (RowU.X * u.Y) + (RowU.Y * v.Y), (RowU.X * u.Z) + (RowU.Y * v.Z) + RowU.Z),
-            new Vector3((RowV.X * u.X) + (RowV.Y * v.X), (RowV.X * u.Y) + (RowV.Y * v.Y), (RowV.X * u.Z) + (RowV.Y * v.Z) + RowV.Z));
-    }
 }
 
 /// <summary>

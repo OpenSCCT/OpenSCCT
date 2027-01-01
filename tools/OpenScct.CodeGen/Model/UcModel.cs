@@ -251,9 +251,6 @@ internal sealed class UcEnumDef
 
     public string Name => UType.ShortName(Path);
 
-    /// <summary>Owner class path.</summary>
-    public string Owner => Path[..Path.LastIndexOf('.')];
-
     public string Package => Path[..Path.IndexOf('.', StringComparison.Ordinal)];
 
     public List<string> Members { get; } = new();
@@ -265,13 +262,9 @@ internal sealed class UcStructDef
 
     public string Name => UType.ShortName(Path);
 
-    public string Owner => Path[..Path.LastIndexOf('.')];
-
     public string Package => Path[..Path.IndexOf('.', StringComparison.Ordinal)];
 
     public string? SuperPath { get; init; }
-
-    public int PropertiesSize { get; init; }
 
     /// <summary>Own members (not the super struct's), in layout order.</summary>
     public List<UcVar> Members { get; } = new();

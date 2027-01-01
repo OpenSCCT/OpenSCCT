@@ -190,7 +190,7 @@ public sealed partial class SpyGadgets
         _nextCheck = now + SpyGadgetK.CheckSeconds * _bot.Personality.Tempo;
         if (CanStart(spy, brain))
         {
-            Decide(spy, brain, now, ref plan);
+            Decide(spy, brain, now);
         }
     }
 
@@ -203,7 +203,7 @@ public sealed partial class SpyGadgets
 
     private bool Roll(float chance) => _bot.Random.FRand() < chance;
 
-    private void Decide(SBasePawn spy, SpyAi brain, float now, ref AiPlan plan)
+    private void Decide(SBasePawn spy, SpyAi brain, float now)
     {
         float use = _bot.Utility;
         bool holstered = spy.WeaponLoaded == 0;

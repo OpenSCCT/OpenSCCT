@@ -310,9 +310,6 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     /// </summary>
     public int NetRate { get; }
 
-    /// <summary>Ticks between flushes, rounded up (3 at 20 Hz, 1 at 60 Hz).</summary>
-    public int FlushIntervalTicks => (Sim.Hz + NetRate - 1) / NetRate;
-
     /// <summary>
     /// Raised when a player joins, after its walker, if any, spawned. The handler may give the connection its actor.
     /// Replication to the player starts with the next pass.

@@ -396,14 +396,6 @@ internal static class CollisionMath
         return OverlapAxes(min, max, p, e, ref best, ref normal);
     }
 
-    /// <summary>Box against axis-aligned box overlap (strict).</summary>
-    public static bool OverlapBox(FVector center, FVector half, FVector p, FVector e, out FVector normal)
-    {
-        normal = default;
-        float best = float.NegativeInfinity;
-        return OverlapAxes(center - half, center + half, p, e, ref best, ref normal);
-    }
-
     private static bool OverlapSlab(FVector a, float lo, float hi, FVector p, FVector e, ref float best, ref FVector normal)
     {
         float c = a | p;

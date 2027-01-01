@@ -41,7 +41,6 @@ public sealed class BotVarietyTests
         public float TrapLoss;
         public int TrapPicks;
         public int Hacked, SpyDeaths, MercDeaths, Taken;
-        public float FirstHack = -1f;
     }
 
     private static Sample Play(string map, ulong seed, float seconds)

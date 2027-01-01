@@ -66,9 +66,6 @@ public struct FRotator : IEquatable<FRotator>
     /// <summary>Every axis wrapped into -32768..32767 (UnrealScript Normalize(rotator)).</summary>
     public readonly FRotator Normalize() => new(NormalizeAxis(Pitch), NormalizeAxis(Yaw), NormalizeAxis(Roll));
 
-    /// <summary>Every axis wrapped into 0..65535.</summary>
-    public readonly FRotator Denormalize() => Clamp();
-
     /// <summary>Forward direction (UnrealScript vector(rotator)), built from the UE2 sine table.</summary>
     [UcNative("FRotator::Vector")]
     public readonly FVector Vector()

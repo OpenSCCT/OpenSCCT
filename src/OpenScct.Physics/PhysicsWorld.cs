@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using OpenScct.Content;
-using OpenScct.Content.Collision;
 using OpenScct.Content.Loading;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
@@ -72,11 +71,6 @@ public sealed class PhysicsWorld
         }
 
         return false;
-    }
-
-    public PhysicsWorld(CollisionData collision, TraversalDoc? traversal = null)
-        : this(CollisionWorld.Build(collision ?? throw new ArgumentNullException(nameof(collision))), traversal)
-    {
     }
 
     private PhysicsWorld(CollisionWorld collision, TraversalDoc? traversal)

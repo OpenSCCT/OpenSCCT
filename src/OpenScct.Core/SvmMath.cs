@@ -185,20 +185,11 @@ public static class SvmMath
 
     public static int Clamp(int X, int Min, int Max) => X < Min ? Min : X < Max ? X : Max;
 
-    /// <summary>UE2 Square.</summary>
-    public static float Square(float A) => A * A;
-
     /// <summary>UE2 Lerp: A + Alpha * (B - A).</summary>
     public static float Lerp(float A, float B, float Alpha) => A + Alpha * (B - A);
 
     /// <summary>UnrealScript FClamp.</summary>
     public static float FClamp(float V, float A, float B) => Clamp(V, A, B);
-
-    /// <summary>UE2 appFractional: F - appTrunc(F) for values in int range.</summary>
-    public static float Fractional(float F) => F - (float)Math.Truncate((double)F);
-
-    /// <summary>Converts radians to rotator units the way UE2 code usually writes it (Radians * 32768 / PI).</summary>
-    public static int RadiansToRotator(float radians) => Round(radians * RadToUnr);
 
     // ---- double kernels (deterministic) -------------------------------------------------------------------
 

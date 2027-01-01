@@ -384,14 +384,6 @@ public sealed class RollPoseContent
     public bool IsWithin(string bone, string ancestor) => _nodeNames.TryGetValue(bone, out int child) &&
         _nodeNames.TryGetValue(ancestor, out int parent) && DescendsFrom(child, parent);
 
-    public int BoneDepth(string bone)
-    {
-        if (!_nodeNames.TryGetValue(bone, out int node)) return -1;
-        int depth = 0;
-        for (int i = _nodes[node].Parent; i >= 0; i = _nodes[i].Parent) depth++;
-        return depth;
-    }
-
     /// <summary>Carry the visible root into a tween when root-motion locking ends.</summary>
     public void CorrectHistoryRoot(PoseHistory history, Matrix4x4 root)
     {

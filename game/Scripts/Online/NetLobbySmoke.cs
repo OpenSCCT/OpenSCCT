@@ -888,8 +888,6 @@ public sealed class NetLobbyScript
         };
     }
 
-    public string ValueText(string name) => Tree.CurrentScene?.FindChild(name, recursive: true, owned: false) is Label l ? l.Text : string.Empty;
-
     /// <summary>Whether a visible label anywhere in the tree reads <paramref name="text"/> (overlays included).</summary>
     public bool LabelShown(string text)
     {

@@ -105,7 +105,7 @@ public sealed partial class NavFollower
     /// <summary>Leaves a bar that the route does not use: lets go over floor, else moves along it.</summary>
     private bool LeaveBar(SBasePawn pawn, float now, out NavCommand cmd)
     {
-        cmd = new NavCommand { Tolerance = 65536, Busy = true };
+        cmd = new NavCommand { Tolerance = 65536 };
         if (_phase != TPhase.None || pawn.Physics != EPhysics.PHYS_OnPipeH)
         {
             _dangleSince = -1f;

@@ -142,8 +142,6 @@ public sealed class WorldLights
     /// <summary>The calibration in use (process wide, like the global shader parameter it feeds).</summary>
     public static Vector4 Tune { get; private set; } = DefaultTune;
 
-    public IReadOnlyList<LightEntry> Lights => _lights;
-
     /// <summary>
     /// Every bDynamicLight light, whatever its bApplyToStaticLighting: that flag only decides what Build Lighting bakes
     /// (editor 0x110cd700, UnVisi.cpp 0x1101dcb7). MoonD's flickering STriggerLights show it in the game.

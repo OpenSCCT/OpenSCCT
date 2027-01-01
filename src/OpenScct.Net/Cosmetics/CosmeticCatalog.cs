@@ -83,11 +83,6 @@ public sealed record CosmeticItem(
 
     /// <summary>The tint as 0..1 floats.</summary>
     public (float R, float G, float B) Colour => (((Rgb >> 16) & 0xFF) / 255f, ((Rgb >> 8) & 0xFF) / 255f, (Rgb & 0xFF) / 255f);
-
-    /// <summary>
-    /// The texture a camo item replaces <paramref name="retailTexture"/> with (content builder output, no extension).
-    /// </summary>
-    public string TextureFor(string retailTexture) => "cosmetic_" + Pattern + "_" + retailTexture;
 }
 
 /// <summary>A camo pattern the content builder draws: its id and its colours (dark to light, 0xRRGGBB).</summary>

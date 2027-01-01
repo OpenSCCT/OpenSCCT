@@ -390,9 +390,6 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         }
     }
 
-    /// <summary>Chat lines received since the last <see cref="TakeChat"/>, oldest first.</summary>
-    public int PendingChat => _chat.Count;
-
     /// <summary>Raised on the client's thread for every chat line the server relays to this player.</summary>
     public event Action<ChatLine>? ChatReceived;
 

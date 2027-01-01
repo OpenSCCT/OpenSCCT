@@ -56,8 +56,6 @@ public readonly record struct AiRgb(float R, float G, float B)
 
     /// <summary>Display luminance (0.3, 0.59, 0.11), as the night vision post pass weighs it.</summary>
     public float Luminance => 0.3f * R + 0.59f * G + 0.11f * B;
-
-    public AiRgb Capped(float cap) => new(SvmMath.Min(R, cap), SvmMath.Min(G, cap), SvmMath.Min(B, cap));
 }
 
 /// <summary>
@@ -368,11 +366,6 @@ public sealed class AiLightField
 
     /// <summary>R = 25 x (LightRadius + 1).</summary>
     public static float WorldRadius(in AiLight l) => ActorLightRules.WorldRadius(l.Radius);
-
-    public static bool IsSpot(in AiLight l) => ActorLightRules.IsSpot(l.Effect);
-
-    /// <summary>Full cone angle in radians: 1.15 acos((1 - LightCone / 256)^2).</summary>
-    public static float SpotPhi(in AiLight l) => ActorLightRules.SpotPhi(l.Cone);
 
     /// <summary>FGetHSV(hue, saturation, 255) x brightness / 255 (<see cref="ActorLightRules.Colour"/>).</summary>
     public static AiRgb Colour(byte hue, byte saturation, float brightness) => ActorLightRules.Colour(hue, saturation, brightness);

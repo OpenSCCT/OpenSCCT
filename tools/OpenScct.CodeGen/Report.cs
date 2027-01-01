@@ -30,8 +30,6 @@ internal sealed class Report
     public IReadOnlyCollection<string> Section(string section) =>
         _sections.TryGetValue(section, out SortedSet<string>? lines) ? lines : [];
 
-    public IEnumerable<string> SectionNames => _sections.Keys;
-
     public string ToMarkdown()
     {
         var sb = new StringBuilder();

@@ -62,12 +62,6 @@ public sealed record AiBotReport(
     /// <summary>Errands completed, by <see cref="AiErrand"/>.</summary>
     public IReadOnlyList<int> Errands { get; init; } = [];
 
-    /// <summary>Team goals finished, by <see cref="TeamGoal"/>.</summary>
-    public IReadOnlyList<int> TeamGoals { get; init; } = [];
-
-    /// <summary>Mines a merc picked up and placed again.</summary>
-    public int MinesMoved { get; init; }
-
     public string World { get; init; } = "";
 
     /// <summary>How the bot's goals ended (<see cref="AiGoalLog"/>).</summary>
@@ -218,9 +212,7 @@ public sealed class AiBotMatch : IDisposable
                 SearchInspections = merc?.Search.Inspections ?? 0,
                 SearchPlans = merc?.Search.Plans ?? 0,
                 Errands = brain?.ErrandsDone ?? [],
-                TeamGoals = bot.TeamPlay.Done,
                 Endings = brain?.Endings.Text(spy is not null ? SpyAi.GoalName : MercAi.GoalName) ?? "",
-                MinesMoved = merc?.MinesMoved ?? 0,
                 World = $"errands {brain?.ErrandText}, mines moved {merc?.MinesMoved ?? 0}, mates revived {bot.TeamPlay.Done[(int)TeamGoal.Revive]} healed {bot.TeamPlay.Done[(int)TeamGoal.Heal]} refilled {bot.TeamPlay.Done[(int)TeamGoal.Refill]} given {bot.TeamPlay.Done[(int)TeamGoal.Give]}",
             });
         }

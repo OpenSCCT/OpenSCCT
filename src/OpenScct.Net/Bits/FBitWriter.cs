@@ -28,13 +28,8 @@ public sealed class FBitWriter
     /// <summary>Bytes covered by the bits written so far.</summary>
     public int NumBytes => (_num + 7) >> 3;
 
-    /// <summary>Current bit limit (at most the capacity given to the constructor).</summary>
-    public int MaxBits => _max;
-
     /// <summary>Bit capacity of the underlying buffer.</summary>
     public int CapacityBits => _buffer.Length << 3;
-
-    public int BitsLeft => _max - _num;
 
     /// <summary>Set when a write did not fit. Cleared by <see cref="Reset"/>.</summary>
     public bool IsError { get; private set; }

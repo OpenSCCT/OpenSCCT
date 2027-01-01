@@ -79,45 +79,11 @@ public sealed partial class EffectViews : Node3D
         }
     }
 
-    /// <summary>Flares lit last frame and how many of them had a cube shadow (0, 0 before the first flare).</summary>
-    public (int Lit, int Shadowed) FlareStats => _flares is null ? (0, 0) : (_flares.Lit, _flares.Shadowed);
-
     /// <summary>Flash lights the last <see cref="Draw"/> handed to the world's dynamic lights.</summary>
     public int WorldLit { get; private set; }
 
     /// <summary>The most flash lights lighting the world at once so far.</summary>
     public int PeakWorldLit { get; private set; }
-
-    /// <summary>Particles drawn by the last <see cref="Draw"/>.</summary>
-    public int Particles { get; private set; }
-
-    public int LiveSystems
-    {
-        get
-        {
-            int n = _loose.Count;
-            foreach (Tracked t in _tracked.Values)
-            {
-                n += t.View is null ? 0 : 1;
-            }
-
-            return n;
-        }
-    }
-
-    public int LiveMeshes
-    {
-        get
-        {
-            int n = 0;
-            foreach (Tracked t in _tracked.Values)
-            {
-                n += t.Mesh is { Visible: true } ? 1 : 0;
-            }
-
-            return n;
-        }
-    }
 
     /// <summary>Classes asked for that the converted effects do not have.</summary>
     public HashSet<string> Missing { get; } = new(StringComparer.Ordinal);
@@ -631,7 +597,6 @@ public sealed partial class EffectViews : Node3D
             Peak(l.Class, l.View.Drawn);
         }
 
-        Particles = total;
         if (!demoPlayback) TickPuddles(dt);
     }
 
@@ -966,7 +931,6 @@ public sealed partial class EffectViews : Node3D
             material = lib.Texture(lib.AnimationForSkin(path)?.Texture ?? lib.TexturePng(path)) is { } texture
                 ? new EffectMaterial
                 {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     // UE translucent glow uses screen blending. Adding also keeps its black background transparent.
                     BlendMode = BaseMaterial3D.BlendModeEnum.Add,

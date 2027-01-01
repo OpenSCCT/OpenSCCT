@@ -131,7 +131,6 @@ public partial class PlayRoot : Node3D
     private bool _smokePreparing, _smokeRestoreControls;
     private bool _smokeRestoreLoaded;
     private int _lastRendMap = -1;
-    private bool _lastBinoculars;
     private int _lastRemanenceCaptures;
     private double _pilotMs;
     private readonly Stopwatch _watch = new();
@@ -534,7 +533,7 @@ public partial class PlayRoot : Node3D
         InputBindings.Rebound += OnKeysRebound;
         Controls = new PlayInput
         {
-            Bindings = InputBindings.Load(settings.Side, Config.GameRoot, seedInputMap: !headless),
+            Bindings = InputBindings.Load(settings.Side, seedInputMap: !headless),
             Target = Session.Input,
             Enabled = Config.Pilot is null && !headless,
             CapturePointer = !headless,
@@ -766,7 +765,7 @@ public partial class PlayRoot : Node3D
         }
 
         _bindingsSide = side;
-        controls.Bindings = InputBindings.Load(side, Config.GameRoot, _seedInputMap);
+        controls.Bindings = InputBindings.Load(side, _seedInputMap);
         controls.ClearHeld(session.Input);
         GD.Print($"SVM_PLAY keys: {(side == PlaySide.Merc ? "merc" : "spy")} layout for the new side");
     }
@@ -779,7 +778,7 @@ public partial class PlayRoot : Node3D
             return;
         }
 
-        controls.Bindings = InputBindings.Load(side, Config.GameRoot, _seedInputMap);
+        controls.Bindings = InputBindings.Load(side, _seedInputMap);
         if (Session is { } session)
         {
             controls.ClearHeld(session.Input);
@@ -1017,13 +1016,6 @@ public partial class PlayRoot : Node3D
                 }
 
                 View.Remanence.Factor = flashHud.Effects.Sfx.RemanenceBlendFactor;
-            }
-
-            bool binoculars = session.LocalPawn?.bBinocularsOn ?? false;
-            if (binoculars != _lastBinoculars)
-            {
-                _lastBinoculars = binoculars;
-                View.BinocularsOn = binoculars;
             }
         }
 

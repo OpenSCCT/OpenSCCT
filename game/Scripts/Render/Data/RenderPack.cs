@@ -31,7 +31,6 @@ public sealed class RenderPack
     public const string SpotCookie = "Echelon.spot_bw";
     public const string LinearAttenuation = "Engine.linear_attenuation";
     public const string LateAttenuation = "Engine.late_attenuation";
-    public const string TorchCorona = "sfx.def_flare";
 
     private static readonly ConcurrentDictionary<string, RenderPack?> s_loaded = new(StringComparer.OrdinalIgnoreCase);
 
@@ -57,10 +56,6 @@ public sealed class RenderPack
 
     /// <summary>gameplay/gameplay.glb, or null when the pack has no gameplay meshes.</summary>
     public string? GameplayGlb => File.Exists(Path.Combine(Root, "gameplay", "gameplay.glb")) ? Path.Combine(Root, "gameplay", "gameplay.glb") : null;
-
-    public int VisionModifierCount => _modifiers.Count;
-
-    public int GameplayMeshCount => _gameplayMeshes.Count;
 
     /// <summary>The pack under a shared folder, loaded once. Null when it was not built.</summary>
     public static RenderPack? Load(string sharedRoot)
@@ -249,7 +244,4 @@ public sealed class RenderPack
             return image;
         }
     }
-
-    /// <summary>The pack next to the default shared folder (.content/shared), or null.</summary>
-    public static RenderPack? Default() => Load(Characters.SkeletalModel.DefaultSharedRoot());
 }

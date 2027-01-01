@@ -100,10 +100,10 @@ public sealed record OnlineClientSettings
     /// Seconds between the travel line and the next connection: longer than the server's travel grace (1.5 s), so
     /// nothing of the old connection is still on its way (<see cref="SessionTransport"/>).
     /// </summary>
-    public float TravelQuietSeconds { get; init; } = 2f;
+    public const float TravelQuietSeconds = 2f;
 
     /// <summary>Seconds a travel may take (the server loading the map included) before the visit fails.</summary>
-    public float TravelTimeoutSeconds { get; init; } = 90f;
+    public const float TravelTimeoutSeconds = 90f;
 
     /// <summary>
     /// Seconds the visit tries to get back when the connection is lost in a round (0: never). The server keeps the
@@ -116,9 +116,6 @@ public sealed record OnlineClientSettings
     /// used up. Null, or a task that fails, keeps the ways of the first join.
     /// </summary>
     public Func<Task<JoinTarget>>? RefreshTarget { get; init; }
-
-    /// <summary>Net speed asked for, bytes per second.</summary>
-    public int NetSpeed { get; init; } = OpenScct.Net.K.ConfiguredInternetSpeed;
 
     /// <summary>Install the gameplay services after each map load (see <see cref="ClientSettings.InstallGameplayServices"/>).</summary>
     public bool InstallGameplayServices { get; init; } = true;
@@ -270,9 +267,6 @@ public sealed partial class OnlineClient : IDisposable
     /// ticks it. The lobby's session is always ticked here.
     /// </summary>
     public bool SessionTickedElsewhere { get; set; }
-
-    /// <summary>The underlying socket (for its relay and punch state), or null.</summary>
-    public ITransport? Transport => _inner;
 
     /// <summary>The map a travel goes to (null when not travelling).</summary>
     public string? TravellingTo => State == OnlineClientState.Travelling ? _expectedMap : null;
@@ -871,7 +865,6 @@ public sealed partial class OnlineClient : IDisposable
             FirePrediction = Settings.FirePrediction,
             Maps = Maps,
             Classes = Classes,
-            NetSpeed = Settings.NetSpeed,
         };
         ITransport transport = generation;
         if (Settings.Voice)
@@ -962,7 +955,7 @@ public sealed partial class OnlineClient : IDisposable
         LoadingPictureSeed = pictureSeed;
         EndSession();
         State = OnlineClientState.Travelling;
-        _travelAt = _now + (long)(Settings.TravelQuietSeconds * Second);
+        _travelAt = _now + (long)(OnlineClientSettings.TravelQuietSeconds * Second);
         _travelStarted = _now;
         Changed?.Invoke();
     }
@@ -999,7 +992,7 @@ public sealed partial class OnlineClient : IDisposable
         }
 
         bool lost = Session.State is EClientState.Disconnected or EClientState.Rejected;
-        if (_now - _travelStarted > (long)(Settings.TravelTimeoutSeconds * Second))
+        if (_now - _travelStarted > (long)(OnlineClientSettings.TravelTimeoutSeconds * Second))
         {
             Fail(Session.RejectReason ?? "The server did not finish changing map.");
             return;

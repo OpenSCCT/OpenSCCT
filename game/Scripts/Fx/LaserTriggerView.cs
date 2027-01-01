@@ -31,9 +31,6 @@ public sealed class LaserTriggerView
         _lasers = new Lasers(map);
     }
 
-    /// <summary>Beams drawn by the last <see cref="Draw"/>.</summary>
-    public int Drawn => _lasers.Count;
-
     public void Draw(Level level)
     {
         if (!_lasers.Available)

@@ -211,7 +211,7 @@ public sealed partial class LiteNetLibTransport
     }
 
     /// <summary>A punch got through: its address is one more way, now or for a later move away from the relay.</summary>
-    private bool PunchedThrough(IPEndPoint target, string token)
+    private void PunchedThrough(IPEndPoint target, string token)
     {
         lock (_gate)
         {
@@ -222,12 +222,10 @@ public sealed partial class LiteNetLibTransport
                     long now = NowMicros;
                     _links.AddPath(client.Link, new PathKey(PathKind.Udp, target), RouteKind.Punch, now);
                     _links.Tick(now);
-                    return true;
+                    return;
                 }
             }
         }
-
-        return false;
     }
 
     private void FoundOldBuild(NetPath path)

@@ -25,7 +25,6 @@ public sealed class PlayMotionSmoke : SmokeTest
     public const string TestName = "play-motion";
 
     private const int TeardownFrames = 6;
-    private const float SpyDistance = 900f;
     private static readonly Name DetectSound = new("Armes_impacts.Gadgets.Vision_movt_detect");
 
     /// <summary>What the server hook does with the spy bot (set on the main thread, read on the server thread).</summary>
@@ -52,7 +51,6 @@ public sealed class PlayMotionSmoke : SmokeTest
     private int _teardown = -1;
     private SmokeResult _final;
     private int _detectSounds;
-    private int _locksSeen;
     private float _lockStart = -1f;
     private double _lockGoneAt = -1;
 
@@ -319,7 +317,6 @@ public sealed class PlayMotionSmoke : SmokeTest
                 return StepSeconds > 2.0 ? "FAIL: the post pass drew no clean view rectangle" : null;
             }
 
-            _locksSeen++;
             return $"clean view {clean.Length} rect(s), locked {pc.Level.TimeSeconds - _lockStart:F2} s ago at {Speed(spy):F1} uu/s, {corners.Count} corner quads " +
                    $"({minX:F0}..{maxX:F0} x {minY:F0}..{maxY:F0} on the spy at {c.X:F0}, {c.Y:F0}), detect sounds {_detectSounds}";
         }));

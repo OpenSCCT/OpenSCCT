@@ -53,9 +53,6 @@ public abstract class PlaySmoke : SmokeTest
     /// <summary>Passed or failed when the run has its answer, else null (keep running).</summary>
     protected abstract SmokeResult? Check(PlayRoot root, ScriptedPilot pilot);
 
-    /// <summary>The play scene of the run (for subclasses' checks).</summary>
-    protected PlayRoot? Root => _root;
-
     public override SmokeResult Step(SmokeContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

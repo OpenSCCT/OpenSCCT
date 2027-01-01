@@ -169,15 +169,6 @@ public sealed class MeshAimIK
         Request = 0;
     }
 
-    /// <summary>Back to rest at once, for a new pawn or a reset mesh.</summary>
-    public void Reset()
-    {
-        LookYaw = LookPitch = Vertical = Single2 = HohYaw = HohPitch = BtwYaw = BtwPitch = FullYaw = FullPitch = 0f;
-        FullYawTarget = FullPitchTarget = 0f;
-        FullStepped = false;
-        Request = 0;
-    }
-
     // ---- drawing ahead (OpenSCCT's own view data, never read by the simulation) ------------------------------------
 
     /// <summary>True when the last update stepped the AAFULL pair (a weapon aimed).</summary>

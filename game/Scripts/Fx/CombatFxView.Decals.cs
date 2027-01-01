@@ -45,9 +45,6 @@ public partial class CombatFxView
         }
     }
 
-    /// <summary>Abandoned projections drawn so far.</summary>
-    public int Projections { get; private set; }
-
     /// <summary>Gives new projections a quad on the first surface ahead within MaxTraceDistance.</summary>
     [Provenance(ProvenanceKind.Estimated, "The projection is not decoded: a quad of the texture's size x DrawScale (an orthographic projector's frustum) on the surface hit along the projector's axis, alpha blended")]
     private void TrackProjections(Level level)
@@ -103,7 +100,6 @@ public partial class CombatFxView
             if (p.Expires > now && ProjectionNode(level, p) is { } node)
             {
                 _projections[p.Serial] = node;
-                Projections++;
             }
         }
     }
@@ -259,7 +255,6 @@ void fragment() {
             material = lib.Texture(lib.TexturePng(texture)) is { } t
                 ? new EffectMaterial
                 {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     AlbedoTexture = t,
                     CullMode = BaseMaterial3D.CullModeEnum.Disabled,

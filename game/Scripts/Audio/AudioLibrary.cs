@@ -62,7 +62,6 @@ public sealed class AudioLibrary
     private int _preloadDepth;
     public long CacheBudgetBytes { get; set; } = 128L * 1024 * 1024;
     public long CachedBytes { get; private set; }
-    public int CachedStreams => _streams.Count;
     public int CacheEvictions { get; private set; }
     public int RuntimeFilesRead { get; private set; }
     public double MaxLoadMilliseconds { get; private set; }

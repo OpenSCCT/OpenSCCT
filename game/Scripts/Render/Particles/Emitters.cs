@@ -104,8 +104,6 @@ public sealed class Emitters : IParticleAssets
 
     public int SubEmitters { get; }
 
-    public int Actors => _entries.Count;
-
     /// <summary>Mesh sub-emitters whose mesh the map content does not have (converted before the mesh export).</summary>
     public int Skipped { get; }
 
@@ -177,22 +175,6 @@ public sealed class Emitters : IParticleAssets
         }
 
         return true;
-    }
-
-    /// <summary>Emitter.Trigger for every Emitter actor whose Tag is <paramref name="tag"/> (ignoring case).</summary>
-    public int Trigger(string tag)
-    {
-        int n = 0;
-        foreach (Entry e in _entries)
-        {
-            if (string.Equals(e.Emitter.Tag, tag, StringComparison.OrdinalIgnoreCase))
-            {
-                e.Sim.Trigger();
-                n++;
-            }
-        }
-
-        return n;
     }
 
     /// <summary>Emitter.ReplicateTrigger of the Emitter actor whose map id is <paramref name="id"/> (ignoring case).</summary>

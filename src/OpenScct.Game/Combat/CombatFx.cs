@@ -39,16 +39,11 @@ public static class CombatFx
     /// <summary>bBehindView = false (A not 0) or true (A = 0). Applied by <see cref="Notify"/>.</summary>
     public static readonly Name FirstPersonView = new("FirstPersonView");
     public static readonly Name ShowHelp = new("ShowHelp");
-    public static readonly Name ReticleOn = new("ReticleOn");
-    public static readonly Name ImpactEffect = new("ImpactEffect");
-    public static readonly Name MuzzleFlash = new("MuzzleFlash");
-    public static readonly Name SetFOV = new("SetFOV");
     public static readonly Name HudState = new("HudState");
     public static readonly Name GoggleSound = new("GoggleSound");
     public static readonly Name GoggleMessage = new("GoggleMessage");
     public static readonly Name MuzzleSticky = new("SMuzzleSticky");
     public static readonly Name ThirdPersonMuzzle = new("ClientFireMuzzle");
-    public static readonly Name FireTrace = new("SFireTrace");
 
     public static void Notify(Actor? Source, Name What, float A = 0f, float B = 0f, float C = 0f, int Slot = 0)
     {

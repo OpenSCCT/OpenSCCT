@@ -40,8 +40,6 @@ public sealed class WetSkins
     {
     }
 
-    public int Count => _bySurface.Count;
-
     /// <summary>
     /// The wet skins of a mesh, or null when it cannot be read. <paramref name="dryBody"/> and
     /// <paramref name="dryHead"/> are a map outfit's textures (full paths). <paramref name="stockGlb"/> is the team's

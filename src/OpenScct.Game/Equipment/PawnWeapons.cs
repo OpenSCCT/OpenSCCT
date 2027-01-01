@@ -1,7 +1,6 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
-using OpenScct.Game.Combat;
 using OpenScct.Game.Devices;
 using OpenScct.Game.SBase;
 using OpenScct.Provenance;
@@ -188,6 +187,4 @@ public static class PawnWeapons
     [Uc("SBase.SPawnAttaque.NotifyChangeHandWeapon", Sha1 = "cfc857ddb53051ff5ac5a177a66a67060b06f12f")]
     [PortOf("uc:SBase.SPawnAttaque:NotifyChangeHandWeapon", Spec = "spec/equipment/spy-shocker.md#rules")]
     public static void NotifyChangeHandWeapon(SPawnAttaque Spy) => (Spy.MyWeapon as SWeaponAttaque)?.ChangeHandWeapon();
-
-    internal static ICombatPorts Ports(Actor a) => CombatServices.Ports(a);
 }

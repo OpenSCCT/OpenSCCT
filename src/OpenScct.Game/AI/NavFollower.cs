@@ -22,9 +22,6 @@ public struct NavCommand
 
     /// <summary>The stance wanted (true crouched), or null for the caller's choice.</summary>
     public bool? Crouched;
-
-    /// <summary>True during a traversal move. The brain should not take over the input.</summary>
-    public bool Busy;
 }
 
 /// <summary>
@@ -538,7 +535,6 @@ public sealed partial class NavFollower
             cmd.Keys.BT_Down = (byte)(across ? 1 : 0);
             cmd.Keys.FastSpeed = true;
             cmd.Crouched = false;
-            cmd.Busy = true;
             cmd.Tolerance = 65536;
             return cmd;
         }
@@ -560,7 +556,6 @@ public sealed partial class NavFollower
                 _pipeDescentAt = now;
             }
             cmd.Tolerance = 65536;
-            cmd.Busy = true;
             return cmd;
         }
         _pipeDescentAt = -1f;
@@ -973,7 +968,7 @@ public sealed partial class NavFollower
     /// <summary>On an unplanned ledge: climbs when the next waypoint is on top, else lets go.</summary>
     private NavCommand Hanging(SBasePawn pawn, float now)
     {
-        var cmd = new NavCommand { Tolerance = 65536, Busy = true };
+        var cmd = new NavCommand { Tolerance = 65536 };
         if (_hangSince < 0f)
         {
             _hangSince = now;
@@ -1326,7 +1321,7 @@ public sealed partial class NavFollower
         }
         if (link.Kind == NavEdgeKind.Crawl) return TraverseCrawl(pawn, now, step, link);
         if (link.Kind == NavEdgeKind.Jump) return TraverseJump(pawn, now, viewYaw, step, link);
-        var cmd = new NavCommand { Busy = true, Crouched = false, Tolerance = 9000 };
+        var cmd = new NavCommand { Crouched = false, Tolerance = 9000 };
         FVector at = pawn.Location;
         FVector feet = Feet(pawn);
         if (_phase == TPhase.None)

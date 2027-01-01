@@ -1407,10 +1407,10 @@ public sealed partial class MercAi : AiBrain
             return false;
         }
 
-        return SpinReady(now, merc, rifle, gri) || ElbowReady(rifle, gri) && ElbowReaches(merc, spy);
+        return SpinReady(now, rifle, gri) || ElbowReady(rifle, gri) && ElbowReaches(merc, spy);
     }
 
-    private bool SpinReady(float now, SPAWNDEFENSE merc, SWeapon rifle, GameReplicationInfo? gri) =>
+    private bool SpinReady(float now, SWeapon rifle, GameReplicationInfo? gri) =>
         (gri is null || gri.bAvlb_MERC_Berserk) && now - Pc.fLastBerserkTime > Pc.fSecondBetweenTwoBerserks &&
             now - Pc.fLastChargingTime > Pc.fSecondBetweenChargeAndBerserk && !rifle.IsInState(NameReloading) &&
             !rifle.IsInState(NameFullReloading) && !rifle.IsInState(NameElbowShocking) && !rifle.IsInState(NameReanimation) &&

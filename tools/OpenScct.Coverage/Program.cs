@@ -160,7 +160,6 @@ internal static class Program
             Assemblies = assemblies.OrderBy(a => a.Name, StringComparer.Ordinal).ToList(),
             Scenarios = Scenarios.ReadAll(repo, errors),
             Report = report,
-            ReportPath = reportPath,
             AllTimings = o.AllTimings,
             InputErrors = errors,
             InputWarnings = warnings,

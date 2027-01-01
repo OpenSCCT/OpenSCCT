@@ -96,7 +96,4 @@ public static class CameraK
 
     /// <summary>Added to <see cref="CameraTraceFlags"/> when the mode's collCBInterSpeed is above 0.</summary>
     public const ETraceFlags CameraBlockingFlag = ETraceFlags.TRACE_Camera;
-
-    /// <summary>A pitch above this (in [-32768, 32767]) counts as looking down for the pitch curve.</summary>
-    public const int HalfTurn = 32768;
 }

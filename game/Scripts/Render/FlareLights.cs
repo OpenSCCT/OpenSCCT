@@ -64,7 +64,6 @@ public sealed partial class FlareLights : Node3D
         new(0f, 1f, 0f), new(0f, 1f, 0f), new(0f, 0f, -1f), new(0f, 0f, 1f), new(0f, 1f, 0f), new(0f, 1f, 0f),
     ];
 
-    private static readonly StringName s_rowsName = ParamRows;
     private static readonly StringName s_countName = ParamCount;
     private static readonly StringName s_depthName = ParamDepth;
     private static bool s_globalsAdded;

@@ -37,14 +37,6 @@ public sealed class FxClass
 
     public float Float(string name, float fallback = 0f) =>
         Defaults.ValueKind == JsonValueKind.Object && Defaults.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
-
-    public FVector Vector(string name, FVector fallback) =>
-        Defaults.ValueKind == JsonValueKind.Object && Defaults.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Object
-            ? new FVector(Num(v, "X", fallback.X), Num(v, "Y", fallback.Y), Num(v, "Z", fallback.Z))
-            : fallback;
-
-    private static float Num(JsonElement e, string name, float fallback) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
 /// <summary>The converted gameplay effects (shared/fx/). Textures and meshes are made on first use.</summary>

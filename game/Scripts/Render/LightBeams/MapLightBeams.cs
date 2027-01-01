@@ -42,8 +42,6 @@ public sealed class MapLightBeams
         _map = map;
     }
 
-    public int Count => _beams.Count;
-
     /// <summary>The beams of render/lightbeams.json, or null when the map has none.</summary>
     public static MapLightBeams? Build(RenderMap map, Node3D parent)
     {

@@ -61,8 +61,6 @@ public sealed class PlayMapLoader
 
     public string GameOptions => _gameOptions;
 
-    public ContentMeshAnimations MeshAnimations => _meshAnimations;
-
     /// <summary>The game rules of the server load.</summary>
     public SGameInfo? Game { get; private set; }
 

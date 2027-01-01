@@ -57,12 +57,6 @@ public static class NativeRepLists
 
     private static readonly Dictionary<string, ClassRules> s_rules = Build();
 
-    /// <summary>Every class with rules, by class path (ASCII case ignored).</summary>
-    public static IReadOnlyDictionary<string, ClassRules> All => s_rules;
-
-    /// <summary>The rules of <paramref name="classPath"/>, or null.</summary>
-    public static ClassRules? Find(string classPath) => s_rules.GetValueOrDefault(classPath);
-
     /// <summary>
     /// The native condition text for <paramref name="propertyName"/> on an actor of class <paramref name="cls"/>: the
     /// rule text, <c>"false"</c> when a list without a parent call hides it, or null for the script condition.

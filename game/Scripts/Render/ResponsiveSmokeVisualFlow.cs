@@ -49,7 +49,6 @@ internal static class ResponsiveSmokeVisualFlow
         byte[]? Cells, int EventOffset, int EventCount);
 
     public static int GridSize { get; private set; } = 32;
-    public static int ActiveSlots => Entries.Count;
     public static long AppliedImpulses => s_impulseCount;
     public static long Dispatches => s_dispatches;
     /// <summary>Cumulative flow texture capacity allocations, excluding ordinary simulation dispatches.</summary>
@@ -59,7 +58,6 @@ internal static class ResponsiveSmokeVisualFlow
     public static string? Error { get; private set; }
     internal static bool HasResources => Entries.Count != 0 || s_gpuGrid != 0 || State[0].IsValid || State[1].IsValid ||
         s_pipeline.IsValid || s_shader.IsValid || s_sampler.IsValid || s_cells.IsValid || s_impulses.IsValid || s_exportImage.IsValid;
-    public static Texture3D StateTexture => s_gpuGrid > 0 && s_export is not null ? s_export : s_empty!;
     internal static ImageTexture3D EmptyTexture => s_empty!;
     /// <summary>Render thread only. Resolved after this frame's queued simulation dispatch.</summary>
     public static Rid StateRid => s_exportImage.IsValid ? s_exportImage : RenderingServer.TextureGetRdTexture(s_empty!.GetRid());

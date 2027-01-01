@@ -45,8 +45,6 @@ public sealed class MapPictures
 /// </summary>
 public sealed class MapIdentity
 {
-    public const string RelativePath = "ui/identity.json";
-    public const string PictureFolder = "ui/pictures";
     public const int MaxNameLength = 48;
     public const int MaxDescriptionLength = 300;
     public const int MaxPictureBytes = 4 * 1024 * 1024;

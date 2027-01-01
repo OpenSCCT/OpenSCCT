@@ -82,8 +82,6 @@ public sealed class MasterHost : IAsyncDisposable
 
     public int RelayPort => _relay?.Port ?? 0;
 
-    public int ProbePort => _prober?.Port ?? 0;
-
     /// <summary>"host:port" of the introducer as hosts and clients are told, or null.</summary>
     public string? IntroducerAddress => _introducer is null ? null : Options.PublicHost + ":" + IntroducerPort.ToString(CultureInfo.InvariantCulture);
 

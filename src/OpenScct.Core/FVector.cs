@@ -116,13 +116,6 @@ public struct FVector : IEquatable<FVector>
         return new FVector(X * scale, Y * scale, Z * scale);
     }
 
-    /// <summary>Divides by Z (perspective projection).</summary>
-    public readonly FVector Projection()
-    {
-        float rz = 1f / Z;
-        return new FVector(X * rz, Y * rz, 1f);
-    }
-
     /// <summary>Reflects this vector about the plane with the given normal.</summary>
     public readonly FVector MirrorByVector(FVector mirrorNormal) => this - mirrorNormal * (2f * (this | mirrorNormal));
 

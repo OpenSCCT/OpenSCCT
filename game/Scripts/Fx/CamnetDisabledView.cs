@@ -20,7 +20,6 @@ public partial class CamnetDisabledView : Node3D
         Name = "CamnetDisabled";
         _marker = new EffectMaterial
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color(1f, 0.42f, 0.055f),
         };
         // The Globe lens faces local +X and ends at 19.96 uu, with a radius of 11.64 uu. The two bars stay on it.
@@ -50,7 +49,6 @@ public partial class CamnetDisabledView : Node3D
             Mesh = new QuadMesh { Size = new Vector2(0.008f, 0.022f) },
             MaterialOverride = new EffectMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 VertexColorUseAsAlbedo = true,
@@ -76,7 +74,6 @@ public partial class CamnetDisabledView : Node3D
             Mesh = new QuadMesh { Size = Vector2.One * 0.12f },
             MaterialOverride = new EffectMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 VertexColorUseAsAlbedo = true,

@@ -40,8 +40,6 @@ public sealed class SoftBodyViews
         parent.AddChild(_root);
     }
 
-    public int Count => _bodies.Count;
-
     /// <summary>Steps run so far (all bodies together).</summary>
     public long Steps { get; private set; }
 
@@ -115,7 +113,7 @@ public sealed class SoftBodyViews
         float now = level?.TimeSeconds ?? 0f;
         if (level is not null)
         {
-            TrackTracers(level, sound, localPawn);
+            TrackTracers(level, sound);
             TrackOwnShots(localPawn, sound);
             TrackMuzzleShots(level, localPawn, sound);
         }
@@ -196,7 +194,7 @@ public sealed class SoftBodyViews
     /// it crosses and plays shotSound.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Shots are seen through their SFireTrace tracers only (a share of the rifle's rounds); the push takes the shot's direction at full BulletHitFactor length, as the original sets the momentum's length to it")]
-    private void TrackTracers(Level level, SoundSystem? sound, SBasePawn? localPawn)
+    private void TrackTracers(Level level, SoundSystem? sound)
     {
         _gone.Clear();
         foreach (SFireTrace t in _traces)

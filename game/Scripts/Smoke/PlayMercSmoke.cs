@@ -768,7 +768,7 @@ public sealed class PlayMercSmoke : SmokeTest
                 session.Input.Clear();
             }
 
-            _state ??= new KeyState(session, _root, _wall);
+            _state ??= new KeyState(session, _root);
             if (_state.Frame == 0 && _index == 0 && _stepStartTick == 0)
             {
                 _stepStartTick = session.TicksRun;
@@ -951,18 +951,16 @@ public sealed class PlayMercSmoke : SmokeTest
     {
         private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
         private readonly PlayRoot _root;
-        private readonly (FVector Spot, FVector Face)? _wall;
         private int _lastClip = -1;
         private int _lastShotsFired = -1;
         private int _explosionsBefore = -1;
         private readonly Dictionary<string, double> _holds = new(StringComparer.OrdinalIgnoreCase);
         private float _throwPressedAt = -1f;
 
-        public KeyState(PlaySession session, PlayRoot root, (FVector Spot, FVector Face)? wall)
+        public KeyState(PlaySession session, PlayRoot root)
         {
             Session = session;
             _root = root;
-            _wall = wall;
         }
 
         public PlaySession Session { get; }
@@ -1294,23 +1292,6 @@ public sealed class PlayMercSmoke : SmokeTest
         }
 
         private long _aimTick = -1;
-
-        public void FaceAway()
-        {
-            if (PC is not { } pc || Pawn is not { } pawn || _wall is not { } w)
-            {
-                return;
-            }
-
-            FVector d = pawn.Location - w.Face;
-            int want = new FVector(d.X, d.Y, 0f).Rotation().Yaw;
-            int err = (short)(want - pc.MyDesiredRotation.Yaw);
-            int pitchErr = (short)(0 - pc.MyDesiredRotation.Pitch);
-            if (Math.Abs(err) > 150 || Math.Abs(pitchErr) > 600)
-            {
-                MouseMove(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -20f, 20f));
-            }
-        }
 
         /// <summary>The yaw <see cref="FaceOpen"/> turns to, and how far its lines run clear.</summary>
         public int OpenYaw { get; private set; } = -1;

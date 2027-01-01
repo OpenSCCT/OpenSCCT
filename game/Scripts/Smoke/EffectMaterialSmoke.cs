@@ -103,7 +103,7 @@ public sealed class EffectMaterialSmoke : SmokeTest
         if (_phase != 12)
         {
             _reference = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new(.35f, .6f, .8f) };
-            _effect = new EffectMaterial { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = _reference.AlbedoColor };
+            _effect = new EffectMaterial { AlbedoColor = _reference.AlbedoColor };
         }
         StandardMaterial3D reference = _reference!;
         EffectMaterial effect = _effect!;

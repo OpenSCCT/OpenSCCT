@@ -757,7 +757,7 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
         foreach (var kv in _endpoints)
         {
             if (kv.Key.bDeleteMe) continue;
-            if (_driver.IsServer && kv.Value.Server is { } server) kv.Value.Sequenced?.SendAcknowledgement(server);
+            if (_driver.IsServer && kv.Value.Server is { } server) kv.Value.Sequenced?.SendAcknowledgement();
             else if (kv.Key is SPlayerController { Pawn: SBasePawn pawn } pc)
             {
                 if (pawn.NetworkCorrectionSeconds > 0f)

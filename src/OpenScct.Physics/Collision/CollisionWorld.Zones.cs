@@ -26,9 +26,6 @@ public sealed partial class CollisionWorld : IZoneRegions
         return new FPointRegion { Zone = zone, iLeaf = -1, ZoneNumber = (byte)index };
     }
 
-    /// <summary>Number of zones (ZONE records).</summary>
-    public int ZoneCount => _zones.Length;
-
     /// <summary>
     /// Zone of a point, through the world BSP when the map has nodes. Else the first zone from 1 whose bounds hold the
     /// point, or zone 0.

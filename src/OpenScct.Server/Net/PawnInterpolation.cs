@@ -58,9 +58,6 @@ public sealed class PawnInterpolation
     /// <summary>The server time shown this tick (server ticks times <see cref="NetTimeline.Fraction"/>), or -1.</summary>
     public long RenderTimeFixed { get; set; } = -1;
 
-    /// <summary>Pawns with a buffer.</summary>
-    public int Count => _tracks.Count;
-
     private Track Get(SBasePawn pawn)
     {
         if (!_tracks.TryGetValue(pawn, out Track? t))

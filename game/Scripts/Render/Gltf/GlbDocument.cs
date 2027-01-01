@@ -93,8 +93,6 @@ public sealed class GlbDocument : IDisposable
         return json is null ? throw new InvalidDataException($"{path}: no JSON chunk") : new GlbDocument(json, bin);
     }
 
-    public int AccessorCount(int accessor) => _accessors[accessor].Count;
-
     /// <summary>Float vectors of an accessor (VEC2, VEC3 or VEC4 of float), flattened.</summary>
     public float[] ReadFloats(int accessor)
     {

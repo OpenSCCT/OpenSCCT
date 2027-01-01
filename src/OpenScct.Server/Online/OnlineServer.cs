@@ -90,7 +90,7 @@ public sealed record OnlineServerSettings
     /// Seconds the old map's connections may still send after the travel line. Clients wait longer than this before
     /// they connect again (<see cref="SessionTransport"/>).
     /// </summary>
-    public float TravelGraceSeconds { get; init; } = 1.5f;
+    public const float TravelGraceSeconds = 1.5f;
 
     /// <summary>Dedicated servers: every player may change the map and launch unless an admin password is set.</summary>
     public bool OpenMapCommands { get; init; } = true;
@@ -992,7 +992,7 @@ public sealed partial class OnlineServer : IDisposable
             generation.HoldDisconnects = true;
         }
 
-        _travel = new Travel(map, gameOptions, next, _now + (long)(Settings.TravelGraceSeconds * Second), Host);
+        _travel = new Travel(map, gameOptions, next, _now + (long)(OnlineServerSettings.TravelGraceSeconds * Second), Host);
         _countdownEnd = -1;
         Log($"travel to {map}" + (gameOptions is null ? " (lobby)" : " " + Setup.Describe()));
     }

@@ -33,8 +33,6 @@ public sealed class MeshLightSpheres
         Flush();
     }
 
-    public int Count => _spheres.Count - 1;
-
     /// <summary>The largest radius added (metres).</summary>
     public float LargestRadius { get; private set; }
 

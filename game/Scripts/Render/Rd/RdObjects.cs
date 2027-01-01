@@ -135,7 +135,6 @@ internal sealed class RdObjects
     private const string TemplateInclude = "#include \"" + MaterialCompiler.TemplatePath + "\"";
     private static readonly StringName s_diffuse = "tex_diffuse";
     private static readonly StringName s_static = "Static";
-    private static readonly StringName s_softBodies = "SoftBodies";
     private static readonly StringName s_ambient = "svm_ambient";
     private static readonly StringName[] s_pos = [new("svm_l0_pos"), new("svm_l1_pos"), new("svm_l2_pos"), new("svm_l3_pos")];
     private static readonly StringName[] s_col = [new("svm_l0_col"), new("svm_l1_col"), new("svm_l2_col"), new("svm_l3_col")];

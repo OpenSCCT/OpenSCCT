@@ -10,8 +10,6 @@ namespace OpenScct.Net.Tests;
 /// <summary>Acknowledgements, resends, link simulation and the display clock.</summary>
 public sealed class ReliabilityTests
 {
-    private const long Tick = 1_000_000 / 60;
-
     [Fact]
     public void ReorderedPacketsAreAcknowledgedAndNotTakenForLost()
     {

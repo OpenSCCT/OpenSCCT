@@ -43,9 +43,6 @@ public sealed class MatchSizeRules
     /// <summary>The player count of the last layout, 0 before the first.</summary>
     public int Players { get; private set; }
 
-    /// <summary>This round's layout on the server, null before the first round start.</summary>
-    public MatchOutcome? Outcome { get; private set; }
-
     /// <summary>The level's rules runner, or null when the map has no rules.</summary>
     public static MatchSizeRules? For(Level level)
     {
@@ -70,7 +67,6 @@ public sealed class MatchSizeRules
     {
         Players = players;
         MatchOutcome outcome = Layout(players);
-        Outcome = outcome;
         LayMissions(outcome);
         Restore();
         LeaveOut(outcome, players, server: true);

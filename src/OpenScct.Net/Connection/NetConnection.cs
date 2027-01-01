@@ -353,8 +353,6 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>Simulation tick stamped on the newest packet received.</summary>
     public uint RemoteTick { get; private set; }
 
-    public bool HasRemoteTick => _hasReceived;
-
     public string? CloseReason { get; private set; }
 
     /// <summary>
@@ -370,9 +368,6 @@ public sealed partial class NetConnection : INetObjectMap
 
     /// <summary>Open actor channels in the order they were opened.</summary>
     public IReadOnlyList<ActorChannel> ActorChannels => ActorChannelList;
-
-    /// <summary>Largest bunch payload in bits.</summary>
-    public int MaxPayloadBits => _maxPayloadBits;
 
     /// <summary>Sent packets not yet acknowledged or given up.</summary>
     public int PacketsInFlight => _inFlight;
@@ -686,7 +681,7 @@ public sealed partial class NetConnection : INetObjectMap
                 return true;
             }
 
-            if (!_driver.AcceptChannel(this, chType, chIndex))
+            if (!_driver.AcceptChannel(chType, chIndex))
             {
                 // A client's reliable call on a channel the server has closed since, because it came late or was sent
                 // again. Take it as received and drop it. Only an open the server did not ask for is an error.

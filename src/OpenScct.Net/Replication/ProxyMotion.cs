@@ -66,10 +66,6 @@ public sealed class ProxyMotion
 
     public FVector LatestLocation => _latest.Location;
 
-    public FRotator LatestRotation => _latest.Rotation;
-
-    public FVector LatestVelocity => _latest.Velocity;
-
     private ref Snapshot At(int i) => ref _ring[(_start + i) & (Capacity - 1)];
 
     /// <summary>Puts the latest replicated values back on the actor before new replicated data is applied.</summary>

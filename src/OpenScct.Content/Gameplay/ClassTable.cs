@@ -33,9 +33,6 @@ public sealed class ClassTable
 
     public string Format { get; }
 
-    /// <summary>Every class in document order.</summary>
-    public IReadOnlyList<ClassEntry> Classes => _classes;
-
     public ClassEntry? Find(string classPath) => _byPath.TryGetValue(classPath, out int i) ? _classes[i] : null;
 
     /// <summary>The class and its super classes, most derived first, as far as the table lists them.</summary>

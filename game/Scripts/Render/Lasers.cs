@@ -45,8 +45,6 @@ public sealed class Lasers
     /// <summary>False when the render pack has no beam mesh.</summary>
     public bool Available => _mesh is not null;
 
-    public int Count => _beams.Count;
-
     public IEnumerable<string> Ids => _beams.Keys;
 
     public void Set(string id, FVector start, FVector end) => Set(id, start, end, hideInNormalVision: true, heat: Vision.X);

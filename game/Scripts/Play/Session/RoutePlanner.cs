@@ -27,16 +27,16 @@ public sealed class RoutePlanner
     }
 
     /// <summary>Grid spacing in uu.</summary>
-    public float Step { get; init; } = 24f;
+    private const float Step = 24f;
 
     /// <summary>Highest step climbed without a jump.</summary>
-    public float MaxStepUp { get; init; } = 30f;
+    private const float MaxStepUp = 30f;
 
     /// <summary>Largest drop taken (below the spy's fall damage height).</summary>
     public float MaxDrop { get; init; } = 280f;
 
     /// <summary>Search budget in grid spots.</summary>
-    public int MaxNodes { get; init; } = 60000;
+    private const int MaxNodes = 60000;
 
     /// <summary>
     /// A route of pawn locations from <paramref name="start"/> to within <paramref name="reach"/> (horizontal) and
@@ -87,7 +87,6 @@ public sealed class RoutePlanner
         }
 
         Explored = nodes.Count;
-        LastNodes = nodes;
         if (found < 0)
         {
             return null;
@@ -105,9 +104,6 @@ public sealed class RoutePlanner
 
     /// <summary>The number of grid spots the last search could reach (for reports).</summary>
     public int Explored { get; private set; }
-
-    /// <summary>The grid spots of the last search, in visit order.</summary>
-    public IReadOnlyList<FVector> LastNodes { get; private set; } = [];
 
     /// <summary>One grid move: sweep across at step height, then find the floor below within the drop limit.</summary>
     private bool TryMove(FVector from, FVector to, out FVector landed)

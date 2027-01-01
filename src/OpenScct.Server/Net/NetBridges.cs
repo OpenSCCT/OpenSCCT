@@ -129,9 +129,6 @@ public sealed class NetGameHost : IGameHost
 
     private static readonly Name NAME_resetConnectionPing = new("resetConnectionPing");
 
-    /// <summary>The host that shows calls on this machine (the view layer), or the null host.</summary>
-    public IGameHost Fallback => _fallback;
-
     public void ClientCall(PlayerController target, in GameCall call)
     {
         if (_driver.World?.IsReplaying == true) return;

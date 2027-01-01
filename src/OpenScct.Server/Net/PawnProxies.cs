@@ -491,7 +491,7 @@ public static class PawnProxyReceiver
         foreach (string function in new[] { "ClientGetPawnPosition", "ClientGetPawnPositionAndActions", "ClientReliableGetPawnPositionAndActions", "ClientGetPawnActions" })
         {
             driver.Functions.Register("SBase.SPlayerController", function,
-                (self, f, args, from) => Receive(self, f, args, from, driver, interpolation));
+                (self, f, args, from) => Receive(f, args, driver, interpolation));
         }
 
         var receive = new NetReceive(interpolation);
@@ -720,7 +720,7 @@ public static class PawnProxyReceiver
         }
     }
 
-    private static void Receive(Actor self, RepFunction f, NetCallArgs args, NetConnection from, NetDriver driver,
+    private static void Receive(RepFunction f, NetCallArgs args, NetDriver driver,
         PawnInterpolation? interpolation)
     {
         SBasePawn? pawn = null;

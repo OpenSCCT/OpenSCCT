@@ -69,7 +69,6 @@ public sealed class AcousticScene
     private double _nextProbes;
     private FVector _listener;
     public int PortalCount => _portals.Length;
-    public int ListenerZone => _zone;
     public long PortalQueries { get; private set; }
 
     public AcousticScene(AcousticPortal[] portals, IReadOnlyDictionary<string, int> zones)

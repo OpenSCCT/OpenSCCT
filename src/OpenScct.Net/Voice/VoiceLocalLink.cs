@@ -37,7 +37,4 @@ public sealed class VoiceLocalLink
 
     /// <summary>Server side: queues a datagram for the player.</summary>
     public bool SendDown(ReadOnlySpan<byte> datagram) => _down.TryWrite(datagram);
-
-    /// <summary>Datagrams dropped because a queue was full (up, down).</summary>
-    public (long Up, long Down) Dropped => (Volatile.Read(ref _up.Dropped), Volatile.Read(ref _down.Dropped));
 }

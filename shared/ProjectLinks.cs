@@ -10,6 +10,5 @@ internal static class UnrealEdition
 /// <summary>Shared source compiled into each app; no application or simulation dependencies.</summary>
 internal static class ProjectLinks
 {
-    public const string Repository = "https://github.com/OpenSCCT/OpenSCCT";
     public const string Website = "https://master.lumbridge.co.uk";
 }

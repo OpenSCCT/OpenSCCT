@@ -23,7 +23,7 @@ public sealed class KeyBindingsModel
     public KeyBindingsModel(PlaySide side, bool staged = false, bool? shared = null, bool defaults = false)
     {
         Side = side;
-        _bindings = OpenScctGame.Controls.InputBindings.Load(side, null, seedInputMap: false, sharedOverride: shared, draft: staged, defaults: defaults);
+        _bindings = OpenScctGame.Controls.InputBindings.Load(side, seedInputMap: false, sharedOverride: shared, draft: staged, defaults: defaults);
         if (staged) Draft = new ActionBindingDraft(_bindings.Layout);
     }
 

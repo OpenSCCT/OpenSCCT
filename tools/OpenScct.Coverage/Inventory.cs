@@ -75,8 +75,6 @@ internal sealed class Inventory
     /// <summary>Every unit, sorted by id.</summary>
     public IReadOnlyList<InventoryUnit> Units { get; }
 
-    public IReadOnlyCollection<string> Classes => _classes;
-
     public static Inventory Load(string path)
     {
         using FileStream fs = File.OpenRead(path);
@@ -106,8 +104,6 @@ internal sealed class Inventory
 
         return new Inventory(units, format);
     }
-
-    public bool TryGet(string id, out InventoryUnit unit) => _byId.TryGetValue(id, out unit!);
 
     public bool Contains(string id) => _byId.ContainsKey(id);
 

@@ -37,8 +37,6 @@ internal sealed class PlayStepRun
 {
     private readonly List<StepCorrection> _applied = new();
 
-    public IReadOnlyList<StepCorrection> Applied => _applied;
-
     public long Sent { get; private set; }
 
     /// <summary>The largest correction the client applied, in uu.</summary>

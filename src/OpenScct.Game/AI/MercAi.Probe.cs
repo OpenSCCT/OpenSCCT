@@ -61,10 +61,8 @@ public sealed partial class MercAi
     private FVector _shrugAt;
     private float _shrugUntil = -100f;
 
-    /// <summary>Strikes and bursts at a suspected place, and charges at one (diagnostics).</summary>
+    /// <summary>Strikes at a suspected place, and charges at one (diagnostics).</summary>
     public int ProbeStrikes { get; private set; }
-
-    public int ProbeBursts { get; private set; }
 
     public int PlaceCharges { get; private set; }
 
@@ -206,9 +204,7 @@ public sealed partial class MercAi
             return false;
         }
 
-        int before = Bursts;
         Shoot(now, _probeAt, 4f, ref plan, reaches: true);
-        if (Bursts > before) ProbeBursts++;
         return true;
     }
 
@@ -218,7 +214,7 @@ public sealed partial class MercAi
     /// <summary>True when Use alone would strike now by the controller's rules and hit no teammate.</summary>
     private bool SwingAllowed(float now, SPAWNDEFENSE merc) => Difficulty.MeleeUse > 0f && merc.MyWeapon is { } rifle &&
         Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) && !(Pc.IManager?.HasUsableInteractions() ?? false) &&
-        (SpinReady(now, merc, rifle, Pc.GameReplicationInfo) || ElbowReady(rifle, Pc.GameReplicationInfo)) && !MateNear(merc);
+        (SpinReady(now, rifle, Pc.GameReplicationInfo) || ElbowReady(rifle, Pc.GameReplicationInfo)) && !MateNear(merc);
 
     /// <summary>Charges or strikes where a spy vanished close by. Shoots from farther away.</summary>
     private bool GoesAtPlace(FVector place, float now, ref AiPlan plan)

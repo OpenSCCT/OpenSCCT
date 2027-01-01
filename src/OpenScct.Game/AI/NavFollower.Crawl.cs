@@ -22,7 +22,7 @@ public sealed partial class NavFollower
     {
         if (!_world.Crawls.TryGetValue(step.Link, out NavCrawlWay? way)) return Fail(pawn, link, step);
         if (_phase == TPhase.None) Enter(TPhase.Approach, now);
-        var cmd = new NavCommand { Busy = true, Tolerance = 2500 };
+        var cmd = new NavCommand { Tolerance = 2500 };
         FVector at = pawn.Location;
         if (_phase == TPhase.Approach)
         {
@@ -105,7 +105,7 @@ public sealed partial class NavFollower
 
         FVector target = points[_crawlNext];
         if (_crawlNext == 0 || _crawlNext == points.Length - 1) target += (target - points[_crawlNext - _crawlWay]).SafeNormal() * 60f;
-        cmd = new NavCommand { Busy = true, Tolerance = 9000, Yaw = YawTo(feet, target), Crouched = true };
+        cmd = new NavCommand { Tolerance = 9000, Yaw = YawTo(feet, target), Crouched = true };
         cmd.Keys.BT_Up = 1;
         cmd.Keys.FastSpeed = true;
         ResetClock();

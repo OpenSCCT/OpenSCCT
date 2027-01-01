@@ -61,9 +61,6 @@ internal sealed class WalkerRig : IDisposable
 
     public SimLinkNetwork? SimLink { get; private set; }
 
-    /// <summary>Clients added after the start with <see cref="AddClient"/>; stepped like the others.</summary>
-    public IReadOnlyList<ClientSession> LateClients => _late;
-
     /// <summary>Connects one more client now (a late joiner).</summary>
     public ClientSession AddClient(string name = "Late")
     {

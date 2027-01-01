@@ -1,4 +1,3 @@
-using System;
 using OpenScct.Content.Collision;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
@@ -78,25 +77,5 @@ internal static class GadgetKit
         }
 
         return list;
-    }
-
-    /// <summary>A pawn moving at <paramref name="Velocity"/> (set every tick by the caller when needed).</summary>
-    public static void Move(Pawn P, FVector Velocity) => P.Velocity = Velocity;
-
-    /// <summary>Runs whole ticks until <paramref name="Until"/> holds or <paramref name="Seconds"/> pass; true when it held.</summary>
-    public static bool RunUntil(CombatScene Scene, float Seconds, Func<bool> Until)
-    {
-        int frames = (int)(Seconds * Sim.Hz + 0.5f);
-        for (int i = 0; i < frames; i++)
-        {
-            if (Until())
-            {
-                return true;
-            }
-
-            Scene.World.Step();
-        }
-
-        return Until();
     }
 }

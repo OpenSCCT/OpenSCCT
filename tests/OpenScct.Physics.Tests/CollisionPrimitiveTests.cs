@@ -15,8 +15,6 @@ namespace OpenScct.Physics.Tests;
 /// </summary>
 public sealed class CollisionPrimitiveTests
 {
-    private static readonly FVector Pawn = new(35f, 35f, 87.5f);
-
     [Fact]
     public void TraceFlagValuesAreTheDecodedOnes()
     {

@@ -81,8 +81,6 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 
     /// <summary>The low and high halves, for replication as two ints.</summary>
     public (int Low, int High) Split() => ((int)(Packed & 0xFFFFFFFFL), (int)(Packed >> 32));
-
-    public static CosmeticLook Join(int low, int high) => new(((long)high << 32) | (uint)low);
 }
 
 /// <summary>A set of unlocked items by bit, as the master's signed ticket carries it.</summary>

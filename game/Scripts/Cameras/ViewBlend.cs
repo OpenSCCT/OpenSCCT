@@ -77,9 +77,6 @@ public sealed class LookAhead
     /// </summary>
     public FRotator Pending { get; private set; }
 
-    /// <summary>The input turn of the last tick, drawn ahead of the blend for the rest of the tick.</summary>
-    public FRotator TickTurn => _tickTurn;
-
     /// <summary>Before a client tick, after its input is filled: the counts the tick will take, and the rotation before it.</summary>
     public void BeforeTick(SPlayerController? pc, MouseLook mouse, float countsX, float countsY)
     {

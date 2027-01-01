@@ -13,9 +13,6 @@ namespace OpenScct.Net;
 /// <summary>A message that arrived outside any connection (server queries, master probes), with its sender.</summary>
 public delegate void UnconnectedMessageHandler(IPEndPoint from, ReadOnlySpan<byte> data, bool broadcast);
 
-/// <summary>A NAT introduction that succeeded: the endpoint to talk to and the token the introducer paired on.</summary>
-public readonly record struct NatPunchResult(IPEndPoint Target, string Token, bool External);
-
 /// <summary>
 /// UDP transport. LiteNetLib gives the socket and NAT punch-through. Connections, encryption and the choice between
 /// several ways to a server are ours (<see cref="SecureLinks"/>, spec/net/secure-transport.md). The caller's thread
@@ -92,7 +89,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     private readonly Dictionary<SessionKey, int> _legacySessions = new();
     private readonly Dictionary<SessionKey, string> _relayedFrom = new();
     private readonly Dictionary<IPEndPoint, ulong> _relays = new();
-    private readonly List<NatPunchResult> _punches = new();
     private readonly List<int> _gonePeers = new();
     private readonly List<SecureLink> _goneLinks = new();
     private readonly List<int> _idleRoutes = new();
@@ -150,9 +146,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     /// <summary>True when the socket is bound to 127.0.0.1 and ::1 only (tests): nothing outside this machine reaches it.</summary>
     public bool LoopbackOnly { get; private set; }
 
-    /// <summary>Datagrams dropped because a peer could not take them (not connected, too big).</summary>
-    public long SendFailures { get; private set; }
-
     /// <summary>Messages that arrived outside connections, other than relay frames (called on the polling thread).</summary>
     public UnconnectedMessageHandler? Unconnected { get; set; }
 
@@ -161,11 +154,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     /// <summary>The last error a relay sent this client (readable, for the join screen), or null.</summary>
     public string? LastRelayError { get; private set; }
-
-    /// <summary>Relay frames this transport forwarded or received, both ways (diagnostics).</summary>
-    public long RelayFramesSent { get; private set; }
-
-    public long RelayFramesReceived { get; private set; }
 
     /// <summary>
     /// A server socket on <paramref name="port"/>. With <paramref name="loopbackOnly"/> it binds 127.0.0.1 and ::1
@@ -248,7 +236,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     {
         if (_disposed || !to.IsValid || datagram.Length > MaxDatagramSize)
         {
-            SendFailures++;
             return false;
         }
 
@@ -271,11 +258,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             old.Peer.Send(datagram, DeliveryMethod.Unreliable);
             _manager.TriggerUpdate();
             sent = true;
-        }
-
-        if (!sent)
-        {
-            SendFailures++;
         }
 
         return sent;
@@ -468,15 +450,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         return _peers.TryGetValue(endpoint.Value, out LegacyPeer? old) ? FormatEndPoint(old.Peer) : null;
     }
 
-    /// <summary>True when the endpoint reaches its remote through a relay now.</summary>
-    public bool IsRelayed(EndpointId endpoint)
-    {
-        lock (_gate)
-        {
-            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) ? link.Active is { IsRelay: true } : _legacyRoutes.ContainsKey(endpoint.Value);
-        }
-    }
-
     /// <summary>The way a connection takes now and its address, or null while it is not made.</summary>
     public (RouteKind Kind, string Address)? RouteOf(EndpointId endpoint)
     {
@@ -535,9 +508,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         }
     }
 
-    /// <summary>Host: the relays this host registered with.</summary>
-    public IEnumerable<IPEndPoint> Relays => _relays.Keys;
-
     /// <summary>Host: sends the registration hello to every attached relay.</summary>
     public void SendRelayHello()
     {
@@ -571,8 +541,8 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     /// <summary>
     /// Asks the introducer to pair this socket with another one registered under the same token (LiteNetLib NAT punch).
-    /// A host repeats its registration every few seconds. A client sends its join token once or twice and waits for
-    /// <see cref="TryTakePunch"/>.
+    /// A host repeats its registration every few seconds. A client sends its join token once or twice. A punch that
+    /// gets through becomes one more way to the server.
     /// </summary>
     public void RequestIntroduction(IPEndPoint introducer, string token)
     {
@@ -580,26 +550,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         ArgumentException.ThrowIfNullOrEmpty(token);
         _manager.NatPunchModule.SendNatIntroduceRequest(introducer, token);
     }
-
-    /// <summary>The endpoint a punch with <paramref name="token"/> reached, if one succeeded since the last call.</summary>
-    public bool TryTakePunch(string token, out NatPunchResult result)
-    {
-        for (int i = 0; i < _punches.Count; i++)
-        {
-            if (_punches[i].Token == token)
-            {
-                result = _punches[i];
-                _punches.RemoveAt(i);
-                return true;
-            }
-        }
-
-        result = default;
-        return false;
-    }
-
-    /// <summary>Punches that succeeded and nobody took yet (a host sees one per client it was introduced to).</summary>
-    public int PendingPunches => _punches.Count;
 
     public void Dispose()
     {
@@ -768,18 +718,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     {
     }
 
-    void INatPunchListener.OnNatIntroductionSuccess(IPEndPoint targetEndPoint, NatAddressType type, string token)
-    {
-        if (PunchedThrough(targetEndPoint, token))
-        {
-            return;
-        }
-
-        if (_punches.Count >= 64)
-        {
-            _punches.RemoveAt(0);
-        }
-
-        _punches.Add(new NatPunchResult(targetEndPoint, token, type == NatAddressType.External));
-    }
+    void INatPunchListener.OnNatIntroductionSuccess(IPEndPoint targetEndPoint, NatAddressType type, string token) =>
+        PunchedThrough(targetEndPoint, token);
 }

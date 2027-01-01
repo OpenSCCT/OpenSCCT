@@ -61,9 +61,6 @@ public sealed class JoinTarget
     /// <summary>For <see cref="ConnectKind.Custom"/>: the transport to connect with (a listen host's loopback).</summary>
     public Func<ITransport>? CustomTransport { get; }
 
-    /// <summary>The server's content hash and protocol as the list gave them (0 when unknown).</summary>
-    public ulong ContentHash { get; init; }
-
     public ulong ProtocolHash { get; init; }
 
     public string? Map { get; init; }
@@ -221,7 +218,6 @@ public sealed class JoinTarget
         MasterApi.TryParseHex(join.Content, out ulong content);
         MasterApi.TryParseHex(join.Protocol, out ulong protocol);
         return new JoinTarget(join.Name, attempts, null) {
-            ContentHash = content,
             ProtocolHash = protocol,
             Map = join.Map,
             MasterId = join.ServerId.Length > 0 ? join.ServerId : null,

@@ -26,8 +26,6 @@ public readonly record struct VoiceSpeaker(ushort Talker, string Name, int Team,
 /// </summary>
 public partial class VoiceChat : Node
 {
-    public const string NodeName = "VoiceChat";
-
     private readonly List<VoiceSpeaker> _speakers = new();
     private VoiceClient? _client;
 

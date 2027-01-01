@@ -15,9 +15,6 @@ namespace OpenScctGame.Cameras;
 /// </summary>
 public sealed class PlayCamera
 {
-    /// <summary>A camera move longer than this in one tick is drawn as a cut, not interpolated.</summary>
-    public const float CutDistance = ViewBlend.CutDistance;
-
     private readonly FaithfulView _view;
     private bool _placed;
     private bool _wasCinematic;
@@ -86,7 +83,4 @@ public sealed class PlayCamera
         _placed = true;
         return true;
     }
-
-    /// <summary>The camera <paramref name="alpha"/> of the way from <paramref name="a"/> to <paramref name="b"/>.</summary>
-    public static (FVector Location, FRotator Rotation, float Fov) Blend(ViewSample a, ViewSample b, float alpha) => ViewBlend.Blend(a, b, alpha);
 }

@@ -52,11 +52,6 @@ public static class ViewportTimings
         lock (s_lock) return s_entries.FindAll(e => GodotObject.IsInstanceValid(e.Viewport)).ConvertAll(e => e.Viewport);
     }
 
-    public static void Unregister(SubViewport viewport)
-    {
-        lock (s_lock) s_entries.RemoveAll(e => ReferenceEquals(e.Viewport, viewport));
-    }
-
     /// <summary>Starts or stops render-time measurement on every registered viewport (later ones join at the next sample).</summary>
     public static void SetMeasuring(bool on)
     {

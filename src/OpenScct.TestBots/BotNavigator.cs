@@ -72,10 +72,6 @@ public sealed class BotNavigator
 
     public FVector Goal => _goal;
 
-    /// <summary>The walker's bookkeeping (diagnostics).</summary>
-    public string Diagnostics => string.Create(System.Globalization.CultureInfo.InvariantCulture,
-        $"next {_next}/{_path.Count} best {_bestRemaining:F0} since {_progressAt:F2} failures {_failures} avoided {_avoid.Count} blocked {Blocked} gave way {GiveWays}");
-
     /// <summary>The remaining waypoints.</summary>
     public IReadOnlyList<FVector> Path => _path;
 

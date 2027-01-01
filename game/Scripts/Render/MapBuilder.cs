@@ -21,17 +21,11 @@ namespace OpenScctGame.Render;
 /// <summary>How <see cref="MapBuilder"/> builds a map.</summary>
 public sealed record RenderOptions
 {
-    /// <summary>Side of the square cells static geometry is merged in, in uu (UE X and Y).</summary>
-    public float CellSize { get; init; } = 4096f;
-
     /// <summary>BSP lightmap factor. Only calibration runs change it.</summary>
     public float LightmapScale { get; init; } = RenderK.LightmapScale;
 
     /// <summary>Top mip levels left out of colour textures (TextureDetailWorld); 0 keeps them all.</summary>
     public int MipDrop { get; init; }
-
-    /// <summary>Load sim/collision.bin for zone lookups (zone fog and ambient).</summary>
-    public bool LoadZones { get; init; } = true;
 
     /// <summary>Place the class-default meshes of gameplay actors from the shared render pack (<see cref="GameplayObjects"/>).</summary>
     public bool GameplayObjects { get; init; } = true;
@@ -486,7 +480,7 @@ public static class MapBuilder
         RenderPack? pack = RenderPack.Load(RenderMap.SharedRootOf(mapFolder));
         string collisionPath = Path.Combine(mapFolder, CollisionFile);
         // Shares the static collision the play session's worlds built from the same file (or builds it for them).
-        Task<CollisionWorld?>? zonesRead = spread && options.LoadZones && File.Exists(collisionPath)
+        Task<CollisionWorld?>? zonesRead = spread && File.Exists(collisionPath)
             ? ReadData<CollisionWorld?>(() => CollisionWorld.Load(collisionPath)) : null;
         while (spread && !(materialsRead.IsCompleted && lightingRead.IsCompleted && glbRead.IsCompleted && actorsRead.IsCompleted &&
             projectorsRead.IsCompleted && zonesRead?.IsCompleted != false))
@@ -510,7 +504,7 @@ public static class MapBuilder
         LoadTimer.Mark("build.docs");
         yield return true;
         CollisionWorld? zones = zonesRead?.GetAwaiter().GetResult();
-        if (!spread && options.LoadZones && File.Exists(collisionPath))
+        if (!spread && File.Exists(collisionPath))
         {
             zones = CollisionWorld.Load(collisionPath);
         }
@@ -533,7 +527,7 @@ public static class MapBuilder
         map.RdGeometry = RdProto.RdProtoGeometry.Enabled ? new RdProto.RdProtoGeometry() : null;
         Rd.RdWorldRenderer.LatchOwnFrame(options.GodotRenderer);
         map.RdWorld = !options.GodotRenderer && Rd.RdWorldGeometry.Enabled ? new Rd.RdWorldGeometry(map.Compiler) : null;
-        foreach (bool step in new Builder(map, glb, options).Run(spread))
+        foreach (bool step in new Builder(map, glb).Run(spread))
         {
             yield return step;
         }
@@ -600,7 +594,6 @@ public static class MapBuilder
     {
         private readonly RenderMap _map;
         private readonly GlbDocument _glb;
-        private readonly RenderOptions _options;
         private readonly List<string> _materialNames = [];
         private readonly Dictionary<string, int> _libraryMeshes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _usedLibraryMeshes = new(StringComparer.Ordinal);
@@ -628,11 +621,10 @@ public static class MapBuilder
         private readonly List<JsonElement> _meshes = [];
         private HashSet<string>? _conveyorItems;
 
-        public Builder(RenderMap map, GlbDocument glb, RenderOptions options)
+        public Builder(RenderMap map, GlbDocument glb)
         {
             _map = map;
             _glb = glb;
-            _options = options;
             if (glb.Root.TryGetProperty("meshes", out JsonElement meshes))
             {
                 foreach (JsonElement m in meshes.EnumerateArray())
@@ -1202,9 +1194,12 @@ public static class MapBuilder
 
         private static Vector3 Pos(MeshPrimitive p, int v) => new(p.Positions[v * 3], p.Positions[(v * 3) + 1], p.Positions[(v * 3) + 2]);
 
+        /// <summary>Side of the square cells static geometry is merged in, in uu (UE X and Y).</summary>
+        private const float CellSize = 4096f;
+
         private (int, int, int) CellOf(Vector3 godot, bool sky)
         {
-            float size = UeSpace.LengthToGodot(_options.CellSize);
+            float size = UeSpace.LengthToGodot(CellSize);
             return ((int)MathF.Floor(godot.X / size), (int)MathF.Floor(godot.Z / size), sky ? 1 : 0);
         }
 

@@ -658,9 +658,7 @@ public sealed class MapSweeper
         public SBasePawn? Pawn;
         public AiController? Bot;
         public PlayerReplicationInfo? Pri;
-        public int Lives;
         public FVector Start;
-        public bool HasStart;
         public FVector Last;
         public float Travelled;
         public float Farthest;
@@ -773,10 +771,8 @@ public sealed class MapSweeper
             {
                 // A new life: distances count from its own start.
                 track.Pawn = pawn;
-                track.Lives++;
                 track.Start = p;
                 track.Last = p;
-                track.HasStart = true;
                 track.FallingSince = -1f;
                 track.EmbeddedSamples = 0;
                 track.Window.Clear();

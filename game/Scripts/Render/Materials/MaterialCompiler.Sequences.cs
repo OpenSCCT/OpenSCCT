@@ -130,10 +130,4 @@ public sealed partial class MaterialCompiler
         FlipbookEntry? fb = frame.Flipbook;
         material.SetShaderParameter(prefix + "_flip", fb is null ? new Vector4(1f, 1f, 1f, 0f) : new Vector4(fb.Cols, fb.Rows, fb.Frames, fb.Fps));
     }
-
-    /// <summary>Runs a MaterialTrigger action by source material path. Shared variants use the same clock.</summary>
-    public void TriggerSequence(string source, int action)
-    {
-        if (_sequenceClocks.TryGetValue(source, out MaterialSequenceClock? clock)) clock.Trigger(action);
-    }
 }

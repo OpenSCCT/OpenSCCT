@@ -126,8 +126,6 @@ public sealed class RepCondition
     /// <summary>Property names the class did not have.</summary>
     public IReadOnlyList<string> Unresolved { get; }
 
-    public bool IsConstant => _root is Const;
-
     public bool Evaluate(UObject self, in RepFlags flags) => _root.Eval(self, flags).AsBool;
 
     /// <summary>Binds <paramref name="expr"/> to the properties of <paramref name="cls"/>.</summary>

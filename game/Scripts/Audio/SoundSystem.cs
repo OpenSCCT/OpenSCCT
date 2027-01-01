@@ -1369,23 +1369,6 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         return found;
     }
 
-    /// <summary>The listener zone's ambience loop when it plays <paramref name="sound"/>, else null.</summary>
-    private Voice? ListenerZoneLoop(string sound)
-    {
-        foreach (KeyValuePair<int, Voice> kv in _ambientVoices)
-        {
-            Voice v = kv.Value;
-            if (v.AmbientZoneId is not null && string.Equals(v.AmbientZoneId, _listenerZone, StringComparison.OrdinalIgnoreCase) &&
-                OwnsAmbient(v, (kv.Key * 16) + AudioK.AmbientSlotId) &&
-                string.Equals(v.CallPath, sound, StringComparison.OrdinalIgnoreCase))
-            {
-                return v;
-            }
-        }
-
-        return null;
-    }
-
     private void CountAmbientStop(int actorId) => AmbientStops[actorId] = AmbientStops.TryGetValue(actorId, out int n) ? n + 1 : 1;
 
     /// <summary>Whether <paramref name="v"/> still plays the ambient loop of sound id <paramref name="id"/>.</summary>

@@ -685,7 +685,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
         if (epoch == _epoch) ResetLifetime();
     }
 
-    public void SendAcknowledgement(ServerMoves server)
+    public void SendAcknowledgement()
     {
         SendPendingReset();
         long tick = _driver.World!.TickCount;

@@ -34,7 +34,6 @@ internal sealed partial class SpyShadowProjector : Node3D
     // The mask's axes in the last drawn frame, or null without a shadow.
     private (Vector3 U, Vector3 V)? _maskAxes;
     internal Texture2D Mask => _capture.GetTexture();
-    internal ShaderMaterial ReceiverMaterial => _material;
 
     public SpyShadowProjector(Node3D world)
     {

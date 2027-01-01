@@ -26,17 +26,12 @@ public partial class FirstPersonView : Node3D
     private string? _asset;
     private float _relightClock;
     private readonly Dictionary<string, (SkeletalModel Model, ChannelPoseApplier Applier, IReadOnlyList<MeshInstance3D> Arms)> _loaded = new(StringComparer.OrdinalIgnoreCase);
-    private int _lastShot;
     private SWeaponDefense? _lastWeapon;
     private readonly ObservedWeaponViewModel _observed = new();
-
-    /// <summary>What <see cref="Preload"/> read for this match.</summary>
-    public FirstPersonNeeds Needs { get; private set; } = FirstPersonNeeds.All;
 
     /// <summary>Loads the view models this match can draw, so the first draw of a gun never reads a file.</summary>
     public void Preload(FirstPersonNeeds needs)
     {
-        Needs = needs;
         // Every file read below, started on worker threads first.
         string? shared = SharedRoot ?? Map?.SharedRoot;
         var ahead = new List<string?>();
@@ -144,9 +139,7 @@ public partial class FirstPersonView : Node3D
         if (!ReferenceEquals(_lastWeapon, weapon))
         {
             _lastWeapon = weapon;
-            _lastShot = shotCount;
         }
-        _lastShot = shotCount;
         DrawCosmetic(pawn, weapon);
         DrawSkins(weapon!);
         Pose(weapon!.ViewAnim, dt, alpha);
@@ -306,9 +299,6 @@ public partial class FirstPersonView : Node3D
 /// <param name="Spy">The spy's eye-view P190: the local player can be a spy in a live round.</param>
 public readonly record struct FirstPersonNeeds(bool Merc, bool Spy)
 {
-    /// <summary>Everything, as every match read before.</summary>
-    public static readonly FirstPersonNeeds All = new(true, true);
-
     /// <summary>
     /// The needs of a round. A remote round can switch the player's side, so it keeps both. Merc Deathmatch is mercs
     /// only. A demo draws observed mercs' guns and never the spy's eye view.

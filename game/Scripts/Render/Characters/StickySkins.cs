@@ -25,8 +25,6 @@ public sealed class StickySkins
     {
     }
 
-    public int Count => _byDiffuse.Count;
-
     /// <summary>The cached skins of a shared content root. Null when the effects were not converted.</summary>
     public static StickySkins? For(string? sharedRoot)
     {

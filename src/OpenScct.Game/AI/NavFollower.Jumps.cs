@@ -10,7 +10,7 @@ public sealed partial class NavFollower
 {
     private NavCommand TraverseJump(SBasePawn pawn, float now, int viewYaw, NavStep step, NavLink link)
     {
-        var cmd = new NavCommand { Busy = true, Crouched = false, Tolerance = 1500, Yaw = link.Yaw };
+        var cmd = new NavCommand { Crouched = false, Tolerance = 1500, Yaw = link.Yaw };
         FVector direction = YawVector(link.Yaw);
         if (_phase == TPhase.None)
         {
@@ -93,7 +93,7 @@ public sealed partial class NavFollower
             if (MathF.Abs(Feet(pawn).Z - link.End.Z) <= Graph.Profile.StepUp + 6f) return Done(pawn, link, step);
             if (++_tries > 2) return Fail(pawn, link, step);
             Enter(TPhase.Approach, now);
-            return new NavCommand { Tolerance = 9000, Busy = true };
+            return new NavCommand { Tolerance = 9000 };
         }
 
         return t > 5f ? Fail(pawn, link, step) : cmd;

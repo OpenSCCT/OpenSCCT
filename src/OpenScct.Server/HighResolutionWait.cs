@@ -28,9 +28,6 @@ internal sealed class HighResolutionWait : IDisposable
 
     private HighResolutionWait(SafeWaitHandle? timer) => _timer = timer;
 
-    /// <summary>True while the high-resolution timer is in use.</summary>
-    public bool HighResolution => _timer is not null;
-
     public static HighResolutionWait Create()
     {
         if (!OperatingSystem.IsWindows())
