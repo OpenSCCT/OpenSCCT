@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenScct.Launcher.UI</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenScct.LauncherFilm" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <EmbeddedResource Include="Film/flight.ivf" LogicalName="OpenScct.Launcher.UI.film.ivf" />
+    <EmbeddedResource Include="Film/native/LICENSE-dav1d.txt" LogicalName="OpenScct.Launcher.UI.licenses.dav1d.txt" />
+    <EmbeddedResource Include="../../docs/images/launcher/flight.jpg" LogicalName="OpenScct.Launcher.UI.art.flight.jpg" />
+  </ItemGroup>
+</Project>

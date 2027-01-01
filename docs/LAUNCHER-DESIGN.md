@@ -55,3 +55,16 @@ The window opens at 1180x740, its smallest size is 720x480, and it draws its own
 Pointing at a closed blade brightens its picture, puts a thin Paper frame inside its edge and lights its arrow. It never covers the picture.
 
 The OpenSCCT blade shows a looping flight through the maps. It keeps playing while another blade is open, and its button pauses it. The choice is remembered. It stands still while the game runs or the window is minimised.
+
+## Film
+
+`FilmView` shows the flight: its still picture at once, the film as soon as the first frame is decoded.
+
+- The film is AV1, 1600x900, 30 frames a second, 10 bits, 25.5 seconds, without sound. Ten bits and a fine pattern in the last step to the screen keep dark walls free of steps and blocks.
+- [dav1d](../src/OpenScct.Launcher.UI/Film/native/README.md) decodes it on a background thread, one frame ahead of the screen. `Film.targets` puts the library beside a program that shows the film.
+- A late frame is left out. The end fades into the start, so the loop does not show.
+- While it is not playing or not in the window it does no work. The place in the film is kept.
+- A missing library or a damaged film leaves the still.
+- `make_film.py` in `tools/launcher-film` flies through the maps in the game and encodes the result. `OpenScct.LauncherFilm` there checks the control (`check`) and measures it in a real window (`play`).
+
+Measured and not chosen: animated WebP in the Skia that Avalonia brings (36 MB at 1280x720 and 24 frames a second, and still not clean), and Windows' own H.264 decoder (16 MB for the same picture, 8 bits, nothing like it on Linux).

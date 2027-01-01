@@ -46,7 +46,8 @@ from typing import IO, Callable, Iterable, Iterator, Sequence
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ART_BYTES = 64 * 1024 * 1024
 ART_PREFIX = ("content/assets/cosmetics/",
-              "src/openscct.launcher/branding/")
+              "src/openscct.launcher/branding/",
+              "src/openscct.launcher.ui/film/")
 ART_MANIFEST = "tools/ci/asset-provenance.json"
 ART_CREDITS = "content/assets/cosmetics/CREDITS.txt"
 HEAD_BYTES = 8192
