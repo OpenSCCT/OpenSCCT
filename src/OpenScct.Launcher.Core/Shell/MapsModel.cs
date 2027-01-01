@@ -101,8 +101,7 @@ internal sealed class MapsModel
 
     private static long SizeOf(MapListing map) => map.Map?.DownloadSize() ?? 0;
 
-    /// <summary>The newer game a map asks for, or null. Such a map is never downloaded: it would not start.</summary>
-    private SemVersion? Needs(MapListing map) => map.Map is { MinimumGame: { Length: > 0 } asked } && SemVersion.TryParse(asked, out SemVersion? minimum) && !(_shell.Local.Game >= minimum) ? minimum : null;
+    private SemVersion? Needs(MapListing map) => MapListing.Needs(map.Map, _shell.Local.Game);
 
     /// <summary>What "Download all" takes of some maps: what is not here, runs, and can be built on this PC.</summary>
     private bool Missing(MapListing map) => map is { State: MapState.Available, Map: { } entry } && Needs(map) is null && (entry.SteamRecipe is null || _shell.Local.SteamSource is not null);

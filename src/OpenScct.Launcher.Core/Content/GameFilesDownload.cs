@@ -16,16 +16,17 @@ namespace OpenScct.Launcher.Content;
 public sealed class GameFilesDownload(GodotSteamContent content, ContentStore packs, MapQueue queue)
 {
     /// <param name="again">Fetch the base files again even where nothing has changed.</param>
+    /// <param name="fits">An extra map runs with the installed game. The others are left out, and a copy that is here stays. Null takes them all.</param>
     /// <returns>How the extra maps went, or null when there were none to fetch. Throws when the base files failed.</returns>
     public async Task<MapQueueResult?> RunAsync(ContentIndex index, HttpClient http, IProgress<ContentDownloadProgress>? progress,
-        CancellationToken cancel, bool again = false)
+        CancellationToken cancel, bool again = false, Func<ContentMap, bool>? fits = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         if (index.FromOfflineCache) throw new System.IO.IOException("GitHub could not be reached. Check your internet connection and try again.");
         bool first = content.IsFirstDownload(packs);
         // Later on only what is installed comes again: a map that was removed stays removed.
         List<ContentMap> extra = first || again
-            ? PackedContent.MapsToFetch(index, packs, firstDownload: first).Where(m => MapListing.IsExtra(m.Code)).ToList() : [];
+            ? PackedContent.MapsToFetch(index, packs, firstDownload: first).Where(m => MapListing.IsExtra(m.Code) && fits?.Invoke(m) != false).ToList() : [];
         long extraBytes = extra.Sum(m => m.DownloadSize());
         ContentDownloadProgress? last = null;
         IProgress<ContentDownloadProgress>? whole = progress is null ? null : new Inline(p =>

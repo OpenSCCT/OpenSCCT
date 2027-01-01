@@ -507,6 +507,45 @@ public sealed class LauncherGuardTests
     }
 
     [Fact]
+    public void TheFirstDownloadLeavesAMapThatNeedsANewerGame()
+    {
+        using var shell = new ShellFixture();
+        shell.Release("0.8.188");
+        shell.MinimumGame[A] = "9.0.0";
+        shell.MinimumGame[B] = "0.8.188";
+        shell.Start();
+        shell.Press("Install");
+        shell.Until(() => shell.Blade().Heading == "Ready to play");
+        shell.Until(() => shell.Map(B).State == MapCardState.Installed);
+
+        Assert.Equal((MapCardState.Available, "Needs OpenSCCT 9.0.0"), (shell.Map(A).State, shell.Map(A).Status));
+        Assert.Equal(0, shell.Count("/" + A + "/"));
+        Assert.Empty(shell.Model.Shell.Queue.Items);
+    }
+
+    [Fact]
+    public void DownloadingTheGameFilesAgainKeepsAMapWhoseNewCopyNeedsANewerGame()
+    {
+        using var shell = new ShellFixture();
+        shell.Release("0.8.188");
+        shell.Start();
+        shell.Press("Install");
+        shell.Until(() => shell.Blade().Heading == "Ready to play" && shell.Map(A).State == MapCardState.Installed && shell.Map(B).State == MapCardState.Installed);
+        int before = shell.Count("/" + A + "/");
+        shell.Content.Change(A);
+        shell.Content.Change(B);
+        shell.MinimumGame[A] = "9.0.0";
+
+        Row(shell, "Download game files again");
+        shell.Answer("Download");
+        shell.Until(() => shell.State.Notice?.Text == "The game files are ready.");
+
+        Assert.Equal(before, shell.Count("/" + A + "/"));
+        Assert.NotNull(shell.Model.Shell.Packs.InstalledMap(A));
+        Assert.Equal((MapCardState.UpdateAvailable, MapCardState.Installed), (shell.Map(A).State, shell.Map(B).State));
+    }
+
+    [Fact]
     public void DownloadAllTakesTheMapsThatAreShownAndMissing()
     {
         using var shell = new ShellFixture();
