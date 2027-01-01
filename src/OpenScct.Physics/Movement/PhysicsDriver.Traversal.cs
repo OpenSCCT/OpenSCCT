@@ -1277,7 +1277,7 @@ public sealed partial class PhysicsDriver
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge)")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge), the middle of a short ledge")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1402,9 +1402,7 @@ public sealed partial class PhysicsDriver
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
         // OpenSCCT: on a ledge too short for both end stops, hang in the middle. Otherwise each tick pushes the pawn
         // from one end to the other.
-        float stop = GEs.RoundClimber
-            ? SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f)
-            : K.Traversal.LedgeEndStop;
+        float stop = SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f);
         if (e1 >= e0)
         {
             // Past the end, "away from the end" leads off the ledge. IntoLedge draws the pawn in there.
@@ -1413,7 +1411,7 @@ public sealed partial class PhysicsDriver
                 FVector nearEnd = NearerEnd(c, sb.ZipP1, sb.ZipP2);
                 FVector away = (c - nearEnd).SafeNormal();
                 away.Z = 0f;
-                MoveActor(p, away * (stop - e1), p.Rotation, out _);
+                MoveActor(p, away * SvmMath.Min(stop - e1, K.Traversal.SnapSpeed * dt), p.Rotation, out _);
                 if (p.bDeleteMe)
                 {
                     return;

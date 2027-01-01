@@ -100,11 +100,13 @@ public sealed class LedgeCornerParityTests
     }
 
     /// <summary>A ledge too short for both end distances used to push him to and fro on every tick.</summary>
-    [Fact]
-    public void ARoundClimberHangsStillOnAShortLedge()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASpyHangsStillOnAShortLedge(bool round)
     {
         GERecord shortOne = GE(0, GEKind.LG, V(-32f, 0f, 224f), V(32f, 0f, 224f));
-        Scene scene = Scene.Create(Floor().Build(), ges: [shortOne], roundClimber: true);
+        Scene scene = Scene.Create(Floor().Build(), ges: [shortOne], roundClimber: round);
         TestSBasePawn pawn = Hang(scene, shortOne, 10f);
         scene.Step(30);
         FVector rest = pawn.Location;
