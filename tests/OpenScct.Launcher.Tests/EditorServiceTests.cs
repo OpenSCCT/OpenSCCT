@@ -393,4 +393,94 @@ public sealed partial class EditorServiceTests
         Assert.False(Directory.Exists(helper));
         Assert.Throws<InvalidOperationException>(() => service.CleanupUpdateHelper(dir.Path));
     }
+
+    /// <summary>The updater gets time to stop, the player hears that it takes longer, and the wait ends in any case.</summary>
+    [Fact]
+    public async Task AStoppedUpdaterIsNotWaitedForForEverAndNotEnded()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Editor runs on Windows only.");
+        using var dir = new TempDir();
+        var time = new FakeTime();
+        (EditorService service, LauncherLayout layout, EditorOffer offer, HttpClient http) = await OldEditorAsync(dir, time);
+        using HttpClient _ = http;
+        var updater = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? cancelFile = null;
+        service.RunCliOverride = start =>
+        {
+            cancelFile = start.ArgumentList[start.ArgumentList.IndexOf("--cancel-file") + 1];
+            return updater.Task;
+        };
+        var phases = new List<EditorProgress>();
+        using var stop = new CancellationTokenSource();
+        Task update = service.InstallOrUpdateAsync(offer, new CaptureProgress(phases), stop.Token);
+        await WaitFor(() => cancelFile is not null);
+        await stop.CancelAsync();
+        await WaitFor(() => { time.Advance(TimeSpan.FromSeconds(1)); return phases.Any(p => p.Phase == "Stopping editor update"); });
+        Assert.False(update.IsCompleted);
+
+        await WaitFor(() => { time.Advance(TimeSpan.FromSeconds(5)); return update.IsCompleted; });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => update);
+        // The updater still has to see that it is to stop.
+        Assert.True(File.Exists(cancelFile));
+        updater.SetResult();
+        await WaitFor(() => !File.Exists(cancelFile));
+        Assert.NotNull(service.Installed());
+    }
+
+    [Fact]
+    public async Task AHungSwapEndsTheWaitWithAReason()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Editor runs on Windows only.");
+        using var dir = new TempDir();
+        var time = new FakeTime();
+        (EditorService service, LauncherLayout layout, EditorOffer offer, HttpClient http) = await OldEditorAsync(dir, time);
+        using HttpClient _ = http;
+        var swap = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.RunCliOverride = start => start.ArgumentList.Contains("install-staged") ? swap.Task : Task.CompletedTask;
+        Task update = service.InstallOrUpdateAsync(offer, null, TestContext.Current.CancellationToken);
+        await WaitFor(() => { time.Advance(TimeSpan.FromMinutes(1)); return update.IsCompleted; });
+        IOException problem = await Assert.ThrowsAsync<IOException>(() => update);
+        Assert.Contains("has not finished yet", problem.Message, StringComparison.Ordinal);
+        // Its program is in use until it ends.
+        Assert.Single(Directory.GetDirectories(layout.EditorDownloads, "cli-*"));
+        swap.SetResult();
+        await WaitFor(() => Directory.GetDirectories(layout.EditorDownloads, "cli-*").Length == 0);
+    }
+
+    [Theory]
+    [InlineData("Unhandled exception. System.IO.IOException at Foo.Bar()", "The editor update did not complete. Your existing files were kept.")]
+    [InlineData("Not enough disk space. 2 GB are needed.", "Not enough disk space. 2 GB are needed.")]
+    [InlineData("", "The editor update did not complete. Your existing files were kept.")]
+    public void RawUpdaterOutputStaysInTheLog(string said, string shown)
+    {
+        IOException problem = Assert.Throws<IOException>((Action)(() => Fail()));
+        Assert.Equal(shown, OpenScct.Launcher.Shell.Problems.Text(problem));
+        Assert.Contains(said, problem.ToString(), StringComparison.Ordinal);
+
+        void Fail() => EditorService.Fail("The editor update did not complete. Your existing files were kept.", said);
+    }
+
+    private static async Task WaitFor(Func<bool> done)
+    {
+        for (int i = 0; !done(); i++)
+        {
+            Assert.True(i < 2000, "This never happened.");
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>An installed Editor for which the release is newer.</summary>
+    private static async Task<(EditorService, LauncherLayout, EditorOffer, HttpClient)> OldEditorAsync(TempDir dir, TimeProvider time)
+    {
+        var layout = new LauncherLayout(dir.Combine("install"), LauncherPlatform.WindowsX64);
+        var fixture = new ReleaseFixture();
+        var http = new HttpClient(new FakeHandler(fixture.Respond));
+        var service = new EditorService(layout, http, time: time) { RunningOverride = _ => false, ProbeOverride = (_, _, _) => Task.CompletedTask };
+        EditorOffer offer = EditorService.Offer(fixture.Release)!;
+        await service.InstallOrUpdateAsync(offer, null, TestContext.Current.CancellationToken);
+        string manifest = Path.Combine(layout.Editor, "version.json");
+        File.WriteAllText(manifest, File.ReadAllText(manifest).Replace(offer.Version.ToString(), "0.2.53", StringComparison.Ordinal));
+        Assert.True(service.Installed()!.Version < offer.Version);
+        return (service, layout, offer, http);
+    }
 }

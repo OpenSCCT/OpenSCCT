@@ -13,7 +13,7 @@ internal sealed class Requests(ShellContext shell)
 {
     private const string Key = "join";
     private readonly Queue<LauncherRequest> _waiting = [];
-    private bool _handling;
+    private bool _handling, _playing;
 
     /// <summary>The session that waits for the game, or null.</summary>
     public string? Joining { get; private set; }
@@ -65,7 +65,7 @@ internal sealed class Requests(ShellContext shell)
                 shell.Notices.Show(Severity.Info, "OpenSCCT Unreal runs on Windows only.");
                 break;
             case LauncherRequestKind.UnrealEdition:
-                if (!shell.Shows(LauncherProduct.Unreal)) shell.Save(s => s.ShowUnreal = true);
+                if (!shell.Wanted(LauncherProduct.Unreal)) shell.Save(s => s.ShowUnreal = true);
                 Select(LauncherProduct.Unreal);
                 shell.ShowPage(LauncherPage.Play);
                 break;
@@ -87,12 +87,31 @@ internal sealed class Requests(ShellContext shell)
 
         Select(LauncherProduct.Game);
         shell.ShowPage(LauncherPage.Play);
-        LocalState local = shell.Local;
-        bool ready = local.Game is not null && Content.GodotSteamContent.SupportsClient(local.Game) && local.Files.Ready && shell.BusyFor(LauncherProduct.Game) is null;
         // Starting the game answers the link. Until then it can be seen and dismissed.
-        Tell(ready ? "Joining the session from the website." : shell.Gate.Current?.Owner == LauncherProduct.Game ? "You join the session when this is done."
-            : local.Game is null ? "Install OpenSCCT to join the session from the website." : "OpenSCCT has to be made ready before you can join the session.");
-        if (ready) await Play(true);
+        Tell("Joining the session from the website.");
+        if (shell.BusyFor(LauncherProduct.Game) is not null || !shell.Local.IsReady(LauncherProduct.Game))
+        {
+            Reword();
+            return;
+        }
+
+        _playing = true;
+        try { await Play(true); }
+        finally { _playing = false; }
+
+        shell.Invalidate(0);
+    }
+
+    /// <summary>Says what the session waits for now. Called before every change reaches the window.</summary>
+    public void Reword()
+    {
+        // A running game that did not take it has its own words.
+        if (Joining is null || shell.Running.Game.Count > 0) return;
+        shell.Notices.Reword(Key, _playing || shell.IsStarting(LauncherProduct.Game) ? "Joining the session from the website."
+            : shell.Gate.Current is { UsesGame: true } ? "You join the session when this is done."
+            : shell.Local is { Game: null, GameDamaged: false } ? "Install OpenSCCT to join the session from the website."
+            : shell.Local.IsReady(LauncherProduct.Game) ? "The session from the website waits. Choose Join when you are ready."
+            : "OpenSCCT has to be made ready before you can join the session.");
     }
 
     /// <summary>A running game takes the session itself. An old or busy one may not answer.</summary>
@@ -130,8 +149,13 @@ internal sealed class Requests(ShellContext shell)
     /// <summary>Work on the game has ended. A session that waited for it goes on, when it went well.</summary>
     public async Task ContinueAsync(bool done)
     {
-        if (!done || Joining is not { } id) return;
-        if (shell.Running.Game.Count > 0) await HandOverAsync(id);
-        else await Play(false);
+        if (Joining is not { } id) return;
+        if (done && shell.Running.Game.Count > 0)
+        {
+            await HandOverAsync(id);
+            return;
+        }
+
+        if (done) await Play(false);
     }
 }

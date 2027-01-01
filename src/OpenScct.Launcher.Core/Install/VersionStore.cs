@@ -233,8 +233,23 @@ public sealed class VersionStore
     public bool IsDamaged(SemVersion version)
     {
         string folder = DirOf(version);
-        return File.Exists(Path.Combine(folder, "openscct-build.json")) && (!File.Exists(Path.Combine(folder, "OpenSCCT.pck"))
+        return MissesFiles(folder) || File.Exists(Path.Combine(folder, "openscct-build.json")) && (!File.Exists(Path.Combine(folder, "OpenSCCT.pck"))
             || !Directory.EnumerateDirectories(folder, "data_OpenScctGame_*").Any(d => File.Exists(Path.Combine(d, "OpenScct.Game.dll"))));
+    }
+
+    /// <summary>The names of the program files of a build, written when it is installed. A build from an older launcher has none.</summary>
+    private const string FileRecord = ".openscct-files";
+
+    private static readonly string[] ProgramFiles = [".exe", ".dll", ".pck", ".so", ".json"];
+
+    private static void RecordFiles(string folder) => File.WriteAllLines(Path.Combine(folder, FileRecord), Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+        .Where(f => ProgramFiles.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).Select(f => Path.GetRelativePath(folder, f)));
+
+    private static bool MissesFiles(string folder)
+    {
+        string record = Path.Combine(folder, FileRecord);
+        try { return File.Exists(record) && File.ReadLines(record).Any(f => f.Length > 0 && !File.Exists(Path.Combine(folder, f))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>
@@ -308,6 +323,7 @@ public sealed class VersionStore
     private void MoveIntoPlace(string payload, SemVersion version)
     {
         _layout.Platform.MakeExecutable(Path.Combine(payload, ExecutableName));
+        RecordFiles(payload);
         string target = _layout.VersionDir(version.ToString());
         // An incomplete folder from an older launcher or a manual copy: set it aside, it is pruned later.
         SetAside(version);

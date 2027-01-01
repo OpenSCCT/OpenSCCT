@@ -13,6 +13,9 @@ namespace OpenScct.Launcher.Shell;
 /// </summary>
 internal sealed class LauncherSelfUpdate(ShellContext shell, Requests requests, Action<bool> closing) : IDisposable
 {
+    /// <summary>The window closes at once after a restart. Later than this, something keeps it open.</summary>
+    private static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(30);
+
     private readonly LauncherSwap? _swap = shell.Host.Executable is { } exe ? new LauncherSwap(exe, shell.Layout.Platform) : null;
     private CancellationTokenSource? _stop;
     private Task _staging = Task.CompletedTask;
@@ -111,29 +114,29 @@ internal sealed class LauncherSelfUpdate(ShellContext shell, Requests requests, 
     private async Task RestartAsync()
     {
         if (_swap is null) return;
-        if (shell.Gate.Current is { CanPause: true }) await shell.PauseMaps();
-        if (shell.Busy is { } busy)
-        {
-            shell.Notices.Show(Severity.Info, busy + " Restart the launcher when that is done.");
-            return;
-        }
-
+        LauncherSwap swap = _swap;
         string? target = null;
-        try
+        // Nothing else may begin between the swap and the end of this launcher.
+        WorkResult? result = await shell.WorkAsync(null, "The launcher is being restarted.", new WorkStatus("Restarting the launcher", string.Empty, CanCancel: false), async _ =>
         {
-            target = await Task.Run(_swap.Swap);
+            target = await Task.Run(swap.Swap);
+            shell.KeepMapsGoing(true);
             closing(true);
             shell.Platform.Restart(target, LauncherArguments.ForRestart(requests.Open));
-        }
-        catch (Exception ex)
+            await Task.Delay(CloseWait, shell.Time);
+        }, ofLauncher: true);
+        if (result is null) return;
+        closing(false);
+        shell.KeepMapsGoing(false);
+        if (result.Problem is null) _failed = "The new launcher has started. Close this one.";
+        else
         {
-            shell.Log.Write("The new launcher did not start", ex);
-            try { if (target is not null) await Task.Run(() => _swap.Undo(target)); }
+            try { if (target is not null) await Task.Run(() => swap.Undo(target)); }
             catch (Exception undo) when (undo is IOException or UnauthorizedAccessException) { shell.Log.Write("The launcher could not be put back", undo); }
-            closing(false);
             _failed = "The new launcher did not start. Try again.";
-            await LookAsync();
         }
+
+        await LookAsync();
     }
 
     public void Dispose()

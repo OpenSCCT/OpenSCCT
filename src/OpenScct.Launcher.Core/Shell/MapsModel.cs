@@ -15,13 +15,15 @@ internal sealed class MapsModel
 {
     private const string InUse = "Close the game and the Editor to change maps.";
     private const string AnyCollection = "All collections", AnyMode = "All modes";
-    private static readonly string[] Orders = ["Name", "Collection", "Largest first", "Smallest first"];
+    private static readonly string[] Orders = ["Name", "Collection", "Largest first", "Smallest first", "Not installed first"];
+
+    /// <summary>A question comes before more than this is downloaded in one go.</summary>
+    private const long AskAbove = 1_000_000_000;
 
     private readonly ShellContext _shell;
     private MapFilter _filter;
     private string _search = string.Empty, _collection = AnyCollection, _mode = AnyMode;
     private int _order;
-    private volatile ContentDownloadProgress? _now;
     private string? _wanted;
 
     /// <summary>Downloads stepped aside and go on by themselves.</summary>
@@ -34,6 +36,23 @@ internal sealed class MapsModel
         shell.Queue.Changed += () => shell.Platform.Post(() => shell.Invalidate(Part.Maps));
         shell.Gate.Freed += Continue;
         shell.PauseMaps = PauseAsync;
+        shell.KeepMapsGoing = KeepGoing;
+        if (!File.Exists(GoOn)) return;
+        _paused = true;
+        KeepGoing(false);
+    }
+
+    /// <summary>Left by a launcher that restarted itself in the middle of a download.</summary>
+    private string GoOn => Path.Combine(_shell.Layout.Cache, "maps-go-on");
+
+    private void KeepGoing(bool on)
+    {
+        try
+        {
+            if (!on) File.Delete(GoOn);
+            else if (_paused && _shell.Queue.Left > 0) File.WriteAllText(GoOn, string.Empty);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _shell.Log.Write("The map downloads have to be resumed by hand", ex); }
     }
 
     /// <summary>Why map files cannot be changed, or null. Asked from any thread.</summary>
@@ -54,8 +73,8 @@ internal sealed class MapsModel
         int installed = all.Count(m => m.Pack is not null), updates = all.Count(m => m.State == MapState.UpdateAvailable);
         IReadOnlyList<MapListing> shown = Visible(all);
         bool reading = _shell.Checks.IsRunning(CheckList.Maps);
-        Work? work = _shell.Gate.Current is { Owner: null } own ? own : null;
-        return new MapsState(_filter, _search, all.Count, installed, updates, shown.Select(m => Card(m, queue.GetValueOrDefault(m.Code))).ToList(), Choices(all), Actions(all, queue.Count, reading),
+        Work? work = _shell.Gate.Current is { Owner: null, OfLauncher: false } own ? own : null;
+        return new MapsState(_filter, _search, all.Count, installed, updates, shown.Select(m => Card(m, queue.GetValueOrDefault(m.Code))).ToList(), Choices(all), Actions(all, shown, queue, reading),
             work is null ? null : new WorkState(work.Status.Title, work.Stopping ? "Stopping" : work.Status.Detail, work.Status.Fraction,
                 work.Stopping || !work.Status.CanCancel ? null : new UiAction(Wording.Cancel, () => { _paused = false; work.Cancel(); }, Icon: ActionIcon.Cancel), work.Stopping),
             Message(all, shown, reading), _shell.Index is null && reading) { Highlight = _wanted };
@@ -74,6 +93,7 @@ internal sealed class MapsModel
             1 => shown.OrderBy(Collection, StringComparer.CurrentCultureIgnoreCase),
             2 => shown.OrderByDescending(SizeOf),
             3 => shown.OrderBy(SizeOf),
+            4 => shown.OrderBy(m => m.Pack is not null),
             _ => shown.OrderBy(m => 0),
         };
         return ordered.ThenBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(m => m.Code, StringComparer.OrdinalIgnoreCase).ToList();
@@ -81,16 +101,22 @@ internal sealed class MapsModel
 
     private static long SizeOf(MapListing map) => map.Map?.DownloadSize() ?? 0;
 
+    /// <summary>The newer game a map asks for, or null. Such a map is never downloaded: it would not start.</summary>
+    private SemVersion? Needs(MapListing map) => map.Map is { MinimumGame: { Length: > 0 } asked } && SemVersion.TryParse(asked, out SemVersion? minimum) && !(_shell.Local.Game >= minimum) ? minimum : null;
+
+    /// <summary>What "Download all" takes of some maps: what is not here, runs, and can be built on this PC.</summary>
+    private bool Missing(MapListing map) => map is { State: MapState.Available, Map: { } entry } && Needs(map) is null && (entry.SteamRecipe is null || _shell.Local.SteamSource is not null);
+
     private MapCard Card(MapListing map, MapQueueItem? queued)
     {
         string size = Wording.Size(SizeOf(map));
         var more = new List<UiAction>();
-        string? needs = map.Map is { MinimumGame: { Length: > 0 } asked } && SemVersion.TryParse(asked, out SemVersion? minimum) && !(_shell.Local.Game >= minimum) ? $"Needs OpenSCCT {minimum}" : null;
+        string? needs = Needs(map) is { } minimum ? $"Needs OpenSCCT {minimum}" : null;
         (MapCardState state, string status, UiAction main) = (queued?.State, map.State) switch
         {
             (MapQueueState.Waiting, _) => (MapCardState.Waiting, "Waiting", Stop()),
             (MapQueueState.Installing, _) => (MapCardState.Working, $"{(int)(Fraction() * 100)}%", Stop()),
-            (MapQueueState.Failed, _) => (MapCardState.Failed, "Failed", new UiAction(Wording.TryAgain, () => Download([map]))),
+            (MapQueueState.Failed, _) => (MapCardState.Failed, "Failed", new UiAction(Wording.TryAgain, () => Download([map]), Enabled: needs is null)),
             (_, MapState.Available) => (MapCardState.Available, needs ?? size, new UiAction("Download", () => Download([map]), Enabled: needs is null)),
             (_, MapState.UpdateAvailable) => (MapCardState.UpdateAvailable, needs ?? "Update, " + size, new UiAction(Wording.Update, () => Download([map]), Style: ActionStyle.Primary, Enabled: needs is null)),
             _ => (MapCardState.Installed, "Installed", new UiAction("Remove", () => Remove(map))),
@@ -104,7 +130,7 @@ internal sealed class MapsModel
         UiAction Stop() => new(Wording.Cancel, () => _shell.Queue.Remove(map.Code), Icon: ActionIcon.Cancel);
     }
 
-    private double Fraction() => Math.Clamp(_now?.ItemFraction ?? 0, 0, 1);
+    private double Fraction() => Math.Clamp(_shell.MapProgress?.ItemFraction ?? 0, 0, 1);
 
     private static string Detail(MapListing map, string? problem, string? needs)
     {
@@ -161,13 +187,16 @@ internal sealed class MapsModel
         ];
     }
 
-    private IReadOnlyList<UiAction> Actions(IReadOnlyList<MapListing> all, int queued, bool reading)
+    private IReadOnlyList<UiAction> Actions(IReadOnlyList<MapListing> all, IReadOnlyList<MapListing> shown, Dictionary<string, MapQueueItem> queue, bool reading)
     {
+        int queued = queue.Count;
         var actions = new List<UiAction>();
-        List<MapListing> updates = all.Where(m => m.State == MapState.UpdateAvailable && !_shell.Queue.Items.Any(i => i.Code.Equals(m.Code, StringComparison.OrdinalIgnoreCase))).ToList();
+        List<MapListing> updates = all.Where(m => m.State == MapState.UpdateAvailable && Needs(m) is null && !queue.ContainsKey(m.Code)).ToList();
+        List<MapListing> missing = shown.Where(m => Missing(m) && !queue.ContainsKey(m.Code)).ToList();
         if (queued > 0 && !_shell.Queue.Running)
             actions.Add(new UiAction(Wording.Resume, () => _shell.Run(RunAsync), Wording.Maps(queued), Style: ActionStyle.Primary, Enabled: _shell.Busy is null));
         if (updates.Count > 0) actions.Add(new UiAction("Update all", () => Download(updates), Wording.Maps(updates.Count), Style: ActionStyle.Primary));
+        if (missing.Count > 0) actions.Add(new UiAction("Download all", () => _shell.Run(() => DownloadAllAsync(missing)), $"{Wording.Maps(missing.Count)}, {Wording.Size(missing.Sum(SizeOf))}"));
         if (queued > 0) actions.Add(new UiAction("Cancel all", CancelAll, Icon: ActionIcon.Cancel));
         actions.Add(new UiAction("Reload", () => _ = _shell.Checks.ReadAsync(CheckList.Maps), Enabled: !reading));
         actions.Add(new UiAction("Open on GitHub", () => _shell.OpenLink(ContentStore.WebUrl), Icon: ActionIcon.Link));
@@ -187,12 +216,21 @@ internal sealed class MapsModel
 
     // ---- downloads -------------------------------------------------------------------------------------------------
 
+    private async Task DownloadAllAsync(IReadOnlyList<MapListing> maps)
+    {
+        long size = maps.Sum(SizeOf);
+        if (size > AskAbove && !await _shell.Questions.ConfirmAsync($"Download {Wording.Maps(maps.Count)}?", $"They are {Wording.Size(size)} to download. You can go on with other things, and stop at any time.", "Download", ActionStyle.Primary)) return;
+        // Some can have come or gone while the question was open.
+        HashSet<string> wanted = maps.Select(m => m.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Download(_shell.Local.Maps.Where(m => wanted.Contains(m.Code) && Missing(m)).ToList());
+    }
+
     private void Download(IReadOnlyList<MapListing> maps)
     {
-        _shell.Queue.Add(maps.Select(m => m.Map).OfType<ContentMap>());
+        _shell.Queue.Add(maps.Where(m => Needs(m) is null).Select(m => m.Map).OfType<ContentMap>());
         _shell.Notices.Clear("maps");
         // Behind other work they wait, and start when it is done.
-        if (_shell.Gate.Busy) _paused |= !_shell.Queue.Running;
+        if (_shell.Gate.Busy || _shell.MakingRoom) _paused |= !_shell.Queue.Running;
         else _shell.Run(RunAsync);
     }
 
@@ -207,7 +245,7 @@ internal sealed class MapsModel
 
     private async Task RunAsync()
     {
-        if (_shell.Gate.Busy || _shell.Queue.Running) return;
+        if (_shell.Gate.Busy || _shell.MakingRoom || _shell.Queue.Running) return;
         _paused = false;
         MapQueueResult? ended = null;
         WorkResult? result = await _shell.Gate.RunAsync(new Work(_shell.Gate, null, "Maps are being downloaded.", new WorkStatus("Downloading maps", string.Empty)) { CanPause = true }, async work =>
@@ -218,14 +256,14 @@ internal sealed class MapsModel
             _shell.Index = index;
             var progress = new Direct<ContentDownloadProgress>(p =>
             {
-                _now = p;
+                _shell.MapProgress = p;
                 work.Report(new WorkStatus(p.Count > 1 ? $"Downloading map {p.Number} of {p.Count}" : "Downloading " + p.Title,
                     p.Total > 0 ? Wording.Progress(p.Received, p.Total, p.BytesPerSecond) : p.Title, p.Total > 0 ? p.Fraction : null) { Received = p.Received, Total = p.Total });
             });
             ended = await _shell.Queue.RunAsync(index, progress, work.Token);
         }, _shell.RefreshLocalAsync);
-        _now = null;
         if (result is null) return;
+        _shell.MapProgress = null;
         if (result is { End: WorkEnd.Failed, Problem: { } problem })
         {
             _shell.Log.Write("Maps could not be downloaded", problem);
@@ -278,7 +316,7 @@ internal sealed class MapsModel
         });
     }
 
-    private bool MayContinue => _paused && !_shell.Gate.Busy && !_shell.Running.UsesMaps && !_shell.IsAnyStarting;
+    private bool MayContinue => _paused && !_shell.Gate.Busy && !_shell.MakingRoom && !_shell.Running.UsesMaps && !_shell.IsAnyStarting;
 
     // ---- remove ----------------------------------------------------------------------------------------------------
 

@@ -184,7 +184,9 @@ More rules for these maps only:
   foot of a pipe cannot be climbed from there. The original does not take it either.
 - **Along a ledge.** A round body of 20 passes the posts, pipes and frames that stand out of a wall. Ledges that meet
   within 20 count as joined: straight on, round corners and round bends such as the bow of a ship. These numbers are
-  choices made here.
+  choices made here. While he is guided onto the next ledge the keys wait, so turning back there cannot push his hands
+  off the end. Ledges that run straight on are held as one long ledge. The server works that line out for itself.
+  On a ledge shorter than 72 he hangs in the middle.
 
 Some poles are dead ends in the original too: nothing within its reach leads on from their top. Panes of glass stop a
 climber on a ledge until they are broken.

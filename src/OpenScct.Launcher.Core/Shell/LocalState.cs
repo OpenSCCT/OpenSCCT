@@ -45,7 +45,6 @@ internal sealed record LocalState
     public SemVersion? UnrealPending { get; init; }
     public bool UnrealDamaged { get; init; }
     public bool UnrealFilesReady { get; init; }
-    public bool UnrealHasMapPacks { get; init; }
     public bool UnrealRuntimeMissing { get; init; }
 
     /// <summary>The Versus folder of the Steam copy that game files can be built from, or null.</summary>
@@ -59,6 +58,15 @@ internal sealed record LocalState
     public string? EnhancedImport { get; init; }
 
     public int Monitor { get; init; } = 1;
+
+    /// <summary>The installed version can start. Every way to start a product asks this.</summary>
+    public bool IsReady(LauncherProduct product) => product switch
+    {
+        LauncherProduct.Game => !GameDamaged && GodotSteamContent.SupportsClient(Game) && Files.Ready,
+        LauncherProduct.Editor => Editor is not null && !EditorDamaged && !EditorNeedsRecovery && EditorMissing is null,
+        LauncherProduct.Unreal => Unreal is not null && !UnrealDamaged && UnrealFilesReady,
+        _ => true,
+    };
 
     public static LocalState Read(ShellContext shell)
     {
@@ -83,7 +91,6 @@ internal sealed record LocalState
             UnrealPending = shell.Platform.IsWindows ? shell.Unreal.Pending : null,
             UnrealDamaged = shell.Platform.IsWindows && (unreal is null ? shell.Unreal.Broken : UnrealService.Damage(unreal) is not null),
             UnrealFilesReady = unreal is not null && shell.Unreal.PrerequisiteProblem() is null,
-            UnrealHasMapPacks = Directory.Exists(shell.Unreal.MapPacks) && Directory.EnumerateFileSystemEntries(shell.Unreal.MapPacks).Any(),
             UnrealRuntimeMissing = unreal is not null && shell.Unreal.VcRuntimeMissing() && shell.Unreal.VcRuntimeInstaller() is not null,
             SteamSource = (RetailGame.Inspect(settings.GodotSteamFolder) is null ? null : GodotSteamContent.FindSource(settings.GodotSteamFolder))
                 ?? (steam is null ? null : GodotSteamContent.FindSource(steam.Folder)),

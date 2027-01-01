@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -20,6 +21,9 @@ internal interface IPrograms
     /// <summary>The running programs with one of the names, those under <paramref name="folder"/> only when it is given.</summary>
     IReadOnlyList<int> Find(IReadOnlyList<string> names, string? folder = null);
 
+    /// <summary>When a program was started, or null when it has ended or may not be asked.</summary>
+    DateTime? StartTime(int process);
+
     /// <summary>Brings the window of one of the programs to the front. False when none could be shown.</summary>
     bool Show(IReadOnlyList<int> processes);
 
@@ -28,6 +32,30 @@ internal interface IPrograms
 
     /// <summary>Runs a program with a window of its own, such as an installer, and returns its exit code.</summary>
     Task<int> RunInstallerAsync(ProcessStartInfo info);
+}
+
+/// <summary>
+/// A program this launcher started, also known to the launcher after the next restart. Its start time tells it from a later
+/// program with the same number.
+/// </summary>
+internal sealed record StartedProgram(int Id, DateTime? Started)
+{
+    public static StartedProgram Keep(string file, int id, IPrograms programs)
+    {
+        var program = new StartedProgram(id, programs.StartTime(id));
+        try { Install.AtomicFile.WriteAllText(file, JsonSerializer.Serialize(program)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* Then only this launcher knows it. */ }
+        return program;
+    }
+
+    public static StartedProgram? Read(string file)
+    {
+        try { return File.Exists(file) ? JsonSerializer.Deserialize<StartedProgram>(File.ReadAllText(file)) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>Linux works the time out from the clock, so it can differ a little.</summary>
+    public bool IsStill(IPrograms programs) => Started is null || programs.StartTime(Id) is { } now && Math.Abs((now - Started.Value).TotalSeconds) < 2;
 }
 
 internal sealed class SystemPrograms : IPrograms
@@ -53,6 +81,16 @@ internal sealed class SystemPrograms : IPrograms
         }
 
         return found;
+    }
+
+    public DateTime? StartTime(int process)
+    {
+        try
+        {
+            using Process running = Process.GetProcessById(process);
+            return running.StartTime.ToUniversalTime();
+        }
+        catch (Exception ex) when (ex is ArgumentException or Win32Exception or InvalidOperationException or NotSupportedException) { return null; }
     }
 
     private static string? PathOf(Process process)

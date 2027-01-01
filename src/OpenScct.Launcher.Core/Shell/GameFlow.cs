@@ -33,12 +33,15 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         SemVersion? newest = check is { Installable: true } ? check.Latest!.Version : null;
         return GameBlade.Create(
             new GameFacts(local.Game, local.GamePending, local.GameDamaged, local.Files, Update, newest, check is not null && newest is null ? check.NothingToInstall : null,
-                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)) { WithoutBuild = check?.WithoutBuild },
+                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)) { WithoutBuild = check?.WithoutBuild, Instead = Instead },
             Now(),
             new GameActions(Install, GetFiles, () => Shell.Run(() => PlayAsync(check: true)), () => Shell.Run(() => PlayAsync(check: false)),
                 () => Shell.ShowProgram(LauncherProduct.Game), () => _ = Shell.Checks.ReadAsync(CheckList.Game), () => Shell.ShowPage(LauncherPage.Maps),
-                () => Shell.ShowNews(LauncherProduct.Game)));
+                () => Shell.ShowNews(LauncherProduct.Game)) { UseNewest = UseNewest });
     }
+
+    /// <summary>What can take the place of an installed version that is not published any more.</summary>
+    private SemVersion? Instead => Shell.Local.GamePending is null && Shell.GameCheck?.InsteadOf(Shell.Local.Game) is { } other && GodotSteamContent.SupportsClient(other) ? other : null;
 
     // ---- install and update ----------------------------------------------------------------------------------------
 
@@ -54,6 +57,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 
     private async Task InstallAsync(bool repair)
     {
+        SemVersion? before = Shell.Local.Game;
         string what = repair ? "The repair" : Shell.Local.Game is null ? "The install" : "The update";
         WorkResult? result = await Shell.WorkAsync(LauncherProduct.Game, repair ? "OpenSCCT is being repaired." : Shell.Local.Game is null ? "OpenSCCT is being installed." : "OpenSCCT is being updated.",
             new WorkStatus("Checking for updates", string.Empty), async work =>
@@ -62,8 +66,30 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
                 if (Shell.Local.Files is not { Ready: true, Update: null }) await files.DownloadAsync(work);
             });
         await EndAsync(result, what, repair ? Repair : Install);
-        if (repair && result?.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, "OpenSCCT was checked, and its files are in order.");
+        // A version that waits for the game to close has said so already.
+        if (repair && result?.End == WorkEnd.Done && Shell.Local is { GamePending: null, Game: { } now })
+            Shell.Notices.Show(Severity.Info, now == before ? "OpenSCCT was checked, and its files are in order." : $"OpenSCCT {now} is installed.");
     }
+
+    /// <summary>Only ever by the player's choice: the newest published version in place of a newer one that was withdrawn.</summary>
+    private void UseNewest() => Shell.Run(async () =>
+    {
+        if (Instead is not { } other) return;
+        string editor = Shell.Local.Editor?.MinimumGameVersion is { } needed && needed > other ? $" The Editor needs version {needed} or later and does not open until then." : string.Empty;
+        if (await Shell.Questions.ConfirmAsync($"Use version {other}?", $"Version {Shell.Local.Game} is not published any more. Version {other} takes its place. Your settings, saves and maps are kept." + editor,
+            $"Use version {other}", ActionStyle.Primary)) UseNewestNow();
+    });
+
+    private void UseNewestNow() => Shell.Run(async () =>
+    {
+        WorkResult? result = await Shell.WorkAsync(LauncherProduct.Game, "OpenSCCT is being changed.", new WorkStatus("Checking for updates", string.Empty), async work =>
+        {
+            await InstallProgramAsync(work, null, back: true);
+            if (Shell.Local.Files is not { Ready: true, Update: null }) await files.DownloadAsync(work);
+        });
+        await EndAsync(result, "The change", UseNewestNow);
+        if (result?.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, $"OpenSCCT {Shell.Local.Game} is in use now.");
+    });
 
     public void GetFiles() => Shell.Run(async () =>
     {
@@ -91,7 +117,8 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
     /// <summary>Downloads and installs the newest version. Also a step of the Editor's setup.</summary>
     /// <param name="repair">Build the installed version again when nothing newer is out.</param>
     /// <param name="atLeast">The oldest version that will do, or null. Without one, the installed version is replaced whenever a newer one is known.</param>
-    public async Task InstallProgramAsync(Work work, SemVersion? atLeast, bool repair = false)
+    /// <param name="back">Replace a version that is not published any more with the newest one that is.</param>
+    public async Task InstallProgramAsync(Work work, SemVersion? atLeast, bool repair = false, bool back = false)
     {
         // A failed look for updates is no reason to stop when the last list will do.
         if (Shell.GameCheck is not { Installable: true } || Shell.Checks.IsDue(CheckList.Game))
@@ -104,12 +131,19 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
             throw new ShellException(Shell.Checks.Last(CheckList.Game)?.Problem ?? Shell.GameCheck?.NothingToInstall ?? "No release of OpenSCCT was found. Try again later.");
         if (atLeast is not null && latest.Version < atLeast) throw new ShellException($"OpenSCCT {atLeast} is not out yet. Try again later.");
         SemVersion? current = await Task.Run(Shell.Store.Current);
-        if (repair && latest.Version < current) throw new ShellException("The installed version is not on the server any more. Try again when a newer one is out.");
+        if (repair && latest.Version < current)
+        {
+            // Such as an installed preview while previews are not offered: it is mended with its own files.
+            latest = Shell.GameCheck.ReleaseOf(current) ?? throw new ShellException($"Version {current} is not published any more, so it cannot be repaired.");
+        }
+
+        if (back && Shell.GameCheck.InsteadOf(current) != latest.Version) throw new ShellException("The version to change to is not the newest one any more. Nothing was changed.");
         repair &= latest.Version == current;
-        if (!repair && current is not null && latest.Version <= current) return;
+        if (!repair && !back && current is not null && latest.Version <= current) return;
 
         _sizing?.Cancel();
         await _measured.WaitAsync(work.Token);
+        if (back && Shell.Updates.OwnGameRunning) throw new ShellException("Close OpenSCCT first.");
         if (repair && Shell.Updates.OwnGameRunning) throw new ShellException("Close OpenSCCT so that it can be repaired.");
         string title = $"Downloading {latest.Version}";
         var phases = new Direct<UpdatePhase>(p => work.Phase(p switch
@@ -122,8 +156,10 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         {
             Detail = Wording.Progress(p.Received, p.Total, p.BytesPerSecond), Fraction = p.Total > 0 ? (double)p.Received / p.Total : null, Received = p.Received, Total = p.Total,
         }));
-        await Shell.SwitchDuringAsync(() => Shell.Updates.InstallAsync(latest, bytes, work.Token, phases, repair));
+        await Shell.SwitchesDoneAsync();
+        await Task.Run(() => Shell.Updates.InstallAsync(latest, bytes, work.Token, phases, repair), work.Token);
         await Shell.RefreshLocalAsync();
+        if (back && Shell.Local.Game != latest.Version) throw new ShellException("Close OpenSCCT, then try again.");
     }
 
     /// <summary>A check has ended: a failure it settles goes, and a new update is measured.</summary>
@@ -153,12 +189,13 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
     }
 
     /// <summary>A waiting version becomes current once the game has closed.</summary>
-    public async Task FinishPendingAsync()
+    public override async Task FinishPendingAsync()
     {
-        if (Shell.Local.GamePending is null || Shell.Running.Game.Count > 0 || Shell.Gate.Current is { UsesGame: true }) return;
+        if (Shell.Local.GamePending is not { } pending || !Free()) return;
+        if (await DropPreviewAsync(pending, Shell.Updates.DiscardWaitingPreview, Free, "pending") || Shell.Running.Game.Count > 0) return;
         try
         {
-            if (await Shell.SwitchAsync(Shell.Updates.TryFinishPending) != InstallOutcome.Activated) return;
+            if (await Shell.SwitchAsync(Shell.Updates.TryFinishPending, Free) != InstallOutcome.Activated) return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -169,6 +206,8 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         Shell.Notices.Clear("pending");
         await Shell.RefreshLocalAsync();
     }
+
+    private bool Free() => Shell.Gate.Current is not { UsesGame: true };
 
     // ---- play ------------------------------------------------------------------------------------------------------
 
@@ -189,17 +228,8 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 
     private async Task<bool> StartAsync(string? join)
     {
-        // The game can have closed since the last look: then the new version starts, not the old one.
-        bool free = await Shell.SwitchAsync(Shell.Updates.PrepareToPlay);
-        if (Shell.Local.GamePending is not null) await Shell.RefreshLocalAsync();
-        if (!free)
-        {
-            Shell.Notices.Show(Severity.Info, "An update waits for the running game. Close it, then play.");
-            return false;
-        }
-
         (SemVersion? version, string? content) = await Task.Run(() => (Shell.Store.Current(), Shell.Content.ActiveRoot()));
-        if (version is null || content is null || !GodotSteamContent.SupportsClient(version))
+        if (version is null || content is null || !GodotSteamContent.SupportsClient(version) || await Task.Run(() => Shell.Store.IsDamaged(version)))
         {
             // Something was deleted since the last look. The blade then says what to do.
             await Shell.RefreshLocalAsync();
@@ -275,7 +305,12 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
             if (Shell.Running.Game.Count > 0) throw new ShellException("Close OpenSCCT first.");
             if (!await Shell.SwitchAsync(Shell.Updates.Rollback)) throw new ShellException("The version before is not on this PC any more.");
         });
-        if (result?.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, $"OpenSCCT {Shell.Local.Game} is in use now.");
+        if (result?.End == WorkEnd.Done)
+        {
+            Failure = null;
+            Shell.Invalidate(Part.Blades);
+            Shell.Notices.Show(Severity.Info, $"OpenSCCT {Shell.Local.Game} is in use now.");
+        }
         else if (result?.Problem is { } problem) Shell.Notices.Show(Severity.Warning, Problems.Text(problem));
     });
 

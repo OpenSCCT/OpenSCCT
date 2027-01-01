@@ -17,9 +17,15 @@ internal sealed record GameFacts(SemVersion? Installed, SemVersion? Pending, boo
 {
     /// <summary>A newer version that came out without a build for this system.</summary>
     public SemVersion? WithoutBuild { get; init; }
+
+    /// <summary>The published version to use, when the installed one is not published any more.</summary>
+    public SemVersion? Instead { get; init; }
 }
 
-internal sealed record GameActions(Action Install, Action GetFiles, Action Play, Action PlayOld, Action Show, Action Check, Action Maps, Action News);
+internal sealed record GameActions(Action Install, Action GetFiles, Action Play, Action PlayOld, Action Show, Action Check, Action Maps, Action News)
+{
+    public Action UseNewest { get; init; } = () => { };
+}
 
 internal static class GameBlade
 {
@@ -41,6 +47,8 @@ internal static class GameBlade
         string main = game.Joining ? "Join" : Wording.Play;
         // The game has closed. Play finishes the update first.
         if (game is { Pending: { } pending, Damaged: false, Files.Ready: true }) return blade.State("Ready to play", $"Version {pending}", main, act.Play, plays: true);
+        if (game is { Damaged: true, Instead: { } whole })
+            return blade.State("OpenSCCT needs repair", $"Version {game.Installed} is not published any more, so it cannot be repaired.", $"Use version {whole}", act.UseNewest, status: "Needs repair", severity: Severity.Warning);
         if (game.Damaged) return blade.State("OpenSCCT needs repair", "Program files are missing. Your settings and maps are kept.", Wording.Repair, act.Install, status: "Needs repair", severity: Severity.Warning);
         if (game.Installed is not { } installed)
         {
@@ -74,6 +82,10 @@ internal static class GameBlade
             return blade.State("New game files are ready", begun ? Left(game.Files.Unfinished!) : $"{Wording.Size(files.Bytes)} to download",
                 begun ? Wording.Resume : Wording.Update, act.GetFiles, status: "Update ready", first: [old]);
         }
+
+        if (game.Instead is { } published)
+            return blade.State(game.Joining ? "Ready to join" : "Ready to play", $"Version {installed} is not published any more. It still plays.", main, act.Play, plays: true,
+                first: [new UiAction($"Use version {published}", act.UseNewest, "The newest published version", Enabled: now.Busy is null)]);
 
         string version = blade.Version(installed) + (game.WithoutBuild is { } other ? $". Version {other} is not out for this system yet." : string.Empty);
         return blade.State(game.Joining ? "Ready to join" : "Ready to play", version, main, act.Play, plays: true);

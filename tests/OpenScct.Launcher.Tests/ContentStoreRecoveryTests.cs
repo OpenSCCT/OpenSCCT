@@ -72,7 +72,7 @@ public sealed class ContentStoreRecoveryTests
         int half = archive.Length / 2;
         var handler = new FakeHandler(request => request.Headers.Range is { } range
             ? Bytes(archive, (int)range.Ranges.Single().From!.Value)
-            : Bytes(archive[..half]));
+            : Cut(archive, half));
         using var http = new HttpClient(handler);
         var store = new ContentStore(dir.Path, http) { RetryDelay = TimeSpan.Zero };
 
@@ -91,7 +91,7 @@ public sealed class ContentStoreRecoveryTests
         int half = archive.Length / 2;
         bool online = false;
         var handler = new FakeHandler(request => online ? Bytes(archive, (int)(request.Headers.Range?.Ranges.Single().From ?? 0))
-            : request.Headers.Range is null ? Bytes(archive[..half]) : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            : request.Headers.Range is null ? Cut(archive, half) : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         using var http = new HttpClient(handler);
         var store = new ContentStore(dir.Path, http) { RetryDelay = TimeSpan.Zero };
         CancellationToken cancel = TestContext.Current.CancellationToken;
@@ -192,6 +192,79 @@ public sealed class ContentStoreRecoveryTests
         Directory.CreateDirectory(dir.Combine("cache"));
         using FileStream held = new(dir.Combine("cache", "index.json"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         Assert.False((await store.FetchIndexAsync(TestContext.Current.CancellationToken)).FromOfflineCache);
+    }
+
+    /// <summary>A sign-in page answers every request while the connection waits for the player.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASignInPageCostsNothingThatWasDownloaded(bool length)
+    {
+        using var dir = new TempDir();
+        (ContentMap map, byte[] archive) = Pack();
+        int half = archive.Length / 2;
+        bool portal = false;
+        var handler = new FakeHandler(request =>
+        {
+            if (!portal) return request.Headers.Range is { } range ? Bytes(archive, (int)range.Ranges.Single().From!.Value) : Cut(archive, half);
+            var page = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new UnknownLength("<html>Sign in</html>"u8.ToArray())) };
+            if (length) page.Content.Headers.ContentLength = 20;
+            return page;
+        });
+        using var http = new HttpClient(new FakeHandlerThat(handler, () => portal = true));
+        var store = new ContentStore(dir.Path, http) { RetryDelay = TimeSpan.Zero };
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAnyAsync<IOException>(() => store.InstallMapAsync(map, ContentKind.Full, null, cancel));
+        string kept = Assert.Single(Directory.GetFiles(dir.Combine("downloads")));
+        Assert.Equal(archive[..half], File.ReadAllBytes(kept));
+
+        using var back = new HttpClient(new FakeHandler(request => Bytes(archive, (int)(request.Headers.Range?.Ranges.Single().From ?? 0))));
+        await new ContentStore(dir.Path, back).InstallMapAsync(map, ContentKind.Full, null, cancel);
+        Assert.True(store.Has(map));
+    }
+
+    /// <summary>The page comes first, before a byte of the archive.</summary>
+    [Fact]
+    public async Task AnArchiveIsNeverAddedToASignInPage()
+    {
+        using var dir = new TempDir();
+        (ContentMap map, byte[] archive) = Pack();
+        int calls = 0;
+        var handler = new FakeHandler(request => calls++ == 0
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new UnknownLength("<html>Sign in</html>"u8.ToArray())) }
+            : Bytes(archive, (int)(request.Headers.Range?.Ranges.Single().From ?? 0)));
+        using var http = new HttpClient(handler);
+        var store = new ContentStore(dir.Path, http) { RetryDelay = TimeSpan.Zero };
+
+        await store.InstallMapAsync(map, ContentKind.Full, null, TestContext.Current.CancellationToken);
+
+        Assert.True(store.Has(map));
+        Assert.Equal(2, calls);
+    }
+
+    /// <summary>Runs something after the first answer.</summary>
+    private sealed class FakeHandlerThat(HttpMessageHandler inner, Action after) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+            after();
+            return response;
+        }
+    }
+
+    private sealed class UnknownLength(byte[] data) : MemoryStream(data)
+    {
+        public override bool CanSeek => false;
+    }
+
+    /// <summary>The whole archive is promised, and the connection drops on the way.</summary>
+    private static HttpResponseMessage Cut(byte[] all, int serve)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new CutStream(all, serve, silent: false)) };
+        response.Content.Headers.ContentLength = all.Length;
+        return response;
     }
 
     private static HttpResponseMessage Bytes(byte[] all, int from = 0)

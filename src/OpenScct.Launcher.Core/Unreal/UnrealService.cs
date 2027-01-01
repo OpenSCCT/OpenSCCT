@@ -461,6 +461,9 @@ public sealed class UnrealService
         _updates.Downloader.GetTextAsync(() => _github.CreateAssetRequest(asset), MaxMetadataBytes, cancel);
 
     /// <summary>Makes a pending version current when no Unreal game runs. True when it switched.</summary>
+    /// <summary>Without previews, a preview that waits for the game to close is deleted and never becomes current. True when there was one.</summary>
+    public bool DiscardWaitingPreview(bool includePrereleases) => _updates.DiscardWaitingPreview(includePrereleases);
+
     public bool FinishPendingSwitch() => _updates.TryFinishPending() == InstallOutcome.Activated;
 
     /// <summary>
@@ -645,6 +648,14 @@ public sealed class UnrealService
     /// </summary>
     public string MapPacks => MapPacksIn(_layout);
 
+    /// <summary>Maps were downloaded, in either of the two folders.</summary>
+    public bool HasMapPacks => HasFiles(MapPacks) || HasFiles(_layout.UnrealPacks);
+
+    /// <summary>The folder to show: the older one when the maps are only there.</summary>
+    public string ShownMapPacks => !HasFiles(MapPacks) && HasFiles(_layout.UnrealPacks) ? _layout.UnrealPacks : MapPacks;
+
+    private static bool HasFiles(string folder) => Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+
     public static string MapPacksIn(LauncherLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -668,7 +679,7 @@ public sealed class UnrealService
         progress?.Report(new UnrealProgress($"Uninstalling {UnrealService.DisplayName}", CanCancel: false));
         await Task.Run(() =>
         {
-            if (removeMapPacks || !Directory.Exists(MapPacks) || !Directory.EnumerateFileSystemEntries(MapPacks).Any()) Delete(_layout.Unreal, failures);
+            if (removeMapPacks || !HasFiles(MapPacks)) Delete(_layout.Unreal, failures);
             else
             {
                 DeleteAllBut(_layout.Unreal, "content", failures);

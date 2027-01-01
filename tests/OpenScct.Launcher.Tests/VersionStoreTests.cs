@@ -317,6 +317,29 @@ public sealed class VersionStoreTests
     }
 
     [Fact]
+    public void AnyMissingProgramFileIsDamageAndAChangedOneIsNot()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        SemVersion version = SemVersion.Parse("0.2.0");
+        string staging = store.NewStagingDir(version), data = Path.Combine(staging, "data_OpenScctGame_windows_x86_64");
+        Directory.CreateDirectory(data);
+        foreach (string file in new[] { "OpenSCCT.exe", "OpenSCCT.pck", "openscct-build.json", "phonon.dll", "readme.txt" }) File.WriteAllText(Path.Combine(staging, file), "x");
+        foreach (string file in new[] { "OpenScct.Game.dll", "GodotSharp.dll" }) File.WriteAllText(Path.Combine(data, file), "x");
+        store.CommitStaging(staging, version);
+        store.Activate(version);
+        Assert.False(store.IsDamaged(version));
+
+        string folder = store.DirOf(version);
+        File.Delete(Path.Combine(folder, "readme.txt"));
+        File.WriteAllText(Path.Combine(folder, "phonon.dll"), "another");
+        Assert.False(store.IsDamaged(version));
+        File.Delete(Path.Combine(folder, "data_OpenScctGame_windows_x86_64", "GodotSharp.dll"));
+        Assert.True(store.IsDamaged(version));
+    }
+
+    [Fact]
     public void VersionDirOfMapsAnExeToItsFolder()
     {
         using var dir = new TempDir();

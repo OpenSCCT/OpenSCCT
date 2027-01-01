@@ -132,6 +132,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         {
             _posted = false;
             if (_disposed) return;
+            _requests.Reword();
             Changed?.Invoke();
             _requests.Next();
         });
@@ -144,6 +145,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         if (_started) return;
         _started = true;
         if (_shell.Host.StartProblem is { } problem) _shell.Notices.Show(Severity.Warning, problem, key: "start");
+        _shell.TellUnreadSettings();
         _shell.Run(async () =>
         {
             await _shell.RefreshRunningAsync();
@@ -214,6 +216,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         _probing = true;
         try
         {
+            _shell.ReadSettingsAgain();
             await _shell.RefreshRunningAsync();
             await _game.FinishPendingAsync();
             await _unreal.FinishPendingAsync();

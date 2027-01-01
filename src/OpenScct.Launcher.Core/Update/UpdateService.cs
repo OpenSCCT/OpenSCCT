@@ -32,6 +32,15 @@ public sealed record UpdateCheck(
     /// <summary><see cref="Latest"/> has a build for this system.</summary>
     public bool Installable { get; init; }
 
+    /// <summary>The published release of a version, or null when the list does not have it.</summary>
+    public VersionedRelease? ReleaseOf(SemVersion version) =>
+        Feed.Releases.FirstOrDefault(r => !r.Draft && SemVersion.TryParse(r.TagName, out SemVersion? tag) && tag == version) is { } release
+            ? new VersionedRelease(version, release) { Store = Latest?.Store } : null;
+
+    /// <summary>The newest published version, when the installed one is newer and is not published, such as after it was withdrawn. Null otherwise.</summary>
+    public SemVersion? InsteadOf(SemVersion? installed) => installed is not null && Installable && Latest is { } latest && latest.Version < installed
+        && Feed is { Problem: null, Source: ReleaseFeedSource.Network or ReleaseFeedSource.NotModified } && ReleaseOf(installed) is null ? latest.Version : null;
+
     /// <summary>What the check found, in words.</summary>
     public CheckLine Line => CheckLine.For(Feed, ProductName, Installed is not null, Latest is not null, GameUpdateAvailable, WithoutBuild);
 
