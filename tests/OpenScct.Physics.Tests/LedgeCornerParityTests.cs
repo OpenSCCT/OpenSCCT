@@ -168,11 +168,11 @@ public sealed class LedgeCornerParityTests
         pawn.Acceleration = right * (right.X > 0f ? speed : -speed);
     }
 
-    /// <summary>The way from a pipe can end under something low. A round climber gets out from there again.</summary>
+    /// <summary>He can hang under something low. He gets out from there again, and no further in.</summary>
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void ARoundClimberLeavesAPlaceWithoutHeadRoom(bool round, bool leaves)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASpyLeavesAPlaceWithoutHeadRoom(bool round)
     {
         GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
         var map = Floor();
@@ -184,13 +184,20 @@ public sealed class LedgeCornerParityTests
         pawn.m_CurrentArmsZone = pawn.m_LedgeGrabArmsZone;
         pawn.m_CurrentArmsRadius = pawn.m_LedgeGrabArmsRadius;
 
+        for (int i = 0; i < 30; i++)
+        {
+            pawn.Acceleration = V(80f, 0f, 0f);
+            scene.Step(1);
+        }
+
+        Assert.InRange(pawn.Location.X, 299f, 301f);
         for (int i = 0; i < 60; i++)
         {
             pawn.Acceleration = V(-80f, 0f, 0f);
             scene.Step(1);
         }
 
-        Assert.Equal(leaves, pawn.Location.X < 290f);
+        Assert.True(pawn.Location.X < 290f);
     }
 
     /// <summary>
@@ -232,22 +239,6 @@ public sealed class LedgeCornerParityTests
         Assert.False(((OpenScct.Physics.Movement.PhysicsDriver)server.XLevel.PhysicsDriver!).HeldOrLengthenedLedge(server, ref start, ref beyond, 1.8f));
     }
 
-    /// <summary>A pipe is in reach up to 46 aside and 16 in front of the arms.</summary>
-    [Theory]
-    [InlineData(40f, 0f, true)]
-    [InlineData(50f, 0f, false)]
-    [InlineData(0f, 20f, false)]
-    public void ASpyGoesFromALedgeToThePipeBesideHim(float aside, float ahead, bool takesIt)
-    {
-        GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
-        GERecord pipe = GE(1, GEKind.PIPE, V(aside, ahead - 2f, 0f), V(aside, ahead - 2f, 400f), V(aside, -10f, 0f));
-        Scene scene = Scene.Create(Floor().Build(), ges: [ledge, pipe]);
-        TestSBasePawn pawn = Hang(scene, ledge, 0f);
-        pawn.Acceleration = V(0.5f, 0f, 0f);
-        scene.Step(1);
-        Assert.Equal(takesIt ? 1 : 0, ((TestController)pawn.Controller!).TopPipes);
-    }
-
     /// <summary>The hands can rest in the small gap between two joined ledges.</summary>
     [Fact]
     public void ASpyKeepsHisHoldInTheGapOfAJoint()
@@ -275,5 +266,21 @@ public sealed class LedgeCornerParityTests
         pawn.Location = V(0f, -39f, 107f + above);
         scene.Step(1);
         Assert.Equal(letsGo, ((TestController)pawn.Controller!).NoGEs > 0);
+    }
+
+    /// <summary>A pipe is in reach up to 46 aside and 16 in front of the arms.</summary>
+    [Theory]
+    [InlineData(40f, 0f, true)]
+    [InlineData(50f, 0f, false)]
+    [InlineData(0f, 20f, false)]
+    public void ASpyGoesFromALedgeToThePipeBesideHim(float aside, float ahead, bool takesIt)
+    {
+        GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord pipe = GE(1, GEKind.PIPE, V(aside, ahead - 2f, 0f), V(aside, ahead - 2f, 400f), V(aside, -10f, 0f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [ledge, pipe]);
+        TestSBasePawn pawn = Hang(scene, ledge, 0f);
+        pawn.Acceleration = V(0.5f, 0f, 0f);
+        scene.Step(1);
+        Assert.Equal(takesIt ? 1 : 0, ((TestController)pawn.Controller!).TopPipes);
     }
 }

@@ -407,6 +407,7 @@ of these opens a new place:
 - A contact while he is held counts only when it keeps him more than 0.5 from his place (`LedgeHoldSlack`). The original
   lets go at any contact, also when rounding presses him 0.003 into the floor.
 - Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
+- From a place without head room he can shimmy to room within 20 (`LedgeLowPlace`), not further in.
 - On a ledge shorter than 72 he hangs in the middle. The push from an end takes several ticks.
 
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the

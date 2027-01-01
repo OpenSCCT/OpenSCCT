@@ -1277,7 +1277,7 @@ public sealed partial class PhysicsDriver
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge), the middle of a short ledge")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge), the way out of a low place (LeavesLowPlace), the middle of a short ledge")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1431,7 +1431,7 @@ public sealed partial class PhysicsDriver
         FVector delta = p.Acceleration * dt;
         FVector moved = p.Location + delta;
         if (!Clear(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom), K.LedgeClearanceExtent) &&
-            !(GEs.RoundClimber && RoundHeadRoom(p, moved, delta)))
+            !(GEs.RoundClimber ? RoundHeadRoom(p, moved, delta) : LeavesLowPlace(p, delta)))
         {
             delta = default;
         }
@@ -1529,6 +1529,17 @@ public sealed partial class PhysicsDriver
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether a shimmy leads out of a place without head room, to room just ahead. OpenSCCT: the original stops every
+    /// move there, so the pawn could only drop.
+    /// </summary>
+    private bool LeavesLowPlace(Pawn p, FVector delta)
+    {
+        var up = new FVector(0f, 0f, K.Traversal.LedgeHeadRoom);
+        FVector ahead = p.Location + delta.SafeNormal() * K.Traversal.LedgeLowPlace;
+        return !delta.IsZero() && !Clear(p, p.Location, p.Location + up, K.LedgeClearanceExtent) && Clear(p, ahead, ahead + up, K.LedgeClearanceExtent);
     }
 
     // A low waist ledge can put the authored hold below the floor (MoonD GE531). Keep the cylinder above the floor, or

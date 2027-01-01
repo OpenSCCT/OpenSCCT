@@ -659,6 +659,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float LedgeHoldSlack = 0.5f;
 
+        /// <summary>How near the head room must be for a shimmy out of a place without it.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float LedgeLowPlace = 20f;
+
         /// <summary>Ledge to pipe: forward, vertical and side windows.</summary>
         [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: 46 along the pawn's right axis, 16 along its forward axis")]
         public const float LedgePipeForward = 16f;
