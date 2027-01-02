@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
+using OpenScct.Physics.Collision;
 using OpenScct.Server;
 using OpenScctGame.Play.Session;
 using Xunit;
@@ -49,14 +51,14 @@ public sealed class InfirmaryMenuTests
             var entry = crate.InteractionObj;
             var at = crate.Location + crate.Rotation.Vector() * 55f;
             bool placed = false;
+            // On the floor, not in the air: a pawn put there still walks on both sides, and then the server's corrections
+            // and the client's fall keep restarting each other. A player who walks off an edge does not get into that.
             foreach (float distance in new[] { 55f, 80f, 110f, 140f })
             {
-                foreach (float height in new[] { 0f, 50f, -40f, 100f })
-                {
-                    at = crate.Location + crate.Rotation.Vector() * distance + new FVector(0, 0, height);
-                    if (pawn.SetLocation(at)) { placed = true; break; }
-                }
-                if (placed) break;
+                FVector front = crate.Location + crate.Rotation.Vector() * distance;
+                if (!GadgetWorld.Line(pawn, front - new FVector(0, 0, 300f), front, ETraceFlags.TRACE_World, out FCheckResult floor)) continue;
+                at = new FVector(front.X, front.Y, floor.Location.Z + pawn.CollisionHeight + 2f);
+                if (pawn.SetLocation(at)) { placed = true; break; }
             }
             Assert.True(placed, $"Cannot place player in front of station at {crate.Location}");
             Assert.True(session.LocalPawn!.SetLocation(at));
@@ -66,7 +68,7 @@ public sealed class InfirmaryMenuTests
             session.ServerController.Rotation = session.ServerController.MyDesiredRotation =
                 session.ServerController.LocalMyDesiredRotation = pawn.Rotation;
             Tick(90);
-            // Teleport is fixture setup; restore walking and aim after the fall to the floor.
+            // The teleport is fixture setup; restore walking and aim once the pawn has settled.
             pawn.SetPhysics(EPhysics.PHYS_Walking);
             session.LocalPawn.SetPhysics(EPhysics.PHYS_Walking);
             session.ServerController.GotoWaitingState();

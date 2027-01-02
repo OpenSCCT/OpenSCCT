@@ -161,6 +161,34 @@ public sealed class TeamAiTests
         Assert.True(b.Run(10f, () => rig.Controller.GetStateName().ToString().StartsWith("s_PlayerWalking", System.StringComparison.Ordinal)));
     }
 
+    /// <summary>A standing spy's body does not turn with the view, so a bot in reach with its back to them has to step.</summary>
+    [Fact]
+    public void ABotWithItsBackToTheKnockedOutPlayerTurnsRoundAndRevives()
+    {
+        Assert.SkipWhen(ContentOptions() is null, "the converted characters (clip lengths) are not in .content");
+        PawnRig rig = Rig(PawnTeam.Spy, yaw: 16384, options: ContentOptions());
+        BotMate b = Setup(rig, V(80f, 0f, 0f), 0);
+        rig.Controller.Handle_DropAttackedDmg(b.Mate.Pawn);
+        for (int i = 0; i < 10 * Sim.Hz && !rig.Controller.IsInState(new Name("s_LyingOnGround")); i++)
+        {
+            rig.Step(NoInput);
+        }
+
+        // The bot's own work turns it before it takes the goal up, so put it back then.
+        FVector beside = b.Mate.Pawn.Location;
+        Assert.True(b.Run(5f, () => b.Bot.TeamPlay.Goal == TeamGoal.Revive), b.Bot.Status);
+        MovementNatives.FarMoveActor(b.Mate.Pawn, beside);
+        b.Mate.Pawn.Velocity = default;
+        b.Mate.Pawn.Rotation = new FRotator(0, NavFollower.YawTo(rig.Pawn.Location, beside), 0);
+
+        float reach = TeamAiK.ReviveStandOff + 60f;
+        Assert.InRange(NavFollower.Horizontal(rig.Pawn.Location - b.Mate.Pawn.Location), 40f, reach);
+        Assert.False(TeamAi.ReviveReach(b.Mate.Pawn, rig.Pawn));
+        bool revived = b.Run(8f, () => rig.Controller.IsInState(new Name("s_Reanimating")));
+        Dump(b);
+        Assert.True(revived, b.Bot.Status + " / player " + rig.Controller.GetStateName());
+    }
+
     /// <summary>A wall from y = 100 whose top is at <paramref name="top"/>, with an LG along its front edge.</summary>
     private static (CollisionDataBuilder Level, TraversalDoc Ges) Wall(float top)
     {

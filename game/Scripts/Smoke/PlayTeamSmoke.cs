@@ -135,7 +135,7 @@ internal sealed class TeamServerOps
                 if (Trace && ++_traceTick % 30 == 0 && server.MatePawn is { } m && server.PlayerPawn is { } p && server.Mate is { } bot)
                 {
                     System.Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                        $"SVM_TEAM trace t={server.Host.World.Level.TimeSeconds:F1} mate {bot.Controller.GetStateName()} at {m.Location} yaw {m.Rotation.Yaw & 0xFFFF} crouched {m.bIsCrouched} keys up={bot.LastInput.BT_Up} use={bot.LastInput.bUsing} | player {s(server.Player)} at {p.Location} yaw {p.Rotation.Yaw & 0xFFFF} | reach {SMateInteraction.MateInReach(m, p)} | {bot.Status}"));
+                        $"SVM_TEAM trace t={server.Host.World.Level.TimeSeconds:F1} mate {bot.Controller.GetStateName()} at {m.Location} yaw {m.Rotation.Yaw & 0xFFFF} view {bot.Controller.Rotation.Yaw & 0xFFFF} crouched {m.bIsCrouched} keys up={bot.LastInput.BT_Up} use={bot.LastInput.bUsing} | player {s(server.Player)} at {p.Location} yaw {p.Rotation.Yaw & 0xFFFF} | reach {SMateInteraction.MateInReach(m, p)} | {bot.Status}"));
                 }
             }
             catch (Exception e)
@@ -268,7 +268,39 @@ internal sealed class TeamServer
         bot.Controller.Rotation = m.Rotation;
     }
 
-    /// <summary>Puts the mate near the player: first of 16 directions with a clear line and a level floor.</summary>
+    /// <summary>
+    /// The first of 16 directions from <paramref name="at"/> with a way for a standing body of <paramref name="distance"/>,
+    /// over level floor, or null. A bot helps from the front, so it needs that room.
+    /// </summary>
+    public int? OpenYaw(FVector at, int yaw, float distance)
+    {
+        if (PlayerPawn is not { } me || MovementNatives.Driver(me) is not { } driver) return null;
+
+        // Clear of a step on the floor.
+        const float Step = 20f;
+        FVector body = at + new FVector(0f, 0f, Step);
+        for (int k = 0; k < 16; k++)
+        {
+            int turned = (yaw + (k * 4096)) & 0xFFFF;
+            FVector dir = new FRotator(0, turned, 0).Vector();
+            bool level = true;
+            for (float d = 50f; d <= distance && level; d += 50f)
+            {
+                FVector p = at + (dir * d);
+                level = GadgetWorld.Line(me, p - new FVector(0f, 0f, 200f), p, ETraceFlags.TRACE_World, out FCheckResult floor) &&
+                    MathF.Abs(floor.Location.Z - (at.Z - me.CollisionHeight)) <= Step;
+            }
+
+            if (level && !driver.BodyBlocked(me, body, body + (dir * distance), me.CollisionHeight - 2f)) return turned;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts the mate near the player: the first of 16 directions with a clear line, a level floor, room to stand and a
+    /// walk to the player. Tries 50 uu closer when no direction has them all.
+    /// </summary>
     public bool PlaceMateNear(float distance)
     {
         if (PlayerPawn is not { } me || MatePawn is not { } m)
@@ -276,10 +308,11 @@ internal sealed class TeamServer
             return false;
         }
 
-        for (int k = 0; k < 16; k++)
+        // Each direction at the full distance, then closer where the place is narrow.
+        for (int k = 0; k < 64; k++)
         {
             FVector dir = new FRotator(0, me.Rotation.Yaw + (k * 4096), 0).Vector();
-            FVector at = me.Location + (dir * distance);
+            FVector at = me.Location + (dir * (distance - (k / 16 * 50f)));
             if (GadgetWorld.Line(me, at, me.Location, ETraceFlags.TRACE_World, out _) ||
                 !GadgetWorld.Line(me, at - new FVector(0f, 0f, 200f), at, ETraceFlags.TRACE_World, out FCheckResult floor) ||
                 MathF.Abs(floor.Location.Z - (me.Location.Z - me.CollisionHeight)) > 20f)
@@ -299,14 +332,23 @@ internal sealed class TeamServer
                 }
             }
 
+            // And where a standing body fits. In a nook the bot would wedge.
+            var stand = new FVector(at.X, at.Y, floor.Location.Z + me.CollisionHeight + 4f);
+            if (MovementNatives.Driver(m) is { } driver && driver.BodyBlocked(m, stand, stand, me.CollisionHeight)) continue;
+
             FVector home = m.Location;
             PlaceMate(new FVector(at.X, at.Y, floor.Location.Z + m.CollisionHeight + 2f), me.Rotation.Yaw & 0xFFFF);
 
-            // And with a route on the bot's graph to the player's feet; otherwise back and the next direction.
-            if (Session.Bots?.World is { } w && !new NavFollower(w, m is SPawnAttaque).SetGoal(m, NavFollower.Feet(me)))
+            // And with a route on the bot's graph to the player's feet, upright all the way: the line also passes over
+            // low obstacles. Otherwise back and the next direction.
+            if (Session.Bots?.World is { } w)
             {
-                PlaceMate(home, m.Rotation.Yaw & 0xFFFF);
-                continue;
+                var way = new NavFollower(w, m is SPawnAttaque);
+                if (!way.SetGoal(m, NavFollower.Feet(me)) || way.Path.Any(step => step.Kind != NavEdgeKind.Walk))
+                {
+                    PlaceMate(home, m.Rotation.Yaw & 0xFFFF);
+                    continue;
+                }
             }
 
             return true;
@@ -554,8 +596,9 @@ internal sealed class TeamLeg : IPlayLeg
 
     private void MenuSteps(bool spy)
     {
-        string heal = "Heal Mate";
-        string unspy = "Unspy Mate";
+        // The rows are in the words of the installed game.
+        string heal = new SHealMateInteraction().Description;
+        string unspy = new SRemoveSpyBulletInteraction().Description;
         Add("heal: hurt the mate (setup)", 10, c => c.ClientMate is { Health: 40 } ? c.Detail("mate at 40 on the client") : null,
             begin: c => c.Ops.Run(s =>
             {
@@ -762,12 +805,13 @@ internal sealed class TeamLeg : IPlayLeg
             FVector loc = c.Server.BoostLoc ?? default;
             FVector dir = c.Server.BoostDir;
             FVector stand = loc + (dir * 70f);
-            FVector mateAt = loc + (dir * 300f);
+            FVector mateAt = loc + (dir * 300f) + new FVector(0f, 0f, 2f);
             int faceWall = (-dir).Rotation().Yaw & 0xFFFF;
             c.Ops.Run(s =>
             {
                 s.PlacePlayer(stand + new FVector(0f, 0f, 2f), faceWall);
-                s.PlaceMate(mateAt + new FVector(0f, 0f, 2f), faceWall);
+                s.PlaceMate(mateAt, faceWall);
+                KeepMateUntil(c, s, TeamGoal.OfferBoost);
                 return true;
             });
         });
@@ -792,12 +836,21 @@ internal sealed class TeamLeg : IPlayLeg
             else if (c.Remember is null)
             {
                 FVector front = helper.Location + (new FRotator(0, helper.Rotation.Yaw, 0).Vector() * 150f);
-                if (c.WalkTo(front, 20f) && c.FaceMateStill() && c.Coop == "ClimbMate" && c.CoopDrawn == "Coop2" && c.Frame - c.TapFrame > 30)
+                if (c.Coop == "ClimbMate" && c.CoopDrawn == "Coop2")
                 {
-                    // The HUD shows "climb on him" (Move_coop2): the co-op key.
-                    c.MateStates.Add("icon " + c.CoopDrawn);
-                    c.TapFrame = c.Frame;
-                    c.Keys.Tap("PerformCoopMvt");
+                    // The HUD shows "climb on him" (Move_coop2): the co-op key. Turning the body to the helper takes a
+                    // step of about 50 units, so the prompt decides here, not the distance to the spot.
+                    c.Keys.Release("BT_Up");
+                    if (c.Frame - c.TapFrame > 30)
+                    {
+                        c.MateStates.Add("icon " + c.CoopDrawn);
+                        c.TapFrame = c.Frame;
+                        c.Keys.Tap("PerformCoopMvt");
+                    }
+                }
+                else if (c.WalkTo(front, 20f))
+                {
+                    c.FaceMateStill();
                 }
             }
 
@@ -850,10 +903,29 @@ internal sealed class TeamLeg : IPlayLeg
         });
     }
 
+    /// <summary>
+    /// Keeps the free mate where it stands until it takes up <paramref name="goal"/> by itself. A bot does not help at
+    /// once: it takes a second to see a player who waits for a boost, and some seconds before it heals one who was just
+    /// hurt. Its own work would walk it off meanwhile.
+    /// </summary>
+    private static void KeepMateUntil(TeamCtx c, TeamServer server, TeamGoal goal)
+    {
+        if (server.MatePawn is not { } mate) return;
+
+        FVector at = mate.Location;
+        int yaw = mate.Rotation.Yaw;
+        bool taken = false;
+        c.Ops.Every(s =>
+        {
+            taken |= s.Mate?.TeamPlay.Goal == goal;
+            if (!taken && s.MatePawn is { } m && NavFollower.Horizontal(m.Location - at) > 20f) s.PlaceMate(at, yaw);
+        });
+    }
+
     private void BotHelpSteps(bool spy)
     {
         int markTeam = spy ? 1 : 0;
-        Add("bot: let the mate go, step back", 10, c => c.StepSeconds > 2.0 ? c.Detail($"mate {c.Server.MateStatus}") : null,
+        Add("bot: let the mate go", 10, c => c.StepSeconds > 2.0 ? c.Detail($"mate {c.Server.MateStatus}") : null,
             begin: c =>
             {
                 c.Ops.Every(null);
@@ -866,10 +938,13 @@ internal sealed class TeamLeg : IPlayLeg
                     }
 
                     // After the boost the spy hangs from the ledge. Letting go there leaves them facing the wall, where
-                    // no mate fits in front to heal them. Put them back where they stood before the co-op steps.
+                    // no mate fits in front to heal them. Put them back where they stood before the co-op steps, facing
+                    // open floor.
                     if (back is { } home)
                     {
-                        s.PlacePlayer(home.Location + new FVector(0f, 0f, 2f), home.Yaw);
+                        int? open = s.OpenYaw(home.Location, home.Yaw, 250f);
+                        System.Console.WriteLine($"SVM_TEAM open floor in front of the player: {(open is { } y ? "yaw " + y : "none")}");
+                        s.PlacePlayer(home.Location + new FVector(0f, 0f, 2f), open ?? home.Yaw);
                     }
 
                     return true;
@@ -877,7 +952,9 @@ internal sealed class TeamLeg : IPlayLeg
             },
             tick: c =>
             {
-                if (c.StepSeconds < 0.6)
+                // A merc steps back from the mate. A spy stays: their body turns to where they walk, away from the open
+                // floor.
+                if (!spy && c.StepSeconds < 0.6)
                 {
                     c.Keys.Press("BT_Down");
                 }
@@ -898,6 +975,7 @@ internal sealed class TeamLeg : IPlayLeg
                 }
 
                 s.TraceRoute(placed);
+                KeepMateUntil(c, s, TeamGoal.Heal);
                 return true;
             }));
         Add("bot: the mate takes the player's mark off", 40, c =>
@@ -908,6 +986,7 @@ internal sealed class TeamLeg : IPlayLeg
                 bool placed = s.PlaceMateNear(350f);
                 s.PlayerPawn?.HitBySpyBullet(markTeam);
                 s.TraceRoute(placed);
+                KeepMateUntil(c, s, TeamGoal.Unspy);
                 return true;
             }));
         Add("bot: the mate revives the downed player", 45, c =>
@@ -923,6 +1002,7 @@ internal sealed class TeamLeg : IPlayLeg
             // The mate a short walk away (it may have wandered off on its own goals), then the player knocked down.
             bool placed = s.PlaceMateNear(350f);
             s.TraceRoute(placed);
+            KeepMateUntil(c, s, TeamGoal.Revive);
             s.Player?.Handle_DropAttackedDmg(s.Enemies.FirstOrDefault()?.Controller.Pawn);
             return true;
         }));
@@ -975,8 +1055,10 @@ internal sealed class TeamLeg : IPlayLeg
             session.AfterClientTick = (s, t) =>
             {
                 after?.Invoke(s, t);
-                ctx.NoteSounds();
+                ctx.NoteSounds(s.Client.World.Events.Current);
             };
+            // The mate's sounds come from the server before a step, and the step drops them.
+            session.Client.BeforeWorldTick += client => ctx.NoteSounds(client.World.Events.Late);
             _hooked = true;
             _stepStart = _clock;
         }
@@ -1180,11 +1262,11 @@ internal sealed class TeamCtx
         FVector to = mate.Location - me.Location;
         int want = new FVector(to.X, to.Y, 0f).Rotation().Yaw;
         FRotator view = ViewOf(pc, me);
-        int err = (short)(want - view.Yaw);
+        int err = TurnTo(want, view.Yaw);
         int pitchErr = (short)(-1200 - (short)view.Pitch);
-        if (Math.Abs(err) > 200 || Math.Abs(pitchErr) > 900)
+        if (Math.Abs(pitchErr) > 900)
         {
-            Look(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -15f, 15f));
+            Keys.Look(0f, Math.Clamp(-pitchErr / 60f, -15f, 15f));
         }
 
         if (!walk)
@@ -1207,16 +1289,22 @@ internal sealed class TeamCtx
     /// <summary>The view the mouse turns: a spy's camera, a merc's aim (the desired rotation).</summary>
     private static FRotator ViewOf(SPlayerController pc, SBasePawn me) => me is SPAWNDEFENSE ? pc.MyDesiredRotation : pc.Rotation;
 
-    private void Look(float dx, float dy)
+    private long _turnTick = -1;
+
+    /// <summary>
+    /// Turns the view toward a yaw with mouse motion and returns the error. Turns once per simulation tick: the error
+    /// comes from the last tick's rotation, so more turns per tick overshoot.
+    /// </summary>
+    private int TurnTo(int want, int yaw)
     {
-        float width = _root.GetViewport().GetVisibleRect().Size.X;
-        if (width > 1f && width < 640f)
+        int err = (short)(want - yaw);
+        if (Math.Abs(err) > 200 && Session.TicksRun != _turnTick)
         {
-            dx *= 1280f / width;
-            dy *= 1280f / width;
+            _turnTick = Session.TicksRun;
+            Keys.Look(Math.Clamp(err / KeyPilot.UnitsPerCount, -120f, 120f), 0f);
         }
 
-        Keys.Look(dx, dy);
+        return err;
     }
 
     /// <summary>Where a co-op step put the player.</summary>
@@ -1266,7 +1354,8 @@ internal sealed class TeamCtx
 
         // The bot's team goal as it starts and ends ("team Heal ...", or the side's own play).
         string status = Server.MateStatus;
-        string goal = status.StartsWith("team ", StringComparison.Ordinal) ? "goal " + status.Split(' ')[1] : "own play";
+        int team = status.IndexOf("team ", StringComparison.Ordinal);
+        string goal = team >= 0 ? "goal " + status[team..].Split(' ')[1] : "own play";
         if (goal != _lastGoal)
         {
             _lastGoal = goal;
@@ -1285,11 +1374,9 @@ internal sealed class TeamCtx
     {
         if (PC is { } pc && (short)pc.Rotation.Pitch < 5000)
         {
-            Look(0f, -6f);
+            Keys.Look(0f, -6f);
         }
     }
-
-    private long _walkLookTick = -1;
 
     /// <summary>Walks to <paramref name="point"/> with the keys. True within <paramref name="tolerance"/>.</summary>
     public bool WalkTo(FVector point, float tolerance)
@@ -1307,15 +1394,7 @@ internal sealed class TeamCtx
         }
 
         int want = new FVector(to.X, to.Y, 0f).Rotation().Yaw;
-        int err = (short)(want - ViewOf(pc, me).Yaw);
-        // Turn once per simulation tick. The error comes from the last tick's rotation, so more turns per tick
-        // overshoot.
-        if (Math.Abs(err) > 200 && Session.TicksRun != _walkLookTick)
-        {
-            _walkLookTick = Session.TicksRun;
-            Look(Math.Clamp(err / KeyPilot.UnitsPerCount, -120f, 120f), 0f);
-        }
-
+        int err = TurnTo(want, ViewOf(pc, me).Yaw);
         if (Math.Abs(err) < 2500)
         {
             Keys.Press("BT_Up");
@@ -1352,12 +1431,12 @@ internal sealed class TeamCtx
     /// <summary>The sounds the client's player and mate raised during the step (PlaySound events: clip notifies, gadgets).</summary>
     public HashSet<string> Sounds { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>After each client tick: the sound events of the two pawns.</summary>
-    public void NoteSounds()
+    /// <summary>Keeps the sound events of the two pawns.</summary>
+    public void NoteSounds(ReadOnlySpan<SimEvent> events)
     {
         SBasePawn? me = Pawn;
         SBasePawn? mate = ClientMate;
-        foreach (SimEvent e in Session.Client.World.Events.Current)
+        foreach (SimEvent e in events)
         {
             bool mine = me is not null && e.ActorId == me.ActorId;
             bool mates = mate is not null && e.ActorId == mate.ActorId;

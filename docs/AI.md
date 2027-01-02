@@ -1185,7 +1185,7 @@ unspy.
 
 | Goal | When | What, through the keys |
 |---|---|---|
-| Revive | a mate lies knocked out (`bLyingOnGround`, `bSleeping`) within the bot's help range | walk to 110 uu of him, look at him, press Use (the revive search of the walking states) |
+| Revive | a mate lies knocked out (`bLyingOnGround`, `bSleeping`) within the bot's help range | walk to 110 uu of him, look at him, step closer if his own body faces away (a standing spy's does not turn with the view), press Use (the revive search of the walking states) |
 | Unspy | a mate carries a spy mark | stand in front of him, facing him (the menu's mate search wants both: 200 uu, 0.75 both ways), press Use, move the selection with S to Unspy Mate, release Use |
 | Heal | a mate is under the share of his class health the bot cares about | the same with Heal Mate |
 |  | (Unspy and Heal only for a mate on his feet: walking, not hanging, climbing or falling) | |

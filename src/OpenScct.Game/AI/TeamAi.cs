@@ -617,10 +617,11 @@ public sealed partial class TeamAi
         }
 
         LookAt(pawn, mate.Location, ref plan);
-        if (to.Size() >= CombatK.ReviveRange - TeamAiK.ReachMargin && d > 40f)
+        bool facesAway = pawn is SPawnAttaque && !ReviveReach(pawn, mate) && AiSight.ErrorTo(Pc, pawn, mate.Location) < 30f;
+        if ((to.Size() >= CombatK.ReviveRange - TeamAiK.ReachMargin || facesAway) && d > 40f)
         {
-            // Close horizontally but out of the search's 3D reach, because the teammate lies lower or higher. Step
-            // closer.
+            // Close horizontally but out of the search's 3D reach, because the teammate lies lower or higher. Or the
+            // body is turned away: a standing spy's body does not turn with the view, only with a step. Step closer.
             if (WalkStraight(pawn, Floor(mate.Location, pawn), ref plan))
             {
                 plan.Yaw = NavFollower.YawTo(pawn.Location, mate.Location);

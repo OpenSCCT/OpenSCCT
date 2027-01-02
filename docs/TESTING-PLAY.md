@@ -142,7 +142,7 @@ other side's bots held still. Two legs, `SVM_TEAM_LEGS=spy,merc`; `SVM_TEAM_SKIP
 `revive`, `coop`, `bot`); `SVM_TEAM_TRACE=1` prints the bot and the player twice a second. The scenario setup (the
 mate placed in front, hurt, marked, knocked down; the player placed at a boost spot found under SteeE's ledges) runs
 on the server thread in `ServerHost.BeforeWorldTick` through the game's own functions; every player action is a key:
-Use held opens the menu (the HUD's rows are checked: "Heal Mate", "Unspy Mate", "Exit", the selected row), S moves
+Use held opens the menu (the HUD's rows are checked in the installed game's words: Heal Mate, Unspy Mate, Exit, the selected row), S moves
 the selection, releasing Use acts; Use at a downed mate revives him (both clips and their sounds on the client); T
 offers or takes a boost (the HUD's coop icon area drawn: Coop1 "offer a ladder", Coop2 "climb on him"). Then the
 bot is let go and must heal, unspy and revive the player and boost him. With a window and `SVM_PLAY_SHOTS` it saves
