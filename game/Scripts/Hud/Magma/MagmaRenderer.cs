@@ -144,25 +144,51 @@ public sealed class MagmaDrawItem
     public override string ToString() => Kind == MagmaWidgetKind.Text ? $"{Path} '{Text}'" : $"{Path} {Texture}";
 }
 
+/// <summary>The draw items of one frame, reused in the next so that a steady HUD allocates nothing.</summary>
+internal sealed class MagmaItemPool
+{
+    private readonly List<MagmaDrawItem> _items = new();
+
+    public int Used { get; private set; }
+
+    /// <summary>Makes every item free again.</summary>
+    public void Clear() => Used = 0;
+
+    /// <summary>An item that still holds what its last use wrote.</summary>
+    public MagmaDrawItem Take()
+    {
+        if (Used == _items.Count) _items.Add(new MagmaDrawItem());
+        return _items[Used++];
+    }
+
+    public MagmaDrawItem Copy(MagmaDrawItem source)
+    {
+        MagmaDrawItem copy = Take();
+        copy.CopyFrom(source);
+        return copy;
+    }
+
+    /// <summary>Frees the item taken last.</summary>
+    public void Return() => Used--;
+}
+
 /// <summary>A page's draw items, in order.</summary>
 public sealed class MagmaDrawList
 {
-    private readonly List<MagmaDrawItem> _pool = new();
-    private int _used;
+    private readonly MagmaItemPool _pool = new();
 
     public List<MagmaDrawItem> Items { get; } = new();
 
     public void Clear()
     {
         Items.Clear();
-        _used = 0;
+        _pool.Clear();
     }
 
     /// <summary>Adds an item that is valid until the next Clear. Copy it to keep it.</summary>
     public MagmaDrawItem Add(MagmaWidgetKind kind)
     {
-        if (_used == _pool.Count) _pool.Add(new MagmaDrawItem());
-        MagmaDrawItem item = _pool[_used++];
+        MagmaDrawItem item = _pool.Take();
         item.Reset(kind);
         Items.Add(item);
         return item;

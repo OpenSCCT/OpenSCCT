@@ -35,14 +35,13 @@ public sealed class HudAccessibilityFilter
     private static readonly string[] s_ownTextSize = ["Activity", "Fps", "Net", "Captions"];
 
     private readonly List<MagmaDrawItem> _out = new();
-    private readonly List<MagmaDrawItem> _pool = new();
+    private readonly MagmaItemPool _copies = new();
     private readonly List<Rect2> _textBounds = new();
     private readonly List<MagmaDrawItem> _texts = new();
     private readonly Dictionary<MagmaDrawItem, float> _factors = new(ReferenceEqualityComparer.Instance);
-    private int _used;
 
     /// <summary>Items changed in the last frame, for checks.</summary>
-    public int Changed => _used;
+    public int Changed => _copies.Used;
 
     /// <summary>The dark fill's strength where the white one has <paramref name="alpha"/>.</summary>
     public static float DarkFill(float alpha) => 1f - MathF.Pow(1f - Math.Clamp(alpha, 0f, 1f), DarkFillPower);
@@ -54,7 +53,7 @@ public sealed class HudAccessibilityFilter
         Color? flash = AccessibilityView.Flash;
         float scale = AccessibilityView.TextScale;
         bool contrast = settings.HighContrastHud && white is not null;
-        _used = 0;
+        _copies.Clear();
         if (flash is null && scale == 1f && !contrast) return items;
 
         _out.Clear();
@@ -116,19 +115,11 @@ public sealed class HudAccessibilityFilter
         return false;
     }
 
-    private MagmaDrawItem Copy(MagmaDrawItem source)
-    {
-        if (_used == _pool.Count) _pool.Add(new MagmaDrawItem());
-        MagmaDrawItem copy = _pool[_used++];
-        copy.CopyFrom(source);
-        return copy;
-    }
-
     // The fill is white. Its vertex colours are the whole picture. Black and red washes keep theirs.
     private MagmaDrawItem Filled(MagmaDrawItem item, Color colour)
     {
         if (item.Colors.Length == 0 || item.Colors[0].Luminance < 0.8f) return item;
-        MagmaDrawItem copy = Copy(item);
+        MagmaDrawItem copy = _copies.Copy(item);
         for (int i = 0; i < copy.Colors.Length; i++) copy.Colors[i] = colour with { A = DarkFill(copy.Colors[i].A) };
         return copy;
     }
@@ -136,7 +127,7 @@ public sealed class HudAccessibilityFilter
     // A dodge brightens what is behind it. On a dark backing that is nothing. Draw its light instead.
     private MagmaDrawItem Solid(MagmaDrawItem item)
     {
-        MagmaDrawItem copy = Copy(item);
+        MagmaDrawItem copy = _copies.Copy(item);
         copy.Blend = MagmaBlend.Normal;
         for (int i = 0; i < copy.Colors.Length; i++)
         {
@@ -195,7 +186,7 @@ public sealed class HudAccessibilityFilter
     {
         if (!_factors.TryGetValue(item, out float f) || f <= 1f) return TextBounds(item, assets);
         Rect2 bounds = TextBounds(Scaled(item, f, screen, assets), assets);
-        _used--; // The copy was only for measuring.
+        _copies.Return(); // The copy was only for measuring.
         return bounds;
     }
 
@@ -278,7 +269,7 @@ public sealed class HudAccessibilityFilter
     private MagmaDrawItem Scaled(MagmaDrawItem item, float factor, Vector2 screen, HudAssets? assets)
     {
         Rect2 old = TextBounds(item, assets);
-        MagmaDrawItem copy = Copy(item);
+        MagmaDrawItem copy = _copies.Copy(item);
         // Whole pixels keep the font sharp. They must not make a fitting line wrap.
         float height = Math.Max(MathF.Floor(item.HeightPx * factor), Math.Min(item.HeightPx, SmallestText));
         float f = height / item.HeightPx;
