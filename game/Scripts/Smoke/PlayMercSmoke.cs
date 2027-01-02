@@ -9,8 +9,10 @@ using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
 using OpenScctGame.Controls;
+using OpenScctGame.Hud;
 using OpenScctGame.Play;
 using OpenScctGame.Play.Session;
+using CombatFx = OpenScct.Game.Combat.CombatFx;
 
 namespace OpenScctGame.Smoke;
 
@@ -278,7 +280,7 @@ public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys",
 
             int force = WeaponRules.ThrowForce(s.ThrowValue, 900f);
             float expect = force + K.GrenadeLaunchBonus;
-            if (MathF.Abs(f.LaunchSpeed - expect) > 60f)
+            if (MathF.Abs(f.LaunchSpeed - expect) > 20f)
             {
                 return $"FAIL: the frag left at {f.LaunchSpeed:F0} uu/s, the decoded launch gives {expect:F0} (force {force} + 210, charge {s.ThrowValue:F2})";
             }
@@ -513,8 +515,8 @@ public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys",
     /// <summary>The server hook that holds the spy bot in front of the merc (setup only; the bot keeps its controller).</summary>
     private static Action<PlaySession> PinBot(KeyState state, float distance) => session =>
     {
-        // A released bot stands still. Otherwise it would shock the merc during the later wall shots.
-        if (session.Bots is { } brains && state.PinSpot is not null) brains.Stopped = !state.Pinning;
+        // The held bot must not think: a spy this close shocks the merc. A released one stands still for the wall shots.
+        if (session.Bots is { } brains && state.PinSpot is not null) brains.Stopped = true;
         if (!state.Pinning || session.Bots is not { } bots || session.ServerController?.Pawn is not SBasePawn merc)
         {
             return;
@@ -800,7 +802,7 @@ public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys",
         private int _lastShotsFired = -1;
         private int _explosionsBefore = -1;
         private readonly Dictionary<string, double> _holds = new(StringComparer.OrdinalIgnoreCase);
-        private float _throwPressedAt = -1f;
+        private HudEffects? _gauge;
 
         public float StepStart { get; set; }
 
@@ -818,8 +820,16 @@ public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys",
 
         public FragTrack? Frag { get; private set; }
 
-        /// <summary>The throw's charge value from the hold time (grenade-throw.md rule 2).</summary>
+        /// <summary>
+        /// The throw gauge's last value above 0, which the frag leaves with (grenade-throw.md rule 2). Taken from every
+        /// client tick: the key's release acts in a later tick, and a slow frame holds several.
+        /// </summary>
         public float ThrowValue { get; private set; }
+
+        private void NoteGauge(SPlayerController pc, SimEvent e, float now)
+        {
+            if (e.What == CombatFx.SetBallisticValue && e.Location.X > 0f) ThrowValue = e.Location.X;
+        }
 
         /// <summary>A timed hold (<see cref="HoldFor"/>) is still down.</summary>
         public bool Held => _holds.Values.Any(v => v >= 0);
@@ -901,27 +911,18 @@ public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys",
             if (!_holds.TryGetValue(ik, out double until))
             {
                 _holds[ik] = ClientTime + seconds;
-                Send(ik, true);
-                if (ik == "RightMouse")
+                if (ik == "RightMouse" && _gauge is null && Hud?.Effects is { } gauge)
                 {
-                    _throwPressedAt = ClientTime;
+                    _gauge = gauge;
+                    gauge.Applied += NoteGauge;
                 }
 
+                Send(ik, true);
                 return;
             }
 
             if (until >= 0 && ClientTime >= until)
             {
-                if (ik == "RightMouse" && _throwPressedAt >= 0f)
-                {
-                    float e = ClientTime - _throwPressedAt;
-                    ThrowValue = e < 0.25f ? 1f : MathF.Min((e - 0.25f) / 1f, 1f);
-                    if (Hud?.Snapshot.Ballistic is > 0f and var b)
-                    {
-                        ThrowValue = b;
-                    }
-                }
-
                 Send(ik, false);
                 _holds[ik] = -1;
             }
