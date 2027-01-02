@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Game.SBase;
+using OpenScct.Maps;
 using OpenScct.Server;
 using OpenScct.Server.Online;
 using OpenScctGame.Hud;
@@ -487,10 +488,12 @@ public sealed class LobbyPagesLightSmoke : LightPageSmoke
             if (wait != 4) return SmokeResult.Running;
             var page = (LightBriefing)room.FindChild("Briefing", false, false);
             var scroll = (ScrollContainer)page.FindChild("WordsScroll", true, false);
-            // The footer names the arrows only where they do something, and they reach the last line.
-            if (size.X >= 1600) Expect(!page.Scrolls, where + "the words do not fit a large window");
+            // The footer names the arrows only where they do something, and they reach the last line. A large window holds
+            // the words of a Chaos Theory map without them. Double Agent's maps say more.
+            float words = ((Control)scroll.FindChild("Words", true, false)).Size.Y;
+            if (size.X >= 1600 && !MapFamilies.IsDoubleAgent(map)) Expect(!page.Scrolls, where + $"the words do not fit a large window ({words:F0} px in {scroll.Size.Y:F0})");
             for (int i = 0; i < 40; i++) Press(tree, Key.Down);
-            Expect(page.Scrolls == scroll.ScrollVertical > 0, where + "the arrow keys do not scroll the words");
+            Expect(page.Scrolls == scroll.ScrollVertical > 0 && scroll.ScrollVertical + scroll.Size.Y >= words - 1f, where + "the arrow keys do not reach the last line");
             foreach (string part in new[] { "SheetMain", "Legend" })
             {
                 var c = (Control)page.FindChild(part, true, false);
