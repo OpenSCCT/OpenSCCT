@@ -249,23 +249,14 @@ public partial class LightWindow : Control
         Status.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 18);
         _headButtons.AddThemeConstantOverride("h_separation", compact ? 6 : 8);
         _headButtons.AddThemeConstantOverride("v_separation", 6);
-        foreach (LightButton button in _headButtons.GetChildren().OfType<LightButton>()) Sized(button, compact ? 34f : medium ? 42f : 48f, compact ? 9f : 16f, compact ? 14 : 17);
+        foreach (LightButton button in _headButtons.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : medium ? 42f : 48f, compact ? 9f : 16f, compact ? 14 : 17);
         _foot.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, side, compact ? 6f : 10f));
         _footButtons.AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightButton button in _footButtons.GetChildren().OfType<LightButton>())
-            Sized(button, compact ? 38f : medium ? 46f : 54f, compact ? 14f : button == _main ? 34f : 24f, compact ? 15 : button == _main ? 20 : 18);
+            button.Fit(compact ? 38f : medium ? 46f : 54f, compact ? 14f : button == _main ? 34f : 24f, compact ? 15 : button == _main ? 20 : 18);
         _keyLine.AddThemeConstantOverride("separation", compact ? 6 : 9);
         foreach ((_, _, _, Label text) in _keys) text.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
         Fitted?.Invoke(size);
-    }
-
-    public static void Sized(LightButton button, float tall, float padding, int font)
-    {
-        ArgumentNullException.ThrowIfNull(button);
-        button.CustomMinimumSize = new Vector2(0f, tall);
-        button.Padding = padding;
-        button.AddThemeFontSizeOverride("font_size", font);
-        button.Relight();
     }
 
     // ---- keys and focus ---------------------------------------------------------------------------------------------

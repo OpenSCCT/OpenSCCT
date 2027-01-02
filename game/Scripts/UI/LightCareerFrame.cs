@@ -141,11 +141,6 @@ internal sealed class LightCareerFrame
 
     private static void ShowProgress(LightValueRow row) => row.Set("Progress", ProgressSourceBar.Offline ? "Offline" : "Online");
 
-    public static void FitButton(LightButton button, bool compact)
-    {
-        button.CustomMinimumSize = new Vector2(0f, compact ? 36f : 46f);
-        button.Padding = compact ? 10f : 14f;
-        button.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
-        button.Relight();
-    }
+    public static void FitButton(LightButton button, bool compact) =>
+        button.Fit(compact ? 36f : 46f, compact ? 10f : 14f, compact ? 15 : 18);
 }

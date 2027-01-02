@@ -202,11 +202,7 @@ public partial class LightRoundPage : MenuPage
         _title.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         foreach (Label label in new[] { _outcome, _facts }) label.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 19);
         foreach (LightButton button in _buttons)
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 12f : 20f;
-            button.Relight();
-        }
+            button.Fit(compact ? 36f : 46f, compact ? 12f : 20f, compact ? 15 : 18);
 
         Board.Fit(size);
         Fitted?.Invoke(size);

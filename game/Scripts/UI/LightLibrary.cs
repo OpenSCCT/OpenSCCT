@@ -104,13 +104,7 @@ internal sealed class LightLibraryFrame
         _main.AddThemeConstantOverride("separation", compact ? 8 : medium ? 14 : 20);
         _head.AddThemeConstantOverride("separation", compact ? 4 : 6);
         _heading.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
-        foreach (LightButton part in _parts)
-        {
-            part.CustomMinimumSize = new Vector2(0f, compact ? 34f : 48f);
-            part.Padding = compact ? 12f : 20f;
-            part.AddThemeFontSizeOverride("font_size", compact ? 15 : 19);
-            part.Relight();
-        }
+        foreach (LightButton part in _parts) part.Fit(compact ? 34f : 48f, compact ? 12f : 20f, compact ? 15 : 19);
 
         return true;
     }
@@ -584,13 +578,7 @@ public partial class LightDetailPanel : PanelContainer
         }
 
         foreach (HBoxContainer row in _rows) row.AddThemeConstantOverride("separation", compact ? 6 : 10);
-        foreach (LightButton button in _actions)
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 4f : 10f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-            button.Relight();
-        }
+        foreach (LightButton button in _actions) button.Fit(compact ? 36f : 46f, compact ? 4f : 10f, compact ? 14 : 17);
 
         ShowPlayers();
     }

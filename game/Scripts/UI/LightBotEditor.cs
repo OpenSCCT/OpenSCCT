@@ -473,8 +473,8 @@ public partial class LightBotEditor : HBoxContainer
 
         Actions.AddThemeConstantOverride("h_separation", compact ? 5 : 8);
         Actions.AddThemeConstantOverride("v_separation", compact ? 4 : 8);
-        foreach (LightButton button in Actions.GetChildren().OfType<LightButton>()) LightWindow.Sized(button, compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
-        LightWindow.Sized(_closeChoices, compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
+        foreach (LightButton button in Actions.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
+        _closeChoices.Fit(compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
         _choiceTitle.AddThemeFontSizeOverride("font_size", compact ? 17 : 22);
         _botName.AddThemeFontSizeOverride("font_size", compact ? 19 : medium ? 23 : 28);
         _botSide.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);

@@ -261,6 +261,15 @@ public partial class LightButton : Button
         _target = target;
     }
 
+    /// <summary>Sizes the button for the window: its height, the text's side padding and the font size.</summary>
+    public void Fit(float tall, float padding, int font)
+    {
+        CustomMinimumSize = new Vector2(0f, tall);
+        Padding = padding;
+        AddThemeFontSizeOverride("font_size", font);
+        Relight();
+    }
+
     /// <summary>Marks the button as the chosen one of its group, or clears the mark.</summary>
     public void Mark(LightEdge edge)
     {

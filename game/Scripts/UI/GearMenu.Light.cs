@@ -396,7 +396,7 @@ public partial class GearMenu
         _lightHeading!.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         _sideName!.AddThemeFontSizeOverride("font_size", compact ? 17 : medium ? 22 : 26);
         _nobody!.AddThemeFontSizeOverride("font_size", compact ? 17 : 21);
-        Size(_swap!, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+        _swap!.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
         _cards!.AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightGearCard card in _cards.GetChildren().OfType<LightGearCard>().Concat(_tiles.Select(t => t.Tile))) card.Fit(size);
         _lightMiddle!.AddThemeConstantOverride("separation", compact ? 12 : 24);
@@ -419,17 +419,9 @@ public partial class GearMenu
         _itemLock!.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 15 : 17);
         _ruleLine!.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
         foreach (Label words in new[] { _itemWords, _ruleLine }) words.AddThemeConstantOverride("line_spacing", -3);
-        Size(_reset!, compact ? 42f : 58f, compact ? 12f : 22f, compact ? 15 : 18);
-        Size(_save!, compact ? 42f : 58f, 8f, compact ? 17 : 21);
+        _reset!.Fit(compact ? 42f : 58f, compact ? 12f : 22f, compact ? 15 : 18);
+        _save!.Fit(compact ? 42f : 58f, 8f, compact ? 17 : 21);
         FitFacts();
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     private void FitFacts()

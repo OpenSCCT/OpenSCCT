@@ -98,7 +98,7 @@ public sealed partial class SessionPresetsPanel : BotDialog
         foreach (Label line in _lines) line.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         _actions!.AddThemeConstantOverride("h_separation", compact ? 5 : 8);
         _actions.AddThemeConstantOverride("v_separation", 5);
-        foreach (LightButton button in _actions.GetChildren().OfType<LightButton>()) LightWindow.Sized(button, compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
+        foreach (LightButton button in _actions.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
         _none!.CustomMinimumSize = new Vector2(compact ? 640f : 760f, 0f);
         _none.AddThemeFontSizeOverride("font_size", compact ? 16 : 20);
     }

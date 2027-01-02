@@ -173,21 +173,13 @@ public partial class LightMapPicker : VBoxContainer
         _compact = compact;
         AddThemeConstantOverride("separation", compact ? 8 : 14);
         Random.Text = compact ? "Random" : "Random map";
-        Size(Random, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
-        foreach ((_, LightButton button) in _groupButtons) Size(button, compact ? 32f : 42f, compact ? 10f : 16f, compact ? 14 : 17);
+        Random.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+        foreach ((_, LightButton button) in _groupButtons) button.Fit(compact ? 32f : 42f, compact ? 10f : 16f, compact ? 14 : 17);
         Search.CustomMinimumSize = new Vector2(compact ? 140f : 230f, compact ? 36f : 48f);
         Search.AddThemeFontSizeOverride("font_size", compact ? 15 : 17);
         _noMaps.AddThemeFontSizeOverride("font_size", compact ? 16 : 19);
         _gridWidth = 0f;
         ShowMaps();
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     /// <summary>Adapts to the width, scrolls to the chosen map and loads the pictures. Call every frame.</summary>

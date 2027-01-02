@@ -333,10 +333,10 @@ public partial class ServerBrowserScreen
         _footer.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge));
         _listColumn!.AddThemeConstantOverride("separation", compact ? 8 : 14);
         UiLight.Style(_pageTitle!, compact ? 26 : 38, UiLight.Text, UiLight.Wide);
-        foreach (LightButton button in _headButtons) Size(button, compact ? 38f : 48f, compact ? 12f : 22f, compact ? 15 : 17);
+        foreach (LightButton button in _headButtons) button.Fit(compact ? 38f : 48f, compact ? 12f : 22f, compact ? 15 : 17);
         foreach ((string name, LightButton button) in _filterButtons)
         {
-            Size(button, compact ? 34f : 44f, compact ? 10f : size == PlayRowSize.Medium ? 11f : 16f, compact ? 14 : size == PlayRowSize.Medium ? 15 : 17);
+            button.Fit(compact ? 34f : 44f, compact ? 10f : size == PlayRowSize.Medium ? 11f : 16f, compact ? 14 : size == PlayRowSize.Medium ? 15 : 17);
             button.Text = name switch
             {
                 "SpyPlace" => size == PlayRowSize.Wide ? "Has a spy place" : "Spy place",
@@ -381,19 +381,11 @@ public partial class ServerBrowserScreen
         UiLight.Style(_detailsReason!, compact ? 15 : 17, UiLight.Text);
         _password!.CustomMinimumSize = new Vector2(0f, compact ? 38f : 46f);
         _password.AddThemeFontSizeOverride("font_size", compact ? 16 : 18);
-        Size(_joinLight!, compact ? 48f : 64f, 8f, compact ? 18 : 22);
-        Size(_watchLight!, compact ? 38f : 48f, 8f, compact ? 15 : 18);
+        _joinLight!.Fit(compact ? 48f : 64f, 8f, compact ? 18 : 22);
+        _watchLight!.Fit(compact ? 38f : 48f, 8f, compact ? 15 : 18);
         _detailsShown = string.Empty;
         ShowLightList();
         FitPicture();
-
-        static void Size(LightButton button, float height, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, height);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     /// <summary>Gives the picture the space the facts and buttons leave. Hides it when that is too little.</summary>

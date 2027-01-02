@@ -688,16 +688,16 @@ public partial class LobbyRoomScreen
             _draftStatus!.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
             _strategic!.Text = compact ? "Map" : "Strategic map";
             _configurationButton!.Text = compact ? "Configure" : "Match Configuration";
-            foreach (LightButton button in _headButtons!.GetChildren().OfType<LightButton>()) Size(button, compact ? 34f : medium ? 42f : 52f, compact ? 9f : medium ? 16f : 24f, compact ? 14 : medium ? 17 : 19);
+            foreach (LightButton button in _headButtons!.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : medium ? 42f : 52f, compact ? 9f : medium ? 16f : 24f, compact ? 14 : medium ? 17 : 19);
             foreach (LightTeam team in new[] { _spyTeam!, _mercTeam! })
             {
                 team.Title.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 28 : 38);
                 team.Count.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 17);
                 team.Nobody.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-                Size(team.Join, compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
+                team.Join.Fit(compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
             }
 
-            foreach (LightButton button in new[] { (LightButton)EquipmentButton!, (LightButton)ArmouryButton! }) Size(button, compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
+            foreach (LightButton button in new[] { (LightButton)EquipmentButton!, (LightButton)ArmouryButton! }) button.Fit(compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
             // The smallest windows leave the picture out. Match rules shows the maps there.
             _pickMap!.Visible = !compact;
             _pickMap.CustomMinimumSize = new Vector2(medium ? 232f : 340f, medium ? 132f : 200f);
@@ -717,16 +717,16 @@ public partial class LobbyRoomScreen
             _microphone!.AddThemeFontSizeOverride("font_size", compact ? 12 : 14);
             _volume!.Fit(compact);
             foreach (LightValueRow row in new[] { _voiceRow!, _lastMatch!, _muteRow!, _kickRow!, _banRow!, _voiceBanRow! }) row.Fit(compact || medium);
-            foreach (LightButton button in new[] { _closePlayer!, _closeWatchers! }) Size(button, compact ? 36f : 46f, 6f, compact ? 15 : 17);
+            foreach (LightButton button in new[] { _closePlayer!, _closeWatchers! }) button.Fit(compact ? 36f : 46f, 6f, compact ? 15 : 17);
             _statusLine!.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 18 : 21);
             _statusLine.AddThemeConstantOverride("line_spacing", -3);
             // Reserve two lines: a label that may be cut only asks for one.
             _statusLine.CustomMinimumSize = new Vector2(0f, compact ? 42f : medium ? 50f : 60f);
             float tall = compact ? 44f : medium ? 54f : 68f;
-            foreach (LightButton button in new[] { (LightButton)_mapFetchButton!, (LightButton)LeaveButton!, (LightButton)StartButton! }) Size(button, tall, compact ? 12f : 26f, compact ? 15 : 19);
-            Size((LightButton)MainButton!, tall, 10f, compact ? 19 : medium ? 23 : 27);
+            foreach (LightButton button in new[] { (LightButton)_mapFetchButton!, (LightButton)LeaveButton!, (LightButton)StartButton! }) button.Fit(tall, compact ? 12f : 26f, compact ? 15 : 19);
+            ((LightButton)MainButton!).Fit(tall, 10f, compact ? 19 : medium ? 23 : 27);
             MainButton!.CustomMinimumSize = new Vector2(compact ? 170f : medium ? 240f : 316f, tall);
-            foreach (LightButton button in new[] { _options!, (LightButton)SpectateButton!, _watchList! }) Size(button, 0f, 10f, compact ? 14 : 16);
+            foreach (LightButton button in new[] { _options!, (LightButton)SpectateButton!, _watchList! }) button.Fit(0f, 10f, compact ? 14 : 16);
             FitLightRules(size);
             foreach ((_, _, _, Label text) in _keys) text.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
             FitRows();
@@ -744,14 +744,6 @@ public partial class LobbyRoomScreen
             float others = team.Column.GetChildren().OfType<Control>().Where(c => c.Visible && c != team.Scroll).Sum(c => c.GetCombinedMinimumSize().Y + 6f);
             float need = Math.Max(0f, Math.Min(team.Rows.GetCombinedMinimumSize().Y, _sidesRoom!.Size.Y - others));
             if (!Mathf.IsEqualApprox(team.Scroll.CustomMinimumSize.Y, need)) team.Scroll.CustomMinimumSize = new Vector2(0f, need);
-        }
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
         }
     }
 

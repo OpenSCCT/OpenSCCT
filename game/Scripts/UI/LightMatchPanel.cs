@@ -171,13 +171,7 @@ public partial class LightMatchPanel : PanelContainer
         }
 
         foreach (Label label in _facts) label.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 18);
-        foreach (LightButton button in new[] { Scoreboard, Watch })
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 4f : 10f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-            button.Relight();
-        }
+        foreach (LightButton button in new[] { Scoreboard, Watch }) button.Fit(compact ? 36f : 46f, compact ? 4f : 10f, compact ? 14 : 17);
 
         ShowTeams();
     }

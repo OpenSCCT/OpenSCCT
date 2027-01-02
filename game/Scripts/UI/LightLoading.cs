@@ -179,13 +179,7 @@ public partial class LightLoading : Control
         int title = compact ? 44 : medium ? 60 : 76;
         _title.AddThemeFontSizeOverride("font_size", title);
         _title.AddThemeConstantOverride("line_spacing", Mathf.RoundToInt((title * 1.05f) - _title.GetThemeFont("font").GetHeight(title)));
-        foreach (LightButton button in _column.GetChildren().OfType<LightButton>())
-        {
-            button.CustomMinimumSize = new Vector2(0f, compact ? 44f : 54f);
-            button.Padding = compact ? 18f : 26f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 17 : 20);
-            button.Relight();
-        }
+        foreach (LightButton button in _column.GetChildren().OfType<LightButton>()) button.Fit(compact ? 44f : 54f, compact ? 18f : 26f, compact ? 17 : 20);
     }
 
     public static string MapName(MapCatalog? maps, string map) => MenuSessions.Spoken(MapTitles.Of(maps ?? MapImages.Default, map));

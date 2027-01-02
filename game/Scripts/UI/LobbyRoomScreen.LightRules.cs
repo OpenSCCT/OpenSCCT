@@ -360,7 +360,7 @@ public partial class LobbyRoomScreen
         _picker!.Fit(compact);
         _rules!.Fit(size, _rulesSettings!);
         _rulesHeading!.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 32 : 38);
-        foreach (LightButton button in new[] { _mapDefaults!, _closeMore! }) Size(button, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+        foreach (LightButton button in new[] { _mapDefaults!, _closeMore! }) button.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
         _rulesColumns!.Vertical = compact;
         _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
         foreach (LightValueRow row in new[] { _hostRecord!, _guestRecord!, _readAlternate!, (LightValueRow)BotsButton! }) row.Fit(compact);
@@ -386,15 +386,7 @@ public partial class LobbyRoomScreen
             text.AddThemeConstantOverride("line_spacing", -4);
         }
 
-        Size((LightButton)ApplyButton!, compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
-        Size(_closeRules!, compact ? 36f : 46f, 8f, compact ? 15 : 18);
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
+        ((LightButton)ApplyButton!).Fit(compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
+        _closeRules!.Fit(compact ? 36f : 46f, 8f, compact ? 15 : 18);
     }
 }

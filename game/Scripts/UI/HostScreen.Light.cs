@@ -446,7 +446,7 @@ public partial class HostScreen
             _rules!.Fit(size, _settings!);
             _headingSize = size;
             FitHeading();
-            foreach (LightButton button in new[] { _reset!, _closeRules! }) Size(button, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+            foreach (LightButton button in new[] { _reset!, _closeRules! }) button.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
             foreach (LineEdit field in _fields)
             {
                 field.CustomMinimumSize = new Vector2(0f, compact ? 36f : 44f);
@@ -470,15 +470,7 @@ public partial class HostScreen
 
             _rulesColumns.Vertical = compact;
             _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
-            Size((LightButton)HostButton!, compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
-        }
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
+            ((LightButton)HostButton!).Fit(compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
         }
     }
 

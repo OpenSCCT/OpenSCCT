@@ -385,20 +385,14 @@ public partial class OptionsMenu
         _lightHeading!.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         foreach (Label words in new[] { _dirtyLabel!, _note! }) words.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         foreach (LightButton button in _lightActions.GetChildren().OfType<LightButton>())
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 12f : 20f;
-            button.Relight();
-        }
+            button.Fit(compact ? 36f : 46f, compact ? 12f : 20f, compact ? 15 : 18);
 
         _lightRailScroll!.CustomMinimumSize = new Vector2(compact ? 172f : medium ? 220f : 270f, 0f);
         _lightRailRows!.AddThemeConstantOverride("separation", compact ? 2 : 3);
         foreach ((LightButton button, _, int section) in _lightRail)
         {
-            button.CustomMinimumSize = new Vector2(0f, compact ? 30f : medium ? 35f : 44f);
-            button.Padding = (compact ? 10f : 14f) + (section < 0 ? 0f : compact ? 10f : 14f);
-            button.AddThemeFontSizeOverride("font_size", (compact ? 15 : medium ? 17 : 19) - (section < 0 ? 0 : 1));
-            button.Relight();
+            button.Fit(compact ? 30f : medium ? 35f : 44f, (compact ? 10f : 14f) + (section < 0 ? 0f : compact ? 10f : 14f),
+                (compact ? 15 : medium ? 17 : 19) - (section < 0 ? 0 : 1));
         }
 
         foreach (LightPage page in _lightPages.Values) FitLightPage(page, size);
