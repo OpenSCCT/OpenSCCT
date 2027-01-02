@@ -38,7 +38,7 @@ public partial class OptionsMenu
 
     private readonly Dictionary<Control, LightPage> _lightPages = [];
     private readonly List<(LightButton Button, int Tab, int Section)> _lightRail = [];
-    private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _lightBehind = [];
+    private readonly FocusCover _lightCover = new();
     private bool _lightPad, _lightByKey;
     private Control? _lightCanvas;
     private VBoxContainer? _lightMain, _lightRailRows;
@@ -198,20 +198,10 @@ public partial class OptionsMenu
     /// <summary>The arrow keys must not reach the page behind an overlay.</summary>
     private void CoverBehind()
     {
-        if (!Overlay || _lightBehind.Count > 0 || GetParent() is not Control parent) return;
-        foreach (Control behind in parent.GetChildren().OfType<Control>().Where(c => c != this))
-        {
-            _lightBehind.Add((behind, behind.FocusBehaviorRecursive));
-            behind.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        }
+        if (Overlay && !_lightCover.On && GetParent() is Control) _lightCover.Cover(this);
     }
 
-    private void ReleaseLight()
-    {
-        foreach ((Control behind, FocusBehaviorRecursiveEnum before) in _lightBehind)
-            if (IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
-        _lightBehind.Clear();
-    }
+    private void ReleaseLight() => _lightCover.Release();
 
     private void ProcessLight()
     {

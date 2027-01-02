@@ -18,7 +18,7 @@ public partial class LightRoundPage : MenuPage
     private readonly HBoxContainer _head = new() { Name = "RoundHead" };
     private readonly Label _title, _outcome, _facts;
     private readonly List<LightButton> _buttons = [];
-    private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _behind = [];
+    private readonly FocusCover _cover = new();
     private Control? _before;
     private PlayRowSize? _size;
     private bool _pad;
@@ -127,12 +127,7 @@ public partial class LightRoundPage : MenuPage
         PageCanvas.AddChild(Keys);
         // The arrow keys must not reach the page behind.
         _before = GetViewport().GuiGetFocusOwner();
-        foreach (Control behind in GetParent().GetChildren().OfType<Control>().Where(c => c != this))
-        {
-            _behind.Add((behind, behind.FocusBehaviorRecursive));
-            behind.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        }
-
+        _cover.Cover(this);
         FitPage();
         if (Visible) Enter();
     }
@@ -149,12 +144,7 @@ public partial class LightRoundPage : MenuPage
         if (_before is { } before && IsInstanceValid(before) && before.IsVisibleInTree()) before.GrabFocus();
     }
 
-    private void Release()
-    {
-        foreach ((Control behind, FocusBehaviorRecursiveEnum before) in _behind)
-            if (IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
-        _behind.Clear();
-    }
+    private void Release() => _cover.Release();
 
     private bool Asking => GetParent().GetChildren().Any(c => c is ConfirmBox && !c.IsQueuedForDeletion());
 

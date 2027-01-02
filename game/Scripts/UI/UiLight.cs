@@ -342,6 +342,32 @@ public partial class LightButton : Button
     protected virtual void Hovered() => GrabFocus();
 }
 
+/// <summary>Keeps the arrow keys off the pages behind one that opened over them.</summary>
+internal sealed class FocusCover
+{
+    private readonly List<(Control Behind, Control.FocusBehaviorRecursiveEnum Before)> _behind = [];
+
+    public bool On => _behind.Count > 0;
+
+    /// <summary>Takes the focus from every page beside <paramref name="page"/>.</summary>
+    public void Cover(Node page)
+    {
+        foreach (Node other in page.GetParent().GetChildren())
+        {
+            if (other == page || other is not Control behind) continue;
+            _behind.Add((behind, behind.FocusBehaviorRecursive));
+            behind.FocusBehaviorRecursive = Control.FocusBehaviorRecursiveEnum.Disabled;
+        }
+    }
+
+    public void Release()
+    {
+        foreach ((Control behind, Control.FocusBehaviorRecursiveEnum before) in _behind)
+            if (GodotObject.IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
+        _behind.Clear();
+    }
+}
+
 /// <summary>A main menu line: a name, a note and a chevron on the large one.</summary>
 public partial class LightRow : LightButton
 {

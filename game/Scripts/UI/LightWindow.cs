@@ -24,7 +24,7 @@ public partial class LightWindow : Control
     private readonly HBoxContainer _footButtons = new() { Name = "FootButtons" };
     private readonly Label _heading;
     private readonly List<(Label Cap, string Keyboard, string Pad, Label Text)> _keys = [];
-    private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _behind = [];
+    private readonly FocusCover _cover = new();
     private LightButton? _main;
     private Control? _before, _last;
     private bool _pad, _released;
@@ -179,15 +179,7 @@ public partial class LightWindow : Control
     public override void _Ready()
     {
         _before = GetViewport().GuiGetFocusOwner();
-        if (GetParent() is { } owner && owner.GetParent() is { } page)
-        {
-            foreach (Control behind in page.GetChildren().OfType<Control>().Where(c => c != owner))
-            {
-                _behind.Add((behind, behind.FocusBehaviorRecursive));
-                behind.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-            }
-        }
-
+        if (GetParent() is { } owner && owner.GetParent() is not null) _cover.Cover(owner);
         _headButtons.Visible = false;
         FitWindow(force: true);
     }
@@ -199,9 +191,7 @@ public partial class LightWindow : Control
     {
         if (_released) return;
         _released = true;
-        foreach ((Control behind, FocusBehaviorRecursiveEnum before) in _behind)
-            if (IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
-        _behind.Clear();
+        _cover.Release();
         if (_before is { } focus && IsInstanceValid(focus) && focus.IsVisibleInTree()) focus.GrabFocus();
     }
 
