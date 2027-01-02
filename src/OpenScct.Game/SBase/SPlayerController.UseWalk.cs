@@ -14,6 +14,9 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long a walk goes on without the server's answer, longer than any playable round trip")]
     private const float UseWalkAnswerTimeout = 2f;
 
+    [Provenance(ProvenanceKind.Decoded, "SBase.SWeaponAttaque.AnimateUnDrawWeapon: the stance while the gun is put away")]
+    private const byte HolsteringStance = 4;
+
     private Name _startedUseWalk;
     private float _useWalkAnswerDue;
 
@@ -93,6 +96,11 @@ public partial class SPlayerController
         if (pawn.Physics == EPhysics.PHYS_Repositionnal)
         {
             pawn.ChangeEnumAction(SBasePawn.SA_EXIT_REPOS);
+        }
+
+        if (pawn is { WeaponLoaded: HolsteringStance, MyWeapon: SWeaponAttaque gun })
+        {
+            gun.AnimateQuickUnDrawWeapon();
         }
 
         pawn.vVandammePos = pawn.Location;

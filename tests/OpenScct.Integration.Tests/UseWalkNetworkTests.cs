@@ -127,6 +127,7 @@ public sealed class UseWalkNetworkTests
         run.Ticks(Sim.Hz);
         Assert.True(MathF.Abs(run.Client.Location.Y - walkedTo) > 50f, "the held key does not move the player");
         Assert.Equal(armed, run.Client.WeaponLoaded != 0);
+        Assert.Equal(run.Server.WeaponLoaded, run.Client.WeaponLoaded);
         run.Session.Input.Set("BT_Left", false);
         run.Ticks(Sim.Hz);
         Assert.False(Entry(panel).IsInState(K.s_Hacking));
@@ -143,7 +144,8 @@ public sealed class UseWalkNetworkTests
         ReleaseUse(run);
         server.PawnTakeDamage(10, null, run.Server.Location, new FVector(100, 0, 0), SDamageType.SDamage_Charged, 2, 0);
         Assert.False(server.IsInState(K.s_MenuInteraction));
-        for (int i = 0; i < 6 * Sim.Hz; i++)
+        // The converted get-up clip is longer than the one without content.
+        for (int i = 0; i < 10 * Sim.Hz; i++)
         {
             run.Tick();
             Assert.False(Entry(panel).IsInState(K.s_Hacking));
