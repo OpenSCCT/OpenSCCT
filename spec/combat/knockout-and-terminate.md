@@ -244,7 +244,8 @@ Fields:
       must hit nothing. It is the script's `Trace` with bTraceActors true, so pawns count, and the lying spy is one of
       them: action 320 leaves him colliding and only takes his blocking away, which this trace does not ask about. A
       merc at the spy's front therefore cannot finish him: the box meets the body on its way to S. From behind and from
-      the side it passes (the line to S has to clear the body's axis by the spy's radius plus 35);
+      the side it passes (the line to S has to clear the body's axis by the spy's radius plus 35). OpenSCCT keeps this
+      (decided 2 January 2027). Merc bots step sideways round the body;
     - then S.Z += my CollisionHeight; `vVandammePos = S`; `vWallJumpDir = vector(target Rotation)`; action
       SA_FAST_REPOS_SANS_RECAL (328); `m_PawnToTerminate = target`; local `GotoState('s_TerminatePawn_ReposBegin')`;
       `AskServerToTerminatePawn(target)`.

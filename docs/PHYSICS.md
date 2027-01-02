@@ -413,6 +413,12 @@ of these opens a new place:
   when it lies between two that the original allows (`BetweenTwoHolds`). One must be on the same ledge, the other may be
   on the next one in line. Both must be within 120, with room to shimmy there. Not on a round climber's maps.
 
+Two limits of the original stay as they are (decided 2 January 2027), because lifting them would open new routes on the
+original maps:
+
+- He does not round a corner that is more than about 6 degrees off square.
+- He cannot get onto a pipe from a ledge that joins it. He has to drop or climb up first.
+
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the
 hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two versions.
 
