@@ -106,22 +106,7 @@ public static class SettingsStore
             return Error.Ok;
         }
 
-        Error result = Error.Ok;
-        try
-        {
-            settings.Save(GlobalPath);
-        }
-        catch (System.IO.IOException e)
-        {
-            GD.PushWarning($"Could not save {FilePath}: {e.Message}");
-            result = Error.FileCantWrite;
-        }
-        catch (UnauthorizedAccessException e)
-        {
-            GD.PushWarning($"Could not save {FilePath}: {e.Message}");
-            result = Error.FileNoPermission;
-        }
-
+        Error result = Write(settings);
         if (result != Error.Ok) return result;
         Use(settings);
         SettingsApplier.WriteStartOverrides(settings);
@@ -136,14 +121,20 @@ public static class SettingsStore
     /// <summary>Saves one toggled value without <see cref="Saved"/>, which would undo other toggles.</summary>
     public static void Persist()
     {
-        if (Isolated || Overrides.Count > 0 || _current is null) return;
+        if (!Isolated && Overrides.Count == 0 && _current is not null) Write(_current);
+    }
+
+    private static Error Write(GameSettings settings)
+    {
         try
         {
-            _current.Save(GlobalPath);
+            settings.Save(GlobalPath);
+            return Error.Ok;
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {
             GD.PushWarning($"Could not save {FilePath}: {e.Message}");
+            return e is UnauthorizedAccessException ? Error.FileNoPermission : Error.FileCantWrite;
         }
     }
 
