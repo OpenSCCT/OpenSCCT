@@ -629,8 +629,11 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         // SteeE.
         Expect(!list.Any("Coop/Coop1/") && !list.Any("Coop/Coop2/") && !list.Any("Coop/Coop3/") && !list.Any("Coop/Coop4/"),
             "no coop icon without movement physics");
-        Expect(list.Find("Gadget/Gadget") is { } icon && icon.Texture.Equals("HUDConfig", StringComparison.OrdinalIgnoreCase),
-            "gadget icon from HUDConfig");
+        // The picture's texture is the installed game's choice: HUDConfig in the stock game, another one in a mod.
+        MagmaPackage? options = layer.Assets?.Package("Options");
+        int picture = options?.FindMaterial(s.Gadget.MagmaIconName) ?? -1;
+        Expect(picture >= 0 && list.Find("Gadget/Gadget") is { } icon && icon.Texture == options!.Materials[picture].Texture,
+            $"gadget icon is {s.Gadget.MagmaIconName} from Options (drawn from '{list.Find("Gadget/Gadget")?.Texture}')");
         // The gauge and timer are right of the page centre. The message areas cross it.
         Expect(list.Find("Vie/jaugeinterne")?.Anchor == MagmaAnchor.Right, "health gauge right anchored");
         Expect(list.Find("SystemMessage/messageSystem")?.Anchor == MagmaAnchor.Center, "messages centred");
@@ -771,7 +774,9 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             }
         }
 
-        // The timer (AUTOSIZED) belongs under the objective counter, not at the screen edge.
+        // The timer (AUTOSIZED) starts at the left edge of its box on the page, not centred in the box at the screen
+        // edge. Measure from the objective counter, which keeps its place on the page. Only the stock page has the two
+        // above each other.
         layer.ScreenSize = Screen;
         Run(2);
         MagmaDrawList list = layer.Spy!.DrawList;
@@ -785,12 +790,11 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                 MagmaAlign.Right => chrono.Rect.End.X - width,
                 _ => chrono.Rect.Position.X,
             };
-            float centre = x + (width * 0.5f);
-            float counterCentre = counter.Rect.Position.X + (counter.Rect.Size.X * 0.5f);
             float s = Screen.Y / MagmaRenderer.PageHeight;
-            GD.Print(string.Create(CultureInfo.InvariantCulture, $"SVM_HUD timer '{chrono.Text}' rect {chrono.Rect} centre {centre:F0}; counter '{counter.Text}' rect {counter.Rect} centre {counterCentre:F0}"));
-            Expect(Math.Abs(centre - counterCentre) <= 30f * s,
-                string.Create(CultureInfo.InvariantCulture, $"timer centred at x {centre:F0} under the objective counter at x {counterCentre:F0} (within {30f * s:F0})"));
+            float box = counter.Rect.Position.X + ((chrono.PageRect.L - counter.PageRect.L) * s);
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"SVM_HUD timer '{chrono.Text}' at x {x:F0}, box from x {box:F0} ({chrono.PageRect}); counter '{counter.Text}' {counter.Rect}"));
+            Expect(chrono.Anchor == counter.Anchor && Math.Abs(x - box) <= 1.5f,
+                string.Create(CultureInfo.InvariantCulture, $"timer starts at x {x:F0}, at the left edge of its box at x {box:F0}"));
         }
         else
         {
@@ -1423,9 +1427,10 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
 
         Expect(session.Players.Count == 4 && session.Players.Count(p => p.Side == HudSide.Spy) == 2, $"lobby 2v2 ({session.Players.Count})");
-        Expect(!session.CanStart && lobby.StartButton is { Disabled: true }, "start waits for ready");
+        // One button says Ready first and starts the match after that.
+        Expect(!session.CanStart && lobby.StartButton is { Text: "Ready", Disabled: false }, "start waits for ready");
         session.SetReady(true);
-        Expect(session.CanStart && lobby.StartButton is { Disabled: false }, "start after ready");
+        Expect(session.CanStart && lobby.StartButton is { Text: "Start match", Disabled: false }, "start after ready");
         session.SetSide(HudSide.Spy);
         Expect(session.Local.Side == HudSide.Spy && !session.Local.Ready, "side change clears ready");
     }
@@ -1438,7 +1443,8 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             return;
         }
 
-        Expect(options.Tabs?.GetTabCount() == 9, $"option pages {options.Tabs?.GetTabCount()}");
+        string pages = options.Tabs is { } tabs ? string.Join(", ", Enumerable.Range(0, tabs.GetTabCount()).Select(i => tabs.GetTabTitle(i))) : "none";
+        Expect(pages == "Spy, Mercenary, Display, Performance, Audio, Voice, Accessibility, HUD, HUD editor, Controller (Shared), General", $"option pages: {pages}");
         Expect(options.KeyButtons.Count > 0, "key bindings listed");
         foreach (string key in new[] { "invert_y.Spy", "invert_y.Merc", "controls_spy_kbm.free_look", "controls_merc_kbm.look", "controller.enabled",
                      "controller.deadzone_left", "display_mode", "resolution", "vsync", "widescreen", "ws_fov", "max_fps", "master_volume",
@@ -1485,7 +1491,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             return;
         }
 
-        Expect(results.Headline?.Text == "SPIES WIN", $"results headline {results.Headline?.Text}");
+        Expect(results.Headline?.Text == "You won", $"results headline {results.Headline?.Text}");
         Expect(!results.BannerShowing, "the banner is gone");
     }
 
