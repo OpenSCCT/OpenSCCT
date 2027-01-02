@@ -59,12 +59,13 @@ public abstract class LightPageSmoke : SmokeTest
         Visible<LightButton>(page, nameof(Button)).Count(b => b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
         Visible<LineEdit>(page, nameof(LineEdit)).Count(f => f.HasFocus());
 
-    /// <summary>The texts that do not fit. A long map name may end in an ellipsis on a small tile, its tooltip has all of it.</summary>
+    /// <summary>The texts that do not fit. A long map name may end in an ellipsis on a small tile or a match row, its tooltip has all of it.</summary>
     private protected static IEnumerable<string> Cut(Node page)
     {
         foreach (Label label in Visible<Label>(page, nameof(Label)))
         {
-            if (label.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming && Width(label, label.Text) > label.Size.X + 1f && label.FindParent("Map_*") is not LightMapTile)
+            if (label.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming && Width(label, label.Text) > label.Size.X + 1f &&
+                label.FindParent("Map_*") is not LightMapTile && (label.FindParent("Match*") as LightMatchRow)?.TooltipText != label.Text)
                 yield return $"'{label.Text}' is cut";
             if (label.MaxLinesVisible > 0 && label.GetLineCount() > label.MaxLinesVisible) yield return $"'{label.Text}' needs {label.GetLineCount()} lines";
         }
