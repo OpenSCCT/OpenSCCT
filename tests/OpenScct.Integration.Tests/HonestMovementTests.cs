@@ -95,7 +95,10 @@ public sealed class HonestMovementTests(ITestOutputHelper output)
             for (int k = 0; k < 4; k++) session.Input.Set(keys[k], i / 40 % 4 == k || (i / 200 % 2 == 0 && k == 0));
             // Crouch and stand as fast as a hand can, jumps on every landing, rolls and charges as often as they come.
             session.Input.Set("bCrouch", i / 300 % 4 == 1 && i % 25 < 3);
-            session.Input.Set("bUsing", i / 300 % 4 == 2 && i % 30 < 4);
+            // Use without forward is the merc's spin, which takes over a second and bars a charge for 3 s more. So every
+            // other time he only charges.
+            bool forward = i / 40 % 4 == 0 || (i / 200 % 2 == 0 && i / 40 % 4 != 2);
+            session.Input.Set("bUsing", i / 300 % 4 == 2 && i % 30 < 4 && (forward || !merc || i / 1200 % 2 == 0));
             if (i / 300 % 4 == 3 && i % 10 == 0) { session.Input.Commands.Add(new InputCommand("Jump")); session.Input.Up = 280f; }
             if (i % 700 == 350) authority.PlayAnimDmg(0, default);
             switch (trouble)
