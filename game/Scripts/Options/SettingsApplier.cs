@@ -37,9 +37,16 @@ public static class SettingsApplier
         ApplyRendering(s, viewport);
         if (viewport is not null && DisplayServer.GetName() != "headless")
         {
-            DisplayFramePacer.Attach(viewport);
-            DynamicRenderScale.Attach(viewport);
+            AddOnce<DisplayFramePacer>(viewport, DisplayFramePacer.NodeName);
+            AddOnce<DynamicRenderScale>(viewport, DynamicRenderScale.NodeName);
         }
+    }
+
+    /// <summary>Adds a node unless it is there. Deferred because the tree may still be set up.</summary>
+    private static void AddOnce<T>(Viewport viewport, string name)
+        where T : Node, new()
+    {
+        if (viewport.GetNodeOrNull<T>(name) is null) viewport.CallDeferred(Node.MethodName.AddChild, new T());
     }
 
     /// <summary>Texture filtering, shadows and renderer. The last two change with the next map.</summary>
