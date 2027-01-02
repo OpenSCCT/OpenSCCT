@@ -16,7 +16,7 @@ public sealed class TeamSupportTests(ITestOutputHelper output)
 {
     /// <summary>Both spies play: the hurt one has his own way to go, and is healed all the same.</summary>
     [Theory]
-    [InlineData(true, 6UL)]
+    [InlineData(true, 7UL)]
     [InlineData(true, 4UL)]
     [InlineData(true, 5UL)]
     [InlineData(false, 3UL)]

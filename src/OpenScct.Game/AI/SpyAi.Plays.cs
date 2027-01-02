@@ -43,7 +43,7 @@ public sealed partial class SpyAi
     private void AskForDiversion(float now)
     {
         if (now - _askAt < SpyPlayK.AskAgainSeconds && now >= _askAt || Difficulty.Teamwork <= SpyPlayK.ListenTeamwork ||
-            Nerve > 0.8f || Wanted is not { } objective || AtTerminal || GuardOf(objective, now) is not { } guard) return;
+            Nerve > 0.8f || KnowsMercs || Wanted is not { } objective || AtTerminal || GuardOf(objective, now) is not { } guard) return;
         float d = (objective.Location - Pawn.Location).Size();
         if (d is < SpyPlayK.HoldRange or > 2500f) return;
         _askAt = now;

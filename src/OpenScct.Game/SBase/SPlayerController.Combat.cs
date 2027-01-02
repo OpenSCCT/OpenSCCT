@@ -1762,6 +1762,8 @@ public partial class SPlayerController
                 AllowBlastFlight();
             }
 
+            // The client blinds the player. Noted here for the bots that watch them.
+            if (DamageType == SDamageType.SDTFlash && FlashReachesEyes(HitLocation)) FlashedAt = Level.TimeSeconds;
             CombatNet.ClientCall(this, new CombatCall(CNAME_ClientDamage)
             {
                 Vector1 = Momentum,
@@ -1792,7 +1794,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>When a flash last reached this player's eyes (the bots' sight).</summary>
+    /// <summary>When a flash last reached this player's eyes (the bots' sight, and what spy bots see of a merc).</summary>
     internal float FlashedAt = -100f;
 
     /// <summary>The direction the last hit came from, against its push, for the bots.</summary>

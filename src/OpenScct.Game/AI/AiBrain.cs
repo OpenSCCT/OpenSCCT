@@ -218,6 +218,9 @@ public abstract partial class AiBrain
     /// <summary>True while the walk should pause here. Puts the view in <paramref name="plan"/>.</summary>
     protected virtual bool WaitOnWay(ref AiPlan plan) => false;
 
+    /// <summary>True when the bot may not stand still, even for the ticks a route search takes.</summary>
+    protected virtual bool MustKeepMoving(float now) => false;
+
     /// <summary>Makes the next <see cref="MoveTo"/> plan again, because route costs have changed.</summary>
     private protected bool _replanRoute;
 
@@ -284,6 +287,9 @@ public abstract partial class AiBrain
             _failNoted = false;
             // The goal only moved a little: keep to the old path until the new one is ready.
             bool keep = Follower.CanKeepPath(floor) && !Lifts.Busy && !Doors.Busy;
+            // Walk the plain short route until the careful one is found.
+            if (!keep && moved && search is not null && !Lifts.Busy && !Doors.Busy && MustKeepMoving(now))
+                keep = Follower.SetGoal(Pawn, floor) && Follower.CanKeepPath(floor);
             if (!(search is null ? Follower.SetGoal(Pawn, floor, stealth, penalty) : Follower.BeginGoal(Pawn, floor, search, stealth, penalty, keep)))
             {
                 ReleaseSearch();

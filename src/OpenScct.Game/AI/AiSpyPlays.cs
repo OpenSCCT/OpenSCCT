@@ -40,6 +40,9 @@ internal sealed class AiSpyPlays
         _down.Add((merc, from, now, until));
     }
 
+    /// <summary>Takes back what <paramref name="from"/> reported with NoteDown about <paramref name="merc"/>.</summary>
+    public void NoteUp(Pawn merc, AiController from) => _down.RemoveAll(d => ReferenceEquals(d.Merc, merc) && ReferenceEquals(d.From, from));
+
     /// <summary>Seconds a merc stays out of action, as far as <paramref name="asker"/> knows.</summary>
     public float DownFor(Pawn merc, AiController asker, float now)
     {

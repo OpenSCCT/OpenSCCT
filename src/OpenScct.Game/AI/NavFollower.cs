@@ -363,6 +363,9 @@ public sealed partial class NavFollower
     /// <summary>True when <see cref="LiftAi"/> rides lifts for this walker.</summary>
     public bool RidesLifts { get; set; }
 
+    /// <summary>The walker crouches in the air, so a drop makes no noise (spec/movement/jump-fall-land.md, the landing table).</summary>
+    public bool LandsSoftly { get; set; }
+
     /// <summary>Continues the walk after something else brought the walker across <paramref name="link"/>.</summary>
     internal void LinkPassed(Pawn pawn, int link)
     {
@@ -754,6 +757,7 @@ public sealed partial class NavFollower
             {
                 cmd.Keys = default;
                 cmd.Yaw = null;
+                if (LandsSoftly) cmd.Crouched = true;
                 return cmd;
             }
 

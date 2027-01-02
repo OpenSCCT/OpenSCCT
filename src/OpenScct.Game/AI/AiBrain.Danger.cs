@@ -15,6 +15,12 @@ public abstract partial class AiBrain
     /// <summary>The danger must last this long (s). Shorter ones are left to gadgets and fighting.</summary>
     private const float DangerLastsSeconds = 1.5f;
 
+    /// <summary>The same three limits (s, uu, s) for a bot that is told where the danger is.</summary>
+    private const float KnownLookSeconds = 0.25f, KnownRerouteAt = 300f, KnownRestSeconds = 1.5f;
+
+    /// <summary>True when the bot learns at once what changes on its way, so it need not wait for the danger to last.</summary>
+    private protected virtual bool SeesDangerComing => false;
+
     private float _nextDangerLook;
     private float _dangerSince = -1f;
 
@@ -28,18 +34,18 @@ public abstract partial class AiBrain
         if (_planSearch is not null || Lifts.Busy || Doors.Busy || World.BudgetSpent) return;
         if (Follower.NewWay && TakeNewWay(now, penalty)) return;
         if (now < _nextDangerLook || !Follower.CanKeepPath(Follower.Goal)) return;
-        _nextDangerLook = now + DangerLookSeconds;
+        _nextDangerLook = now + (SeesDangerComing ? KnownLookSeconds : DangerLookSeconds);
         Func<int, float>? weighed = RoutePenalty(penalty);
-        if (Follower.NewDanger(weighed) < RerouteAt)
+        if (Follower.NewDanger(weighed) < (SeesDangerComing ? KnownRerouteAt : RerouteAt))
         {
             _dangerSince = -1f;
             return;
         }
 
         if (_dangerSince < 0f || now < _dangerSince) _dangerSince = now;
-        if (now - _dangerSince < DangerLastsSeconds || World.RentSearch(Spy) is not { } search) return;
+        if (now - _dangerSince < (SeesDangerComing ? 0f : DangerLastsSeconds) || World.RentSearch(Spy) is not { } search) return;
         _dangerSince = -1f;
-        _nextDangerLook = now + RerouteRestSeconds;
+        _nextDangerLook = now + (SeesDangerComing ? KnownRestSeconds : RerouteRestSeconds);
         if (!Follower.BeginReroute(Pawn, search, weighed))
         {
             World.ReturnSearch(Spy, search);

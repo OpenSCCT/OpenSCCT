@@ -13,7 +13,8 @@ namespace OpenScct.Game.Tests.AI;
 [Collection(AiMatchCollection.Name)]
 public sealed class SpyPlaysTests
 {
-    private static readonly AiDifficulty Plain = AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f };
+    // Not told where the mercs are: one who is keeps away from them and has other plays.
+    private static readonly AiDifficulty Plain = AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f, MercIntel = 0f };
 
     private static string Log(AiController bot) => string.Join("\n", bot.Events.Since(0).Select(e => $"{e.Time:0.0} {e.Text}"));
 
@@ -43,7 +44,7 @@ public sealed class SpyPlaysTests
     [Fact]
     public void ASpyInTheLightLetsAMercPassInTheSuit()
     {
-        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f }, spyGear: new BotGear(true, "", []));
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f, MercIntel = 0f }, spyGear: new BotGear(true, "", []));
         Assert.True(s.Pair(450f, 750f, 2));
         var past = new FRotator(0, (s.Merc.Pawn!.Rotation.Yaw + 20000) & 0xFFFF, 0);
         s.Release(s.Spy);
@@ -63,7 +64,7 @@ public sealed class SpyPlaysTests
     [Fact]
     public void ABotDoesNotTryASwitchedOffSuit()
     {
-        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f }, spyGear: new BotGear(true, "", []));
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f, MercIntel = 0f }, spyGear: new BotGear(true, "", []));
         Assert.True(s.Pair(450f, 750f, 2));
         s.Spy.Controller.HostRules!.CloakDisabled = true;
         var past = new FRotator(0, (s.Merc.Pawn!.Rotation.Yaw + 20000) & 0xFFFF, 0);

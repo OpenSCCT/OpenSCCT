@@ -24,7 +24,7 @@ public sealed class SpyStunComboTests
         string runs = string.Empty;
         for (ulong seed = 1; seed <= 6; seed++)
         {
-            using BotScene s = BotScene.Start(seed: seed, difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f },
+            using BotScene s = BotScene.Start(seed: seed, difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f, MercIntel = 0f },
                 spyGear: new BotGear(true, "", ["SBase.SGadSmokeGrenade", second]));
             Assert.True(s.Pair(400f, 540f, 3), "no open line on the map");
             Night(s);
@@ -66,7 +66,7 @@ public sealed class SpyStunComboTests
     [Fact]
     public void WithoutGrenadesTheShockIsAllThereIs()
     {
-        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f },
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f, MercIntel = 0f },
             spyGear: new BotGear(true, "", ["SBase.SGadHeartBeatSensor"]));
         Assert.True(s.Pair(400f, 540f, 3), "no open line on the map");
         Night(s);

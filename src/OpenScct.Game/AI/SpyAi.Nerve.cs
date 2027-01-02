@@ -21,7 +21,7 @@ public sealed partial class SpyAi
     {
         AiMatchState match = World.Match;
         Nerve = NerveOf(match.Urgency(0), match.LastObjective, AiMatchState.LivesOf(Pc), match.SecondsLeft, Difficulty.Stealth);
-        Nerve = SvmMath.Clamp(Nerve - (.6f * Traits.Lean(AiTrait.Caution)), -1f, 1f);
+        Nerve = SvmMath.Clamp(Nerve + (KnowsMercs ? SpyAiK.InformedNerve : 0f) - (.6f * Traits.Lean(AiTrait.Caution)), -1f, 1f);
     }
 
     /// <summary>The risk from the public numbers. <paramref name="lives"/> is 0 without a limit.</summary>
@@ -115,8 +115,9 @@ public sealed partial class SpyAi
     private FVector? _wayTasteTo;
 
     /// <summary>
-    /// Extra way costs for <see cref="AiBrain.MoveTo"/>: known danger and, with <paramref name="tasteTo"/>, this life's
-    /// taste. One delegate per bot, whose data is made only when a search asks.
+    /// Extra way costs for <see cref="AiBrain.MoveTo"/>: known danger and, on the way to the objective
+    /// <paramref name="tasteTo"/>, this life's taste and the mercs' views (<see cref="TripDanger"/>).
+    /// One delegate per bot, whose data is made only when a search asks.
     /// </summary>
     private Func<int, float> WayCost(float danger, FVector? tasteTo = null)
     {
@@ -133,10 +134,12 @@ public sealed partial class SpyAi
             _wayBuiltAt = now;
             _wayBuiltScale = _wayScale;
             _wayDanger = DangerPenalty(_wayScale);
+            GatherViews(now);
         }
 
         float cost = _wayDanger?.Invoke(node) ?? 0f;
         if (_wayTasteTo is not { } goal) return cost;
+        cost += TripDanger(node);
         if (_side == SideStage.Direct) return cost;
         // Keep the last stretch straight, because objectives are used from the front. Taste counts less in a hurry.
         FVector floor = Follower.Graph.Node(node).Floor;

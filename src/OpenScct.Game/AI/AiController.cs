@@ -345,8 +345,8 @@ public sealed partial class AiController
             if (TeamPlay.OrderRequester is null || Gadgets.Active != SpyGadgetAct.None)
                 Gadgets.Apply(ref plan, now);
             Evasion.Apply(ref plan, now);
-            // Creep through a mine's or tracker's range unless under fire.
-            if (Brain is SpyAi spyBrain && plan.Keys.Moving && now - HurtAt > 2f && spyBrain.Security.MustCreep(this, plan))
+            // Creep through a mine's or tracker's range also under fire when the blast would kill.
+            if (Brain is SpyAi spyBrain && plan.Keys.Moving && spyBrain.Security.MustCreep(this, plan, now - HurtAt <= 2f))
             {
                 plan.Keys.FastSpeed = false;
                 plan.Keys.bRoll = 0;
@@ -368,6 +368,14 @@ public sealed partial class AiController
         if (pawn.IsCrawling && Brain!.Follower.Crawls(pawn, now, out NavCommand crawl))
         {
             plan = new AiPlan { Tolerance = crawl.Tolerance, Keys = crawl.Keys, Yaw = crawl.Yaw, Crouched = true };
+        }
+
+        // A direction key held while the landing clip blends in plays the landing sound. A quiet spy releases them.
+        if (Brain is SpyAi { Follower.LandsSoftly: true } && pawn.PawnAnim[0].Frame < 0f &&
+            (Controller.IsInState(MovementStateNames.PlayerLanding) || Controller.IsInState(MovementStateNames.PlayerLandingSilent)))
+        {
+            plan.Keys.BT_Up = plan.Keys.BT_Down = plan.Keys.BT_Left = plan.Keys.BT_Right = 0;
+            plan.Keys.bRoll = 0;
         }
 
         AiInput input = Turn(plan, dt);
@@ -742,8 +750,9 @@ public sealed partial class AiController
 
         // The crouch key flips a latch (ComputeCrouchOrRoll) that the walking state later turns into the stance
         // (ProcessCrouch). Compare the latch and not the stance, or a second press flips it back.
-        if (crouched is not { } want || pawn.Physics != EPhysics.PHYS_Walking || Controller.bCrouchWithRoll == want ||
-            now - _crouchAt < 0.6f)
+        if (crouched is not { } want ||
+            pawn.Physics != EPhysics.PHYS_Walking && !(want && pawn.Physics == EPhysics.PHYS_Falling && Brain is SpyAi { Follower.LandsSoftly: true }) ||
+            Controller.bCrouchWithRoll == want || now - _crouchAt < 0.6f)
         {
             return;
         }

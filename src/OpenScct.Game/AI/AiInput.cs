@@ -218,4 +218,7 @@ public sealed class AiViewport : UViewport, OpenScct.Core.Engine.IHeadlessPlayer
 
     /// <summary>The bot's place when its side's gadgets are dealt, or -1 for the standard kit.</summary>
     public int KitNumber { get; set; } = -1;
+
+    /// <summary>True for a spy who is told where the mercs are. Their kit is for getting away, not for finding mercs.</summary>
+    public bool KnowsMercs { get; set; }
 }

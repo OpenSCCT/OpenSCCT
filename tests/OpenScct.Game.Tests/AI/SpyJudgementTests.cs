@@ -207,7 +207,7 @@ public sealed class SpyJudgementTests
         SDisk near = Disk(rig, V(600, 100, 20)), other = Disk(rig, V(-700, 200, 20));
         var guard = rig.Level.SpawnActor(new SPAWNDEFENSE { Health = 100 }, V(600, 300, 89), new FRotator(0, 16384, 0))!;
         var bot = new AiController(world, rig.Controller,
-            AiDifficulty.For(AiSkill.Expert) with { DecisionNoise = 0f, GadgetUse = 0f, MeleeUse = 0f }, 0);
+            AiDifficulty.For(AiSkill.Expert) with { DecisionNoise = 0f, GadgetUse = 0f, MeleeUse = 0f, MercIntel = 0f }, 0);
         var brain = Assert.IsType<SpyAi>(Ticked(bot, world));
         Assert.Same(near, brain.OtherObjectiveTarget);
         for (int i = 0; i < 4 * Sim.Hz && !ReferenceEquals(brain.OtherObjectiveTarget, other); i++)
@@ -219,6 +219,22 @@ public sealed class SpyJudgementTests
         }
 
         Assert.Same(other, brain.OtherObjectiveTarget);
+    }
+
+    /// <summary>With merc intel he knows of the guard before he has seen him, and goes for the other one from the start.</summary>
+    [Fact]
+    public void AGuardHeIsToldOfSendsHimToTheOtherDisk()
+    {
+        var rig = Rig(Floor(), null, V(0, -500, 0));
+        AiWorld world = World(rig, V(-900, -900, -100), V(900, 900, 300));
+        Disk(rig, V(600, 100, 20));
+        SDisk other = Disk(rig, V(-700, 200, 20));
+        var guard = rig.Level.SpawnActor(new SPAWNDEFENSE { Health = 100 }, V(600, 300, 89), new FRotator(0, 16384, 0))!;
+        var bot = new AiController(world, rig.Controller,
+            AiDifficulty.For(AiSkill.Expert) with { DecisionNoise = 0f, GadgetUse = 0f, MeleeUse = 0f, MercIntel = 1f }, 0);
+        var brain = Assert.IsType<SpyAi>(Ticked(bot, world));
+        Assert.Same(other, brain.OtherObjectiveTarget);
+        Assert.False(bot.Memory.Find(guard) is { Confirmed: true });
     }
 
     private static SDisk Disk(PawnRig rig, FVector at)

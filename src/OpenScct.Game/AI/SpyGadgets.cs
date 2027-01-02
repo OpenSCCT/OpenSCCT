@@ -119,6 +119,25 @@ public sealed partial class SpyGadgets
         return false;
     }
 
+    private Pawn? _flashed;
+    private float _flashedAt = -100f;
+
+    /// <summary>Checks whether a flash-bang blinded its merc. If the merc had turned away, the spy may throw the next one at once.</summary>
+    private void SeeFlash(float now)
+    {
+        if (_flashed is not { } merc || now - _flashedAt < SpyGadgetK.FlashShowsSeconds && now >= _flashedAt) return;
+        _flashed = null;
+        float end = merc.Controller is SPlayerController { FlashedAt: var hit } && hit >= _flashedAt - 0.05f ? hit + AiK.FlashedSeconds : 0f;
+        _blinded.RemoveAll(b => ReferenceEquals(b.Pawn, merc));
+        _bot.World.Teams[0].Plays.NoteUp(merc, _bot);
+        if (end > now)
+        {
+            _blinded.Add((merc, end));
+            _bot.World.Teams[0].Plays.NoteDown(merc, _bot, _flashedAt, end);
+        }
+        else if (_act != SpyGadgetAct.Flash) _nextFlash = now;
+    }
+
     /// <summary>Seconds that a merc flash-banged by this bot stays blind, or 0.</summary>
     public float BlindFor(Pawn merc, float now)
     {
@@ -145,6 +164,7 @@ public sealed partial class SpyGadgets
         _usingHeld = false;
         _gassedAt = -1f;
         _blinded.Clear();
+        _flashed = null;
         _coveredTerminal = null;
         ResetDecoys();
     }
@@ -166,6 +186,7 @@ public sealed partial class SpyGadgets
             _nextScan = now + _bot.Personality.ScanDelay;
         }
 
+        SeeFlash(now);
         if (_act != SpyGadgetAct.None)
         {
             Continue(spy, brain, now, ref plan);
@@ -203,6 +224,11 @@ public sealed partial class SpyGadgets
 
     private bool Roll(float chance) => _bot.Random.FRand() < chance;
 
+    /// <summary>A spy who is told where the mercs are throws an escape gadget the moment it helps.</summary>
+    private bool Sharp => _bot.Brain is SpyAi { KnowsMercs: true };
+
+    private bool RollEscape(float chance) => Sharp || Roll(chance);
+
     private void Decide(SBasePawn spy, SpyAi brain, float now)
     {
         float use = _bot.Utility;
@@ -214,7 +240,7 @@ public sealed partial class SpyGadgets
 
         // A merc who has noticed the spy, or is about to, at close to mid range: flash them.
         if (merc is not null && noticed && facing && dist > SpyGadgetK.FlashMin && dist < SpyGadgetK.FlashMax && BlindFor(merc, now) <= 0f &&
-            now >= _nextFlash && Roll(use * (hurt ? 0.9f : 0.6f)) && Slot(spy, out SGadFlashBang? flash) is >= 0 and var fs &&
+            now >= _nextFlash && RollEscape(use * (hurt ? 0.9f : 0.6f)) && Slot(spy, out SGadFlashBang? flash) is >= 0 and var fs &&
             Ready(flash!, now))
         {
             if (holstered && QuickReady(now) && _bot.World.LineOpen(spy.Location, merc.Location))
@@ -232,7 +258,7 @@ public sealed partial class SpyGadgets
 
         // Shot at, or faced from close: smoke at the feet to break the line.
         if ((hurt || (noticed && facing && dist < SpyGadgetK.SmokeDefendRange)) && holstered && QuickReady(now) &&
-            now >= _nextSmoke && !_bot.World.InSmoke(spy.Location) && Roll(use * 0.7f) &&
+            now >= _nextSmoke && !_bot.World.InSmoke(spy.Location) && RollEscape(use * 0.7f) &&
             Slot(spy, out SGadSmokeGrenade? smoke) is >= 0 and var ss && Ready(smoke!, now))
         {
             StartQuick(SpyGadgetAct.Smoke, ss, smoke!, merc, now);
@@ -241,7 +267,7 @@ public sealed partial class SpyGadgets
 
         // A merc closing in: chaff at the feet jams them within 300 uu.
         if (merc is not null && dist < SpyGadgetK.ChaffCloseRange && holstered && QuickReady(now) && now >= _nextChaff &&
-            Closing(merc, spy) && Roll(use * 0.5f) && Slot(spy, out SGadChaffeGrenade? chaff) is >= 0 and var cs && Ready(chaff!, now))
+            Closing(merc, spy) && RollEscape(use * 0.5f) && Slot(spy, out SGadChaffeGrenade? chaff) is >= 0 and var cs && Ready(chaff!, now))
         {
             StartQuick(SpyGadgetAct.Chaff, cs, chaff!, merc, now);
             return;
@@ -279,7 +305,8 @@ public sealed partial class SpyGadgets
         }
 
         // The heartbeat sensor on the way to a terminal, or when the bot does not know where the mercs are.
-        if (merc is null && now >= _nextScan && brain.Goal is SpyAi.GHack or SpyAi.GIdle &&
+        // A spy who is told where they are has nothing to learn from it.
+        if (!brain.KnowsMercs && merc is null && now >= _nextScan && brain.Goal is SpyAi.GHack or SpyAi.GIdle &&
             Slot(spy, out SGadHeartBeatSensor? hb) is >= 0 and var hs)
         {
             bool unsure = !MercKnownWithin(spy.Location, float.MaxValue, 0.3f);
@@ -394,7 +421,7 @@ public sealed partial class SpyGadgets
         {
             _sleepRolledFor = best.Pawn;
             _sleepRollUntil = now + SpyGadgetK.SleepRollSeconds;
-            _sleepRollOk = Roll(SpyGadgetK.SleepBaseChance + SpyGadgetK.SleepSkillChance * _bot.Utility);
+            _sleepRollOk = Sharp || Roll(SpyGadgetK.SleepBaseChance + SpyGadgetK.SleepSkillChance * _bot.Utility);
         }
 
         // Look for a wall once a second while the roll stands (33 traces each time). A merc who is only believed there
@@ -459,7 +486,7 @@ public sealed partial class SpyGadgets
         bool moving = guard.BodyVisible && guard.Velocity.Size() > 120f;
 
         // A cam whose gas point lands on the guard's spot.
-        if (!moving && now >= _nextCam && Roll(use * 0.6f) && Slot(spy, out SGadStickyCam? cam) is >= 0 and var camSlot &&
+        if (!moving && now >= _nextCam && (Sharp || Roll(use * 0.6f)) && Slot(spy, out SGadStickyCam? cam) is >= 0 and var camSlot &&
             HasCharge(cam!) && Ready(cam!, now) && FindCamSpot(spy, cam!, CamTarget(guard), out FRotator camAim))
         {
             StartCam(camSlot, cam!, guard.Pawn, camAim, now);
@@ -496,18 +523,22 @@ public sealed partial class SpyGadgets
         Pawn? best = null;
         distance = float.MaxValue;
         facing = false;
+        bool blindBest = false;
         foreach (AiContact c in _bot.Memory.Contacts)
         {
-            if (!c.Visible || !c.Confirmed || c.Pawn is not SPAWNDEFENSE)
+            if (c.Pawn is not SPAWNDEFENSE || (!c.Visible || !c.Confirmed) && !(c.Pawn.Health > 0 && _bot.Brain is SpyAi { KnowsLive: true }))
             {
                 continue;
             }
 
             FVector to = spy.Location - c.Pawn.Location;
             float d = to.Size();
-            if (d < distance)
+            // A spy who is told where the mercs are needs only a line, not a look. A merc who can see comes before a blind one.
+            bool blind = Sharp && BlindFor(c.Pawn, _bot.World.Now) > 0.3f;
+            if ((best is null || (blind == blindBest ? d < distance : blindBest)) && (c.Visible || d < SpyGadgetK.FlashMax && _bot.World.LineOpen(AiSight.Eye(c.Pawn), spy.Location)))
             {
                 best = c.Pawn;
+                blindBest = blind;
                 distance = d;
                 facing = d < 1f || (to | c.Pawn.Rotation.Vector()) / d > SpyGadgetK.FacingCos;
             }
@@ -747,7 +778,7 @@ public sealed partial class SpyGadgets
                 _nextCam = now + pause;
                 break;
             case SpyGadgetAct.Snare:
-                _nextSnare = now + MathF.Max(pause, _decoyDone ? SpyGadgetK.SnarePause : 6f);
+                _nextSnare = now + MathF.Max(pause, _decoyDone ? Sharp ? SpyGadgetK.SharpSnarePause : SpyGadgetK.SnarePause : 6f);
                 break;
             case SpyGadgetAct.SpyBullet:
                 _nextBullet = now + MathF.Max(pause, 4f);
@@ -814,7 +845,7 @@ public sealed partial class SpyGadgets
     private void Quick(SBasePawn spy, float now, ref AiPlan plan)
     {
         // On the run no stop is needed. The grenade drops behind the spy, between them and the merc.
-        bool run = _onTheRun || _act != SpyGadgetAct.Clone && _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade } && plan.Keys.Moving;
+        bool run = _onTheRun || _act != SpyGadgetAct.Clone && (Sharp || _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade }) && plan.Keys.Moving;
         if (!run) StandStill(ref plan);
         if (_act == SpyGadgetAct.Clone)
         {
@@ -1268,6 +1299,7 @@ public sealed partial class SpyGadgets
     {
         SpyGadgetAct.Heartbeat => SpyGadgetK.ScanEvery + (1f - _bot.Difficulty.GadgetUse) * SpyGadgetK.ScanEvery,
         SpyGadgetAct.StickyCam => 20f,
+        _ when Sharp => SpyGadgetK.EscapePause,
         _ => 4f + (1f - _bot.Difficulty.GadgetUse) * 6f,
     };
 
@@ -1287,6 +1319,7 @@ public sealed partial class SpyGadgets
                 Flashes++;
                 if (_target is not null)
                 {
+                    if (Sharp) (_flashed, _flashedAt) = (_target, _bot.World.Now);
                     _blinded.RemoveAll(b => ReferenceEquals(b.Pawn, _target) || _bot.World.Now >= b.Until);
                     float until = _bot.World.Now + SpyGadgetK.BlindSeconds;
                     _blinded.Add((_target, until));
@@ -1416,6 +1449,15 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice")]
     public const float FlashMax = 1800f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds before a spy who is told where the mercs are throws the same again to get away")]
+    public const float EscapePause = 2.5f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds between two alarm snares of a spy who is told where the mercs are")]
+    public const float SharpSnarePause = 10f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds from the throw until it shows whether the flash-bang, which goes off after a quarter of a second, has blinded the merc")]
+    public const float FlashShowsSeconds = 0.55f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a facing merc this close makes a smoke at the feet worth it")]
     public const float SmokeDefendRange = 1100f;

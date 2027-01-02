@@ -53,6 +53,13 @@ public sealed partial class SpySecurity
             if (device is not (SLaserTrigger or SCamera or SVolumetricSensor) && !MercTrap(device) || device.bDeleteMe || _known.Contains(device)) continue;
             // Run through a motion sensor whose alarm locks nothing. The alarm is over before a merc arrives.
             if (device is SVolumetricSensor && !Guards(bot, device)) continue;
+            if (MercTrap(device) && Knows(bot))
+            {
+                // A spy who is told of it is not surprised. The next route takes it in.
+                _known.Add(device);
+                continue;
+            }
+
             FVector d = device.Location - eye;
             // A mine or tracker is small and seen from nearer than a camera or an emitter.
             float range = device is SMines ? MineSightRange : 1600f;
@@ -87,6 +94,9 @@ public sealed partial class SpySecurity
 
     /// <summary>Route cost of a node crossed by a laser mine's beam. Only taken when there is no other way.</summary>
     public const float LaserMineCost = 4000f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: what a step (uu) through the range of a proximity mine he knows of costs: creeping, and on the run, when he cannot")]
+    private const float MineCreepCost = 200f, MineRunCost = 1500f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: what a step (uu) through the view of a camera costs that could not be put out")]
     private const float WatchedCost = 400f;
@@ -166,7 +176,7 @@ public sealed partial class SpySecurity
         {
             FVector center = floor + new FVector(0, 0, AiK.SpyCrouchHeight);
             if (Reaches(bot, device, center, AiK.PawnRadius + 40f, AiK.SpyCrouchHeight) &&
-                (device is SLaserTrigger or SVolumetricSensor or SMineLaser or SMinePoison || bot.World.LineOpen(device.Location, center)))
+                (device is SLaserTrigger or SVolumetricSensor or SMineLaser or SMinePoison || Sees(bot, device, center)))
             {
                 if (_avoidUntil.TryGetValue(device, out float until) && bot.World.Now < until)
                 {
@@ -176,14 +186,14 @@ public sealed partial class SpySecurity
                 }
                 // A laser or poison mine kills, so find another way unless there is none. Creeping past a proximity
                 // mine or a detector (MustCreep) costs time.
-                cost += device is SMineLaser or SMinePoison ? LaserMineCost : SpeedTrap(device) ? 60f : 150f;
+                cost += device is SMineLaser or SMinePoison ? LaserMineCost : SpeedTrap(device) ? TrapCost(bot, device) : 150f;
             }
         }
         return cost;
     }
 
     /// <summary>True near a proximity mine or presence detector, which only notice a fast spy.</summary>
-    public bool MustCreep(AiController bot, in AiPlan plan)
+    public bool MustCreep(AiController bot, in AiPlan plan, bool underFire = false)
     {
         if (bot.Pawn is not { } pawn) return false;
         int yaw = plan.MoveYaw ?? plan.Yaw ?? bot.Controller.Rotation.Yaw;
@@ -191,10 +201,47 @@ public sealed partial class SpySecurity
         foreach (SBasicGamePlayObject device in _known)
         {
             if (!SpeedTrap(device) || !Active(device)) continue;
+            // Under fire, run through a mine the spy would survive. Creeping in a merc's sight is worse.
+            if (underFire && !(Knows(bot) && device is SMineProx mine && Kills(mine, pawn))) continue;
             if ((Covers(device, pawn.Location, pawn.CollisionRadius, pawn.CollisionHeight) ||
                  Covers(device, ahead, pawn.CollisionRadius, pawn.CollisionHeight)) &&
-                bot.World.LineOpen(device.Location, pawn.Location)) return true;
+                Sees(bot, device, pawn.Location)) return true;
         }
+        return false;
+    }
+
+    private static bool Knows(AiController bot) => bot.Brain is SpyAi { KnowsMercs: true };
+
+    /// <summary>
+    /// True when the trap has a line to a body at <paramref name="center"/>. A mine looks from its face, because the point
+    /// where it is stuck on may lie in the wall. A visible head is enough.
+    /// </summary>
+    private static bool Sees(AiController bot, SBasicGamePlayObject device, FVector center)
+    {
+        if (!Knows(bot) || device is not SMineProx mine) return bot.World.LineOpen(device.Location, center);
+        FVector from = mine.refloc.IsZero() ? mine.Location + (mine.Rotation.Vector() * 5f) : mine.refloc;
+        return bot.World.LineOpen(from, center) || bot.World.LineOpen(from, center + new FVector(0f, 0f, AiK.StandingHeight));
+    }
+
+    /// <summary>Extra cost (uu) of a step through the range of a proximity mine or tracker. A spy on the run cannot creep.</summary>
+    private static float TrapCost(AiController bot, SBasicGamePlayObject device) =>
+        !Knows(bot) || device is not SMineProx ? 60f : ((SpyAi)bot.Brain!).Hunted ? MineRunCost : MineCreepCost;
+
+    /// <summary>True when the mine's blast would kill this pawn.</summary>
+    private static bool Kills(SMineProx mine, Pawn pawn) =>
+        mine.MyDamage * (1f - ((pawn.Location - mine.Location).Size() / mine.MyDamageRange)) >= pawn.Health;
+
+    /// <summary>True when a laser or poison mine's beam crosses the place where the terminal is used.</summary>
+    public bool Mined(FVector floor, FVector terminal)
+    {
+        foreach (SBasicGamePlayObject device in _known)
+        {
+            if (device is not (SMineLaser or SMinePoison)) continue;
+            FVector at = floor + new FVector(0f, 0f, AiK.StandingHeight);
+            if (Covers(device, at, AiK.PawnRadius + 30f, AiK.StandingHeight) ||
+                Covers(device, at + ((terminal - at) * .5f), AiK.PawnRadius + 10f, AiK.StandingHeight)) return true;
+        }
+
         return false;
     }
 

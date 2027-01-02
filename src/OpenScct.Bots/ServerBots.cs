@@ -296,6 +296,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         if (becomes is not null)
         {
             bot.Difficulty = becomes.Difficulty;
+            if (pc.Player is AiViewport view) view.KnowsMercs = becomes.Difficulty.MercIntel > 0f;
             if (becomes.Style is { } style) bot.PlayAs(style);
         }
 
@@ -319,7 +320,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         }
 
         // As ULevel::SpawnPlayActor for a player of this machine, without making it the level's local player.
-        spc.Player = new AiViewport { Gear = spec.Gear, KitNumber = spec.VariedKit ? _kitsDealt[spec.Team & 1]++ : -1 };
+        spc.Player = new AiViewport { Gear = spec.Gear, KitNumber = spec.VariedKit ? _kitsDealt[spec.Team & 1]++ : -1, KnowsMercs = spec.Difficulty.MercIntel > 0f };
         spc.Role = ENetRole.ROLE_Authority;
         spc.RemoteRole = ENetRole.ROLE_SimulatedProxy;
         game.PostLogin(spc);

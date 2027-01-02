@@ -19,10 +19,12 @@ public static class BotKits
 
     private const string Smoke = "SBase.SGadSmokeGrenade";
     private const string Chaff = "SBase.SGadChaffeGrenade";
+    private const string Flash = "SBase.SGadFlashBang";
 
     // Smoke saves a spy more often than any other gadget. These stand in where the rules forbid it.
     private static readonly string[] s_smoke = [Smoke];
     private static readonly string[] s_escapes = ["SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
+    private static readonly string[] s_finders = ["SBase.SGadHeartBeatSensor", "SBase.SSpyBulletLauncher"];
     private static readonly string[] s_traps = ["SBase.SGadMultiMinesLauncher"];
 
     // With one slot, a side that only lays mines would be dull.
@@ -31,7 +33,7 @@ public static class BotKits
     /// <summary>
     /// The kit of bot <paramref name="number"/> (from 0) of a side. The same match, side and number give the same kit.
     /// </summary>
-    public static ClassRef[] Deal(STeamInfo team, bool spy, int number, int slots, ulong matchSeed, bool beams = false)
+    public static ClassRef[] Deal(STeamInfo team, bool spy, int number, int slots, ulong matchSeed, bool beams = false, bool knows = false)
     {
         ArgumentNullException.ThrowIfNull(team);
         ArgumentOutOfRangeException.ThrowIfNegative(number);
@@ -43,6 +45,8 @@ public static class BotKits
         {
             if (!Loadouts.IsAllowed(team, o)) continue;
             ClassRef gadget = team.ClassInventory[o];
+            // These only find mercs, which this spy is told anyway.
+            if (knows && slots > 1 && Array.Exists(s_finders, n => Is(gadget, n))) continue;
             bool isCore = Array.Exists(needed, n => Is(gadget, n));
             (isCore ? core : deck).Add(gadget);
         }
@@ -57,6 +61,13 @@ public static class BotKits
         {
             kit.Add(deck[chaff]);
             deck.RemoveAt(chaff);
+        }
+
+        int flash = knows && kit.Count < slots ? deck.FindIndex(g => Is(g, Flash)) : -1;
+        if (flash >= 0)
+        {
+            kit.Add(deck[flash]);
+            deck.RemoveAt(flash);
         }
 
         int dealt = Math.Max(slots - kit.Count, 1);

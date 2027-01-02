@@ -26,7 +26,8 @@ OpenSCCT.exe -- --svm-play=SteeE --side=spy --bots=3 --difficulty=normal   # a 2
 - **No hidden state.** Sight goes through the bot's own view (rotation, FovAngle), a line of sight, range and the light
   on the target; hearing through the sounds and noises of the level; objectives through what the HUD shows (the merc
   objective radar, and the warning that a door switch is being hacked). The existence of the other players is public (the scoreboard); their
-  positions are not read unless perceived.
+  positions are not read unless perceived. One exception, on purpose: Hard and Expert spies are told where the mercs are
+  (see "What the spies are told").
 - **Godot-free and deterministic.** [src/OpenScct.Game/AI](../src/OpenScct.Game/AI) follows the simulation rules (no Godot, no banned APIs, seeded
   random streams from the match seed and the bot index, ordered collections where order matters).
 
@@ -70,6 +71,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting or gadgets |
 | [src/OpenScct.Game/AI/LiftAi.cs](../src/OpenScct.Game/AI/LiftAi.cs), `NavLift.cs`, `NavLifts.cs`, `SwitchPress.cs` | the map's lifts: found when a match starts, added to the graphs as links, called and ridden |
 | [src/OpenScct.Game/AI/SpyAi.HackSense.cs](../src/OpenScct.Game/AI/SpyAi.HackSense.cs), `SpyAi.Cloak.cs`, `SpyAi.Hiding.cs`, `SpyAi.Nerve.cs` | a spy's hack against a merc on his way, the camouflage suit, hide spots, the risk he takes |
+| [src/OpenScct.Game/AI/SpyAi.Intel.cs](../src/OpenScct.Game/AI/SpyAi.Intel.cs), `SpyAi.Timing.cs`, `SpyAi.Retreat.cs`, `AiWorld.MercWays.cs` | what Hard and Expert spies are told of the mercs, the routes, hacks and retreats planned by it |
 | [src/OpenScct.Game/AI/AiSpyPlays.cs](../src/OpenScct.Game/AI/AiSpyPlays.cs), `SpyAi.Plays.cs` | what two spies agree on: a diversion, two hacks at once, a merc out of action |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam; `SpyGadgets.Decoys.cs`: its alarm snare, spy bullet, clone and mine hack; `AiController.Marks.cs`: what those tell or make a bot believe |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
@@ -731,6 +733,61 @@ reach. A careless spy misses some frags: all spies heed at least 35 %, Expert al
 clock makes him bolder and the last life makes him careful, until the last minute. Above 0 he creeps less, hides less,
 skips errands and takes shorter ways. Below 0 he takes longer to come out and keeps further from mercs.
 
+### What the spies are told (`SpyAi.Intel.cs`, `SpyAi.Timing.cs`, `SpyAi.Retreat.cs`, `AiWorld.MercWays.cs`)
+
+Spy bots are meant to be strong enough for good players. Two Expert spies who play by what they see and hear win about 30 %
+of their rounds against two Expert mercs. So a spy from Hard up knows more than a player does (`AiDifficulty.MercIntel`).
+Easy and Normal spies are told nothing, and nobody is in Merc Deathmatch.
+
+| | Hard (0.5) | Expert (1) |
+|---|---|---|
+| Where each living merc is and looks | every 2 s, up to 200 uu off along each axis | at every moment |
+| A merc in sight | as seen | as seen |
+| The mercs' mines, trackers and detectors | all of them | all of them |
+
+What a spy makes of it:
+
+- **The way.** On the way to an objective a floor in a merc's line costs up to 300 uu a step within 2500 uu. It costs more
+  when it is near, lit or looked at. A merc's turned back still counts a third. A floor within 620 uu of a merc costs up to
+  60 more. The way is weighed again every 0.25 s and changed when it got 300 uu worse.
+- **The terminal.** The walk from every floor of the mercs to the nearest one with a shot at the terminal is measured once a
+  match. It tells how long a spy would have each terminal alone. The part of the hack that does not fit costs up to 3000 uu.
+  The choice is open again every 2 s until the spy is within 600 uu. A terminal behind a mine's beam costs 5000 uu more.
+- **Leaving a hack.** Spies stay while the hack ends before a merc could reach a shot and kill them. Otherwise they leave
+  1.2 s before that shot and come back for the rest.
+- **Waiting.** With a merc within 900 uu of the objective they wait in the dark, out of that merc's line, 700 to 2000 uu off.
+  It lasts 20 s at most and then not again there for 40 s. They do not wait where 2.5 s of hacking would be possible.
+- **Quiet.** Within 620 uu of a merc, or 1300 uu with an open line, they walk without a sound while nobody has noticed them.
+  They land from a drop in a crouch, which makes no noise.
+- **Running away.** They go where they are well before any merc, out of every line and not into a dead end. In a merc's line
+  they run in short slants to the left and right, changed every 0.3 to 0.65 s. They never stand there while a route is
+  searched: they start on the plain short way and the careful one takes over when it is found.
+- **Gadgets.** Flash-bang, smoke and chaff are thrown the moment they help, without stopping and with 2.5 s between two of a
+  kind. A spy sees whether a flash-bang blinded the merc and throws another if not. A merc who can see comes before a blind
+  one. Alarm snares, sticky cams and sleep gas are used whenever there is a use for them. The kit always holds a flash-bang
+  and never the heartbeat sensor or the spy bullet.
+- **Gun.** They draw no shocker in the view of a merc within 2000 uu. They stun no guard to get at a terminal, because the
+  guard is up again long before the hack is done. Stuns to help the other spy and grabs from behind stay.
+- **Mines.** They creep through the range of a proximity mine even under fire when its blast would kill them. Hunted, they go
+  round it.
+- They ask for no diversion, go straight back to an objective they were chased off, and rest from below 80 health.
+
+Measured on 2027-01-02 against the build before it, on the same seeds of 16 maps, which no tuning had used:
+
+| Difficulty | Rounds each | Before | After |
+|---|---:|---:|---:|
+| Expert | 192 | 28 % | 51 % |
+| Hard | 128 | 27 % | 45 % |
+
+Lives lost in an Expert round fell from 6.3 of 8 to 5.3. PolaE (0 of 12 rounds), SancE (1 of 12) and AquaE (2 of 12) are
+still hardly ever won. Starting at once on the plain way changes the win rate by less than chance (51.0 % with it, 50.5 %
+without). It stays because a spy who stops in a merc's view looks wrong.
+
+Tried and dropped, each against the same rounds: moving without any sound all the time (17 % of 48 rounds won against 39 %),
+waiting under cover until a terminal is free for long enough (11 % against 39 %), smoke at every terminal with a merc near
+(53 % against 58 %), smoke before the flash-bang (22 points fewer wins over 80 rounds), and resting from below 95 health
+(also 22 points fewer).
+
 ### Two spies together (`AiSpyPlays`, `SpyAi.Plays.cs`)
 
 - **Diversion.** A spy 750 to 2500 uu from an objective with a guard asks the other one to draw the guard. A mate about to
@@ -1033,6 +1090,7 @@ match gives other kits and a bot keeps its own through its lives.
 - A merc gets his mines, which the defence is built on. With one gadget slot, mercs take turns at frags and mines.
 - The other slots are dealt from the shuffled rest, each bot taking the cards after its team mate's. Two spies with four
   slots carry every other spy gadget between them.
+- A spy who is told where the mercs are also gets a flash-bang, and neither the heartbeat sensor nor the spy bullet.
 - `ServerBotSpec.VariedKit = false` gives the standard kit, which most bot tests use.
 
 ### Spy gadgets (`SpyGadgets`, SpyGadgets.cs)
@@ -1326,6 +1384,7 @@ because Use would revive him. It shoots him.
 | SearchSeconds | 5 | 10 | 14 | 18 |
 | GadgetUse / Teamwork / Stealth | 0.2 / 0.1 / 0.2 | 0.6 / 0.5 / 0.6 | 0.85 / 0.8 / 0.85 | 1 / 1 / 1 |
 | MeleeUse | 0.15 | 0.45 | 0.7 | 0.9 |
+| MercIntel (spies) | 0 | 0 | 0.5 | 1 |
 
 Each bot also has a seeded profile, independent of its difficulty preset. Patient, Aggressive, Support and Scout
 profiles start from different aggression, teamwork, utility and curiosity weights. Each bot varies those weights
@@ -1415,6 +1474,8 @@ Measured on 2026-12-29 on seeds that no tuning had used, over the last two build
 | Expert | 384 | 27.1 % |
 | All | 896 | 31.8 % |
 | People | | 34.9 % |
+
+These rates are from before the spies were told where the mercs are (see "What the spies are told").
 
 The average is close. Single maps are not:
 

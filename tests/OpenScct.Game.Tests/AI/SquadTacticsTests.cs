@@ -92,8 +92,10 @@ public sealed class SquadTacticsTests
             rig.Level.SpawnActor(new SGadHeartBeatSensor(), pawn.Location, default)!.GiveTo(pawn);
         }
 
-        var first = new AiController(world, rig.Controller, Quiet, 0);
-        var second = new AiController(world, mate.Controller, Quiet, 1);
+        // A spy who is told where the mercs are never uses the sensor.
+        AiDifficulty unaware = Quiet with { MercIntel = 0f };
+        var first = new AiController(world, rig.Controller, unaware, 0);
+        var second = new AiController(world, mate.Controller, unaware, 1);
         Assert.NotEqual(first.Personality.Style, second.Personality.Style);
         Assert.NotEqual(first.ReactionTime, second.ReactionTime);
         Assert.NotEqual(first.Personality.HeartbeatLikelihood, second.Personality.HeartbeatLikelihood);

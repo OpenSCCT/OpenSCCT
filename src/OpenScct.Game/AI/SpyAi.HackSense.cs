@@ -33,10 +33,21 @@ public sealed partial class SpyAi
         if (!terminal.bTriggering) return true;
         float left = HackSecondsLeft(terminal);
         if (HackingRemotely) left /= SvmMath.Max(0.25f, Objectives.RemoteHacking.SpeedTo(Pawn, terminal)) * terminal.RemoteRate;
-        float danger = SecondsToStop(now, hurt, out _hackThreat, out bool aware) * _hackJudgement;
+        bool aware;
+        if (KnowsMercs && Mercs.Count > 0)
+        {
+            if (StaysAtHack(terminal, left, now, hurt, out aware)) return true;
+            return LeaveHack(terminal, aware, now);
+        }
+
+        float danger = SecondsToStop(now, hurt, out _hackThreat, out aware) * _hackJudgement;
         if (left <= danger) return true;
         if (!aware && danger > ((SpyAiK.LeaveHackSeconds + (SpyAiK.LeaveHackEarlier * Difficulty.Stealth)) * (1f - (0.4f * Nerve))) + (Plays.Bluffs(Bot) ? 1.5f : 0f)) return true;
+        return LeaveHack(terminal, aware, now);
+    }
 
+    private bool LeaveHack(SComputerObjectiveTrigger terminal, bool aware, float now)
+    {
         _leftTerminal = terminal;
         _leftAt = now;
         _hack = HackPhase.Walk;

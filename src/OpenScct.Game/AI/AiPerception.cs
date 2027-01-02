@@ -799,6 +799,32 @@ public sealed class AiMemory
         }
     }
 
+    /// <summary>
+    /// Records where <paramref name="pawn"/> was, went and looked at the time <paramref name="told"/>, without seeing them.
+    /// A fresher contact keeps its place.
+    /// </summary>
+    public void Know(Pawn pawn, in AiObservedPose pose, float told, float confidence)
+    {
+        AiContact c = For(pawn);
+        if (c.Visible && c.Confirmed) return;
+        if (c.Time >= told)
+        {
+            // A glimpse or a sound has the fresher place. The report says that it is a merc.
+            c.Confidence = SvmMath.Max(c.Confidence, confidence);
+            return;
+        }
+
+        c.Position = pose.Position;
+        c.Velocity = pose.Velocity;
+        c.NoDrift(pose.Position, told);
+        c.Time = told;
+        c.Confidence = SvmMath.Max(c.Confidence, confidence);
+        c.Source = AiContactSource.Told;
+        // Count the time on the floor from when they went down.
+        if (!(pose.Downed && c.Pose is { Downed: true })) c.PoseTime = told;
+        c.Pose = pose;
+    }
+
     /// <summary>True when the enemy could have run to <paramref name="at"/> since the last contact.</summary>
     private static bool CouldBe(AiContact c, FVector at, float now)
     {

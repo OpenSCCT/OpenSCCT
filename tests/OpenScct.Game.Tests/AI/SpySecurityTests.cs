@@ -130,6 +130,23 @@ public sealed class SpySecurityTests
         Assert.Equal(locks, security.Known.Contains(sensor));
     }
 
+    /// <summary>A spy who is told where the mercs are is told of their mines as well. Any other has to see them.</summary>
+    [Theory]
+    [InlineData(1f, true)]
+    [InlineData(0.5f, true)]
+    [InlineData(0f, false)]
+    public void OnlyASpyWhoIsToldOfTheMercsKnowsAMineBehindHim(float intel, bool known)
+    {
+        var rig = Rig(Floor(), null, V(0, 160, 0));
+        var world = World(rig, V(-320, -320, -100), V(320, 320, 400));
+        var mine = rig.Level.SpawnActor(new SMineProx(), V(-100, 0, 40), default)!;
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Expert) with { MercIntel = intel }, 0);
+        bot.Tick();
+        var security = new SpySecurity();
+        security.Observe(bot, world.Now);
+        Assert.Equal(known, security.Known.Contains(mine));
+    }
+
     [Fact]
     public void BeamCoverageIncludesBodyButNotSafeSpaceAboveItAndStopsWhenDisabled()
     {

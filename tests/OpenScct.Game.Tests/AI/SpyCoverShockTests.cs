@@ -46,7 +46,7 @@ public sealed class SpyCoverShockTests
     [Fact]
     public void AMercIsHeldUpWhileTheOtherSpyHacks()
     {
-        using BotScene s = Stalk(AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f });
+        using BotScene s = Stalk(AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f, MercIntel = 0f });
         AiController hacker = s.Spies[1];
         hacker.Brain!.Reset();
         s.Release(hacker);
@@ -68,7 +68,7 @@ public sealed class SpyCoverShockTests
     [Fact]
     public void AMercWhoShootsTheOtherSpyIsShocked()
     {
-        using BotScene s = Stalk(AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f });
+        using BotScene s = Stalk(AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f, MercIntel = 0f });
         foreach (SComputerObjectiveTrigger t in s.World.Terminals) t.bActive = false;
         bool staged = false;
         for (int pick = 1; pick <= 12 && !staged; pick++) staged = s.Pair(500f, 900f, pick, facing: false) && PutBefore(s, s.Spies[1]);

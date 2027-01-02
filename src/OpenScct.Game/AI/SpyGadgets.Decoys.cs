@@ -71,7 +71,7 @@ public sealed partial class SpyGadgets
     }
 
     /// <summary>Chance per look of using a decoy. Every skill does, practised bots more often.</summary>
-    private bool DecoyRoll() => Roll(SpyGadgetK.DecoyBaseChance + SpyGadgetK.DecoySkillChance * _bot.Utility);
+    private bool DecoyRoll() => Sharp || Roll(SpyGadgetK.DecoyBaseChance + SpyGadgetK.DecoySkillChance * _bot.Utility);
 
     // ---- the alarm snare ---------------------------------------------------------------------------------------
 

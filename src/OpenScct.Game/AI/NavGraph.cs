@@ -254,6 +254,32 @@ public sealed class NavGraph
         _links = links;
     }
 
+    /// <summary>The same nodes with every edge reversed and no links. A sweep from a node gives the walks to it.</summary>
+    internal NavGraph Reversed()
+    {
+        var start = new int[_nodes.Length + 1];
+        foreach (int to in _edgeTo) start[to + 1]++;
+        for (int n = 0; n < _nodes.Length; n++) start[n + 1] += start[n];
+        var next = start.AsSpan(0, _nodes.Length).ToArray();
+        var back = new int[_edgeTo.Length];
+        var kind = new NavEdgeKind[_edgeTo.Length];
+        var cost = new float[_edgeTo.Length];
+        var link = new int[_edgeTo.Length];
+        Array.Fill(link, -1);
+        for (int n = 0; n < _nodes.Length; n++)
+        {
+            for (int e = _edgeStart[n]; e < _edgeStart[n + 1]; e++)
+            {
+                int at = next[_edgeTo[e]]++;
+                back[at] = n;
+                kind[at] = _edgeKind[e];
+                cost[at] = _edgeCost[e];
+            }
+        }
+
+        return new NavGraph(this, start, back, kind, cost, link, []);
+    }
+
     /// <summary>True when both have the same edges and links in the same order, over the same nodes.</summary>
     internal bool SameEdges(NavGraph other) => ReferenceEquals(_nodes, other._nodes) &&
         _edgeTo.AsSpan().SequenceEqual(other._edgeTo) && _edgeStart.AsSpan().SequenceEqual(other._edgeStart) &&
@@ -755,6 +781,19 @@ public sealed class NavGraph
 
         costs[from] = 0f;
         sweep.Open.Enqueue(from, 0f);
+    }
+
+    /// <summary>Starts a sweep from several nodes, so every node gets the cost from the nearest of them.</summary>
+    internal void BeginCosts(CostSweep sweep, IReadOnlyList<int> from, Span<float> costs)
+    {
+        BeginCosts(sweep, -1, costs);
+        foreach (int n in from)
+        {
+            costs[n] = 0f;
+            sweep.Open.Enqueue(n, 0f);
+        }
+
+        sweep.Running = from.Count > 0;
     }
 
     /// <summary>Expands some nodes of a sweep into the same costs. True when it is over.</summary>

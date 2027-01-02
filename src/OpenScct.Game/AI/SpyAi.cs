@@ -242,7 +242,9 @@ public sealed partial class SpyAi : AiBrain
     protected override int Choose(float now)
     {
         _lifePawn = Pawn;
+        Follower.LandsSoftly = KnowsMercs;
         WeighMatch();
+        ReadIntel();
         bool hurt = now - Bot.HurtAt < 1.5f;
         if (Goal == GObjective && InOtherObjectiveState()) return GObjective;
         // A frag nearby comes before everything else while the hands are free.
@@ -335,7 +337,7 @@ public sealed partial class SpyAi : AiBrain
         {
             options[n++] = new AiOption(GEvade, 0.4f + exposure + (hurt ? 0.8f - (0.4f * Traits.Lean(AiTrait.Composure)) : 0f) + (0.15f * Care));
         }
-        else if ((HuntedAt(now) || !AtTerminal && MercComing(now)) && Pawn.CarriedFlag is null)
+        else if ((HuntedAt(now) || !AtTerminal && (KnowsMercs ? MercClosesIn(now) : MercComing(now))) && Pawn.CarriedFlag is null)
         {
             // Out of the merc's line is not safe, because they will come to look. Keep carrying a flag, at a run.
             options[n++] = new AiOption(GEvade, SpyAiK.HuntedEvade);
@@ -419,7 +421,7 @@ public sealed partial class SpyAi : AiBrain
     private float ShockChoice(float now, float exposure, bool hurt)
     {
         _shockCandidate = null;
-        if (!CanShock(now))
+        if (!CanShock(now) || KnowsMercs && Pawn.WeaponLoaded == 0 && InAMercsView(now))
         {
             return 0f;
         }
@@ -465,7 +467,8 @@ public sealed partial class SpyAi : AiBrain
                 bonus = 0.3f + (hurt ? 0.3f : 0f);
             }
 
-            if (_target is { } t && (m.Location - t.Location).Size() < 900f)
+            // A stun is too short for a hack. A spy who is told where the mercs are waits for the guard to go.
+            if (!KnowsMercs && _target is { } t && (m.Location - t.Location).Size() < 900f)
             {
                 bonus = SvmMath.Max(bonus, facing ? 0.3f : 0.45f);
             }
@@ -736,6 +739,7 @@ public sealed partial class SpyAi : AiBrain
         distance = float.MaxValue;
         facing = false;
         float best = 0f;
+        if (KnowsMercs) return LiveExposure(now, out threat, out distance, out facing);
         foreach (AiContact c in Bot.Memory.Contacts)
         {
             // A merc who is shocked, blinded or down cannot shoot. One without EMF hardly sees a suit that stays still.
@@ -808,7 +812,8 @@ public sealed partial class SpyAi : AiBrain
         }
 
         // Chased off an objective: do not go straight back to it.
-        if (from is GHack or GObjective && (from == GHack ? _target : (Actor?)_otherObjective) is { } left && (to == GEvade || now - Bot.HurtAt < 1.5f))
+        if (from is GHack or GObjective && (from == GHack ? _target : (Actor?)_otherObjective) is { } left && (to == GEvade || now - Bot.HurtAt < 1.5f) &&
+            !KnowsMercs)
         {
             _flushedFrom = left;
             _flushedUntil = now + 30f;
@@ -990,7 +995,7 @@ public sealed partial class SpyAi : AiBrain
         }
     }
 
-    private bool ShouldSneak(float now, FVector? objective = null) =>
+    private bool ShouldSneak(float now, FVector? objective = null) => objective is not null && InEarshot(now) ||
         _exposure <= 0.25f && now - Bot.HurtAt >= 2f && !HuntedAt(now) && World.LightAround(Feet) < EvasionK.LitLevel &&
         (MercsAbout(now) || Difficulty.Stealth >= 0.5f && Nerve < 0.6f && objective is { } goal &&
             (goal - Feet).SizeSquared() < SpyAiK.SneakApproach * SpyAiK.SneakApproach);
@@ -1067,7 +1072,9 @@ public sealed partial class SpyAi : AiBrain
             bool contested = (ReferenceEquals(current, _flushedFrom) && now < _flushedUntil) ||
                 (current.bTriggering && _hack == HackPhase.Walk) || MercBelievedAt(current.Location, 700f) ||
                 // A person on the team is going for it and this spy is not there yet.
-                World.IsHumanTarget(current, 0) && (current.Location - Pawn.Location).SizeSquared() > 600f * 600f;
+                World.IsHumanTarget(current, 0) && (current.Location - Pawn.Location).SizeSquared() > 600f * 600f ||
+                // The terminal a spy would have alone the longest changes as the mercs walk.
+                KnowsMercs && (current.Location - Pawn.Location).SizeSquared() > 600f * 600f;
             if (!contested || now < _retargetAt)
             {
                 return current;
@@ -1106,8 +1113,9 @@ public sealed partial class SpyAi : AiBrain
             if (node < 0 || !float.IsFinite(reachable[node])) continue;
             // Use walking distance: a short straight line may go through a wall.
             float score = reachable[node] * Appeal(t);
-            score += DangerAbout(t.Location, now) - ProgressWorth(t);
+            score += DangerAbout(t.Location, now) - ProgressWorth(t) + WindowCost(t, useFloor, reachable[node], now);
 
+            if (KnowsMercs && Security.Mined(useFloor, t.Location)) score += SpyAiK.MinedCost;
             if (World.Teams[0].IsClaimedByOther(t, Bot))
             {
                 score += 4000f * (0.3f + Difficulty.Teamwork);
@@ -1215,7 +1223,7 @@ public sealed partial class SpyAi : AiBrain
                     return;
                 }
 
-                if (HoldForDiversion(t, now, ref plan)) return;
+                if (HoldForDiversion(t, now, ref plan) || WaitForGuard(t, now, ref plan)) return;
                 if (RemotePlace(t, now))
                 {
                     Follower.Clear();
@@ -1997,6 +2005,30 @@ public static class SpyAiK
 {
     /// <summary>Risk added by the last objective, and removed by the last life.</summary>
     public const float LastObjectiveNerve = 0.2f;
+
+    /// <summary>Extra nerve of a spy who is told where the mercs are.</summary>
+    public const float InformedNerve = 0.5f;
+
+    /// <summary>Such a spy rests below this health.</summary>
+    public const int InformedRestHealth = 80;
+
+    /// <summary>Extra way cost (uu) of a terminal that the mercs leave no time to hack, and of one behind a mine's beam.</summary>
+    public const float WindowCost = 3000f, MinedCost = 5000f;
+
+    /// <summary>No gun is drawn in the view of a merc within this distance (uu).</summary>
+    public const float DrawWatchedRange = 2000f;
+
+    /// <summary>A hack that cannot be finished is left this long before a merc has a shot (s).</summary>
+    public const float LeaveAtSeconds = 1.2f;
+
+    /// <summary>Worth of each second the spy is at a retreat before the mercs.</summary>
+    public const float RetreatLead = 0.6f;
+
+    /// <summary>Middle angle of a slant off the way while a merc has a line (degrees).</summary>
+    public const float WeaveDegrees = 30f;
+
+    /// <summary>A merc within this walk (uu) who comes nearer is taken to be after the spy.</summary>
+    public const float ClosesRange = 800f;
 
     public const float LastLifeCare = 0.5f;
 

@@ -13,7 +13,7 @@ public enum AiSkill : byte
 
 /// <summary>
 /// One bot's settings. Difficulty changes how fast and how well a bot acts, never the rules it sees, hears and aims by
-/// (docs/AI.md, "Difficulty").
+/// (docs/AI.md, "Difficulty"). The one exception is <see cref="MercIntel"/>.
 /// </summary>
 public sealed record AiDifficulty
 {
@@ -87,6 +87,12 @@ public sealed record AiDifficulty
     /// <summary>How strongly a spy's route prefers darkness and cover (0 shortest path).</summary>
     public float Stealth { get; init; } = 0.6f;
 
+    /// <summary>
+    /// How well a spy is told where the mercs are and look: 0 never, 1 at every moment, between them a rough report every
+    /// <see cref="MercWaysK.ReportSeconds"/>. A player does not get this.
+    /// </summary>
+    public float MercIntel { get; init; }
+
     /// <summary>Chance that a merc takes an opening for the Use key (charge, spin, elbow) at each look.</summary>
     public float MeleeUse { get; init; } = 0.45f;
 
@@ -104,7 +110,7 @@ public sealed record AiDifficulty
             Skill = AiSkill.Easy, ReactionTime = 0.9f, AimErrorDegrees = 10f, AimSettledDegrees = 4f, AimSettleSeconds = 2f,
             TurnRateDegrees = 200f, LeadFactor = 0f, SightRange = 2000f, LightThreshold = 0.3f, FocusHalfAngle = 25f,
             PeripheralFactor = 0.3f, SpotSeconds = 1.2f, HearingScale = 0.6f, SoundThreshold = 0.25f, MemoryHalfLife = 3f,
-            DecisionPeriod = 0.5f, DecisionNoise = 0.35f, SearchSeconds = 5f, GadgetUse = 0.2f, Teamwork = 0.1f, Stealth = 0.2f, MeleeUse = 0.15f,
+            DecisionPeriod = 0.5f, DecisionNoise = 0.35f, SearchSeconds = 5f, GadgetUse = 0.2f, Teamwork = 0.1f, Stealth = 0.2f, MeleeUse = 0.15f, MercIntel = 0f,
         },
         AiSkill.Normal => new AiDifficulty(),
         AiSkill.Hard => new AiDifficulty
@@ -112,14 +118,14 @@ public sealed record AiDifficulty
             Skill = AiSkill.Hard, ReactionTime = 0.28f, AimErrorDegrees = 4f, AimSettledDegrees = 0.8f, AimSettleSeconds = 0.8f,
             TurnRateDegrees = 540f, LeadFactor = 0.8f, SightRange = 3500f, LightThreshold = 0.12f, FocusHalfAngle = 40f,
             PeripheralFactor = 0.65f, SpotSeconds = 0.4f, HearingScale = 1f, SoundThreshold = 0.15f, MemoryHalfLife = 10f,
-            DecisionPeriod = 0.2f, DecisionNoise = 0.08f, SearchSeconds = 14f, GadgetUse = 0.85f, Teamwork = 0.8f, Stealth = 0.85f, MeleeUse = 0.7f,
+            DecisionPeriod = 0.2f, DecisionNoise = 0.08f, SearchSeconds = 14f, GadgetUse = 0.85f, Teamwork = 0.8f, Stealth = 0.85f, MeleeUse = 0.7f, MercIntel = 0.5f,
         },
         AiSkill.Expert => new AiDifficulty
         {
             Skill = AiSkill.Expert, ReactionTime = 0.18f, AimErrorDegrees = 2.5f, AimSettledDegrees = 0.4f, AimSettleSeconds = 0.5f,
             TurnRateDegrees = 720f, LeadFactor = 1f, SightRange = 4000f, LightThreshold = 0.08f, FocusHalfAngle = 45f,
             PeripheralFactor = 0.8f, SpotSeconds = 0.25f, HearingScale = 1.1f, SoundThreshold = 0.13f, MemoryHalfLife = 15f,
-            DecisionPeriod = 0.15f, DecisionNoise = 0.03f, SearchSeconds = 18f, GadgetUse = 1f, Teamwork = 1f, Stealth = 1f, MeleeUse = 0.9f,
+            DecisionPeriod = 0.15f, DecisionNoise = 0.03f, SearchSeconds = 18f, GadgetUse = 1f, Teamwork = 1f, Stealth = 1f, MeleeUse = 0.9f, MercIntel = 1f,
         },
         _ => throw new ArgumentOutOfRangeException(nameof(skill), skill, "Unknown skill."),
     };

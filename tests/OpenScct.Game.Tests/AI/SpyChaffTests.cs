@@ -15,7 +15,7 @@ public sealed class SpyChaffTests
 {
     private static BotScene Scene(ulong seed = 9)
     {
-        BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert), seed: seed, spyGear: new BotGear(true, "", ["SBase.SGadChaffeGrenade"]));
+        BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MercIntel = 0f }, seed: seed, spyGear: new BotGear(true, "", ["SBase.SGadChaffeGrenade"]));
         // The merc is held far from it all.
         Assert.True(s.Merc.Pawn!.SetLocation(s.Merc.Pawn!.Location + new FVector(0f, 0f, 14000f)));
         s.Merc.Pawn!.SetPhysics(EPhysics.PHYS_None);

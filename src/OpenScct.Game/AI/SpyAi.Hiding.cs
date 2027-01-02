@@ -35,6 +35,7 @@ public sealed partial class SpyAi
         // Turning first costs half a second on the spot. Press other movement keys and turn on the run, as players do.
         if ((_fromFrag || HuntedAt(now)) && Pawn.Physics == EPhysics.PHYS_Walking && plan.Keys.BT_Up != 0 && plan.MoveYaw is null &&
             plan.Yaw is { } way && NavFollower.YawError(Pc.Rotation.Yaw & 0xFFFF, way) > plan.Tolerance) plan.MoveYaw = way;
+        if (KnowsMercs) Weave(now, ref plan);
     }
 
     private void GetAway(float now, ref AiPlan plan)
@@ -78,12 +79,12 @@ public sealed partial class SpyAi
             (threatEye - Pawn.Location).SizeSquared() < SpyAiK.HuntedLeaveRange * SpyAiK.HuntedLeaveRange) open = true;
 
         // Leave before a merc who is walking up to the spot arrives.
-        if (there && !_hideSpotSafe && MercComing(now)) open = true;
+        if (there && !_hideSpotSafe && (KnowsMercs ? MercClosesIn(now) : MercComing(now))) open = true;
 
         float keep = open ? SpyAiK.HideLookSeconds : there ? (hunted ? 1f : Resting ? 60f : SpyAiK.HideStaySeconds) : hunted ? 4f : 1.5f;
         if (now - _hideSpotAt > keep || now < _hideSpotAt)
         {
-            if (FindHideSpot(threatEye, hunted, there && open) is { } spot)
+            if ((KnowsMercs ? FindRetreat(threatEye, hunted, there && open, now) : FindHideSpot(threatEye, hunted, there && open)) is { } spot)
             {
                 _hideSpot = spot;
                 _hideSpotAt = now;
@@ -448,7 +449,7 @@ public sealed partial class SpyAi
     private bool WantsRest(float now)
     {
         if (Pawn is not SPawnAttaque { NbPointsRefillable: > 5 } spy || Pawn.CarriedFlag is not null || HuntedAt(now)) return false;
-        int until = Resting ? SpyAiK.RestedHealth : SpyAiK.RestHealth;
+        int until = Resting ? SpyAiK.RestedHealth : KnowsMercs ? SpyAiK.InformedRestHealth : SpyAiK.RestHealth;
         if (Pawn.Health >= until) return false;
         float needs = spy.MinTimeHealthRefill + ((SpyAiK.RestedHealth - Pawn.Health) / (float)Math.Max(1, (int)spy.NbPointsRefilledPerSecond));
         return World.Match.SecondsLeft > (needs * 2f) + SpyAiK.RestLeavesSeconds;

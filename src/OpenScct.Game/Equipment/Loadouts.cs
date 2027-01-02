@@ -89,7 +89,7 @@ public static class Loadouts
                 Team(Pawn) is { ClassInventory.Count: > 0 } side && Pawn.XLevel is { } level)
             {
                 fixedEquipment = BotKits.Deal(side, spy, dealt.KitNumber, PawnInventory.TeamSlots(Pawn), level.World.MatchSeed,
-                    spy && BotKits.BeamsLockTerminals(level));
+                    spy && BotKits.BeamsLockTerminals(level), spy && dealt.KnowsMercs);
             }
             if (bot && Team(Pawn) is { } botTeam)
             {
