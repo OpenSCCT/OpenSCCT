@@ -1007,6 +1007,8 @@ public sealed partial class MercAi : AiBrain
         }
 
         Shoot(now, aimPoint, spread, ref plan, reaches: true);
+        // Noted here too: the spy can vanish in the tick after the first shot.
+        if (plan.Keys.bFire != 0) _firedAt = now;
     }
 
     /// <summary>The aim error, drawn every 0.25 s. Shrinks while tracking.</summary>

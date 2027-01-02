@@ -43,7 +43,7 @@ public sealed class MercThroughTests
             staged++;
             if (!s.Put(s.Merc, mercFloor, yaw) || !s.Put(s.Spy, spyFloor, yaw + 16384)) continue;
             s.Step(0.7f);
-            if (BotScene.Walking(s.Merc) && BotScene.Walking(s.Spy) && Hidden(s) && holds()) return true;
+            if (s.Survived() && BotScene.Walking(s.Merc) && BotScene.Walking(s.Spy) && Hidden(s) && holds()) return true;
         }
 
         return false;

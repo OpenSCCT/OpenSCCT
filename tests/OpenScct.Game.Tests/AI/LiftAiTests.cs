@@ -50,18 +50,40 @@ public sealed class LiftAiTests
         Assert.DoesNotContain(scene.Route.Path, step => lift.InShaft(step.Point));
     }
 
+    /// <summary>A landing door that stands open is no new way: the shaft behind it stays shut.</summary>
+    [Fact]
+    public void AnOpenLandingDoorIsNoWayThroughTheShaft()
+    {
+        LiftScene scene = LiftScene.Create(slift: false, away: true, PawnTeam.Merc, door: true);
+        Assert.NotEmpty(scene.World.SensorDoors(scene.Spy)!.Of(scene.Door!)!.Faces);
+        scene.Door!.KeyNum = scene.Door.PrevKeyNum = 1;
+        Assert.True(scene.Door.SetLocation(scene.Door.BasePos + scene.Door.KeyPos[1]));
+        scene.Rig.Step(default);
+        scene.World.BeginTick();
+        FVector goal = V(40f, -250f, 0f);
+        Assert.True(scene.Route.SetGoal(scene.Rig.Pawn, goal));
+        var plan = new AiPlan();
+        scene.Bot.Brain!.Doors.Steer(scene.World.Now, ref plan);
+        Assert.True(scene.Route.SetGoal(scene.Rig.Pawn, goal));
+        NavLift lift = Assert.Single(scene.World.Lifts(scene.Spy));
+        Assert.DoesNotContain(scene.Route.Path, step => lift.InShaft(step.Point));
+    }
+
     private sealed record LiftScene(PawnRig Rig, AiWorld World, AiController Bot, List<SInterrupteur> Buttons, bool Spy)
     {
+        public Mover? Door { get; private init; }
+
         public LiftAi Lift => Bot.Brain!.Lifts;
 
         public NavFollower Route => Bot.Brain!.Follower;
 
-        public static LiftScene Create(bool slift, bool away, PawnTeam team)
+        public static LiftScene Create(bool slift, bool away, PawnTeam team, bool door = false)
         {
             CollisionDataBuilder level = Floor();
             level.AddBox(V(-300f, -400f, Rise - 64f), V(300f, -64f, Rise));
             float down = away ? Rise : 0f;
             level.AddBoxHullCollider(ColliderKind.Mover, "Cabin", CollisionDataBuilder.WorldFlags, V(-60f, -56f, -4f), V(60f, 56f, 4f));
+            if (door) level.AddBoxHullCollider(ColliderKind.Mover, "Door", CollisionDataBuilder.WorldFlags, V(-60f, 58f, 0f), V(60f, 64f, 200f));
             PawnRig rig = AiTestKit.Rig(level, null, V(-40f, 220f, 0f), team);
             Mover made = slift ? new SLift() : new Mover { InitialState = "TriggerToggle" };
             made.bStatic = made.bNoDelete = false;
@@ -71,6 +93,14 @@ public sealed class LiftAiTests
             made.KeyPos[1] = V(0f, 0f, Rise);
             Mover cabin = rig.Level.SpawnActor(made, V(0f, 0f, down), default)!;
             cabin.BasePos = default;
+            Mover? leaf = null;
+            if (door)
+            {
+                var shut = new Mover { InitialState = "TriggerToggle", bStatic = false, bNoDelete = false, Tag = "LandingDoor" };
+                shut.KeyPos[1] = V(0f, 0f, 250f);
+                leaf = rig.Level.SpawnActor(shut, default, default)!;
+            }
+
             // One outside at each floor and two in the cabin.
             SInterrupteur[] buttons =
             [
@@ -84,7 +114,7 @@ public sealed class LiftAiTests
             }
 
             CollisionWorld collision = rig.Collision!;
-            collision.BindLevel(rig.Level, id => id == "Cabin" ? cabin : null);
+            collision.BindLevel(rig.Level, id => id == "Cabin" ? cabin : id == "Door" ? leaf : null);
             rig.Step(default);
             bool spy = team == PawnTeam.Spy;
             FVector min = V(-256f, -380f, -100f), max = V(256f, 320f, Rise + 250f);
@@ -102,7 +132,7 @@ public sealed class LiftAiTests
             AiWorld.Install(world);
             var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal), 0);
             bot.Tick();
-            return new LiftScene(rig, world, bot, [.. buttons], spy);
+            return new LiftScene(rig, world, bot, [.. buttons], spy) { Door = leaf };
         }
 
         private static SInterrupteur Button(PawnRig rig, FVector at, Mover? cabin)

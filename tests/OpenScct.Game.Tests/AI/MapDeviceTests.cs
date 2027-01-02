@@ -72,11 +72,27 @@ public sealed class MapDeviceTests(ITestOutputHelper output)
         Near(scene, scene.Merc, start, spy: false);
         // The spy has gone; the merc has his round to himself, his traps already up.
         foreach (SGadMultiMinesLauncher launcher in All<SGadMultiMinesLauncher>(scene)) launcher.Charge = 0;
+        // The spy may have opened a door on his way as well. The merc can put that back with his own switch.
+        int undone = scene.World.Devices.Switches.Count(s => s.TriggerInteraction is { UsableBy: Usable.U_SPAWNDEFENSE, bUsable: true });
+        int restarts = 0;
+        bool stopped = true;
+        void Watch()
+        {
+            bool now = start.TriggerInteraction!.bUsable;
+            if (stopped && !now) restarts++;
+            stopped = now;
+        }
+
         scene.Release(scene.Merc);
-        Assert.True(scene.Until(() => scene.Merc.Brain!.ErrandsDone[(int)AiErrand.Device] > 0, 90f), scene.Merc.Status);
-        scene.Step(45f);
-        Assert.Equal(1, scene.Merc.Brain!.ErrandsBegun[(int)AiErrand.Device]);
-        Assert.False(start.TriggerInteraction!.bUsable);
+        Assert.True(scene.Until(() =>
+        {
+            Watch();
+            return restarts > 0;
+        }, 90f), scene.Merc.Status);
+        scene.Step(45f, Watch);
+        Assert.Equal(1, restarts);
+        Assert.False(stopped);
+        Assert.InRange(scene.Merc.Brain!.ErrandsBegun[(int)AiErrand.Device], 1, undone);
         output.WriteLine($"{fans.Length} fans; {scene.Spy.Brain!.ErrandText}; {scene.Merc.Brain.ErrandText}");
     }
 

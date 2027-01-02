@@ -80,11 +80,28 @@ internal sealed class BotScene : IDisposable
         scene.Mercs = match.Bots.Bots.Where(b => b.Controller.Pawn is SPAWNDEFENSE).ToArray();
         SBasePawn first = scene.Merc.Controller.SBPawn!;
         scene._home = scene.World.MercNav.NearestNode(first.Location, first.CollisionHeight);
-        // One tick each takes the pawn into the bot (a held bot has not looked yet).
-        foreach (AiController bot in match.Bots.Bots) bot.Held = false;
-        match.Step();
-        foreach (AiController bot in match.Bots.Bots) bot.Held = true;
+        scene.TakePawns();
         return scene;
+    }
+
+    /// <summary>One tick takes the pawns into the bots. A held bot does not look.</summary>
+    private void TakePawns()
+    {
+        foreach (AiController bot in Match.Bots.Bots) bot.Held = false;
+        Match.Step();
+        foreach (AiController bot in Match.Bots.Bots) bot.Held = true;
+    }
+
+    /// <summary>
+    /// False when a staged place has killed somebody, as an active damage volume does. The bots then have their new
+    /// pawns, so the next place is not staged with a body.
+    /// </summary>
+    public bool Survived()
+    {
+        if (Match.Bots.Bots.All(b => b.Pawn is { Health: > 0 })) return true;
+        Assert.True(Until(() => Match.Bots.Bots.All(Walking), 40f), "The bots did not respawn.");
+        TakePawns();
+        return false;
     }
 
     public static bool Walking(AiController b) => b.Controller.Pawn is { Health: > 0 } &&
@@ -152,7 +169,7 @@ internal sealed class BotScene : IDisposable
             int yaw = NavFollower.YawTo(merc, spy);
             if (!Put(Merc, merc, facing ? yaw : yaw + 32768) || !Put(Spy, spy, yaw + 16384)) continue;
             Step(0.7f);
-            if (Walking(Merc) && Walking(Spy) && (Merc.Pawn!.Location - Spy.Pawn!.Location).Size() > near - 30f) return true;
+            if (Survived() && Walking(Merc) && Walking(Spy) && (Merc.Pawn!.Location - Spy.Pawn!.Location).Size() > near - 30f) return true;
         }
 
         return false;
