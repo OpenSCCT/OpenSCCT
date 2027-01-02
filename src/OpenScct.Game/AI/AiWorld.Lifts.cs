@@ -50,6 +50,9 @@ public sealed partial class AiWorld
         }
     }
 
+    /// <summary>True for an edge that no open door makes a way, such as the step past a landing door into a shaft.</summary>
+    internal bool ShutForGood(bool spy, int edge) => _badEdges[spy ? 0 : 1].TryGetValue(edge, out float until) && float.IsPositiveInfinity(until);
+
     /// <summary>Leaves the lift out of use for the side for a while: it did not come, or it is blocked.</summary>
     public void MarkBadLift(bool spy, NavLift lift)
     {

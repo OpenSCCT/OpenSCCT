@@ -81,7 +81,8 @@ public sealed partial class DoorAi
                 foreach (int floor in face.Floors)
                 {
                     if (costs[floor] > reach) continue;
-                    _openWays.AddRange(face.Ways);
+                    foreach (int way in face.Ways)
+                        if (!_bot.World.ShutForGood(_spy, way)) _openWays.Add(way);
                     break;
                 }
             }
