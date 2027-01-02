@@ -69,8 +69,15 @@ public sealed class Ps2EditionTests
         Assert.Null(loaded.WithDisc(other).ModPath);
     }
 
+    /// <summary>A file that passes for PCSX2. Linux wants it executable.</summary>
+    internal static void WriteEmulator(string path)
+    {
+        File.WriteAllText(path, "exe");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
     // Only the ISO directory, config and a minimal ELF header. No retail bytes.
-    private static string WriteIso(TempDir dir, string name, string bootName)
+    internal static string WriteIso(TempDir dir, string name, string bootName)
     {
         const int sector = 2048;
         byte[] iso = new byte[21 * sector];

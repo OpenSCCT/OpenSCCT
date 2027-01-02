@@ -295,6 +295,15 @@ def test_pe_binary(tmp_path: Path) -> None:
     assert rules_for(tmp_path, "System/SCCT Versus", pe_header()) == ["pe-binary"]
 
 
+def test_reviewed_binary_requires_exact_path_and_hash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path, data = "src/OpenScct.Launcher.UI/Film/native/win-x64/dav1d.dll", pe_header()
+    assert rules_for(tmp_path, path, data) == ["pe-binary"]
+    monkeypatch.setattr(ngd, "REVIEWED_BINARIES", {path.lower(): hashlib.sha256(data).hexdigest()})
+    assert rules_for(tmp_path, path, data) == []
+    assert rules_for(tmp_path, path, data + b"x") == ["pe-binary"]
+    assert rules_for(tmp_path, "System/dav1d.dll", data) == ["pe-binary"]
+
+
 def test_mz_without_pe_signature_is_fine(tmp_path: Path) -> None:
     assert rules_for(tmp_path, "notes/mz.txt", "MZ is a two letter prefix\n") == []
 

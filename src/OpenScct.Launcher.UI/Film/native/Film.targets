@@ -1,0 +1,19 @@
+<Project>
+  <!-- Puts the film's decoder (README.md here) beside the program that imports this, or into it when it is one file. -->
+  <PropertyGroup>
+    <_FilmSystem>$(RuntimeIdentifier)</_FilmSystem>
+    <_FilmSystem Condition="'$(_FilmSystem)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</_FilmSystem>
+    <_FilmSystem Condition="'$(_FilmSystem)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</_FilmSystem>
+    <_FilmDecoder Condition="'$(_FilmSystem)' == 'win-x64'">dav1d.dll</_FilmDecoder>
+    <_FilmDecoder Condition="'$(_FilmSystem)' == 'linux-x64'">libdav1d.so</_FilmDecoder>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_FilmDecoder)' != ''">
+    <None Include="$(MSBuildThisFileDirectory)$(_FilmSystem)/$(_FilmDecoder)" Link="$(_FilmDecoder)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <!-- Only a file marked as native goes into a single-file program on Linux, and the item above loses such a mark. -->
+  <Target Name="PublishFilmDecoder" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(_FilmDecoder)' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(MSBuildThisFileDirectory)$(_FilmSystem)/$(_FilmDecoder)" RelativePath="$(_FilmDecoder)" AssetType="native" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -17,7 +17,7 @@ internal static class DiskSpace
         if (free is long bytes && bytes < needed)
         {
             throw new UpdateRejectedException(
-                $"Not enough free disk space for this update: it needs {needed / (1024 * 1024)} MB and {bytes / (1024 * 1024)} MB is free.");
+                $"Not enough free disk space for this update: it needs {ByteSize.WholeMb(needed)} and {ByteSize.WholeMb(bytes)} is free.");
         }
     }
 
@@ -25,12 +25,33 @@ internal static class DiskSpace
     {
         try
         {
-            string? root = Path.GetPathRoot(Path.GetFullPath(path));
-            return string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace;
+            string? at = Measured(path, OperatingSystem.IsWindows());
+            return string.IsNullOrEmpty(at) ? null : new DriveInfo(at).AvailableFreeSpace;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// What to ask for the free space of <paramref name="path"/>: its drive on Windows. Elsewhere every path starts at "/",
+    /// which may be another disk than the player's home, so the nearest folder that exists is asked instead.
+    /// </summary>
+    internal static string? Measured(string path, bool windows)
+    {
+        string full = Path.GetFullPath(path);
+        if (windows)
+        {
+            return Path.GetPathRoot(full);
+        }
+
+        string? folder = full;
+        while (folder is not null && !Directory.Exists(folder))
+        {
+            folder = Path.GetDirectoryName(folder);
+        }
+
+        return folder;
     }
 }

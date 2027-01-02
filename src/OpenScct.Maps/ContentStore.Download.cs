@@ -15,6 +15,59 @@ public sealed partial class ContentStore
     /// <summary>Attempts in a row that bring nothing, and attempts in all, before a download fails.</summary>
     private const int DownloadAttempts = 4, MostDownloadAttempts = 25;
 
+    /// <summary>The disk is full, here or in what caused the failure. Waiting does not help, so nothing is tried again.</summary>
+    public static bool IsDiskFull(Exception? e) => IsDiskFull(e, OperatingSystem.IsWindows());
+
+    internal static bool IsDiskFull(Exception? e, bool windows)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            // Windows: ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL. Linux: ENOSPC and EDQUOT, which .NET passes on as they are.
+            if (e is IOException && (windows ? (e.HResult & 0xFFFF) is 0x70 or 0x27 : e.HResult is 28 or 122)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The download broke off because no server was reached or it stopped sending, so the next one would end the same way.
+    /// A server that answered with an error is not counted.
+    /// </summary>
+    public static bool IsConnectionLost(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            if (e is HttpRequestException http) return http.StatusCode is null;
+            if (e is DownloadStoppedException { ServerAnswered: false }) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Bytes already here of an archive whose download was stopped.</summary>
+    public long PartialBytes(ContentDownload download)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        var partial = new FileInfo(Path.Combine(Root, "downloads", download.Sha256 + ".partial"));
+        return partial.Exists ? Math.Min(partial.Length, download.Size) : 0;
+    }
+
+    /// <summary>The player stopped the install, or the disk filled up while unpacking: the archive itself is good.</summary>
+    private static bool KeepsArchive(Exception e) => e is OperationCanceledException || IsDiskFull(e);
+
+    /// <summary>Puts a complete archive back among the partial downloads, where the next try finds and checks it.</summary>
+    private void KeepArchive(string archive, ContentDownload download)
+    {
+        try
+        {
+            File.Move(archive, Path.Combine(Root, "downloads", download.Sha256 + ".partial"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Another program is downloading the same archive.
+        }
+    }
+
     /// <summary>A connection that sends nothing for this long is given up and asked again for the rest.</summary>
     internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -63,7 +116,7 @@ public sealed partial class ContentStore
                         // What came is kept. An attempt that got somewhere starts the count again.
                         if (output.Length > before) attempt = 1;
                         if (attempt >= DownloadAttempts || tries >= MostDownloadAttempts)
-                            throw new IOException("The download stopped and could not go on. What came so far is kept for the next try. " +
+                            throw new DownloadStoppedException("The download stopped and could not go on. What came so far is kept for the next try. " +
                                 (e is OperationCanceledException ? "The server stopped sending." : e.Message), e);
                         await Task.Delay(RetryDelay * attempt, cancel).ConfigureAwait(false);
                     }
@@ -80,7 +133,7 @@ public sealed partial class ContentStore
             {
                 File.Move(partial, target);
                 return true;
-            }, "The downloaded file is in use by another program. Try again in a moment.");
+            }, "The downloaded file is in use by another program. Try again in a moment.", DownloadWaits);
             return target;
         }
         catch (InvalidDataException)
@@ -113,14 +166,17 @@ public sealed partial class ContentStore
         }
 
         response.EnsureSuccessStatusCode();
-        if (length > 0 && !(response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == length))
-        {
-            // The server sent the whole archive.
-            output.SetLength(0);
-            length = 0;
-        }
-
-        output.Position = length;
+        bool rest = length > 0 && response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == length;
+        long? offered = rest ? response.Content.Headers.ContentRange?.Length : response.Content.Headers.ContentLength;
+        // Not this archive: what is on the disk stays, and none of this is written.
+        if (offered is { } other && other != download.Size) throw new IOException("The server sent another file. A network sign-in page may have answered.");
+        // The whole archive, or something else that does not say how long it is. That goes into a file of its own until it is known.
+        bool aside = !rest && length > 0 && offered is null;
+        if (!rest && !aside) output.SetLength(0);
+        if (!rest) length = 0;
+        await using FileStream? side = aside ? new FileStream(output.Name + ".whole", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 256 * 1024, FileOptions.Asynchronous | FileOptions.DeleteOnClose) : null;
+        FileStream target = side ?? output;
+        target.Position = length;
         await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         byte[] buffer = new byte[256 * 1024];
         var clock = Stopwatch.StartNew();
@@ -133,8 +189,8 @@ public sealed partial class ContentStore
                 int read = await input.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
                 if (read == 0) break;
                 length += read;
-                if (length > download.Size) throw new InvalidDataException("The download is larger than the map list says.");
-                await output.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
+                if (length > download.Size) throw side is null ? new InvalidDataException("The download is larger than the map list says.") : new IOException("The server sent another file.");
+                await target.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
                 // A report repaints the window: ten a second are enough, where a fast line gave hundreds.
                 if (progress is not null && (clock.ElapsedMilliseconds - reported >= 100 || length == download.Size))
                 {
@@ -145,10 +201,21 @@ public sealed partial class ContentStore
         }
         finally
         {
-            await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            await target.FlushAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        if (length != download.Size) throw new IOException("The download did not complete.");
+        if (length != download.Size)
+        {
+            // It ended properly at another size and never said which, so these bytes are not the archive's.
+            if (!rest && offered is null && side is null) output.SetLength(0);
+            throw new IOException("The download did not complete.");
+        }
+
+        if (side is null) return;
+        output.SetLength(0);
+        side.Position = 0;
+        await side.CopyToAsync(output, cancel).ConfigureAwait(false);
+        await output.FlushAsync(cancel).ConfigureAwait(false);
     }
 
     /// <summary>A failure that may be gone at the next try: not a missing file or a full disk.</summary>
@@ -156,7 +223,13 @@ public sealed partial class ContentStore
     {
         HttpRequestException { StatusCode: { } code } => (int)code >= 500 || code is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests,
         HttpRequestException or OperationCanceledException => true,
-        IOException io => (io.HResult & 0xFFFF) is not (0x70 or 0x27),
+        IOException => !IsDiskFull(e),
         _ => false,
     };
+
+    /// <summary>Every attempt at a download ended early.</summary>
+    private sealed class DownloadStoppedException(string message, Exception inner) : IOException(message, inner)
+    {
+        public bool ServerAnswered => InnerException is HttpRequestException { StatusCode: not null };
+    }
 }

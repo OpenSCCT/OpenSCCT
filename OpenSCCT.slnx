@@ -8,6 +8,7 @@
     <Project Path="src/OpenScct.Launcher.Core/OpenScct.Launcher.Core.csproj" />
     <Project Path="src/OpenScct.Launcher/OpenScct.Launcher.csproj" />
     <Project Path="src/OpenScct.Launcher.Linux/OpenScct.Launcher.Linux.csproj" />
+    <Project Path="src/OpenScct.Launcher.UI/OpenScct.Launcher.UI.csproj" />
     <Project Path="src/OpenScct.Maps/OpenScct.Maps.csproj" />
     <Project Path="src/OpenScct.Master/OpenScct.Master.csproj" />
     <Project Path="src/OpenScct.Net/OpenScct.Net.csproj" />
@@ -33,6 +34,8 @@
     <Project Path="tools/OpenScct.CodeGen/OpenScct.CodeGen.csproj" />
     <Project Path="tools/OpenScct.Coverage/OpenScct.Coverage.csproj" />
     <Project Path="tools/OpenScct.Coverage/Tests/OpenScct.Coverage.Tests.csproj" />
+    <Project Path="tools/launcher-film/OpenScct.LauncherFilm.csproj" />
+    <Project Path="tools/launcher-ui-shots/OpenScct.LauncherShots.csproj" />
     <Project Path="tools/mapsweep/OpenScct.MapSweep.csproj" />
   </Folder>
 </Solution>

@@ -15,7 +15,8 @@ Rules:
                   docs/images/, game/branding/ and tools/branding/discord/ (our own art)
   size            file larger than 5 MB, except exact reviewed art hashes in asset-provenance.json (up to 64 MB)
   ue-package      content starts with the UE package tag C1 83 2A 9E
-  pe-binary       Windows executable or DLL (the game, the editor and Reloaded.Core are PE files)
+  pe-binary       Windows executable or DLL (the game, the editor and Reloaded.Core are PE files), except the exact
+                  reviewed hash in REVIEWED_BINARIES
   decompiled      text that looks like decompiled or disassembled code: tool banners, Ghidra
                   variable and function names, UnrealScript class bodies outside spec/, or address
                   plus mnemonic listings
@@ -46,7 +47,13 @@ from typing import IO, Callable, Iterable, Iterator, Sequence
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ART_BYTES = 64 * 1024 * 1024
 ART_PREFIX = ("content/assets/cosmetics/",
-              "src/openscct.launcher/branding/")
+              "src/openscct.launcher.ui/film/")
+# The only program file git may hold: the launcher's film decoder, built from VideoLAN's source by
+# tools/launcher-film/build-dav1d.ps1. Exactly this path with exactly these bytes, nothing else.
+REVIEWED_BINARIES = {
+    "src/openscct.launcher.ui/film/native/win-x64/dav1d.dll":
+        "197fa4d7d12b1df9081d53af0ef5d62fd4948bcb6b1168a4294251cba6ca629f",
+}
 ART_MANIFEST = "tools/ci/asset-provenance.json"
 ART_CREDITS = "content/assets/cosmetics/CREDITS.txt"
 HEAD_BYTES = 8192
@@ -305,7 +312,7 @@ def check_entry(entry: Entry, approved_art: dict[str, dict] | None = None) -> li
     head = data[:HEAD_BYTES]
     if head.startswith(UE_PACKAGE_MAGIC):
         add("ue-package", "starts with the UE package tag C1 83 2A 9E")
-    if _is_pe(head):
+    if _is_pe(head) and hashlib.sha256(data).hexdigest() != REVIEWED_BINARIES.get(low):
         add("pe-binary", "Windows executable or DLL")
     if not media_allowed and not media_reported:
         kind = _media_kind(head)

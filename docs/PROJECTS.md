@@ -22,7 +22,7 @@ with each platform. The Godot and Unreal modernisations focus on Spies vs. Merce
 
 | Area | Where to work |
 |---|---|
-| Launcher | [Common install and edition services](../src/OpenScct.Launcher.Core/), [Windows UI](../src/OpenScct.Launcher/), [Linux UI](../src/OpenScct.Launcher.Linux/) |
+| Launcher | [Everything it does](../src/OpenScct.Launcher.Core/), [the window](../src/OpenScct.Launcher.UI/), and the small starters for [Windows](../src/OpenScct.Launcher/) and [Linux](../src/OpenScct.Launcher.Linux/). See [Launcher design](LAUNCHER-DESIGN.md). |
 | Website | [Player-facing pages](../src/OpenScct.Master/Player/) and [web assets](../src/OpenScct.Master/Web/) run with the [master service](../src/OpenScct.Master/). |
 | Game simulation and online services | [C# projects](../src/) implement the simulation and dedicated server. The [original OpenSCCT client](../game/) runs in Godot. See the [architecture guide](ARCHITECTURE.md). |
 | Content delivery | Build retail assets from the player's Steam installation. [OpenSCCT-Content](https://github.com/OpenSCCT/OpenSCCT-Content) maintains the downloadable community map catalogue. |

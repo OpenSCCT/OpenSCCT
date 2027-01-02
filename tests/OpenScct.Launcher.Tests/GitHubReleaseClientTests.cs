@@ -178,4 +178,78 @@ public sealed class GitHubReleaseClientTests
         using HttpRequestMessage request = client.CreateAssetRequest(new ReleaseAsset { Name = "a.zip", Url = "https://api.github.com/repos/o/r/releases/assets/1" });
         Assert.Equal("application/octet-stream", request.Headers.Accept.Single().MediaType);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAnswerThatBreaksOffOrNeverComesShowsTheCachedList(bool silent)
+    {
+        using var dir = new TempDir();
+        bool broken = false;
+        using var http = new HttpClient(new FakeHandler(r => broken
+            ? Builds.Cut(System.Text.Encoding.UTF8.GetBytes(Json), r, 100, silent) : Ok("\"a\"")));
+        var client = new GitHubReleaseClient(http, new ReleaseSource("o", "r", null), dir.Path) { AnswerTimeout = TimeSpan.FromMilliseconds(200) };
+        await client.GetReleasesAsync(TestContext.Current.CancellationToken);
+        broken = true;
+
+        ReleaseFeed feed = await client.GetReleasesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ReleaseFeedSource.Cache, feed.Source);
+        Assert.Single(feed.Releases);
+        Assert.Contains(silent ? "did not answer in time" : "could not be reached", feed.Problem);
+    }
+
+    [Fact]
+    public async Task TheKnownReleasesCostNoRequest()
+    {
+        using var dir = new TempDir();
+        var handler = new FakeHandler(_ => Ok("\"a\""));
+        using var http = new HttpClient(handler);
+        var client = new GitHubReleaseClient(http, new ReleaseSource("o", "r", null), dir.Path);
+        Assert.Empty(client.KnownReleases());
+
+        await client.GetReleasesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("v0.2.0", Assert.Single(client.KnownReleases()).TagName);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task AnAssetThatIsStillBeingUploadedIsNotOffered()
+    {
+        using var dir = new TempDir();
+        const string json = """
+            [ { "id": 2, "tag_name": "v0.2.0", "assets": [
+                { "id": 1, "name": "old-cache", "size": 1 },
+                { "id": 2, "name": "done", "size": 1, "state": "uploaded" },
+                { "id": 3, "name": "half", "size": 1, "state": "starter" } ] } ]
+            """;
+        using var http = new HttpClient(new FakeHandler(_ => Builds.Text(json)));
+        var client = new GitHubReleaseClient(http, new ReleaseSource("o", "r", null), dir.Path);
+
+        ReleaseFeed feed = await client.GetReleasesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["old-cache", "done"], feed.Releases.Single().Assets.Select(a => a.Name));
+    }
+
+    [Fact]
+    public async Task AWrongClockDoesNotStretchTheRateLimit()
+    {
+        using var dir = new TempDir();
+        // GitHub's clock is three hours ahead of this PC's: the limit ends 20 minutes from now all the same.
+        DateTimeOffset server = DateTimeOffset.UtcNow.AddHours(3);
+        using var http = new HttpClient(new FakeHandler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            response.Headers.Date = server;
+            response.Headers.Add("X-RateLimit-Remaining", "0");
+            response.Headers.Add("X-RateLimit-Reset", server.AddMinutes(20).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return response;
+        }));
+        var client = new GitHubReleaseClient(http, new ReleaseSource("o", "r", null), dir.Path);
+
+        ReleaseFeed feed = await client.GetReleasesAsync(TestContext.Current.CancellationToken);
+
+        Assert.InRange(feed.RateLimitReset!.Value - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(18), TimeSpan.FromMinutes(21));
+    }
 }

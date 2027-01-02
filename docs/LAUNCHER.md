@@ -2,119 +2,105 @@
 
 [Documentation](README.md)
 
-The Windows and native Linux launchers install, update and start OpenSCCT. They download releases from
-[OpenSCCT/OpenSCCT](https://github.com/OpenSCCT/OpenSCCT/releases/latest) and update themselves.
-The Linux launcher uses the same download, verification, content and version-management code as Windows.
-See the [Linux guide](LINUX.md) for its portable package, desktop installation and system requirements.
-Linux assets must be published alongside the game before players can install that version; older
-Windows-only releases do not include a Linux download.
+The launcher installs, updates and starts OpenSCCT. It is the same program with the same window on Windows and
+Linux. It downloads releases from [OpenSCCT/OpenSCCT](https://github.com/OpenSCCT/OpenSCCT/releases/latest) and
+updates itself. See the [Linux guide](LINUX.md) for its portable package, desktop installation and system
+requirements, and [Launcher design](LAUNCHER-DESIGN.md) for how the window is built.
 
 ## Install and play
 
 Download **OpenSCCT.Launcher.exe** on Windows or **OpenSCCT.Launcher-linux-x64**
 on Linux from the [latest release](https://github.com/OpenSCCT/OpenSCCT/releases/latest).
-Put it in a writable folder and open **Games**. **Originals** contains PlayStation 2 and PC / Steam.
-**Modernisations** contains OpenSCCT Godot and OpenSCCT Unreal, which rebuild Versus with new engines, graphics and features.
-**Mods** shows the choices for the selected edition and **Settings** opens its configuration.
+Put it in a folder you can write to, open it and press **Install**. **Play** appears when the download is complete
+and checked. No copy of the original game is needed.
 
-| Choose | Set up and play | Switch mods |
-|---|---|---|
-| **PlayStation 2** | Select a local Chaos Theory PS2 ISO and the PCSX2 executable. Configure your BIOS in PCSX2. **Play in PCSX2** starts the disc. | Choose a separately patched ISO of the same disc release. **Use original disc** restores the base selection. |
-| **PC / Steam** | The launcher looks for Steam app 13570. You can also choose an installed game folder. **Play campaign / co-op** starts the main game. **Play Versus** starts the multiplayer executable. | Choose a separate modded copy under **Mods**. A Versus-only profile such as Enhanced or Reloaded keeps the base campaign available. A full-game profile can supply a modified campaign. Select the base installation again to play stock. |
-| **OpenSCCT Godot** | Install the Godot client. The launcher downloads its maps and assets from OpenSCCT-Content on GitHub, then choose **Play**. | **Maps** offers every other map in the catalogue. |
-| **OpenSCCT Unreal** | On Windows, install the modern Versus client and build its required content from your Steam game. The launch panel shows its next install, update or play action. | Select a parent folder containing compiled community SVMap directories. Enable or disable those maps before starting the client. |
+The window has four pages:
 
-Enhanced and Reloaded apply to original PC Versus. Enhanced includes Reloaded.
-See the [Enhanced releases](https://github.com/Joshhhuaaa/EnhancedSCCTVersus/releases)
-and [Reloaded features](https://allypal.github.io/SCCT_Versus_Reloaded/features/).
-See the [PS2 setup guide](editions/ps2.md) for disc compatibility and PCSX2 setup,
-[Unreal map mods](UNREAL-MAP-MODS.md) for the required folder layout, and the
-[Linux guide](LINUX.md) for Steam, Wine and edition support.
+| Page | What it is for |
+|---|---|
+| **Play** | One panel for each game and for the Editor. The open panel has the large button for the next step: Install, Update, Play. Choose a closed panel to open it. |
+| **Maps** | Every map you can add, with its picture, size and state. |
+| **What's new** | The release notes of each game and of the Editor. |
+| **Settings** | Switches and buttons for the launcher, the game files, the Editor and the extra games. |
 
-### Godot setup
+OpenSCCT and OpenSCCT Editor are always on the Play page. **Settings > Extra games** adds more:
 
-Select **OpenSCCT Godot** under **Modernisations** and press **Install**. The
-launcher downloads the client, then the shared packs (characters, sounds and
-shared assets) and the stock maps from
-[OpenSCCT-Content](https://github.com/OpenSCCT/OpenSCCT-Content) on GitHub.
-No copy of the original game is needed. **Play** becomes available once the
-download completes and is checked. **Maps** lists every other map in the
-catalogue.
+| Extra game | What you need |
+|---|---|
+| **OpenSCCT Unreal** | Windows, and Chaos Theory from Steam to build its game files. |
+| **Chaos Theory PC** | The original game. The launcher finds the Steam copy, or you choose its folder. On Windows a separate modded copy, such as Enhanced SCCT Versus or Reloaded, can take the place of Versus. |
+| **Chaos Theory PS2** | A disc image of your own, PCSX2 and your PS2 BIOS. A patched copy of the same disc can be used instead. |
 
-The first download holds 11 multiplayer maps, eight training maps and the two
-menu levels as one generation of game files
-(see the [stock map list](../shared/SteamVersusMaps.txt)), then the other stock
-maps into the packs folder. **Settings > Download game files again** replaces
-the generation. To build the files from your own Steam copy instead, choose its
-folder in **Settings** and press **Build from Steam instead**. A generation is
-selected only after its files are complete.
+Switching a game off only hides it. Nothing is deleted, and a hidden game is not checked for updates.
+See the [Enhanced releases](https://github.com/Joshhhuaaa/EnhancedSCCTVersus/releases),
+the [Reloaded features](https://allypal.github.io/SCCT_Versus_Reloaded/features/), the
+[PS2 setup guide](editions/ps2.md) and [Unreal map mods](UNREAL-MAP-MODS.md).
 
-Managed products show their release information, update progress and available
-actions for the selected product. **Full changelog** opens its release notes.
+### Keyboard and screen readers
 
-## Optional Windows editor
+Every control can be reached with Tab and used with Enter or Space. The arrow keys move between map cards, and
+Escape closes a question. Controls have names and states for screen readers. Messages and progress are announced.
 
-Select **OpenSCCT Editor** under **Tools**. Its blue theme
-identifies the editor, and **Set up Editor** starts its optional installation.
+### Game files
 
-**Set up Editor** installs the editor and checks the local Steam content build. The editor reads the same stock maps and assets as the modern clients. **Open Editor** starts
-it when setup is ready; **Use current version** remains available when an optional update exists or
-an update fails. **Retry update** remains available after a failure. Game and editor versions and
-preview preferences are independent.
+**Install** downloads the game, then the shared packs (characters, sounds and shared assets) and the stock maps
+from [OpenSCCT-Content](https://github.com/OpenSCCT/OpenSCCT-Content) on GitHub. The first download holds
+11 multiplayer maps, eight training maps and the two menu levels as one generation of game files
+(see the [stock map list](../shared/SteamVersusMaps.txt)), then the other stock maps into the packs folder.
+The launcher checks the free disk space first.
 
-Updates can be started in the launcher or in the editor. The launcher delegates editor updates to the
-editor's packaged `ose` tool, preserving its verified staging, startup probe and recovery. Save and close
-the editor and its command-line tools before updating from the launcher. Cancellation is available
-during staging; once replacement starts, the helper finishes or recovers before the launcher closes.
+A download that is stopped or breaks off keeps what is complete, and **Resume** fetches the rest. The stock maps
+outside the generation go through the map queue, so **Play** is available as soon as the generation is complete.
 
-You can change tabs during a download: progress and cancellation continue to refer to the operation
-that started it. Website Join links select OpenSCCT Godot and wait for an active operation. Launcher self-updates
-remain available on every tab. Editor release links go to the editor project.
+Newer shared packs or stock maps are offered as an update. Only the changed packs are downloaded, the rest is
+taken from the current generation, and that one stays in use until the new one is complete. Game files built from
+Steam are never replaced this way. **Settings > Download game files again** fetches the whole generation.
 
-**Settings** belongs to the selected tab. Each tab has its own startup update check, preview
-preference, folder shortcuts and installation actions. Existing installations initially inherit the old
-startup-check choice for every product; changing it in one tab then leaves the others unchanged.
+To build the files from your own Steam copy instead, use **Settings > Build game files from your Steam copy**.
+Choosing another Steam folder alone changes nothing. Generations that nothing names are deleted at the next
+start, unless a game, server, Editor or Unreal process runs.
 
-In **Game settings**, **Import from Enhanced SCCT Versus** queues an import of the player's Enhanced settings
-for the game's next start. **Choose Enhanced folder…** takes any folder of the install (everything: sensitivities,
-key bindings, display, HUD, voice, volumes, gear); **Bindings only (no install)** takes just the profile and key
-layouts the original keeps in ProgramData. Saving writes `enhanced_import.request` (the folder, or empty) into the
-game's user data (`EnhancedImportRequest`); the game carries it out once at start, saves the result and removes the
-file (`EnhancedImportStartup`), and its Options note says what was imported. The same import is in the game's
-Options as **Import from Enhanced** ([MENUS.md](MENUS.md)), staged there until Apply.
+### Map downloads
 
-In **Editor settings**, **Uninstall editor…** removes the launcher-managed editor application and keeps
-projects, editor settings/autosaves, the game and shared assets. Close the editor and its command-line tools
-first; finish any interrupted update before uninstalling. Extra or modified files inside the installation
-are kept in a separate folder, linked in the completion message. **Set up Editor** can install it again.
-Independently downloaded editor installations are not adopted or removed.
+**Maps** queues the maps you choose, and more can join while it works. **Update
+all** queues every map with a newer version. A map that fails stays in the list
+with its reason while the others go on. When the connection is lost, the disk is
+full or a game starts, the rest waits. **Resume** continues, also after a restart
+of the launcher (`cache/map-queue.json`).
 
-In **Game settings**, **Remove game and shared files…** removes all installed game versions and downloaded
-assets/maps, keeping settings and saves. The Editor application, its projects and the Unreal application have independent installations. If you remove their local base content, run Steam setup before opening them again. Close active clients before changing shared content.
-**Maps** manages optional community downloads.
+## OpenSCCT Editor
 
-See the [Linux guide](LINUX.md) for the controls available on Linux.
+**Install** on the Editor's panel installs the Editor and, when they are missing, the game files. The Editor reads
+the same stock maps and assets as the game. An installation with missing files is offered as a repair, and its old
+folder is kept beside the new one. The Editor runs on Windows only.
 
-Integration requires an editor package advertising launcher protocol 1 with its
+Updates can be started in the launcher or in the Editor. The launcher hands Editor updates to the Editor's packaged
+`ose` tool, which keeps its verified staging, startup probe and recovery. Save and close the Editor and its
+command-line tools before updating from the launcher. **Cancel** is there while the update is being prepared. Once
+the files are being replaced, the helper finishes or recovers before the launcher closes.
+
+**Settings > Remove the Editor** removes the application the launcher installed. Projects, Editor settings,
+autosaves, the game and shared assets are kept. Extra or changed files inside the installation are kept in a
+separate folder, linked in the message. Editor installations from elsewhere are not adopted or removed.
+
+Integration requires an Editor package advertising launcher protocol 1 with its
 `OpenSCCT-Editor-<version>-win-x64.launcher.json` release asset and `version.json` metadata. Until a compatible
 editor release is published, the launcher reports that no compatible download is available. Distribute
 the compatible editor release before launcher 0.8.45; neither is published by building this change.
 
-## Unreal tab
+## OpenSCCT Unreal
 
-The Windows library entry **OpenSCCT Unreal** installs, updates and starts OpenSCCT Unreal, the Unreal Engine build of the
-game. It uses the same launch panel as the other tabs, with an orange colour scheme. It has its own versions,
-preview preference and startup update check. OpenSCCT Unreal runs on Windows only.
+**Settings > Extra games > OpenSCCT Unreal** adds the Unreal Engine build of the game to the Play page. It has its own
+versions and release notes. A player who already has it installed starts with the switch on. It runs on Windows only.
 
 **Where it installs.** The build goes in `%LOCALAPPDATA%\OpenSCCT\unreal\`, which is laid out like the launcher
-folder: `install.json`, `versions\`, `downloads\` and `cache\`. The Godot game's files are not touched.
+folder: `install.json`, `versions\`, `downloads\` and `cache\`. The files of OpenSCCT itself are not touched.
 
 **Where releases come from.** By default the releases come from the GitHub repository
 `OpenSCCT/OpenSCCT-Unreal`, which must be public. `UnrealRepository` in `launcher.json` (`"owner/name"`)
 replaces it; an invalid value is ignored. No GitHub account or token is used.
 If the repository cannot be read (while it is still private, GitHub answers as if it did not exist) or has no
-compatible release, the tab says
-"No OpenSCCT Unreal release is available yet." This is not an error.
+compatible release, the launcher says so. This is not an error.
 
 OpenSCCT-Unreal's `Tools/Package-Release.ps1` makes the releases (see its `docs/RELEASING.md`). Each version
 release, tagged `v<version>`, carries:
@@ -129,8 +115,8 @@ release, tagged `v<version>`, carries:
 The file contents (`<sha256>.gz`), packs of small files (`OpenSCCT-Unreal-<version>-win-x64-pack-<hash>.zip`)
 and binary patches (`<from>-<to>.osdiff`) are kept in the shared `unreal-files-1` prerelease.
 
-The tab offers a release only if it has a `launcher.json` and either the ZIP or the file list. It offers
-prereleases (marked on GitHub or by a prerelease version) only when the tab's preview setting is on. Before
+The launcher offers a release only if it has a `launcher.json` and either the ZIP or the file list. It offers
+prereleases (marked on GitHub or by a prerelease version) only when **Offer preview versions** is on. Before
 installing, the launcher reads the release's `launcher.json`. It requires `launcherProtocol` 1 and `product`
 `OpenSCCT Unreal`; for any other release it says "This OpenSCCT Unreal version needs a newer launcher."
 
@@ -147,45 +133,60 @@ named `OpenSCCTUnreal` or `OpenSCCTUnreal-Win64-Shipping` started from `unreal\`
 current version. The launcher never updates itself from these releases.
 
 **What it passes to the game.** The launcher starts `versions\current\OpenSCCTUnreal.exe` from its own folder,
-with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. With custom maps enabled, the
+with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. The launcher asks for that
+folder before it downloads the client. An installation with missing files is repaired by installing the same version again. With custom maps enabled, the
 launcher also supplies the selected map root. Paths containing spaces are quoted
 and paths containing a double quote are rejected. The launcher removes the
 `SVM_CONTENT` and `SVM_GAME_ROOT` environment variables from the child process.
 The build needs the Visual C++ x64 runtime, at least the version
 of the installer it carries. When the runtime is missing or older (an old 2015-2019 runtime counts as older), the
-launcher can run that installer (`Prerequisites\vc_redist.x64.exe /install /passive /norestart`). While an
-update waits for the running game to close, the tab shows **Waiting for game to close** instead of **Play**.
+launcher can run that installer (`Prerequisites\vc_redist.x64.exe /install /passive /norestart`). An
+update that is ready while the game runs becomes current when the game closes.
 
-The game handles its own account sign-in. Website Join links open the Godot entry. **Maps** offers additional community maps.
+The game handles its own account sign-in. Website Join links open OpenSCCT, and `openscct://edition/unreal` turns
+this game on and opens its panel.
 
-**Uninstall.** In **Unreal settings**, uninstalling deletes `unreal\` and, if you choose, `unreal-packs\`. It is
-refused while the game runs. It keeps the Godot game, the content packs, the editor, `launcher.json` and the
+**Uninstall.** **Settings > Remove OpenSCCT Unreal** deletes `unreal\` and, if you choose, the downloaded maps in
+`unreal\content\packs\` and `unreal-packs\`. It is
+refused while the game runs. It keeps OpenSCCT, the content packs, the editor, `launcher.json` and the
 game's own saved settings, which are outside the launcher folder. Force close ends only Unreal game processes
 started from `unreal\`.
 
 ## Updates and troubleshooting
 
 - **Update** installs a newer game build and any newer downloaded game files, including file-only updates.
-  **Play current version** lets you defer updates for that launch.
-  Play checks again for updates with a five-second timeout; a failed check still permits installed play.
-- **Mods** opens the map browser: a picture card for every additional map, ready to play without conversion. Search by
-  name or code, or filter by collection, game mode and download state. The round button on a card downloads that map.
-  Downloads queue, so you can keep browsing. The game cannot start or update until they finish.
-- **Website** opens the player hub. **Full changelog** opens its changelog, with built-in release notes if
-  the website or browser is unavailable.
+  **Play without updating** starts the installed version at once. Looking for updates never blocks **Play**.
+- An update that is ready while the game runs becomes current when the game closes.
+- A launcher left open reads the release lists again every ten minutes. A game that is hidden is left out.
+  **Settings > Check for updates when the launcher opens** turns this off. Without an account GitHub allows
+  60 requests an hour from one address and counts unchanged answers too. During a limit or offline, the launcher
+  shows the last known releases and says why.
+- A download that breaks off or goes silent for 30 seconds is resumed by itself. It stops after four tries in a row
+  without progress. An answer that is not the expected file, such as a Wi-Fi sign-in page, is never saved.
+- Closing the launcher during a download asks first. What is downloaded is kept.
+- A second start of the launcher brings the open window to the front.
+- **Settings > Check and repair the game** replaces damaged program files. **Settings > Launcher folder** opens the
+  folder with the settings and `launcher.log`, the file to attach to a report.
+- If the launcher itself stops, it says so and writes the reason to `launcher-crash.txt` in the same folder.
+- **Settings > Third-party notices** opens the licences of everything the launcher carries.
 - Downloaded game files and menus are in English.
 - The launcher is unsigned, so Windows may show a SmartScreen warning on first launch.
 
-Each Windows tab's settings includes its own update preferences, folder shortcuts and installation removal action.
-Save and Cancel stay visible while the settings scroll on smaller screens.
+Settings are saved as soon as they are changed.
 The launcher gets updates from the public `OpenSCCT/OpenSCCT` repository without a GitHub account or token.
 
 ### Monitor
 
-In the Windows launcher's **OpenSCCT Godot** entry, **Settings > Monitor** chooses the screen the game opens on. It is the
+On Windows, **Settings > Monitor** chooses the screen the game opens on. It is the
 same setting as **Options > Display > Monitor** in the game: monitor 1 is the Windows primary screen and the
 others follow from left to right. Use it when the game opens on a screen you cannot see. Close the game
 before changing it.
+
+### Removing the game
+
+**Settings > Remove the game** removes all installed game versions and downloaded assets and maps. Settings and saves
+are kept. The Editor, its projects and OpenSCCT Unreal are separate installations. The Editor needs the game files, so
+download them again before opening it.
 
 ### Graphics renderer
 
@@ -222,9 +223,9 @@ The launcher stores its files under `%LOCALAPPDATA%\OpenSCCT` on Windows and
 | `editor-cache/`, `editor-downloads/` | Independent editor release cache, bootstrap downloads and external helpers |
 | `unreal/` | The Unreal build: its own `install.json`, `versions/`, `downloads/` and `cache/` (Windows) |
 | `unreal-packs/` | Map packs the Unreal build downloads by itself |
-| `downloads/` | Completed and partial release downloads |
+| `downloads/` | Completed and partial release downloads: `blobs/` for the files of any version, `<version>/` for the rest. Emptied by a finished update |
 | `cache/` | Cached release list and rate-limit state |
-| `content/` | Locally converted Steam builds and the marker selecting the completed build |
+| `content/` | Generations of game files, downloaded or built from Steam, an unfinished one, and the marker selecting the completed one |
 | `packs/` | Downloaded [content packs](CONTENT-PACKS.md) |
 | `maps/` | Original-format maps downloaded by older launchers |
 
@@ -242,7 +243,7 @@ Deleting the launcher data folder removes installed builds and content; use it o
 
 ## Game content
 
-Godot and the Editor read their base assets and stock maps from the game files the launcher downloaded from the
+The game and the Editor read their base assets and stock maps from the game files the launcher downloaded from the
 [content repository](https://github.com/OpenSCCT/OpenSCCT-Content), or built from Steam. Unreal builds its own from Steam.
 Optional map packs come from the same repository.
 See
@@ -254,23 +255,21 @@ See
 ```powershell
 dotnet build OpenSCCT.slnx
 dotnet test --project tests/OpenScct.Launcher.Tests
-dotnet run --project tools/launcher-smoke
+dotnet run --project tools/launcher-ui-shots
 dotnet publish src/OpenScct.Launcher -c Release -r win-x64
 dotnet publish src/OpenScct.Launcher.Linux -c Release -r linux-x64
 ```
 
-The Windows-only [layout smoke harness](../tools/launcher-smoke/README.md) checks isolated launcher states
-and dialog layouts at 100%, 150% and 200% scaling, saving offscreen PNGs under
-`local/launcher-smoke/artifacts`. It uses temporary installations without starting downloads or the game.
+[launcher-ui-shots](../tools/launcher-ui-shots/README.md) draws every state of the window without opening it and
+checks layout, keyboard and screen-reader names.
+
+To try a real launcher without touching your own installation, set `OPENSCCT_LAUNCHER_ROOT` to an empty folder. It
+then keeps everything there, registers no links and has a lock of its own, so it runs beside your usual launcher.
 
 The publish command creates a self-contained `OpenSCCT.Launcher.exe` in
 `src/OpenScct.Launcher/bin/Release/net11.0-windows/win-x64/publish/`. Players do not need .NET installed.
-For a framework-dependent build, add `--self-contained false -p:PublishReadyToRun=false`; that build
-requires the .NET 11 Desktop Runtime.
-
-The Linux project uses Avalonia and publishes a self-contained single executable named
-`OpenSCCT.Launcher-linux-x64`. Its managed and native libraries are bundled for self-update;
-players do not need a system .NET installation. The GUI uses X11 (or XWayland on a Wayland desktop).
+The Linux project publishes `OpenSCCT.Launcher-linux-x64` the same way. Its window uses X11 (or XWayland on a
+Wayland desktop). Both carry their managed and native libraries inside the one file, which self-update replaces.
 
 ### Version and build number
 
@@ -331,7 +330,8 @@ The shared `game-files` prerelease stores the files downloaded by the launcher:
 | `<asset>.sha256` | Checksums for the file list and launcher |
 
 The updater reuses unchanged files from the current and previous installations, then downloads and
-verifies missing files. Downloads resume where supported. It installs into a staging directory and
+verifies missing files. Downloads resume where supported. A file that does not match its hash is downloaded once more
+before the update fails. It installs into a staging directory and
 switches `install.json` atomically. A running game keeps its version; the switch waits until it exits.
 Cleanup then deletes the older builds, except one that a running game still uses. That one goes at the next
 launcher start. The Linux launcher also keeps the previous build, because it can switch back to it.
@@ -342,6 +342,8 @@ versions can depend on those files. The publishing script stops before the relea
 
 When that store is nearly full, use `New-Release.ps1 -StoreTag game-files-2` (or another new tag).
 New blobs go to the new storage prerelease; reused blobs keep their original release tags.
+The launcher reads the first 30 releases only. It builds the public download link of a blob in an older storage
+release from the tag and name in the file list, without asking GitHub's API.
 The version release also carries the file list, its checksum and the launcher's checksum, which existing
 launchers discover before looking in `game-files`. Delta lookup falls back to `game-files` for older bases.
 Keep every earlier storage release and its referenced assets.
@@ -362,7 +364,7 @@ Patch bytes count in the download total. The launcher skips a patch that is miss
 another patch or the blob, so this does not cause a full-zip install. If a patch does not apply (it is damaged,
 or the base file is not the one it was made from), the launcher downloads that file's blob instead. It stops
 only if the blob is also gone. Before writing anything, the install checks that the disk can hold the new
-version folder and the downloads.
+version folder and the downloads. Bytes that an earlier try downloaded are not counted again.
 
 Patches are OSCTDIF1, bsdiff-style. They are written by OpenSCCT-Unreal's `Tools/ReleaseDelta`
 (`diff <old> <new> <patch>`), the reference for the format. `BinaryPatch.cs` documents the layout and applies a
@@ -376,7 +378,8 @@ prereleases require the corresponding launcher setting. Assets without published
 
 A newer launcher is downloaded, verified and staged beside the running executable as `.new`.
 **Restart to finish** swaps it into place and removes the old copy after restart. The launcher recovers
-an interrupted swap. A read-only folder prevents self-update; it does not trigger an elevation request.
+an interrupted swap. `.new.version` beside it holds the staged launcher's version: a newer release replaces a staged
+launcher, and one that is not newer than the running launcher is deleted at start. A read-only folder prevents self-update; it does not trigger an elevation request.
 
 Older launcher settings remain readable, but their GitHub source, original-install path and conversion
 language fields are ignored and removed on the next settings save. Any old `token.dat` is left untouched

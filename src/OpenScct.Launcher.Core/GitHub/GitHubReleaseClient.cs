@@ -23,16 +23,31 @@ public sealed record ReleaseSource(string Owner, string Repo, string? Token)
     public static ReleaseSource Official { get; } = new(DefaultOwner, DefaultRepo, null);
 
     public bool Authenticated => !string.IsNullOrEmpty(Token);
+
+    /// <summary>GitHub's website, where public release assets download from without an API request.</summary>
+    public const string Website = "https://github.com";
+
+    /// <summary>The public download link of asset <paramref name="name"/> in release <paramref name="tag"/>.</summary>
+    public string DownloadUrl(string tag, string name) =>
+        $"{Website}/{Uri.EscapeDataString(Owner)}/{Uri.EscapeDataString(Repo)}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
 }
 
 /// <summary>
-/// Reads a repository's releases with conditional requests. The last answer and its ETag are cached on disk: a 304 does
-/// not count against the limit of 60 requests an hour, and the last known releases still show when offline.
+/// Reads the release list of a repository with conditional requests. The last answer and its ETag are cached on
+/// disk, so a check that finds nothing new downloads nothing, and the launcher still shows the last known releases when
+/// it is offline or rate limited. Without a token GitHub allows one address 60 requests an hour, and counts the 304 answers
+/// too: read the list only as often as <see cref="Update.PollSchedule"/> says.
 /// </summary>
 public sealed class GitHubReleaseClient
 {
     public const string ApiBase = "https://api.github.com";
     public const int PageSize = 30;
+
+    /// <summary>How long GitHub may take for a whole answer before the cached list stands in.</summary>
+    public static readonly TimeSpan DefaultAnswerTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>GitHub's limit is counted by the hour, so no wait is longer, whatever the PC's clock says.</summary>
+    private static readonly TimeSpan LongestRateLimit = TimeSpan.FromHours(1);
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -40,8 +55,10 @@ public sealed class GitHubReleaseClient
     private readonly ReleaseSource _source;
     private readonly string _cacheDir;
     private readonly TimeProvider _time;
+    private readonly GitHubRateLimit? _limit;
 
-    public GitHubReleaseClient(HttpClient http, ReleaseSource source, string cacheDir, TimeProvider? time = null)
+    /// <param name="limit">Shared by the clients of several repositories: GitHub counts their requests together.</param>
+    public GitHubReleaseClient(HttpClient http, ReleaseSource source, string cacheDir, TimeProvider? time = null, GitHubRateLimit? limit = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(source);
@@ -50,7 +67,11 @@ public sealed class GitHubReleaseClient
         _source = source;
         _cacheDir = cacheDir;
         _time = time ?? TimeProvider.System;
+        _limit = source.Authenticated ? null : limit;
     }
+
+    /// <summary>A whole answer's time limit. It has to be here: a limit on the caller's token looks like the player's stop.</summary>
+    internal TimeSpan AnswerTimeout { get; init; } = DefaultAnswerTimeout;
 
     public string ReleasesUrl =>
         $"{ApiBase}/repos/{Uri.EscapeDataString(_source.Owner)}/{Uri.EscapeDataString(_source.Repo)}/releases?per_page={PageSize.ToString(CultureInfo.InvariantCulture)}";
@@ -61,8 +82,9 @@ public sealed class GitHubReleaseClient
         CacheEntry? cached = LoadCache();
         DateTimeOffset now = _time.GetUtcNow();
 
-        if (cached?.RateLimitedUntil is { } until && until > now)
+        if (Later(cached?.RateLimitedUntil, _limit?.Until) is { } until && until > now && until - now <= LongestRateLimit)
         {
+            _limit?.Hit(until);
             return FromCache(cached, until, "GitHub rate limit reached; showing the last known releases.");
         }
 
@@ -73,22 +95,11 @@ public sealed class GitHubReleaseClient
             request.Headers.IfNoneMatch.Add(tag);
         }
 
-        HttpResponseMessage response;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(AnswerTimeout);
         try
         {
-            response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            return FromCache(cached, null, "GitHub could not be reached (" + ex.Message + ").");
-        }
-        catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
-        {
-            return FromCache(cached, null, "GitHub did not answer in time.");
-        }
-
-        using (response)
-        {
+            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.NotModified && cached is not null)
             {
                 return new ReleaseFeed(Visible(cached.Releases), ReleaseFeedSource.NotModified, null, null);
@@ -96,6 +107,8 @@ public sealed class GitHubReleaseClient
 
             if (RateLimit.IsRateLimited(response, now, out DateTimeOffset reset))
             {
+                reset = reset > now + LongestRateLimit ? now + LongestRateLimit : reset;
+                _limit?.Hit(reset);
                 if (cached is not null)
                 {
                     cached.RateLimitedUntil = reset;
@@ -123,17 +136,8 @@ public sealed class GitHubReleaseClient
                 return FromCache(cached, null, $"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase}.");
             }
 
-            string body = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
-            List<ReleaseInfo> releases;
-            try
-            {
-                releases = JsonSerializer.Deserialize<List<ReleaseInfo>>(body, Json) ?? [];
-            }
-            catch (JsonException ex)
-            {
-                return FromCache(cached, null, "GitHub sent a release list that could not be read (" + ex.Message + ").");
-            }
-
+            string body = await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false);
+            List<ReleaseInfo> releases = JsonSerializer.Deserialize<List<ReleaseInfo>>(body, Json) ?? [];
             var entry = new CacheEntry
             {
                 ETag = response.Headers.ETag?.ToString(),
@@ -143,39 +147,69 @@ public sealed class GitHubReleaseClient
             SaveCache(entry);
             return new ReleaseFeed(Visible(releases), ReleaseFeedSource.Network, null, null);
         }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            // No connection, or one that broke off inside the list.
+            return FromCache(cached, null, "GitHub could not be reached (" + ex.Message + ").");
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            return FromCache(cached, null, "GitHub did not answer in time.");
+        }
+        catch (JsonException ex)
+        {
+            return FromCache(cached, null, "GitHub sent a release list that could not be read (" + ex.Message + ").");
+        }
     }
 
+    /// <summary>The releases of the last answer, without asking GitHub; empty when there has been none.</summary>
+    public IReadOnlyList<ReleaseInfo> KnownReleases() => LoadCache() is { } cached ? Visible(cached.Releases) : [];
+
     /// <summary>
-    /// One release by its tag, for one older than the first page of the list. Null for a missing release, a draft, or
-    /// when GitHub cannot be asked.
+    /// An asset by its public download link alone, with no request to GitHub's API. Null for a source with a token, whose
+    /// repository may be private and have no such links.
+    /// </summary>
+    public ReleaseAsset? PublicAsset(string tag, string name, long size) => _source.Authenticated
+        ? null
+        : new ReleaseAsset { Name = name, Size = size, BrowserDownloadUrl = _source.DownloadUrl(tag, name) };
+
+    /// <summary>
+    /// One release by its tag (GET /releases/tags/{tag}), for a release older than the first page of the list.
+    /// Null when there is none, it is a draft, or GitHub cannot be asked.
     /// </summary>
     public async Task<ReleaseInfo?> GetReleaseByTagAsync(string tag, CancellationToken cancel)
     {
         ArgumentException.ThrowIfNullOrEmpty(tag);
+        if (_limit?.Until > _time.GetUtcNow()) return null;
         string url = $"{ApiBase}/repos/{Uri.EscapeDataString(_source.Owner)}/{Uri.EscapeDataString(_source.Repo)}/releases/tags/{Uri.EscapeDataString(tag)}";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         AddApiHeaders(request, "application/vnd.github+json");
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(AnswerTimeout);
         try
         {
-            using HttpResponseMessage response = await _http.SendAsync(request, cancel).ConfigureAwait(false);
+            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                DateTimeOffset now = _time.GetUtcNow();
+                if (RateLimit.IsRateLimited(response, now, out DateTimeOffset reset)) _limit?.Hit(reset > now + LongestRateLimit ? now + LongestRateLimit : reset);
                 return null;
             }
 
-            string body = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
+            string body = await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false);
             ReleaseInfo? release = JsonSerializer.Deserialize<ReleaseInfo>(body, Json);
-            return release is { Draft: false } ? release : null;
+            return release is { Draft: false } ? Visible([release])[0] : null;
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException || (ex is TaskCanceledException && !cancel.IsCancellationRequested))
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException || (ex is OperationCanceledException && !cancel.IsCancellationRequested))
         {
             return null;
         }
     }
 
     /// <summary>
-    /// A request for an asset's bytes. With a token it uses the API, which also works for a private repository. Without
-    /// one it uses the public link, because API requests count against the 60 an hour and a fresh install needs more.
+    /// A request for an asset's bytes. With a token: through the API, which also works for a private repository.
+    /// Without one: the public download link, because every API request counts against the 60 an hour GitHub allows
+    /// anonymous callers, and a fresh install downloads far more files than that.
     /// </summary>
     public HttpRequestMessage CreateAssetRequest(ReleaseAsset asset)
     {
@@ -195,6 +229,8 @@ public sealed class GitHubReleaseClient
         return request;
     }
 
+    private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null || b > a ? b : a;
+
     private void AddApiHeaders(HttpRequestMessage request, string accept)
     {
         request.Headers.Accept.Clear();
@@ -211,7 +247,17 @@ public sealed class GitHubReleaseClient
         }
     }
 
-    private static List<ReleaseInfo> Visible(IEnumerable<ReleaseInfo> releases) => releases.Where(r => !r.Draft).ToList();
+    /// <summary>The releases without drafts, each without the assets that are still being uploaded.</summary>
+    private static List<ReleaseInfo> Visible(IEnumerable<ReleaseInfo> releases)
+    {
+        List<ReleaseInfo> visible = releases.Where(r => !r.Draft).ToList();
+        foreach (ReleaseInfo release in visible)
+        {
+            release.Assets.RemoveAll(a => !a.IsUploaded);
+        }
+
+        return visible;
+    }
 
     private static ReleaseFeed FromCache(CacheEntry? cached, DateTimeOffset? reset, string problem) =>
         cached is null
@@ -275,6 +321,20 @@ public sealed class GitHubReleaseClient
     }
 }
 
+/// <summary>Until when GitHub refuses this address. Every repository's client learns it from the first one that was refused.</summary>
+public sealed class GitHubRateLimit
+{
+    private readonly Lock _gate = new();
+    private DateTimeOffset? _until;
+
+    public DateTimeOffset? Until { get { lock (_gate) return _until; } }
+
+    internal void Hit(DateTimeOffset until)
+    {
+        lock (_gate) if (_until is null || until > _until) _until = until;
+    }
+}
+
 /// <summary>Reads GitHub's rate limit answers: 403 or 429 with no requests left, or a Retry-After.</summary>
 public static class RateLimit
 {
@@ -295,8 +355,9 @@ public static class RateLimit
 
         if (Header(response, "X-RateLimit-Remaining") is "0")
         {
+            // Counted from the answer's own date, so that a wrong clock on this PC does not stretch the wait.
             reset = long.TryParse(Header(response, "X-RateLimit-Reset"), NumberStyles.None, CultureInfo.InvariantCulture, out long epoch)
-                ? DateTimeOffset.FromUnixTimeSeconds(epoch)
+                ? now + (DateTimeOffset.FromUnixTimeSeconds(epoch) - (response.Headers.Date ?? now))
                 : now + TimeSpan.FromMinutes(5);
             return true;
         }

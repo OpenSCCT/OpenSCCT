@@ -25,7 +25,7 @@ in the [documentation index](README.md).
 | Online services | [OpenScct.Master](../src/OpenScct.Master/) | Server directory, accounts, player website and connection services |
 | Bot hosting | [OpenScct.Bots](../src/OpenScct.Bots/) | Puts the bots of OpenScct.Game/AI on a server, with their navigation |
 | Test bots | [OpenScct.TestBots](../src/OpenScct.TestBots/) | Scripted network clients and automated matches for tests and smoke runs |
-| Launcher | [OpenScct.Launcher](../src/OpenScct.Launcher/), [Launcher.Core](../src/OpenScct.Launcher.Core/) | Installation, updates and content preparation |
+| Launcher | [Launcher.Core](../src/OpenScct.Launcher.Core/), [Launcher.UI](../src/OpenScct.Launcher.UI/), starters for [Windows](../src/OpenScct.Launcher/) and [Linux](../src/OpenScct.Launcher.Linux/) | Installation, updates and content preparation in Core, the shared window in UI ([design](LAUNCHER-DESIGN.md)) |
 | Game client | [game](../game/) | Godot scenes, views, cameras, HUD, audio and UI |
 | Content conversion | [content/svmbuild](../content/svmbuild/) | Converts an original installation into maps and shared content packs |
 | Evidence and code generation | [OpenScct.Provenance](../src/OpenScct.Provenance/), [CodeGen](CODEGEN.md), [re](../re/README.md) | Links ports to specifications and original behavior |

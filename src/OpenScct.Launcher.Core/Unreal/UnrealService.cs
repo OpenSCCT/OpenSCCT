@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using OpenScct.Launcher.Content;
 using OpenScct.Launcher.GitHub;
 using OpenScct.Launcher.Install;
 using OpenScct.Launcher.Launch;
@@ -23,9 +24,11 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Unreal;
 
 /// <summary>
-/// Installs, updates and starts the Unreal Engine build, published as GitHub releases tagged v&lt;version&gt;. It has
-/// its own install root (<see cref="LauncherLayout.Unreal"/>) and shares <see cref="UpdateService"/> and
-/// <see cref="DeltaInstaller"/> with the Godot game. The build reads the active Steam conversion for its base assets.
+/// Installs, updates and starts the Unreal Engine build of OpenSCCT ("OpenSCCT Unreal"), published as GitHub releases
+/// tagged v&lt;version&gt;. It has its own install root (<see cref="LauncherLayout.Unreal"/>), laid out like the game's:
+/// install.json, versions\&lt;v&gt;\, downloads\ and cache\. Updates go through the game's <see cref="UpdateService"/>
+/// and <see cref="DeltaInstaller"/> (changed files and binary patches from the shared <see cref="StoreTag"/> release,
+/// the whole ZIP as the fallback, a pending switch while the game runs). The game uses the active local Steam conversion for base assets and can load optional maps.
 /// Windows only.
 /// </summary>
 public sealed class UnrealService
@@ -64,27 +67,24 @@ public sealed class UnrealService
     private string? _contentRoot;
     private readonly LauncherLayout _layout;
     private readonly LauncherLayout _install;
-    private readonly HttpClient _http;
     private readonly VersionStore _store;
     private readonly GitHubReleaseClient _github;
     private readonly UpdateService _updates;
 
-    /// <param name="layout">The main launcher layout. The build goes in its <see cref="LauncherLayout.Unreal"/>
-    /// folder.</param>
-    /// <param name="http">The shared client. No GitHub token is ever used.</param>
-    /// <param name="repository">"owner/name" of the releases. Null or invalid means
-    /// <see cref="DefaultRepository"/>.</param>
-    public UnrealService(LauncherLayout layout, HttpClient http, string? repository = null)
+    /// <param name="layout">The main launcher layout; the build goes in its <see cref="LauncherLayout.Unreal"/> folder.</param>
+    /// <param name="http">The shared client; no GitHub token is ever used.</param>
+    /// <param name="repository">"owner/name" of the releases; null or invalid means <see cref="DefaultRepository"/>.</param>
+    /// <param name="limit">Shared with the other products' release lists.</param>
+    public UnrealService(LauncherLayout layout, HttpClient http, string? repository = null, GitHubRateLimit? limit = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(http);
         _layout = layout;
-        _http = http;
         Repository = IsValidRepository(repository) ? repository!.Trim() : DefaultRepository;
         string[] parts = Repository.Split('/');
         _install = new LauncherLayout(layout.Unreal, LauncherPlatform.UnrealWindowsX64);
         _store = new VersionStore(_install);
-        _github = new GitHubReleaseClient(http, new ReleaseSource(parts[0], parts[1], null), _install.Cache);
+        _github = new GitHubReleaseClient(http, new ReleaseSource(parts[0], parts[1], null), _install.Cache, time, limit);
         _updates = new UpdateService(_install, _store, _github, http, new Probe(this), ReleaseNames.Unreal);
     }
 
@@ -107,6 +107,15 @@ public sealed class UnrealService
         set => _updates.FreeSpaceProbe = value;
     }
 
+    /// <summary>Fetches every asset. Tests replace it with one that does not wait.</summary>
+    internal ResumableDownloader Downloader { get => _updates.Downloader; set => _updates.Downloader = value; }
+
+    /// <summary>The releases of the last answer, without asking GitHub.</summary>
+    public IReadOnlyList<ReleaseInfo> KnownReleases() => _github.KnownReleases();
+
+    /// <summary>A version is recorded as installed, and its folder is missing or cannot be read.</summary>
+    public bool Broken => _store.LoadManifest().Current is not null && Installed() is null;
+
     /// <summary>The "owner/name" repository the releases come from.</summary>
     public string Repository { get; }
 
@@ -114,7 +123,10 @@ public sealed class UnrealService
 
     public string InstallRoot => _layout.Unreal;
 
-    /// <summary>True for "owner/name" as GitHub allows it.</summary>
+    /// <summary>
+    /// True for "owner/name" as GitHub allows it: an owner of up to 39 letters, digits and hyphens (not starting with a
+    /// hyphen) and a name of up to 100 letters, digits, '.', '-' and '_' (not "." or "..").
+    /// </summary>
     public static bool IsValidRepository(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -169,8 +181,8 @@ public sealed class UnrealService
     public SemVersion? Pending => _store.Pending();
 
     /// <summary>
-    /// Whether an Unreal game runs: a process named in <see cref="ProcessNames"/> from under <see cref="InstallRoot"/>,
-    /// or one whose exe path cannot be read.
+    /// Whether an Unreal game runs: a process with one of <see cref="ProcessNames"/> started from under
+    /// <see cref="InstallRoot"/>, or whose exe cannot be read.
     /// </summary>
     public bool IsRunning => RunningGames().Count > 0;
 
@@ -219,16 +231,60 @@ public sealed class UnrealService
     }
 
     public string? PlaySetupProblem(UnrealInstallation installed) =>
-        LegacyPlayRoot(installed) is null ? SetupProblem(installed) : null;
+        LegacyPlayRoot(installed) is null ? SetupProblem(installed) : Damage(installed);
+
+    /// <summary>What is missing from an installed version, or null. Installing the same version again repairs it.</summary>
+    public static string? Damage(UnrealInstallation installed)
+    {
+        ArgumentNullException.ThrowIfNull(installed);
+        string game = Path.Combine(installed.Folder, "OpenSCCTUnreal");
+        bool converter = !SupportsSteamContent(installed.Version) || File.Exists(RuntimeHost(installed)) && File.Exists(SetupAssembly(installed))
+            && UnrealSteamInstall.ReadRecipe(Path.Combine(installed.Folder, "contenttools")) is not null;
+        if (!converter) return $"The standalone converter is missing or damaged. Repair or reinstall {DisplayName} {installed.Version}.";
+        if (!File.Exists(Path.Combine(game, "Binaries", "Win64", "OpenSCCTUnreal-Win64-Shipping.exe")) || !HasPaks(installed.Folder, game))
+            return $"Game files are missing from {DisplayName} {installed.Version}. Repair it to download them again.";
+        return null;
+    }
+
+    /// <summary>A packaged build has an Engine folder, and its assets in pak files: a .utoc index belongs to a .ucas.</summary>
+    private static bool HasPaks(string folder, string game)
+    {
+        string paks = Path.Combine(game, "Content", "Paks");
+        if (!Directory.Exists(Path.Combine(folder, "Engine")) && !Directory.Exists(Path.Combine(game, "Content"))) return true;
+        if (!Directory.Exists(paks) || !Directory.EnumerateFiles(paks, "*.pak").Any()) return false;
+        return Directory.EnumerateFiles(paks, "*.utoc").All(f => File.Exists(Path.ChangeExtension(f, ".ucas")))
+            && Directory.EnumerateFiles(paks, "*.ucas").All(f => File.Exists(Path.ChangeExtension(f, ".utoc")));
+    }
+
+    /// <summary>
+    /// The release to install next: a newer one, or the installed version again when its files are damaged. Null when
+    /// there is nothing to do, or the damaged version is not published any more.
+    /// </summary>
+    public VersionedRelease? NextInstall(UnrealCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        UnrealInstallation? installed = Installed();
+        if (installed is null) return check.Latest;
+        if (check.Latest is { } latest && latest.Version > (Pending ?? installed.Version)) return latest;
+        if (Damage(installed) is null) return null;
+        ReleaseInfo? store = check.Feed.Releases.FirstOrDefault(r => string.Equals(r.TagName, StoreTag, StringComparison.Ordinal) && !r.Draft);
+        return check.Feed.Releases.Select(r => Offer(r, store, _install.Platform)).OfType<VersionedRelease>().FirstOrDefault(r => r.Version == installed.Version);
+    }
+
+    /// <summary>
+    /// Why the game files could not be built after an install, or null. Asked before the download: without them the
+    /// game does not start.
+    /// </summary>
+    public string? SteamSourceProblem(string? steamFolder) =>
+        ActiveContentRoot() is null && GodotSteamContent.FindSource(steamFolder) is null
+            ? $"{DisplayName} builds its maps and assets from the Steam copy of Chaos Theory, which was not found. Choose its folder first."
+            : null;
 
     public static string? SetupProblem(UnrealInstallation installed)
     {
         if (!SupportsSteamContent(installed.Version))
             return $"Update {UnrealService.DisplayName} to {MinimumSteamVersion} or later to set up your Steam game files directly.";
-        if (!File.Exists(RuntimeHost(installed)) || !File.Exists(SetupAssembly(installed)) ||
-            UnrealSteamInstall.ReadRecipe(Path.Combine(installed.Folder, "contenttools")) is null)
-            return $"The standalone converter is missing or damaged. Repair or reinstall {UnrealService.DisplayName} {installed.Version}.";
-        return null;
+        return Damage(installed);
     }
 
     private static string RuntimeHost(UnrealInstallation installed) =>
@@ -242,8 +298,8 @@ public sealed class UnrealService
         : null;
 
     /// <summary>
-    /// The newest compatible release: a version tag with a launcher.json and the build's ZIP or file list. A missing
-    /// repository gives no release and no problem.
+    /// The newest compatible release: a version tag with a launcher.json and the build's ZIP or file list, without
+    /// prereleases unless asked for. A missing repository gives no release and no problem.
     /// </summary>
     public async Task<UnrealCheck> CheckAsync(bool includePrereleases, CancellationToken cancel)
     {
@@ -284,8 +340,8 @@ public sealed class UnrealService
     internal static string MetadataName(SemVersion version) => $"{ReleasePicker.UnrealPrefix}{version}-win-x64.launcher.json";
 
     /// <summary>
-    /// Checks the release's launcher.json, then installs the changed files from its file list, or the whole ZIP without
-    /// one. It becomes current at once, or when the running game closes.
+    /// Checks the release's launcher.json, then installs its build: the changed files (and patches) from its file list
+    /// when it has one, else the whole ZIP. It becomes current at once, or when the running game closes.
     /// </summary>
     public async Task<UnrealInstallResult> InstallAsync(VersionedRelease release, IProgress<UnrealProgress>? progress, CancellationToken cancel)
     {
@@ -299,12 +355,12 @@ public sealed class UnrealService
         bool repair = false;
         if (_store.Current() is { } current && current == release.Version)
         {
-            if (Installed() is not null)
+            if (Installed() is { } installed && Damage(installed) is null)
             {
                 return new UnrealInstallResult(UnrealInstallOutcome.AlreadyCurrent, release.Version, null, null);
             }
 
-            // The folder has its starter but no readable version.json: install the version again over it.
+            // The folder has its starter but no readable version.json, or files are missing: install the version again over it.
             repair = true;
         }
 
@@ -351,7 +407,8 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// Moves the current version's damaged folder aside so the install builds it again. Refuses while the game runs.
+    /// Moves the current version's damaged folder aside (it is pruned later), so the install builds it again. Refuses
+    /// while the game runs, since it may be running from that folder.
     /// </summary>
     private void SetAsideBrokenVersion(SemVersion version)
     {
@@ -400,40 +457,20 @@ public sealed class UnrealService
         }
     }
 
-    private async Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel)
-    {
-        const string tooLarge = $"The {UnrealService.DisplayName} release information is too large to be read.";
-        using HttpRequestMessage request = _github.CreateAssetRequest(asset);
-        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > MaxMetadataBytes)
-        {
-            throw new UpdateRejectedException(tooLarge);
-        }
-
-        await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
-        using var memory = new MemoryStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = await input.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
-        {
-            if (memory.Length + count > MaxMetadataBytes)
-            {
-                throw new UpdateRejectedException(tooLarge);
-            }
-
-            memory.Write(buffer, 0, count);
-        }
-
-        return Encoding.UTF8.GetString(memory.ToArray());
-    }
+    private Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel) =>
+        _updates.Downloader.GetTextAsync(() => _github.CreateAssetRequest(asset), MaxMetadataBytes, cancel);
 
     /// <summary>Makes a pending version current when no Unreal game runs. True when it switched.</summary>
+    /// <summary>Without previews, a preview that waits for the game to close is deleted and never becomes current. True when there was one.</summary>
+    public bool DiscardWaitingPreview(bool includePrereleases) => _updates.DiscardWaitingPreview(includePrereleases);
+
     public bool FinishPendingSwitch() => _updates.TryFinishPending() == InstallOutcome.Activated;
 
     /// <summary>
-    /// How to start the current version, after switching to a pending one. Throws
-    /// <see cref="InvalidOperationException"/> with a message for the player when it cannot start.
+    /// How to start the current version: its starter exe, given the OpenSCCT content folder as
+    /// <c>-ScctContent="&lt;Steam build&gt;"</c> (quoted after the '=', which Unreal's parser needs for a path with spaces).
+    /// A pending version is made current first. Throws <see cref="InvalidOperationException"/> with a sentence for the
+    /// player when it cannot start.
     /// </summary>
     public ProcessStartInfo StartInfo()
     {
@@ -476,8 +513,8 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// <c>-ScctContent="&lt;folder&gt;"</c>, quoted after the '='. Unreal's parser stops at the first space otherwise,
-    /// and ProcessStartInfo.ArgumentList would quote the whole argument.
+    /// <c>-ScctContent="&lt;folder&gt;"</c>, written by hand: Unreal's parser reads a value up to the first space unless it
+    /// is quoted after the '=' (ProcessStartInfo.ArgumentList would quote the whole argument instead).
     /// </summary>
     internal static string ContentArgument(string folder)
     {
@@ -497,9 +534,10 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// True when the Visual C++ x64 runtime is missing or older than the one the build carries
-    /// (<see cref="MinimumVcRuntime"/> when that cannot be read). Checks HKLM ...\VC\Runtimes\X64 in both registry
-    /// views. A 2015-2019 runtime writes the same key, so the version matters. Always false outside Windows.
+    /// True when the Visual C++ x64 runtime the build needs is not installed, or is older than the one it carries
+    /// (HKLM ...\VC\Runtimes\X64, Installed = 1 and Major.Minor.Bld at least the bundled vc_redist.x64.exe's version,
+    /// or <see cref="MinimumVcRuntime"/> when that cannot be read; in either registry view). An old 2015-2019 runtime
+    /// writes the same key, but lacks what an Unreal Engine 5 build needs. Always false outside Windows.
     /// </summary>
     public bool VcRuntimeMissing()
     {
@@ -582,8 +620,14 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// The Visual C++ installer the current version carries, run through the shell so it can ask for elevation. Null
-    /// when there is none.
+    /// Whether the Visual C++ installer did its work: installed, a newer one is there already, or a restart finishes it.
+    /// Any other code is a failure or a declined prompt.
+    /// </summary>
+    public static bool VcRuntimeInstalled(int exitCode) => exitCode is 0 or 1638 or 3010;
+
+    /// <summary>
+    /// The Visual C++ runtime installer the current version carries (Prerequisites\vc_redist.x64.exe), run through the
+    /// shell so it can ask for elevation; null when there is none.
     /// </summary>
     public ProcessStartInfo? VcRuntimeInstaller()
     {
@@ -599,8 +643,29 @@ public sealed class UnrealService
     }
 
     /// <summary>
-    /// Deletes the Unreal build and, when asked, its map packs (<see cref="LauncherLayout.UnrealPacks"/>). Refuses
-    /// while the game runs. The game's saved settings stay.
+    /// Where the Unreal game keeps the map packs it downloads: under the content folder the launcher hands it. Older builds
+    /// used <see cref="LauncherLayout.UnrealPacks"/>.
+    /// </summary>
+    public string MapPacks => MapPacksIn(_layout);
+
+    /// <summary>Maps were downloaded, in either of the two folders.</summary>
+    public bool HasMapPacks => HasFiles(MapPacks) || HasFiles(_layout.UnrealPacks);
+
+    /// <summary>The folder to show: the older one when the maps are only there.</summary>
+    public string ShownMapPacks => !HasFiles(MapPacks) && HasFiles(_layout.UnrealPacks) ? _layout.UnrealPacks : MapPacks;
+
+    private static bool HasFiles(string folder) => Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+
+    public static string MapPacksIn(LauncherLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return Path.Combine(layout.Unreal, "content", "packs");
+    }
+
+    /// <summary>
+    /// Deletes the Unreal build (<see cref="LauncherLayout.Unreal"/>) and, when asked, its map packs
+    /// (<see cref="MapPacks"/>). Refuses while the game runs. Never touches the Godot game, the
+    /// OpenSCCT content, the editor or the game's own saved settings (outside the launcher's folder).
     /// </summary>
     public async Task<UnrealUninstallResult> UninstallAsync(bool removeMapPacks, IProgress<UnrealProgress>? progress, CancellationToken cancel)
     {
@@ -612,7 +677,15 @@ public sealed class UnrealService
         cancel.ThrowIfCancellationRequested();
         var failures = new List<string>();
         progress?.Report(new UnrealProgress($"Uninstalling {UnrealService.DisplayName}", CanCancel: false));
-        await Task.Run(() => Delete(_layout.Unreal, failures), CancellationToken.None).ConfigureAwait(false);
+        await Task.Run(() =>
+        {
+            if (removeMapPacks || !HasFiles(MapPacks)) Delete(_layout.Unreal, failures);
+            else
+            {
+                DeleteAllBut(_layout.Unreal, "content", failures);
+                DeleteAllBut(_install.Content, "packs", failures);
+            }
+        }, CancellationToken.None).ConfigureAwait(false);
         if (removeMapPacks)
         {
             progress?.Report(new UnrealProgress("Removing Unreal map packs", CanCancel: false));
@@ -621,6 +694,20 @@ public sealed class UnrealService
 
         progress?.Report(new UnrealProgress($"{UnrealService.DisplayName} uninstalled", CanCancel: false));
         return new UnrealUninstallResult(failures);
+    }
+
+    private void DeleteAllBut(string folder, string kept, List<string> failures)
+    {
+        var info = new DirectoryInfo(folder);
+        // What a link leads to is not the launcher's.
+        if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+        foreach (FileSystemInfo entry in info.EnumerateFileSystemInfos())
+        {
+            if (string.Equals(entry.Name, kept, StringComparison.OrdinalIgnoreCase)) continue;
+            if (entry is DirectoryInfo) { Delete(entry.FullName, failures); continue; }
+            try { entry.Delete(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failures.Add(entry.FullName); }
+        }
     }
 
     private void Delete(string folder, List<string> failures)

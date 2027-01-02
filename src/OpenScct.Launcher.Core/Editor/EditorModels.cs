@@ -14,13 +14,19 @@ public sealed record EditorOffer(VersionedRelease Release, ReleaseAsset Archive,
 {
     public SemVersion Version => Release.Version;
 }
-public sealed record EditorCheck(ReleaseFeed Feed, EditorOffer? Latest, EditorInstallation? Installed, bool UpdateAvailable);
+public sealed record EditorCheck(ReleaseFeed Feed, EditorOffer? Latest, EditorInstallation? Installed, bool UpdateAvailable)
+{
+    /// <summary>Why there is nothing to install. Offline, that is the connection and not a missing release.</summary>
+    public string NothingToInstall => CheckLine.NothingToInstall(Feed, "OpenSCCT Editor");
+}
 public sealed record EditorProgress(string Phase, long Received = 0, long Total = 0, double BytesPerSecond = 0, bool CanCancel = true);
-/// <summary>
-/// The install path is free again. RetainedPath holds modified or unlisted files and anything cleanup could not remove.
-/// Failures lists cleanup errors, not the user files kept on purpose.
-/// </summary>
-public sealed record EditorUninstallResult(string? RetainedPath, IReadOnlyList<string> Failures);
+/// <summary>The install path is free again. Modified or unlisted files, and any files cleanup could not remove,
+/// remain in RetainedPath. Failures name cleanup errors, not ordinary user files deliberately kept.</summary>
+public sealed record EditorUninstallResult(string? RetainedPath, IReadOnlyList<string> Failures)
+{
+    /// <summary>The list of files could not be read, so nothing was deleted and the whole folder is in RetainedPath.</summary>
+    public bool Whole { get; init; }
+}
 
 /// <summary>The format-1 package contract also used by the editor's own updater.</summary>
 internal sealed class EditorManifest

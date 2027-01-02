@@ -278,21 +278,9 @@
       "bytes": 1421158,
       "sha256": "cb148891a9cdbda0c06bda5a7aa29d0fa46a2213b09a6093773686d657076b42"
     },
-    "src/openscct.launcher/branding/library-editor.jpg": {
-      "bytes": 222457,
-      "sha256": "6c291a5425fc57f0bd419ef18861d10ec7436e1c61da6aa732101f204d29d114"
-    },
-    "src/openscct.launcher/branding/library-unreal.jpg": {
-      "bytes": 119083,
-      "sha256": "3a9650c08a1f0c381bd1880d4633eeebb6fe8df7bc444cf4afe1216f1cecb5e4"
-    },
-    "src/openscct.launcher/branding/library-godot.jpg": {
-      "bytes": 247491,
-      "sha256": "8d3ae712bdafc7e444b31c38c60fb1cb1a3ade1badcd7ce9e51034c1acd42b00"
-    },
-    "src/openscct.launcher/branding/operation.jpg": {
-      "bytes": 125055,
-      "sha256": "a4a61c159fb4372f97e73bb84ab243c5f2b84013c9128cf623811c00ba8582c8"
+    "src/openscct.launcher.ui/film/flight.ivf": {
+      "bytes": 11356863,
+      "sha256": "29f202b549d309f94d1d29e45c55adfcf0ccb4397c9d51bda479d7165eb75a46"
     }
   },
   "additional_credits": [

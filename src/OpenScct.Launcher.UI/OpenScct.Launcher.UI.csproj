@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OpenScct.Launcher.UI</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="launcher-ui-shots" />
+    <InternalsVisibleTo Include="OpenScct.LauncherFilm" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="../OpenScct.Launcher.Core/OpenScct.Launcher.Core.csproj" />
+    <Compile Include="../../shared/ProjectLinks.cs" Link="Shared/ProjectLinks.cs" />
+    <!-- Saira and Saira Condensed, SIL Open Font License 1.1, from github.com/google/fonts. -->
+    <AvaloniaResource Include="Fonts/**/*.ttf" />
+    <EmbeddedResource Include="Fonts/**/OFL*.txt" LogicalName="OpenScct.Launcher.UI.licenses.%(Filename)%(Extension)" />
+    <!-- What the exe carries beside our own code. Settings shows them, and the Linux archive has them as files too. -->
+    <EmbeddedResource Include="licenses/*.txt;../../packaging/licenses/Dotnet-*.txt" LogicalName="OpenScct.Launcher.UI.licenses.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../game/branding/icon.ico" LogicalName="OpenScct.Launcher.UI.icon.ico" />
+    <EmbeddedResource Include="../../docs/images/launcher/*.jpg" LogicalName="OpenScct.Launcher.UI.art.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/images/launcher-maps/*.jpg" LogicalName="OpenScct.Launcher.UI.maps.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Film/flight.ivf" LogicalName="OpenScct.Launcher.UI.film.ivf" />
+    <EmbeddedResource Include="Film/native/LICENSE-dav1d.txt" LogicalName="OpenScct.Launcher.UI.licenses.dav1d.txt" />
+  </ItemGroup>
+</Project>

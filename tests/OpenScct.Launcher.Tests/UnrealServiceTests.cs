@@ -192,7 +192,8 @@ public sealed class UnrealServiceTests
         Assert.Equal(pack.Length + Gzip(version).Length + Patch.Length, result.DownloadedBytes);
         Assert.Equal(files.Files.Sum(f => f.Size), result.BuildBytes);
         Assert.Contains(phases, p => p.Phase == "Checking installed files");
-        Assert.Contains(github.Requests, r => r.EndsWith("/releases/tags/" + UnrealService.StoreTag, StringComparison.Ordinal));
+        // The file list names tag and file: no lookup, which would count against GitHub's hourly limit.
+        Assert.DoesNotContain(github.Requests, r => r.Contains("/releases/tags/", StringComparison.Ordinal));
         Assert.Contains(store.Keys.Single(k => k.EndsWith(".osdiff", StringComparison.Ordinal)), github.Requests.Select(Name));
         Assert.DoesNotContain(Builds.Sha256(New) + ".gz", github.Requests.Select(Name));
         Assert.DoesNotContain("OpenSCCT-Unreal-0.2.0-win-x64.zip", github.Requests.Select(Name));
@@ -560,6 +561,88 @@ public sealed class UnrealServiceTests
         Assert.Equal($"{UnrealService.DisplayName} uninstalled", phases[^1].Phase);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UninstallKeepsTheMapPacksTheGameDownloadedWhenAsked(bool removeMapPacks)
+    {
+        using var dir = new TempDir();
+        var github = new FakeGitHub();
+        github.AddVersion("0.1.11", Zip("0.1.11"));
+        (UnrealService service, LauncherLayout layout) = Create(dir, github);
+        var cancel = TestContext.Current.CancellationToken;
+        await service.InstallAsync((await service.CheckAsync(false, cancel)).Latest!, null, cancel);
+        string generation = SteamFiles(layout);
+        // Where the game puts them: "packs" under the content folder it is started with.
+        string directory = service.StartInfo().Environment[UnrealSteamInstall.ContentDirectoryVariable]!;
+        Assert.Equal(Path.Combine(directory, "packs"), service.MapPacks);
+        string map = Path.Combine(service.MapPacks, "svmap", "Map", "manifest.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(map)!);
+        File.WriteAllText(map, "{}");
+
+        Assert.Empty((await service.UninstallAsync(removeMapPacks, null, cancel)).Failures);
+
+        Assert.Equal(!removeMapPacks, File.Exists(map));
+        Assert.False(Directory.Exists(generation));
+        Assert.Null(service.Installed());
+        Assert.Equal(!removeMapPacks, Directory.Exists(layout.Unreal));
+    }
+
+    [Theory]
+    [InlineData("OpenSCCTUnreal/Content/Paks/pakchunk0-Windows.pak")]
+    [InlineData("OpenSCCTUnreal/Content/Paks/pakchunk0-Windows.ucas")]
+    [InlineData(Shipping)]
+    [InlineData("OpenSCCTUnreal/Binaries/DotNet/dotnet.exe")]
+    public async Task ADamagedVersionIsInstalledAgainAndItsGameFilesAreKept(string lost)
+    {
+        using var dir = new TempDir();
+        var github = new FakeGitHub();
+        github.AddVersion("0.1.11", Zip("0.1.11", paks: true));
+        (UnrealService service, LauncherLayout layout) = Create(dir, github);
+        var cancel = TestContext.Current.CancellationToken;
+        UnrealCheck check = await service.CheckAsync(false, cancel);
+        Assert.Equal("0.1.11", service.NextInstall(check)!.Version.ToString());
+        await service.InstallAsync(check.Latest!, null, cancel);
+        string generation = SteamFiles(layout);
+        Assert.Null(UnrealService.Damage(service.Installed()!));
+        Assert.Null(service.NextInstall(check));
+
+        File.Delete(Path.Combine(service.Installed()!.Folder, lost));
+        Assert.NotNull(UnrealService.Damage(service.Installed()!));
+        Assert.Throws<InvalidOperationException>(service.StartInfo);
+        VersionedRelease repair = service.NextInstall(check)!;
+        Assert.Equal("0.1.11", repair.Version.ToString());
+        service.RunningOverride = () => true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallAsync(repair, null, cancel));
+        service.RunningOverride = () => false;
+
+        Assert.Equal(UnrealInstallOutcome.Installed, (await service.InstallAsync(repair, null, cancel)).Outcome);
+        Assert.Null(UnrealService.Damage(service.Installed()!));
+        Assert.Equal(generation, service.ActiveContentRoot());
+    }
+
+    [Fact]
+    public async Task TheSteamCopyIsAskedForBeforeTheDownload()
+    {
+        using var dir = new TempDir();
+        var github = new FakeGitHub();
+        github.AddVersion("0.1.11", Zip("0.1.11"));
+        (UnrealService service, LauncherLayout layout) = Create(dir, github);
+        Assert.Contains("Steam copy", service.SteamSourceProblem(dir.Combine("nowhere")));
+        var cancel = TestContext.Current.CancellationToken;
+        await service.InstallAsync((await service.CheckAsync(false, cancel)).Latest!, null, cancel);
+        SteamFiles(layout);
+        Assert.Null(service.SteamSourceProblem(dir.Combine("nowhere")));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1638, true)]
+    [InlineData(3010, true)]
+    [InlineData(1602, false)]
+    [InlineData(1603, false)]
+    public void OnlyAFinishedRuntimeInstallCounts(int exitCode, bool installed) => Assert.Equal(installed, UnrealService.VcRuntimeInstalled(exitCode));
+
     [Fact]
     public async Task ForceCloseEndsOnlyGamesStartedFromTheInstallRoot()
     {
@@ -725,7 +808,7 @@ public sealed class UnrealServiceTests
     }
 
     /// <summary>A complete generation built with the installed Unreal edition's converter.</summary>
-    private static string SteamFiles(LauncherLayout layout)
+    internal static string SteamFiles(LauncherLayout layout)
     {
         string id = Guid.NewGuid().ToString("N");
         string directory = Path.Combine(layout.Unreal, "content");
@@ -757,7 +840,7 @@ public sealed class UnrealServiceTests
     });
 
     /// <summary>A packaged build: one "OpenSCCT Unreal" folder with the starter, the Shipping exe and big.bin = old.bin.</summary>
-    private static byte[] Zip(string version)
+    internal static byte[] Zip(string version, bool paks = false)
     {
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
@@ -769,6 +852,11 @@ public sealed class UnrealServiceTests
             Write(zip, "OpenSCCT Unreal/contenttools/setup/OpenScct.UnrealSetup.dll", Bytes("setup"));
             Write(zip, "OpenSCCT Unreal/OpenSCCTUnreal/Binaries/DotNet/dotnet.exe", Bytes("private runtime"));
             Write(zip, "OpenSCCT Unreal/data/big.bin", Old);
+            if (paks)
+            {
+                foreach (string end in new[] { ".pak", ".utoc", ".ucas" })
+                    Write(zip, "OpenSCCT Unreal/OpenSCCTUnreal/Content/Paks/pakchunk0-Windows" + end, Bytes(end));
+            }
             Write(zip, "OpenSCCT Unreal/version.json", VersionJson(version));
         }
 
@@ -822,7 +910,7 @@ public sealed class UnrealServiceTests
     /// A GitHub repository of Unreal releases: version releases with their ZIP, checksums, launcher.json and file list,
     /// and the store release, optionally reachable by its tag only (older than the first page).
     /// </summary>
-    private sealed class FakeGitHub
+    internal sealed class FakeGitHub
     {
         private readonly List<(ReleaseInfo Release, bool InFeed)> _releases = [];
         private long _nextId = 1;

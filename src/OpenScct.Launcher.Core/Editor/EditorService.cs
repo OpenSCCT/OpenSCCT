@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -28,20 +29,25 @@ public sealed partial class EditorService
     public static readonly SemVersion MinimumSteamEditorVersion = SemVersion.Parse("0.2.54");
     public static bool SupportsSteamContent(SemVersion? version) => version >= MinimumSteamEditorVersion;
     private readonly LauncherLayout _layout;
-    private readonly HttpClient _http;
     private readonly GitHubReleaseClient _github;
-    private readonly ResumableDownloader _downloader;
+    private readonly TimeProvider _time;
+    /// <summary>Fetches every asset. Tests replace it with one that does not wait.</summary>
+    internal ResumableDownloader Downloader { get; set; }
     internal Func<string, SemVersion, CancellationToken, Task>? ProbeOverride { get; set; }
     internal Func<string, bool>? RunningOverride { get; set; }
     internal Func<ProcessStartInfo, Task>? RunCliOverride { get; set; }
 
-    public EditorService(LauncherLayout layout, HttpClient http)
+    /// <param name="limit">Shared with the other products' release lists.</param>
+    public EditorService(LauncherLayout layout, HttpClient http, GitHubRateLimit? limit = null, TimeProvider? time = null)
     {
         _layout = layout;
-        _http = http;
-        _github = new GitHubReleaseClient(http, new ReleaseSource(ReleaseSource.DefaultOwner, "OpenSCCT-Editor", null), layout.EditorCache);
-        _downloader = new ResumableDownloader(http);
+        _time = time ?? TimeProvider.System;
+        _github = new GitHubReleaseClient(http, new ReleaseSource(ReleaseSource.DefaultOwner, "OpenSCCT-Editor", null), layout.EditorCache, time, limit);
+        Downloader = new ResumableDownloader(http);
     }
+
+    /// <summary>The releases of the last answer, without asking GitHub.</summary>
+    public IReadOnlyList<ReleaseInfo> KnownReleases() => _github.KnownReleases();
 
     public EditorInstallation? Installed()
     {
@@ -83,11 +89,11 @@ public sealed partial class EditorService
     {
         var installed = Installed();
         if (installed is not null && !SupportsSteamContent(installed.Version))
-            return $"Update the Editor to {MinimumSteamEditorVersion} or later to use content built from Steam.";
+            return $"Update the Editor to {MinimumSteamEditorVersion} or later to use the installed game files.";
         SemVersion minimum = installed?.MinimumGameVersion > MinimumGameVersion ? installed.MinimumGameVersion : MinimumGameVersion;
         SemVersion? game = new VersionStore(_layout).Current();
         if (game is null || game < minimum) return $"Editor needs OpenSCCT {minimum} or later. Set up Editor to install the game.";
-        return SteamContentInstall.ActiveRoot(_layout.Content) is null ? "Build the Editor's stock game files from your Steam installation." : null;
+        return SteamContentInstall.ActiveRoot(_layout.Content) is null ? "The maps and assets the Editor needs are not installed. Set up Editor to download them." : null;
     }
 
     public bool IsRunning => (RunningOverride?.Invoke(_layout.Editor) ?? RunningIn(_layout.Editor)) || UpdateInProgress;
@@ -158,23 +164,41 @@ public sealed partial class EditorService
         return info;
     }
 
-    public async Task InstallOrUpdateAsync(EditorOffer offer, IProgress<EditorProgress>? progress, CancellationToken cancel)
+    /// <summary>The launcher installed this Editor, and files it cannot run without are missing or unreadable.</summary>
+    public bool Damaged => Directory.Exists(_layout.Editor) && Installed() is null && !NeedsRecovery && File.Exists(Path.Combine(_layout.Editor, ManagedMarker));
+
+    /// <summary>Why the Editor cannot be installed or repaired here, or null. Asked before anything is downloaded for it.</summary>
+    public string? InstallProblem()
+    {
+        if (!_layout.Platform.Equals(LauncherPlatform.WindowsX64)) return "Editor installation is currently supported on Windows only.";
+        if (NeedsRecovery || Installed() is not null || !Directory.Exists(_layout.Editor)) return null;
+        if ((File.GetAttributes(_layout.Editor) & FileAttributes.ReparsePoint) != 0 || !Damaged)
+            return $"The editor folder exists but is incomplete, and the launcher did not install it. Move {_layout.Editor} aside before installing; your files have been kept.";
+        return IsRunning ? "The editor is damaged. Save your work and close the editor and its command-line tools so it can be repaired." : null;
+    }
+
+    /// <param name="offered">The version that is to be installed, or null.</param>
+    public string? InstallProblem(SemVersion? offered) => InstallProblem()
+        ?? (!NeedsRecovery && Installed() is { } installed && offered > installed.Version && !File.Exists(Path.Combine(_layout.Editor, ManagedMarker))
+            ? $"The launcher did not install this Editor, so it cannot update it. Update it from the Editor itself, or move {_layout.Editor} aside first." : null);
+
+    /// <returns>Where the damaged editor folder that was replaced is kept, or null.</returns>
+    public async Task<string?> InstallOrUpdateAsync(EditorOffer offer, IProgress<EditorProgress>? progress, CancellationToken cancel)
     {
         if (!_layout.Platform.Equals(LauncherPlatform.WindowsX64)) throw new InvalidOperationException("Editor installation is currently supported on Windows only.");
         if (NeedsRecovery) await RecoverAsync(progress, cancel).ConfigureAwait(false);
         EditorInstallation? installed = Installed();
         if (installed is not null)
         {
-            if (offer.Version <= installed.Version) return;
+            if (offer.Version <= installed.Version) return null;
             if (!File.Exists(Path.Combine(_layout.Editor, ManagedMarker)))
                 throw new InvalidOperationException("This editor folder is not managed by the launcher. Keep it separate from the launcher installation.");
             if (IsRunning) throw new InvalidOperationException("Save your work and close the editor and its command-line tools before updating here. The editor can also update itself.");
             await UpdateAsync(offer, progress, cancel).ConfigureAwait(false);
-            return;
+            return null;
         }
 
-        if (Directory.Exists(_layout.Editor))
-            throw new InvalidOperationException("The editor folder exists but is incomplete. Restore its interrupted update or move that folder aside before reinstalling; your files have been kept.");
+        if (InstallProblem() is { } refused) throw new InvalidOperationException(refused);
 
         progress?.Report(new("Downloading editor"));
         string metadata = await SmallAssetAsync(offer.Metadata, cancel).ConfigureAwait(false);
@@ -182,7 +206,7 @@ public sealed partial class EditorService
         string expected = Checksums.FindExpected(await SmallAssetAsync(offer.Checksum, cancel).ConfigureAwait(false), offer.Archive.Name)
             ?? throw new InvalidDataException("The editor archive has no valid published checksum.");
         string zip = Path.Combine(_layout.EditorDownloads, offer.Archive.Name);
-        await _downloader.DownloadAsync(() => _github.CreateAssetRequest(offer.Archive), zip,
+        await Downloader.DownloadAsync(() => _github.CreateAssetRequest(offer.Archive), zip,
             new(offer.Archive.Id, offer.Archive.Size, offer.Archive.UpdatedAt),
             new InlineProgress<DownloadProgress>(p => progress?.Report(new("Downloading editor", p.Received, p.Total, p.BytesPerSecond))), cancel).ConfigureAwait(false);
         if (!await Checksums.VerifyAsync(zip, expected, cancel).ConfigureAwait(false))
@@ -206,8 +230,24 @@ public sealed partial class EditorService
             progress?.Report(new("Checking editor startup"));
             await (ProbeOverride is { } probe ? probe(staging, offer.Version, cancel) : ProbeAsync(staging, offer.Version, cancel)).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
-            Directory.Move(staging, _layout.Editor);
+            string? kept = null;
+            if (Directory.Exists(_layout.Editor))
+            {
+                // The download took a while: ask again. The folder can hold projects, so it is moved and never deleted.
+                if (InstallProblem() is { } changed) throw new InvalidOperationException(changed);
+                kept = Path.Combine(_layout.Root, "editor-preserved-" + Guid.NewGuid().ToString("N"));
+                Directory.Move(_layout.Editor, kept);
+            }
+            try { Directory.Move(staging, _layout.Editor); }
+            catch when (kept is not null)
+            {
+                Directory.Move(kept, _layout.Editor);
+                throw;
+            }
             progress?.Report(new("Editor installed"));
+            try { File.Delete(zip); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* Still being scanned. Only its room is lost. */ }
+            return kept;
         }
         finally
         {
@@ -228,23 +268,8 @@ public sealed partial class EditorService
             throw new InvalidDataException("This editor release does not support this launcher's integration protocol.");
     }
 
-    private async Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel)
-    {
-        using HttpRequestMessage request = _github.CreateAssetRequest(asset);
-        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > 65536) throw new InvalidDataException("Editor release metadata is too large.");
-        await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
-        using var memory = new MemoryStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = await input.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
-        {
-            if (memory.Length + count > 65536) throw new InvalidDataException("Editor release metadata is too large.");
-            memory.Write(buffer, 0, count);
-        }
-        return System.Text.Encoding.UTF8.GetString(memory.ToArray());
-    }
+    private Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel) =>
+        Downloader.GetTextAsync(() => _github.CreateAssetRequest(asset), 65536, cancel);
 
     internal static async Task ExtractAndValidateAsync(string zip, string folder, SemVersion expected, CancellationToken cancel)
     {
@@ -317,31 +342,97 @@ public sealed partial class EditorService
     {
         ValidateMetadata(await SmallAssetAsync(offer.Metadata, cancel).ConfigureAwait(false));
         Directory.CreateDirectory(_layout.EditorDownloads);
+        // Nothing of the editor runs now, so an older request to stop has nobody left to read it.
+        foreach (string old in Directory.GetFiles(_layout.EditorDownloads, "cancel-*")) TryDelete(old);
         string cancellation = Path.Combine(_layout.EditorDownloads, "cancel-" + Guid.NewGuid().ToString("N"));
+        Task stage = Task.CompletedTask;
         try
         {
             progress?.Report(new("Downloading editor update"));
             using (cancel.Register(() => { try { File.WriteAllText(cancellation, "cancel"); } catch (IOException) { } catch (UnauthorizedAccessException) { } }))
             {
-                await RunCliAsync(["stage", "--version", offer.Version.ToString(), "--cancel-file", cancellation], progress, canCancel: true).ConfigureAwait(false);
+                var shown = new InlineProgress<EditorProgress>(p => { if (!cancel.IsCancellationRequested) progress?.Report(p); });
+                stage = RunCliAsync(["stage", "--version", offer.Version.ToString(), "--cancel-file", cancellation], shown, canCancel: true);
+                await StopsAsync(stage, progress, cancel).ConfigureAwait(false);
             }
             cancel.ThrowIfCancellationRequested();
             // install-staged checks for running editors under the updater's locks. A scan here could still see the
             // stage helper that just exited.
             progress?.Report(new("Installing editor update", CanCancel: false));
             string helper = Path.Combine(_layout.EditorDownloads, "cli-" + Guid.NewGuid().ToString("N"));
+            Task install = Task.CompletedTask;
             try
             {
                 CopyCli(Path.Combine(_layout.Editor, "ose"), helper);
-                await RunCliAsync(["install-staged", "--version", offer.Version.ToString()], progress, canCancel: false,
-                    Path.Combine(helper, "ose.exe")).ConfigureAwait(false);
+                install = RunCliAsync(["install-staged", "--version", offer.Version.ToString()], progress, canCancel: false, Path.Combine(helper, "ose.exe"));
+                await FinishesAsync(install).ConfigureAwait(false);
             }
-            finally { CleanupUpdateHelper(helper); }
+            finally { After(install, () => CleanupUpdateHelper(helper)); }
             if (Installed() is not { } finished || finished.Version < offer.Version)
                 throw new IOException("The editor updater did not finish on the requested version. Check the editor update log.");
         }
-        finally { if (File.Exists(cancellation)) File.Delete(cancellation); }
+        finally { After(stage, () => TryDelete(cancellation)); }
     }
+
+    /// <summary>The updater answers a stop within a second as a rule. After this long the player hears that it has not.</summary>
+    private static readonly TimeSpan StopNotice = TimeSpan.FromSeconds(10);
+
+    /// <summary>After this long nobody waits for a stopped updater any more. It gives up on a silent server after a minute.</summary>
+    private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(80);
+
+    /// <summary>Far longer than a swap takes. It only keeps a hung updater from holding the launcher for good.</summary>
+    private static readonly TimeSpan InstallLimit = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Waits for an updater that was asked to stop when <paramref name="cancel"/> was. It is never ended by force, since it
+    /// may be in the middle of the files. When it takes too long it finishes on its own.
+    /// </summary>
+    private async Task StopsAsync(Task run, IProgress<EditorProgress>? progress, CancellationToken cancel)
+    {
+        try
+        {
+            await run.WaitAsync(cancel).ConfigureAwait(false);
+            return;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested && !run.IsCompleted) { }
+
+        try
+        {
+            await run.WaitAsync(StopNotice, _time, CancellationToken.None).ConfigureAwait(false);
+            return;
+        }
+        catch (TimeoutException) when (!run.IsCompleted) { progress?.Report(new("Stopping editor update")); }
+
+        try { await run.WaitAsync(StopLimit, _time, CancellationToken.None).ConfigureAwait(false); }
+        catch (TimeoutException) when (!run.IsCompleted) { throw new OperationCanceledException("The editor updater is still finishing.", cancel); }
+    }
+
+    /// <summary>Waits for an updater that must not be stopped, and not for ever.</summary>
+    private async Task FinishesAsync(Task run)
+    {
+        try { await run.WaitAsync(InstallLimit, _time).ConfigureAwait(false); }
+        catch (TimeoutException) when (!run.IsCompleted) { throw new IOException("The Editor’s updater has not finished yet. Leave it running, and try again in a few minutes."); }
+    }
+
+    /// <summary>Cleans up when the updater has ended: now, or later when nobody waits for it any more.</summary>
+    private static void After(Task run, Action clean)
+    {
+        if (run.IsCompleted) clean();
+        else run.ContinueWith(ended => { _ = ended.Exception; clean(); }, TaskScheduler.Default);
+    }
+
+    private static void TryDelete(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* The next update deletes it. */ }
+    }
+
+    /// <summary>Sentences of the updater that tell the player what to do. Everything else it writes is for the log.</summary>
+    private static readonly string[] Told = ["folder is read-only", "Not enough disk space", "Save your work"];
+
+    [DoesNotReturn]
+    internal static void Fail(string own, string? said) => throw (said is not { Length: > 0 } ? new IOException(own)
+        : Told.Any(t => said.Contains(t, StringComparison.OrdinalIgnoreCase)) ? new IOException(said) : new IOException(own, new IOException("The updater said: " + said)));
 
     internal void CleanupUpdateHelper(string helper)
     {
@@ -387,21 +478,31 @@ public sealed partial class EditorService
             foreach (string argument in new[] { "update", "recover", "--install", _layout.Editor, "--no-restart" }) start.ArgumentList.Add(argument);
             start.RedirectStandardOutput = true;
             start.RedirectStandardError = true;
-            using Process process = StartProcess(start, "The editor recovery helper did not start.");
+            Process process = StartProcess(start, "The editor recovery helper did not start.");
             started = true;
-            Task<string> output = process.StandardOutput.ReadToEndAsync();
-            Task<string> error = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            await output.ConfigureAwait(false);
-            string detail = await error.ConfigureAwait(false);
-            if (process.ExitCode == 2) throw new InvalidOperationException("Another editor updater is recovering this installation. Wait for it to finish.");
-            if (process.ExitCode != 0 || NeedsRecovery || Installed() is null)
-                throw new IOException(detail.Length > 0 ? detail.Trim() : "The editor could not recover the interrupted update. Its files have been kept.");
+            Task<(int Code, string Detail)> run = ReadAsync(process);
+            await FinishesAsync(run).ConfigureAwait(false);
+            (int code, string detail) = await run.ConfigureAwait(false);
+            if (code == 2) throw new InvalidOperationException("Another editor updater is recovering this installation. Wait for it to finish.");
+            if (code != 0 || NeedsRecovery || Installed() is null)
+                Fail("The editor could not recover the interrupted update. Its files have been kept.", detail.Trim());
             recovered = true;
             progress?.Report(new("Editor recovered"));
         }
         // A failed recovery may register this executable to retry at sign-in. Keep it until recovery succeeds.
         finally { if ((!started || recovered) && Directory.Exists(helper)) SafeDelete.Tree(helper, _layout.EditorDownloads); }
+
+        static async Task<(int, string)> ReadAsync(Process process)
+        {
+            using (process)
+            {
+                Task<string> output = process.StandardOutput.ReadToEndAsync();
+                Task<string> error = process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+                await output.ConfigureAwait(false);
+                return (process.ExitCode, await error.ConfigureAwait(false));
+            }
+        }
     }
 
     internal static string? RecoveryCli(string install)
@@ -463,9 +564,9 @@ public sealed partial class EditorService
         await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
         string stderr = await error.ConfigureAwait(false);
         if (status == "cancelled") throw new OperationCanceledException("Editor update cancelled.");
-        if (process.ExitCode == 2 || status == "busy") throw new InvalidOperationException(problem ?? "Another editor update is running. Let it finish, then try again.");
+        if (process.ExitCode == 2 || status == "busy") throw new InvalidOperationException("Another editor update is running. Let it finish, then try again.");
         if (process.ExitCode != 0 || status is not ("staged" or "current" or "installed"))
-            throw new IOException(problem ?? (stderr.Length > 0 ? stderr.Trim() : "The editor update did not complete. Your existing files were kept."));
+            Fail("The editor update did not complete. Your existing files were kept.", problem ?? stderr.Trim());
     }
 
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>

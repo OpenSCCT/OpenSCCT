@@ -16,7 +16,8 @@ public sealed partial class EditorService
     /// the manifest are deleted. User projects and modified or unknown files stay there. Never deletes recursively.
     /// Cancellation works until the move.
     /// </summary>
-    public async Task<EditorUninstallResult> UninstallAsync(IProgress<EditorProgress>? progress, CancellationToken cancel)
+    /// <param name="setAside">With a damaged file list, move the whole folder aside and delete nothing. Otherwise that is refused.</param>
+    public async Task<EditorUninstallResult> UninstallAsync(IProgress<EditorProgress>? progress, CancellationToken cancel, bool setAside = false)
     {
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Editor uninstall is supported on Windows only.");
         cancel.ThrowIfCancellationRequested();
@@ -34,16 +35,22 @@ public sealed partial class EditorService
             throw new InvalidOperationException("Save your work and close the editor, its command-line tools and its updater before uninstalling.");
 
         progress?.Report(new("Checking editor files"));
-        EditorManifest manifest;
+        EditorManifest? manifest = null;
         try { manifest = EditorManifest.Read(editor); }
+        catch (Exception ex) when (setAside && ex is (FileNotFoundException or InvalidDataException)) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             throw new InvalidDataException("The editor package manifest is missing or invalid. No files were removed.", ex);
         }
-        ValidateUninstallManifest(manifest);
-        var files = manifest.Files.ToList();
-        files.Add(await SnapshotFileAsync(editor, "version.json", cancel).ConfigureAwait(false));
-        files.Add(await SnapshotFileAsync(editor, ManagedMarker, cancel).ConfigureAwait(false));
+        try { if (manifest is not null) ValidateUninstallManifest(manifest); }
+        catch (InvalidDataException) when (setAside) { manifest = null; }
+        var files = new List<EditorFile>();
+        if (manifest is not null)
+        {
+            files.AddRange(manifest.Files);
+            files.Add(await SnapshotFileAsync(editor, "version.json", cancel).ConfigureAwait(false));
+            files.Add(await SnapshotFileAsync(editor, ManagedMarker, cancel).ConfigureAwait(false));
+        }
         var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".update" };
         foreach (EditorFile file in files)
         {
@@ -140,7 +147,7 @@ public sealed partial class EditorService
         try { DeleteEmptyDirectory(retained!); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { failures.Add(ex.Message); }
         progress?.Report(new("Editor uninstalled", CanCancel: false));
-        return new EditorUninstallResult(Directory.Exists(retained) ? retained : null, failures);
+        return new EditorUninstallResult(Directory.Exists(retained) ? retained : null, failures) { Whole = manifest is null };
     }
 
     private static void ValidateUninstallManifest(EditorManifest manifest)

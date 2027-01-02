@@ -12,3 +12,5 @@
 *.osdiff binary
 # The clips behind the main menu.
 *.ogv binary
+# The film behind the launcher.
+*.ivf binary

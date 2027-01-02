@@ -6,7 +6,7 @@ The Windows launcher can enable one local collection of compiled SVMaps. A colle
 
 1. Build a map with [OpenSCCT Editor](https://github.com/OpenSCCT/OpenSCCT-Editor), or unpack a compiled map from its author.
 2. Put each map in a folder named for its map ID. Give custom maps unique IDs so they can appear alongside the maps installed with the game.
-3. In the launcher's **Mods** tab, select the Unreal edition, choose the folder containing the map folders, and enable the collection.
+3. In the launcher's **Settings**, under OpenSCCT Unreal, choose **Folder with your own maps** and turn **Use your own maps** on.
 4. Start Unreal and open **Play offline** to select the map. To return to the standard map list, close the game, disable the collection, and start it again.
 
 For example, choose `My Maps` for this collection.

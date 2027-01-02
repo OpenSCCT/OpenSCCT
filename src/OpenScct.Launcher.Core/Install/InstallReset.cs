@@ -17,7 +17,7 @@ namespace OpenScct.Launcher.Install;
 /// </summary>
 public static class InstallReset
 {
-    /// <summary>Force closes the game and installed editor tools, then waits briefly for their handles to close.</summary>
+    /// <summary>Force closes the installed game and editor tools, then waits briefly for their handles to close.</summary>
     public static Task ForceCloseProcessesAsync(LauncherLayout layout) => ForceCloseProcessesAsync(layout, Process.GetProcessesByName);
 
     /// <summary>Force closes the installed editor and its CLI while leaving running games alone.</summary>
@@ -32,6 +32,7 @@ public static class InstallReset
         string editorExe = Path.Combine(layout.Editor, EditorService.ExeName);
         string cliExe = Path.Combine(layout.Editor, "ose", "ose.exe");
         string[] processNames = [.. gameNames, Path.GetFileNameWithoutExtension(editorExe), Path.GetFileNameWithoutExtension(cliExe)];
+        var store = new VersionStore(layout);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await Task.WhenAll(processNames.SelectMany(findProcesses).Select(CloseAsync)).ConfigureAwait(false);
 
@@ -47,7 +48,8 @@ public static class InstallReset
                     string? exe = process.MainModule?.FileName;
                     if (exe is null) return;
 
-                    bool game = gameNames.Contains(Path.GetFileNameWithoutExtension(exe), StringComparer.OrdinalIgnoreCase);
+                    // A copy from another folder is not this launcher's to end.
+                    bool game = gameNames.Contains(Path.GetFileNameWithoutExtension(exe), StringComparer.OrdinalIgnoreCase) && store.VersionDirOf(exe) is not null;
                     bool editorTool = exe.Equals(editorExe, StringComparison.OrdinalIgnoreCase)
                         || exe.Equals(cliExe, StringComparison.OrdinalIgnoreCase);
                     if (!game && (!editorTool || EditorService.IsUpdateInProgress(layout.Editor))) return;

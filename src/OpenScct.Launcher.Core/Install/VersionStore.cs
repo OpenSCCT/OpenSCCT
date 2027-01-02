@@ -3,15 +3,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using OpenScct.Launcher.Versioning;
 
 namespace OpenScct.Launcher.Install;
 
 /// <summary>
-/// The installed game builds: one folder per version and a manifest naming the current and previous one. Installing
-/// never touches an existing version, so a running game keeps its files. On Windows the current build is renamed to
-/// versions\current (<see cref="Settle"/>). A file in it names its version, so a failed rename loses nothing.
+/// The installed game builds: one folder per version under versions\, a manifest naming the current and the
+/// previous one. Installing never touches a version that is already there, so a running game keeps its files.
+/// On Windows the current one is renamed to versions\current (<see cref="Settle"/>). A file in it names its version,
+/// so an interrupted or refused rename leaves every build where this class still finds it.
 /// </summary>
 public sealed class VersionStore
 {
@@ -25,7 +27,9 @@ public sealed class VersionStore
     private readonly TimeProvider _time;
     private readonly bool _keepPrevious;
 
-    /// <param name="keepPrevious">Keep the previous version on disk for <see cref="Rollback"/>.</param>
+    /// <param name="layout">Where the versions live.</param>
+    /// <param name="time">The clock; the system's by default.</param>
+    /// <param name="keepPrevious">Keep the previous version on disk for <see cref="Rollback"/>. Only a launcher that offers the rollback needs it.</param>
     public VersionStore(LauncherLayout layout, TimeProvider? time = null, bool keepPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -34,7 +38,26 @@ public sealed class VersionStore
         _keepPrevious = keepPrevious;
     }
 
-    public InstallManifest LoadManifest() => InstallManifest.Load(_layout.Manifest);
+    public InstallManifest LoadManifest() => _lastManifest = InstallManifest.Load(_layout.Manifest);
+
+    private InstallManifest? _lastManifest;
+
+    /// <summary>
+    /// The manifest for a question. While another program holds the file (a scanner, a backup) the last one read answers:
+    /// the launcher asks all the time and must not fail over it. A change goes through <see cref="LoadManifest"/>, which
+    /// does fail, so that nothing is overwritten.
+    /// </summary>
+    private InstallManifest ReadManifest()
+    {
+        try
+        {
+            return LoadManifest();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return _lastManifest ?? new InstallManifest();
+        }
+    }
 
     /// <summary>Every complete version folder, newest first.</summary>
     public IReadOnlyList<SemVersion> Installed()
@@ -70,7 +93,7 @@ public sealed class VersionStore
     public SemVersion? Current()
     {
         IReadOnlyList<SemVersion> installed = Installed();
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         if (SemVersion.TryParse(manifest.Current, out SemVersion? current) && installed.Contains(current))
         {
             return current;
@@ -81,7 +104,7 @@ public sealed class VersionStore
 
     public SemVersion? Previous()
     {
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         return SemVersion.TryParse(manifest.Previous, out SemVersion? previous) && Installed().Contains(previous) ? previous : null;
     }
 
@@ -110,9 +133,10 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Moves the current version to versions\current and the build that was there back to its own folder. Only call it
-    /// with no game running. If a file is in use, nothing moves and the next call tries again. The version's own folder
-    /// becomes a link, because released Editors look for the game there. Does nothing on Linux.
+    /// Moves the current version to versions\current, and the build that was there back to its own folder. Only call it
+    /// with no game running. When a file is in use the build stays where it is and starts from there; the next call
+    /// tries again. The version's own folder becomes a link to versions\current, since released Editors look for the game
+    /// there. Nothing happens on Linux, where no permission hangs on the path.
     /// </summary>
     public void Settle()
     {
@@ -183,7 +207,7 @@ public sealed class VersionStore
     }
 
     /// <summary>A rename that waits a moment for a virus scanner to let go of a new build.</summary>
-    private static void MoveDirectory(string from, string to)
+    private static void MoveDirectory(string from, string to, int retries = 5)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -192,7 +216,7 @@ public sealed class VersionStore
                 Directory.Move(from, to);
                 return;
             }
-            catch (Exception ex) when (attempt < 5 && ex is (IOException or UnauthorizedAccessException))
+            catch (Exception ex) when (attempt < retries && ex is (IOException or UnauthorizedAccessException))
             {
                 Thread.Sleep(100);
             }
@@ -204,8 +228,64 @@ public sealed class VersionStore
     public bool IsInstalled(SemVersion version) => !IsLink(DirOf(version)) && File.Exists(ExePath(version));
 
     /// <summary>
-    /// Extracts a downloaded build into its own folder. It is unpacked to a staging folder and renamed in one step, so
-    /// a version folder is complete or absent. Accepts one top-level folder around the build. Does not make it current.
+    /// The exe of a version is there and files it cannot start without are not, such as after a virus scanner. Only known for
+    /// a published build, which carries a record of itself.
+    /// </summary>
+    public bool IsDamaged(SemVersion version)
+    {
+        string folder = DirOf(version);
+        return MissesFiles(folder) || File.Exists(Path.Combine(folder, "openscct-build.json")) && (!File.Exists(Path.Combine(folder, "OpenSCCT.pck"))
+            || !Directory.EnumerateDirectories(folder, "data_OpenScctGame_*").Any(d => File.Exists(Path.Combine(d, "OpenScct.Game.dll"))));
+    }
+
+    /// <summary>The names of the program files of a build, written when it is installed. A build from an older launcher has none.</summary>
+    private const string FileRecord = ".openscct-files";
+
+    private static readonly string[] ProgramFiles = [".exe", ".dll", ".pck", ".so", ".json"];
+
+    private static void RecordFiles(string folder) => File.WriteAllLines(Path.Combine(folder, FileRecord), Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+        .Where(f => ProgramFiles.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).Select(f => Path.GetRelativePath(folder, f)));
+
+    private static bool MissesFiles(string folder)
+    {
+        string record = Path.Combine(folder, FileRecord);
+        try { return File.Exists(record) ? File.ReadLines(record).Any(f => f.Length > 0 && !File.Exists(Path.Combine(folder, f))) : MissesListedFiles(folder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// .NET lists the assemblies of a published program in its .deps.json and refuses to start without one of them. That
+    /// list stands in for the record. Of the native files only those of the runtime itself count: the others serve debuggers
+    /// or single features.
+    /// </summary>
+    private static bool MissesListedFiles(string folder)
+    {
+        string? data = Directory.Exists(folder) ? Directory.EnumerateDirectories(folder, "data_OpenScctGame_*").FirstOrDefault() : null;
+        string? list = data is null ? null : Directory.EnumerateFiles(data, "*.deps.json").FirstOrDefault();
+        if (list is null) return false;
+        HashSet<string> there = Directory.EnumerateFiles(data!).Select(f => Path.GetFileName(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(list));
+            JsonElement root = document.RootElement;
+            return root.GetProperty("targets").GetProperty(root.GetProperty("runtimeTarget").GetProperty("name").GetString()!).EnumerateObject()
+                .SelectMany(library => Names(library.Value, "runtime").Concat(Names(library.Value, "native").Where(n => RuntimeFiles.Contains(Path.GetFileNameWithoutExtension(n)))))
+                .Any(name => !there.Contains(name));
+        }
+        // A list that makes no sense says nothing about the files.
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or ArgumentNullException) { return false; }
+
+        // A published program has all of them in one folder, whatever path the package had.
+        static IEnumerable<string> Names(JsonElement library, string kind) =>
+            library.TryGetProperty(kind, out JsonElement files) ? files.EnumerateObject().Select(f => f.Name[(f.Name.LastIndexOf('/') + 1)..]) : [];
+    }
+
+    private static readonly string[] RuntimeFiles = ["coreclr", "clrjit", "hostfxr", "hostpolicy", "libcoreclr", "libclrjit", "libhostfxr", "libhostpolicy", "libSystem.Native"];
+
+    /// <summary>
+    /// Extracts a downloaded build into its own folder next to the others. The zip is unpacked into a staging
+    /// folder first and renamed into place in one step, so a version folder is either complete or absent.
+    /// A zip with one top-level folder around the build is accepted. The new version is not made current here.
     /// </summary>
     public string InstallFromZip(string zipPath, SemVersion version)
     {
@@ -244,7 +324,10 @@ public sealed class VersionStore
         return staging;
     }
 
-    /// <summary>Renames a complete staged build to its version folder in one step. Does not make it current.</summary>
+    /// <summary>
+    /// Renames a complete staged build (with <see cref="GameExe"/> at its top) to its version folder in one step.
+    /// The new version is not made current here.
+    /// </summary>
     public string CommitStaging(string staging, SemVersion version)
     {
         ArgumentException.ThrowIfNullOrEmpty(staging);
@@ -270,16 +353,18 @@ public sealed class VersionStore
     private void MoveIntoPlace(string payload, SemVersion version)
     {
         _layout.Platform.MakeExecutable(Path.Combine(payload, ExecutableName));
+        RecordFiles(payload);
         string target = _layout.VersionDir(version.ToString());
         // An incomplete folder from an older launcher or a manual copy: set it aside, it is pruned later.
         SetAside(version);
         RemoveLink(target);
-        Directory.Move(payload, target);
+        // A scanner reads every new exe and DLL. Waiting three seconds beats losing a whole download.
+        MoveDirectory(payload, target, retries: 30);
     }
 
     /// <summary>
-    /// Renames a version's folder to a leftover that the next <see cref="Prune"/> deletes, so it can be installed
-    /// again.
+    /// Renames <paramref name="version"/>'s folder to a leftover that the next <see cref="Prune"/> deletes, so the
+    /// version counts as not installed and can be installed again. Nothing happens when the folder is not there.
     /// </summary>
     public void SetAside(SemVersion version)
     {
@@ -287,13 +372,13 @@ public sealed class VersionStore
         string target = DirOf(version);
         if (Directory.Exists(target))
         {
-            Directory.Move(target, TrashDir(version.ToString()));
+            MoveDirectory(target, TrashDir(version.ToString()));
         }
     }
 
     /// <summary>
     /// Makes <paramref name="version"/> current and keeps the one it replaces for rollback. Only call it with no game
-    /// running, because the build moves (<see cref="Settle"/>).
+    /// running: the build moves to versions\current (<see cref="Settle"/>).
     /// </summary>
     public void Activate(SemVersion version)
     {
@@ -307,8 +392,8 @@ public sealed class VersionStore
         SemVersion? old = Current();
         if (old is not null && old == version)
         {
-            // Current() falls back to the newest folder when the manifest names none. Write the name down, or the next
-            // install would become current on its own.
+            // Current() falls back to the newest folder when the manifest names none: write the name down, or the
+            // next install would become current on its own.
             string name = version.ToString();
             if (manifest.Current != name || manifest.Pending is not null)
             {
@@ -329,19 +414,33 @@ public sealed class VersionStore
         Settle();
     }
 
-    /// <summary>Records an installed version that becomes current when the game is closed.</summary>
+    /// <summary>
+    /// Records an installed version that becomes current when the game is closed. Writes only a change: the launcher asks
+    /// every few seconds for as long as the game runs.
+    /// </summary>
     public void MarkPending(SemVersion version)
     {
         ArgumentNullException.ThrowIfNull(version);
+        SetPending(version.ToString());
+    }
+
+    /// <summary>The waiting version does not become current any more; the next <see cref="Prune"/> deletes it.</summary>
+    public void ClearPending() => SetPending(null);
+
+    private void SetPending(string? version)
+    {
         InstallManifest manifest = LoadManifest();
-        manifest.Pending = version.ToString();
-        manifest.Save(_layout.Manifest);
+        if (manifest.Pending != version)
+        {
+            manifest.Pending = version;
+            manifest.Save(_layout.Manifest);
+        }
     }
 
     /// <summary>The pending version if it is still installed and newer than the current one.</summary>
     public SemVersion? Pending()
     {
-        InstallManifest manifest = LoadManifest();
+        InstallManifest manifest = ReadManifest();
         return SemVersion.TryParse(manifest.Pending, out SemVersion? pending) && IsInstalled(pending) && pending > Current() ? pending : null;
     }
 
@@ -367,8 +466,9 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Deletes every version except the current, the pending and a kept previous one, and leftovers of interrupted
-    /// installs. Skips folders in <paramref name="inUse"/>. Returns what was deleted.
+    /// Deletes version folders other than the current and the pending one, and leftovers of interrupted installs. The
+    /// previous version stays only in a store that keeps it for a rollback.
+    /// Folders in <paramref name="inUse"/> (a game is running from them) are kept. Returns what was deleted.
     /// </summary>
     public IReadOnlyList<string> Prune(IReadOnlyCollection<string> inUse)
     {
@@ -418,16 +518,40 @@ public sealed class VersionStore
     /// <summary>The version folder a running exe belongs to, or null when it is not one of ours.</summary>
     public string? VersionDirOf(string exePath)
     {
-        string full = Path.GetFullPath(exePath);
-        string versions = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_layout.Versions)) + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(exePath), folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_layout.Versions));
+        string versions = folder + Path.DirectorySeparatorChar;
         if (!full.StartsWith(versions, _layout.Platform.PathComparison))
         {
-            return null;
+            // The system names the real file, and the user's folder can lie behind a link.
+            versions = WithoutLinks(folder) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(versions, _layout.Platform.PathComparison))
+            {
+                return null;
+            }
         }
 
         string rest = full[versions.Length..];
         int sep = rest.IndexOf(Path.DirectorySeparatorChar, StringComparison.Ordinal);
         return sep <= 0 ? null : Path.Combine(_layout.Versions, rest[..sep]);
+    }
+
+    private static string WithoutLinks(string folder)
+    {
+        string real = Path.GetPathRoot(folder)!;
+        foreach (string part in folder[real.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            real = Path.Combine(real, part);
+            try
+            {
+                real = Directory.ResolveLinkTarget(real, returnFinalTarget: true)?.FullName ?? real;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Not readable, so it is taken as it is.
+            }
+        }
+
+        return Path.TrimEndingDirectorySeparator(real);
     }
 
     private string? FindPayload(string staging)

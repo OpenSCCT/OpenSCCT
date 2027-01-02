@@ -1,0 +1,27 @@
+Where the launcher's dependency notices come from
+
+Avalonia 12.1.5 (MIT)
+https://github.com/AvaloniaUI/Avalonia/blob/5825bf8c66fba0c11e67c980d8ece6444576bffa/licence.md
+
+SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3 with their native libraries for Windows and Linux (MIT and bundled
+third-party notices). LICENSE.txt and THIRD-PARTY-NOTICES.txt are unchanged copies from the NuGet packages. Both
+packages carry the same two files.
+https://www.nuget.org/packages/SkiaSharp/3.119.4
+https://www.nuget.org/packages/HarfBuzzSharp/8.3.1.3
+
+ANGLE, from Avalonia.Angle.Windows.Natives 2.1.27548.20260419 (BSD). Windows only.
+https://www.nuget.org/packages/Avalonia.Angle.Windows.Natives/2.1.27548.20260419
+
+MicroCom.Runtime 0.11.6 (MIT)
+https://github.com/kekekeks/MicroCom
+
+Tmds.DBus.Protocol 0.94.1 (MIT)
+https://github.com/tmds/Tmds.DBus
+
+dav1d 1.5.5, built from the unchanged source (BSD 2-Clause)
+https://code.videolan.org/videolan/dav1d
+
+Saira and Saira Condensed (SIL Open Font License 1.1). The licence texts lie beside the fonts.
+https://github.com/google/fonts
+
+The launcher also carries the .NET licence and third-party notices from packaging/licenses.

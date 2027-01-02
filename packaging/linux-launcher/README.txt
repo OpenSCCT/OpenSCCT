@@ -2,14 +2,10 @@ OpenSCCT native Linux launcher (x86_64)
 
 Run ./OpenSCCT.Launcher-linux-x64 from this folder, or run ./install.sh
 to add it to your application menu and handle openscct:// website Join links.
-The installer uses your own account and needs no sudo. Under Originals, choose
-PlayStation 2 for a local ISO or PC / Steam for an installed copy. Under
-Modernisations, choose OpenSCCT Godot to build the native game's assets and
-original Versus maps from the installed Steam game. OpenSCCT Unreal builds
-currently target Windows. Mods shows the choices for the selected edition.
+The installer uses your own account and needs no sudo. Press Install to get
+OpenSCCT. Settings, Extra games adds the original PC and PS2 games.
 
-The .NET runtime is included. Godot runs natively. Playing Windows PC
-executables directly uses Wine. Steam manages compatibility for its own launch.
+The .NET runtime is included. The original PC game starts through Steam.
 An X11 desktop or XWayland is required. Native graphics and font libraries come
 from your distribution; see the Linux guide for package names and troubleshooting:
 https://github.com/OpenSCCT/OpenSCCT/blob/main/docs/LINUX.md

@@ -158,19 +158,16 @@ public sealed partial class ContentStore
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, Source);
-            request.Headers.UserAgent.ParseAdd("OpenSCCT");
-            if (File.Exists(cacheFile) && File.Exists(etagFile) && File.ReadAllText(etagFile).Trim() is { Length: > 0 } etag)
+            HttpResponseMessage answer = await AskForIndexAsync(ReadTag(cacheFile, etagFile), timeout.Token).ConfigureAwait(false);
+            if (answer.StatusCode == HttpStatusCode.NotModified)
             {
-                request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                answer.Dispose();
+                if (await ReadCachedIndexAsync(cacheFile, cancel).ConfigureAwait(false) is { } same) return same;
+                // The cached copy is damaged or locked: fetch the whole list.
+                answer = await AskForIndexAsync(null, timeout.Token).ConfigureAwait(false);
             }
 
-            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotModified && File.Exists(cacheFile))
-            {
-                return ReadIndex(await File.ReadAllTextAsync(cacheFile, cancel).ConfigureAwait(false));
-            }
-
+            using HttpResponseMessage response = answer;
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > MaxIndexBytes)
             {
@@ -179,25 +176,87 @@ public sealed partial class ContentStore
 
             string text = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
             ContentIndex index = ReadIndex(text);
-            Directory.CreateDirectory(cacheDir);
-            await File.WriteAllTextAsync(cacheFile, text, cancel).ConfigureAwait(false);
-            if (response.Headers.ETag is { } tag)
-            {
-                await File.WriteAllTextAsync(etagFile, tag.ToString(), cancel).ConfigureAwait(false);
-            }
-
+            SaveIndex(cacheFile, text, etagFile, response.Headers.ETag?.ToString());
             return index;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException && !cancel.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException
+            && !cancel.IsCancellationRequested)
         {
-            if (File.Exists(cacheFile))
+            if (await ReadCachedIndexAsync(cacheFile, cancel).ConfigureAwait(false) is { } cached)
             {
-                return ReadIndex(await File.ReadAllTextAsync(cacheFile, cancel).ConfigureAwait(false)) with { FromOfflineCache = true };
+                return cached with { FromOfflineCache = true };
             }
 
             throw e is OperationCanceledException
                 ? new IOException("The map list did not load in time. Check your internet connection and try again.", e)
                 : new IOException("The map list could not be loaded: " + e.Message, e);
+        }
+    }
+
+    private async Task<HttpResponseMessage> AskForIndexAsync(string? etag, CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Source);
+        request.Headers.UserAgent.ParseAdd("OpenSCCT");
+        if (etag is not null) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        return await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>The ETag of the cached list, or null without one.</summary>
+    private static string? ReadTag(string cacheFile, string etagFile)
+    {
+        try
+        {
+            return File.Exists(cacheFile) && File.Exists(etagFile) && File.ReadAllText(etagFile).Trim() is { Length: > 0 } etag ? etag : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The cached list, or null when there is none this game can read.</summary>
+    private async Task<ContentIndex?> ReadCachedIndexAsync(string cacheFile, CancellationToken cancel)
+    {
+        try
+        {
+            return File.Exists(cacheFile) ? ReadIndex(await File.ReadAllTextAsync(cacheFile, cancel).ConfigureAwait(false)) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the list for the next start and for offline play. Each file is replaced whole, and the old ETag goes first, so
+    /// that it never stands beside another list. The cache is a help only: a list that loaded counts without it.
+    /// </summary>
+    private static void SaveIndex(string cacheFile, string text, string etagFile, string? etag)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(cacheFile)!);
+            File.Delete(etagFile);
+            Replace(cacheFile, text);
+            if (etag is not null) Replace(etagFile, etag);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A scanner has the file open, or the disk is full.
+        }
+
+        static void Replace(string file, string text)
+        {
+            string temp = file + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, text);
+                File.Move(temp, file, overwrite: true);
+            }
+            finally
+            {
+                TryDelete(temp);
+            }
         }
     }
 
@@ -246,7 +305,12 @@ public sealed partial class ContentStore
                     {
                         progress?.Report(new PackProgress(download.Size, download.Size, true));
                         incoming = Path.Combine(stage, "map");
-                        Extract(archive, incoming);
+                        Extract(archive, incoming, cancel);
+                    }
+                    catch (Exception e) when (KeepsArchive(e))
+                    {
+                        KeepArchive(archive, download);
+                        throw;
                     }
                     finally { TryDelete(archive); }
                     full = kind == ContentKind.Full || ReferenceEquals(map.Sim, map.Full);
@@ -288,31 +352,14 @@ public sealed partial class ContentStore
             try
             {
                 progress?.Report(new PackProgress(pack.Download.Size, pack.Download.Size, true));
-                Extract(archive, incoming);
+                Extract(archive, incoming, cancel);
                 cancel.ThrowIfCancellationRequested();
-                var entry = new InstalledContent
-                {
-                    Id = "shared/" + pack.Id, Code = pack.Id, Version = pack.Version, Sha256 = pack.Download.Sha256,
-                    Kind = ContentKind.Full, InstalledAt = DateTimeOffset.UtcNow,
-                };
-                using var lease = LockLibrary();
-                Directory.CreateDirectory(SharedRoot);
-                foreach (string name in pack.Contents.Count > 0 ? pack.Contents : Directory.EnumerateFileSystemEntries(incoming).Select(Path.GetFileName).OfType<string>())
-                {
-                    MapPaths.ValidateRelative(name);
-                    string from = Path.Combine(incoming, name);
-                    string to = Path.Combine(SharedRoot, name);
-                    if (Directory.Exists(from))
-                    {
-                        ReplaceDirectory(from, to);
-                    }
-                    else if (File.Exists(from))
-                    {
-                        File.Move(from, to, overwrite: true);
-                    }
-                }
-                Record(entry);
-                return entry;
+                return PublishShared(incoming, pack);
+            }
+            catch (Exception e) when (KeepsArchive(e))
+            {
+                KeepArchive(archive, pack.Download);
+                throw;
             }
             finally
             {
@@ -324,6 +371,34 @@ public sealed partial class ContentStore
         {
             busy.Release();
         }
+    }
+
+    /// <summary>Moves a pack's extracted contents into shared/ and records it.</summary>
+    private InstalledContent PublishShared(string incoming, ContentSharedPack pack)
+    {
+        var entry = new InstalledContent
+        {
+            Id = "shared/" + pack.Id, Code = pack.Id, Version = pack.Version, Sha256 = pack.Download.Sha256,
+            Kind = ContentKind.Full, InstalledAt = DateTimeOffset.UtcNow,
+        };
+        using var lease = LockLibrary();
+        Directory.CreateDirectory(SharedRoot);
+        foreach (string name in pack.Contents.Count > 0 ? pack.Contents : Directory.EnumerateFileSystemEntries(incoming).Select(Path.GetFileName).OfType<string>())
+        {
+            MapPaths.ValidateRelative(name);
+            string from = Path.Combine(incoming, name);
+            string to = Path.Combine(SharedRoot, name);
+            if (Directory.Exists(from))
+            {
+                ReplaceDirectory(from, to);
+            }
+            else if (File.Exists(from))
+            {
+                File.Move(from, to, overwrite: true);
+            }
+        }
+        Record(entry);
+        return entry;
     }
 
     /// <summary>Puts <paramref name="from"/> at <paramref name="to"/>, restoring the old folder if the move fails.</summary>
@@ -515,13 +590,14 @@ public sealed partial class ContentStore
     }
 
     /// <summary>Extracts a pack, refusing any entry that would land outside <paramref name="dir"/>.</summary>
-    internal static void Extract(string archive, string dir)
+    internal static void Extract(string archive, string dir, CancellationToken cancel = default)
     {
         Directory.CreateDirectory(dir);
         string rootFull = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
         using ZipArchive zip = ZipFile.OpenRead(archive);
         foreach (ZipArchiveEntry e in zip.Entries)
         {
+            cancel.ThrowIfCancellationRequested();
             string name = e.FullName.Replace('\\', '/');
             if (name.EndsWith('/'))
             {
@@ -614,9 +690,13 @@ public sealed partial class ContentStore
     /// <summary>The waits between tries at a file something else has open (a virus scanner lets go within moments).</summary>
     private static readonly int[] BusyFileWaits = [50, 100, 200, 400, 750];
 
+    /// <summary>For a finished download: only a scanner can have it, and giving up would throw the work away.</summary>
+    private static readonly int[] DownloadWaits = [.. BusyFileWaits, 1000, 1000, 1500];
+
     /// <summary>Runs <paramref name="work"/>, again after a moment while a file is in use, then fails with <paramref name="problem"/>.</summary>
-    private static T Patiently<T>(Func<T> work, string problem)
+    private static T Patiently<T>(Func<T> work, string problem, int[]? waits = null)
     {
+        waits ??= BusyFileWaits;
         for (int i = 0; ; i++)
         {
             try
@@ -625,8 +705,8 @@ public sealed partial class ContentStore
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (i >= BusyFileWaits.Length) throw new IOException(problem, e);
-                Thread.Sleep(BusyFileWaits[i]);
+                if (i >= waits.Length) throw new IOException(problem, e);
+                Thread.Sleep(waits[i]);
             }
         }
     }
