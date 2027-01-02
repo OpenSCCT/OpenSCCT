@@ -43,7 +43,9 @@ public partial class DemosScreen : MenuPage
     {
         Name = "Demos";
         _protocol = OpenScct.Server.NetClasses.Create().ComputeProtocolHash();
-        _maps = new MapCatalog([.. App.From(this).Options.MapRoots, .. MapImages.Default.Roots]);
+        // Reading every installed map takes seconds: share the catalog unless extra folders were given.
+        IReadOnlyList<string> extra = App.From(this).Options.MapRoots;
+        _maps = extra.Count == 0 ? MapImages.Default : new MapCatalog([.. extra, .. MapImages.Default.Roots]);
         if (StartWithHistory) BuildLight();
         else BuildLibrary();
     }
