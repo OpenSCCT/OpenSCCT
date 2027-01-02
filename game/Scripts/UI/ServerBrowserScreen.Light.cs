@@ -316,11 +316,10 @@ public partial class ServerBrowserScreen
 
     private void FitLight()
     {
-        float width = LayoutSize.X, height = LayoutSize.Y;
-        PlayRowSize size = width < 1240f || height < 700f ? PlayRowSize.Compact : width < 1500f || height < 840f ? PlayRowSize.Medium : PlayRowSize.Wide;
+        PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool compact = size == PlayRowSize.Compact;
         float edge = UiLight.Edge(compact, LayoutSize);
-        _topBar!.Fit(compact, edge, width);
+        _topBar!.Fit(compact, edge, LayoutSize.X);
         FitPicture();
         if (_lightSize == size) return;
         _lightSize = size;

@@ -237,7 +237,7 @@ public partial class MainMenu
     /// <summary>The full sizes plus smaller ones without map pictures for small windows.</summary>
     private void FitLight()
     {
-        bool compact = LayoutSize.X < 1240f || LayoutSize.Y < 700f, tight = LayoutSize.Y < 840f;
+        bool compact = LightSheet.SizeOf(LayoutSize) == PlayRowSize.Compact, tight = LayoutSize.Y < 840f;
         if (_lightCompact != compact || _lightTight != tight)
         {
             _lightCompact = compact;
