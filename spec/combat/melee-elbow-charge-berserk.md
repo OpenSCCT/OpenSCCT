@@ -112,7 +112,7 @@ revive is possible.
    walking family when not shocking and in the jump family; false otherwise) and distance < 350:
    - `T.m_AttackedBy = attacker`;
    - `T.Controller.PawnTakeDamage(Damage (0), instigatedBy, HitLocation, Momentum, DamageType, 0, 100)`;
-   - OpenSCCT: a merc in `s_UseObject_CamNetwork` who is hit by a spy takes the drop attack instead (17 on the head,
+   - OpenSCCT: a merc in `s_UseObject_CamNetwork` who is hit by a spy is knocked out like a drop attack instead (25 damage,
      `s_FallDown`, 7 s, the "neutralized" message; `drop-attack.md`), not the 0-damage elbow. The original only pushes him back;
    - `AddPoint(0, attacker, 16)` (2 points to the attacker and to team 0's total, for either side);
    - turn the attacker toward the target: Dir = `Normal(T - me)`; `ForceRotateTo(rotator(Dir), 1, 3)` if

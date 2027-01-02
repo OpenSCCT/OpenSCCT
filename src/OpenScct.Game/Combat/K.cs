@@ -412,6 +412,9 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "drop-attack.md: the drop hits pill 1")]
     public const int DropAttackPill = 1;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the whole damage of a spy's elbow on a merc at the camera network")]
+    public const int CamNetworkElbowDamage = 25;
+
     [Provenance(ProvenanceKind.Decoded, "drop-attack.md: SGameMessages 16 has neutralized")]
     public const int MsgNeutralized = 16;
 
