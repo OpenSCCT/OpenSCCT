@@ -185,6 +185,30 @@ public sealed class BotProfileLibraryTests : IDisposable
     }
 
     [Fact]
+    public void A_saved_file_keeps_its_bytes()
+    {
+        string path = Path.Combine(_folder, "bot-profiles.json");
+        byte[] saved = Encoding.UTF8.GetBytes("""
+            {
+              "version": 1,
+              "profiles": [
+                {
+                  "title": "A",
+                  "bot": "1,1,-,1,221f,SBase.SWeaponDefense_Shotgun,SBase.SGadFragGrenade\u002BSBase.SGadGasMask\u002BSBase.SGadMultiMinesLauncher\u002BSBase.SGadMultiPresDetectorLauncher,"
+                }
+              ]
+            }
+            """.ReplaceLineEndings());
+        File.WriteAllBytes(path, saved);
+        var file = new BotProfileFile(path);
+        BotProfileLibrary library = file.Load(out string? problem)!;
+        Assert.Null(problem);
+        file.Save(library);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+        Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
     public void A_file_with_things_this_version_lacks_is_copied_once()
     {
         string path = Path.Combine(_folder, "bot-profiles.json");
