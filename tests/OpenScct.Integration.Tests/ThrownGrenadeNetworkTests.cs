@@ -177,6 +177,29 @@ public sealed class ThrownGrenadeNetworkTests
         Assert.Empty(run.OnClient);
     }
 
+    /// <summary>Dropped at the thrower's feet, it lands long before the server's explosion arrives.</summary>
+    [Theory]
+    [InlineData("SBase.SGadSmokeGrenade")]
+    [InlineData("SBase.SGadChaffeGrenade")]
+    [InlineData("SBase.SGadFlashBang")]
+    public void AQuickThrowStaysInSightUntilItGoesOff(string gadget)
+    {
+        using var run = new Throw(gadget, BotTeam.Spy);
+        run.Go(quick: true);
+        string bang = Assert.Single(run.Seen()).SoundExplode.Path!;
+        int gone = -1, heard = -1;
+        for (int tick = 0; tick < 2 * Sim.Hz; tick++)
+        {
+            run.Tick();
+            Assert.InRange(run.Seen().Count, 0, 1);
+            if (gone < 0 && run.Seen().Count == 0) gone = tick;
+            if (heard < 0 && run.Ears.Sounds.Contains(bang)) heard = tick;
+        }
+
+        Assert.True(heard >= 0, "the thrower never heard it go off");
+        Assert.InRange(gone, heard - 2, heard + 2);
+    }
+
     [Fact]
     public void LosingTheLauncherDuringTheRoundTripShowsNoSecondGrenade()
     {

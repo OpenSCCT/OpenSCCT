@@ -75,13 +75,15 @@ public partial class SProjGrenade
         return null;
     }
 
-    /// <summary>A client's grenade is over. A stand-in only disappears, because the server's grenade still looks for it.</summary>
+    /// <summary>
+    /// A client's grenade is over. A stand-in stays where it landed, because the server's explosion is still a round trip
+    /// away.
+    /// </summary>
     private protected void EndCopy()
     {
         if (IsStandIn)
         {
             SetPhysics(EPhysics.PHYS_None);
-            Hide();
         }
         else
         {

@@ -98,9 +98,9 @@ public partial class SProjFlare
         if (!IsStandIn)
         {
             Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
+            CourseEmitter?.Destroy();
         }
 
-        CourseEmitter?.Destroy();
         EndCopy();
     }
 
