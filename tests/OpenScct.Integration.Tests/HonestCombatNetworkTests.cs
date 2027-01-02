@@ -29,6 +29,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         private int _yaw;
         private int _pitch;
         private int _looking;
+        private int _pressed;
 
         public bool Resting;
         public int Used;
@@ -68,6 +69,8 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
                 return BotInput.Idle;
             }
 
+            // A merc's gun and gadgets take turns, because each waits while the other's clip plays. A shotgun is slow.
+            bool gunsTurn = _frame % 480 < (pawn.MyWeapon is SWeaponDefense_Shotgun ? 240 : 120);
             var input = new BotInput
             {
                 BT_Up = 255,
@@ -92,9 +95,12 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             }
             else
             {
-                input.FireHeld = _frame % 260 < 220;
-                // A shotgun fires once a press.
-                input.FirePressed = _frame % (pawn.MyWeapon is SWeaponDefense_Shotgun ? 26 : 260) == 0;
+                // A press during a throw is lost, so he presses once the gun is ready, and now and then blindly. A shotgun
+                // fires once a press.
+                bool ready = pawn.MyWeapon?.GetStateName() == new Name("s_Selected");
+                input.FireHeld = gunsTurn;
+                input.FirePressed = (gunsTurn && ready && _frame - _pressed > 20) || _frame % 260 == 0;
+                if (input.FirePressed) _pressed = _frame;
             }
 
             if (pawn is SPAWNDEFENSE { WeaponLoaded: 0 } merc && _frame % 60 == 0 && context.Controller.StateNode is SPlayerController.s_PlayerWalking)
@@ -103,7 +109,8 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
                 PawnWeapons.MercNotifyDrawUndrawWeapon(merc);
             }
 
-            if (_frame % 20 == 0 && context.Controller.StateNode is SPlayerController.s_PlayerWalking && (spy || pawn.MyWeapon?.GetStateName() == new Name("s_Selected")))
+            if (_frame % 20 == 0 && context.Controller.StateNode is SPlayerController.s_PlayerWalking &&
+                (spy || (!gunsTurn && pawn.MyWeapon?.GetStateName() == new Name("s_Selected"))))
             {
                 UseGadget(pawn);
             }
@@ -318,7 +325,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         output.WriteLine($"gadgets: spy {spyBrain.Used}, merc {mercBrain.Used}, mines {mercBrain.Mines}");
         output.WriteLine($"guards: {bridge.Guards.Describe()}");
         // Who pulls a trigger for each shot throws less.
-        Assert.True(spyBrain.Used > 20 && mercBrain.Used > (gun.EndsWith("Shotgun", StringComparison.Ordinal) ? 5 : 20));
+        Assert.True(spyBrain.Used > 20 && mercBrain.Used > (gun.EndsWith("Shotgun", StringComparison.Ordinal) ? 5 : 20), $"gadgets used: spy {spyBrain.Used}, merc {mercBrain.Used}");
         for (NetGuard guard = 0; guard < NetGuard.Count; guard++)
         {
             // A movement reset drops the calls behind it, shots too. The server notices the gap and goes on with the
