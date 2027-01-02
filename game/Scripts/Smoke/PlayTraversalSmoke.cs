@@ -166,7 +166,7 @@ public sealed class PlayTraversalSmoke : SmokeTest
 
             if (pc.bFastSpeed != next.Fast)
             {
-                _keys!.Tap("ChangeSpeed");
+                _keys!.Tap("Walk");
             }
 
             // On the server's thread, before its next world tick: place the pawn and reinitialise the client there.

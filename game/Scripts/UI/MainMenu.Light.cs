@@ -237,7 +237,7 @@ public partial class MainMenu
     /// <summary>The full sizes plus smaller ones without map pictures for small windows.</summary>
     private void FitLight()
     {
-        bool compact = LayoutSize.X < 1240f || LayoutSize.Y < 700f, tight = LayoutSize.Y < 840f;
+        bool compact = LightSheet.SizeOf(LayoutSize) == PlayRowSize.Compact, tight = LayoutSize.Y < 840f;
         if (_lightCompact != compact || _lightTight != tight)
         {
             _lightCompact = compact;
@@ -557,9 +557,6 @@ public partial class MainMenu
     /// <summary>Escape asks to quit, as the Quit button does.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() ||
-            @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        AskQuit();
+        if (UiLight.TakeEscape(this, @event)) AskQuit();
     }
 }

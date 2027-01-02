@@ -12,7 +12,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class LightWindow : Control
 {
-    private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
 
     private readonly Vector2 _preferred;
     private readonly Control _canvas = new() { Name = "Canvas", MouseFilter = MouseFilterEnum.Ignore, OversamplingWithScale = OversamplingWithScaleEnum.Enabled };
@@ -25,7 +24,7 @@ public partial class LightWindow : Control
     private readonly HBoxContainer _footButtons = new() { Name = "FootButtons" };
     private readonly Label _heading;
     private readonly List<(Label Cap, string Keyboard, string Pad, Label Text)> _keys = [];
-    private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _behind = [];
+    private readonly FocusCover _cover = new();
     private LightButton? _main;
     private Control? _before, _last;
     private bool _pad, _released;
@@ -180,15 +179,7 @@ public partial class LightWindow : Control
     public override void _Ready()
     {
         _before = GetViewport().GuiGetFocusOwner();
-        if (GetParent() is { } owner && owner.GetParent() is { } page)
-        {
-            foreach (Control behind in page.GetChildren().OfType<Control>().Where(c => c != owner))
-            {
-                _behind.Add((behind, behind.FocusBehaviorRecursive));
-                behind.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-            }
-        }
-
+        if (GetParent() is { } owner && owner.GetParent() is not null) _cover.Cover(owner);
         _headButtons.Visible = false;
         FitWindow(force: true);
     }
@@ -200,9 +191,7 @@ public partial class LightWindow : Control
     {
         if (_released) return;
         _released = true;
-        foreach ((Control behind, FocusBehaviorRecursiveEnum before) in _behind)
-            if (IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
-        _behind.Clear();
+        _cover.Release();
         if (_before is { } focus && IsInstanceValid(focus) && focus.IsVisibleInTree()) focus.GrabFocus();
     }
 
@@ -214,17 +203,7 @@ public partial class LightWindow : Control
     private void FitWindow(bool force = false)
     {
         // Scale with the pages under it on a big screen.
-        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
-        Vector2 room = Size / scale;
-        if (_canvas.Scale.X != scale)
-        {
-            _canvas.Scale = new Vector2(scale, scale);
-            _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            MenuPage.RedrawSoon(_canvas);
-        }
-
-        if (_canvas.Size != room) _canvas.Size = room;
+        Vector2 room = MenuPage.FitCanvas(this, _canvas, new Vector2(1600f, 900f));
         PlayRowSize size = LightSheet.SizeOf(room);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         float around = compact ? 24f : 48f;
@@ -241,7 +220,7 @@ public partial class LightWindow : Control
         if (Room == size && !force) return;
         Room = size;
         int side = compact ? 14 : medium ? 22 : 30, high = compact ? 10 : medium ? 16 : 24;
-        foreach (string edge in Edges) _margin.AddThemeConstantOverride(edge, edge is "margin_top" or "margin_bottom" ? high : side);
+        UiLight.Margin(_margin, side, high);
         _column.AddThemeConstantOverride("separation", compact ? 8 : medium ? 12 : 16);
         Body.AddThemeConstantOverride("separation", compact ? 8 : 12);
         _heading.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 28 : 34);
@@ -249,23 +228,14 @@ public partial class LightWindow : Control
         Status.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 18);
         _headButtons.AddThemeConstantOverride("h_separation", compact ? 6 : 8);
         _headButtons.AddThemeConstantOverride("v_separation", 6);
-        foreach (LightButton button in _headButtons.GetChildren().OfType<LightButton>()) Sized(button, compact ? 34f : medium ? 42f : 48f, compact ? 9f : 16f, compact ? 14 : 17);
+        foreach (LightButton button in _headButtons.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : medium ? 42f : 48f, compact ? 9f : 16f, compact ? 14 : 17);
         _foot.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, side, compact ? 6f : 10f));
         _footButtons.AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightButton button in _footButtons.GetChildren().OfType<LightButton>())
-            Sized(button, compact ? 38f : medium ? 46f : 54f, compact ? 14f : button == _main ? 34f : 24f, compact ? 15 : button == _main ? 20 : 18);
+            button.Fit(compact ? 38f : medium ? 46f : 54f, compact ? 14f : button == _main ? 34f : 24f, compact ? 15 : button == _main ? 20 : 18);
         _keyLine.AddThemeConstantOverride("separation", compact ? 6 : 9);
         foreach ((_, _, _, Label text) in _keys) text.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
         Fitted?.Invoke(size);
-    }
-
-    public static void Sized(LightButton button, float tall, float padding, int font)
-    {
-        ArgumentNullException.ThrowIfNull(button);
-        button.CustomMinimumSize = new Vector2(0f, tall);
-        button.Padding = padding;
-        button.AddThemeFontSizeOverride("font_size", font);
-        button.Relight();
     }
 
     // ---- keys and focus ---------------------------------------------------------------------------------------------
@@ -274,12 +244,7 @@ public partial class LightWindow : Control
     {
         FitWindow();
         bool pad = _pad && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (key.Length > 0 && cap.Text != key) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0;
-        }
+        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys) UiLight.ShowKey(cap, text, pad ? padKey : keyboard);
 
         if (_released || !IsVisibleInTree() || Covered) return;
         if (GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())

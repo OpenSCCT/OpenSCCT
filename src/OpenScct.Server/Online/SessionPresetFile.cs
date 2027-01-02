@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using OpenScct.Net;
 
 namespace OpenScct.Server.Online;
 
@@ -16,8 +16,6 @@ public sealed class SessionPresetFile(string path)
     private const int Version = 1;
     private const long MaxBytes = 8 * 1024 * 1024;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-
     public string FilePath { get; } = Path.GetFullPath(path);
 
     private sealed record Stored(int Version, List<string?>? Presets);
@@ -29,7 +27,7 @@ public sealed class SessionPresetFile(string path)
         if (!File.Exists(FilePath)) return null;
         try
         {
-            if (new FileInfo(FilePath).Length <= MaxBytes && JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(FilePath), Json) is { Version: Version, Presets: { } stored })
+            if (new FileInfo(FilePath).Length <= MaxBytes && JsonSerializer.Deserialize<Stored>(File.ReadAllBytes(FilePath), PlayerJsonFile.Json) is { Version: Version, Presets: { } stored })
             {
                 SessionPresetLibrary library = SessionPresetLibrary.From(stored.Select(t => SessionPreset.Parse(t)).OfType<SessionPreset>());
                 if (!library.Presets.Select(p => p.ToText()).SequenceEqual(stored))
@@ -53,24 +51,13 @@ public sealed class SessionPresetFile(string path)
     public void Save(SessionPresetLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        string temporary = FilePath + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            JsonSerializer.Serialize(stream, new Stored(Version, [.. library.Presets.Select(p => p.ToText())]), Json);
-            stream.Flush(flushToDisk: true);
-        }
-
-        File.Move(temporary, FilePath, overwrite: true);
+        PlayerJsonFile.Write(FilePath, new Stored(Version, [.. library.Presets.Select(p => p.ToText())]));
     }
 
     /// <summary>Copies the file beside itself, or moves it there when it is of no use. Returns the new name.</summary>
     private string SetAside(bool move)
     {
-        string stem = Path.Combine(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath)) + ".unreadable-" +
-            DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        string copy = stem + ".json";
-        for (int n = 2; File.Exists(copy); n++) copy = stem + "-" + n.ToString(CultureInfo.InvariantCulture) + ".json";
+        string copy = PlayerJsonFile.CopyPath(FilePath, "unreadable");
         if (move) File.Move(FilePath, copy);
         else File.Copy(FilePath, copy);
         return Path.GetFileName(copy);

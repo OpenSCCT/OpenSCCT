@@ -51,17 +51,27 @@ public partial class MenuPage : Control
     {
         if (_responsiveCanvas is null) return;
         // Scale up on large windows. Small windows reflow instead of shrinking the text.
-        float scale = Render.WindowPicture.PageScale(this, ResponsiveReference);
-        Vector2 logical = Size / scale;
-        if (_responsiveCanvas.Scale.X != scale)
-        {
-            _responsiveCanvas.Scale = new Vector2(scale, scale);
-            // Set again after the scale changed, or children keep sampling at the old one.
-            _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            RedrawSoon(_responsiveCanvas);
-        }
-        if (_responsiveCanvas.Size != logical) _responsiveCanvas.Size = logical;
+        FitCanvas(this, _responsiveCanvas, ResponsiveReference);
+    }
+
+    /// <summary>Scales a canvas with the page that holds it and makes it fill the page. Returns its new size.</summary>
+    internal static Vector2 FitCanvas(Control page, Control canvas, Vector2 reference)
+    {
+        float scale = Render.WindowPicture.PageScale(page, reference);
+        Vector2 logical = page.Size / scale;
+        ScaleCanvas(canvas, scale);
+        if (canvas.Size != logical) canvas.Size = logical;
+        return logical;
+    }
+
+    internal static void ScaleCanvas(Control canvas, float scale)
+    {
+        if (canvas.Scale.X == scale) return;
+        canvas.Scale = new Vector2(scale, scale);
+        // Set again after the scale changed, or children keep sampling at the old one.
+        canvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
+        canvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+        RedrawSoon(canvas);
     }
 
     /// <summary>

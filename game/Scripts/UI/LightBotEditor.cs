@@ -18,7 +18,6 @@ internal sealed record LightOptions(string Title, IReadOnlyList<LightOption> Ite
 /// <summary>The "In the light" editor for one bot. <see cref="BotEditModel"/> has the rules.</summary>
 public partial class LightBotEditor : HBoxContainer
 {
-    private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
 
     private readonly BotEditModel _model;
     private readonly LineEdit _name;
@@ -446,7 +445,7 @@ public partial class LightBotEditor : HBoxContainer
         _middle.AddThemeConstantOverride("separation", compact ? 8 : 12);
         foreach (VBoxContainer rows in new[] { _rows, Top, _kit, _look, _choices }) rows.AddThemeConstantOverride("separation", compact ? 3 : 5);
         _side.CustomMinimumSize = new Vector2(compact ? 236f : medium ? 330f : 420f, 0f);
-        foreach (string edge in Edges) _sideMargin.AddThemeConstantOverride(edge, compact ? 8 : medium ? 14 : 20);
+        UiLight.Margin(_sideMargin, compact ? 8 : medium ? 14 : 20);
         _words.AddThemeConstantOverride("separation", compact ? 3 : 6);
         _sideMargin.GetChild<VBoxContainer>(0).AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _varied }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);
@@ -473,8 +472,8 @@ public partial class LightBotEditor : HBoxContainer
 
         Actions.AddThemeConstantOverride("h_separation", compact ? 5 : 8);
         Actions.AddThemeConstantOverride("v_separation", compact ? 4 : 8);
-        foreach (LightButton button in Actions.GetChildren().OfType<LightButton>()) LightWindow.Sized(button, compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
-        LightWindow.Sized(_closeChoices, compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
+        foreach (LightButton button in Actions.GetChildren().OfType<LightButton>()) button.Fit(compact ? 34f : 44f, compact ? 9f : 16f, compact ? 14 : 17);
+        _closeChoices.Fit(compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
         _choiceTitle.AddThemeFontSizeOverride("font_size", compact ? 17 : 22);
         _botName.AddThemeFontSizeOverride("font_size", compact ? 19 : medium ? 23 : 28);
         _botSide.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);

@@ -147,8 +147,8 @@ public sealed class PlayAnimSmoke : SmokeTest
         {
             new("idle", 3.0),
             new("look", 2.0) { LookPerSecond = new Vector2(250f, 0f) },
-            new("walk", 3.0) { Hold = ["BT_Up"] },
-            new("run", 3.0) { Hold = ["BT_Up"], Tap = ["ChangeSpeed"] },
+            new("walk", 3.0) { Hold = ["BT_Up"], Tap = ["Walk"] },
+            new("run", 3.0) { Hold = ["BT_Up"], Tap = ["Walk"] },
             new("run-stop", 1.5),
             new("back", 2.0) { Hold = ["BT_Down"] },
             new("left", 2.0) { Hold = ["BT_Left"] },
@@ -159,7 +159,7 @@ public sealed class PlayAnimSmoke : SmokeTest
             new("stand", 2.0) { Tap = ["bCrouch"] },
             new("jump", 2.0) { Tap = ["Jump"] },
             new("run-jump", 2.0) { Hold = ["BT_Up"], Tap = ["Jump"] },
-            new("roll", 2.0) { Hold = ["BT_Up"], Tap = ["Roll"] },
+            new("roll", 2.0) { Hold = ["BT_Up"], Tap = ["bRoll"] },
             new("idle-2", 2.0),
         };
         if (side == "merc")
@@ -169,10 +169,10 @@ public sealed class PlayAnimSmoke : SmokeTest
         }
         else
         {
-            steps.Add(new KeyStep("draw", 2.0) { Tap = ["FireMode"] });
+            steps.Add(new KeyStep("draw", 2.0) { Tap = ["bFireMode"] });
             steps.Add(new KeyStep("draw-walk", 2.0) { Hold = ["BT_Up"] });
             steps.Add(new KeyStep("fire", 2.0) { Tap = ["Fire"] });
-            steps.Add(new KeyStep("holster", 2.0) { Tap = ["FireMode"] });
+            steps.Add(new KeyStep("holster", 2.0) { Tap = ["bFireMode"] });
         }
 
         steps.Add(new KeyStep("idle-end", 2.0));

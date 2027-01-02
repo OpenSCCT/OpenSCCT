@@ -308,7 +308,7 @@ public sealed class RangeTraversalSmoke : SmokeTest
 
             if (pc.bFastSpeed != next.Fast)
             {
-                _keys!.Tap("ChangeSpeed");
+                _keys!.Tap("Walk");
             }
 
             TestRange.Place(session, _ => session.ServerController, next.Spot, next.Yaw);

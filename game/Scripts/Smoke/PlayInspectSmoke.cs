@@ -198,18 +198,19 @@ public sealed class PlayInspectSmoke : SmokeTest
         // The walks go back and forth over the same line (looks are undone) so they stay in the space already walked.
         steps.AddRange(
         [
-            new KeyStep("walk", 4.0) { Hold = ["BT_Up"] },
+            new KeyStep("walk", 4.0) { Hold = ["BT_Up"], Tap = ["Walk"] },
             new KeyStep("look around", 2.5) { LookPerSecond = new Vector2(400f, 0f) },
             new KeyStep("look back", 2.5) { LookPerSecond = new Vector2(-400f, 0f) },
             new KeyStep("walk back", 3.0) { Hold = ["BT_Down"] },
-            new KeyStep("fast speed", 0.4) { Tap = ["ChangeSpeed"] },
+            new KeyStep("fast speed", 0.4) { Tap = ["Walk"] },
             new KeyStep("run", 3.0) { Hold = ["BT_Up"] },
             new KeyStep("run back", 2.5) { Hold = ["BT_Down"] },
             new KeyStep("strafe left", 1.5) { Hold = ["BT_Left"] },
             new KeyStep("strafe right", 1.5) { Hold = ["BT_Right"] },
-            new KeyStep("slow speed", 0.4) { Tap = ["ChangeSpeed"] },
+            new KeyStep("slow speed", 0.4) { Tap = ["Walk"] },
             new KeyStep("walk turning", 2.5) { Hold = ["BT_Up"], LookPerSecond = new Vector2(250f, 0f) },
-            new KeyStep("crouch", 1.2) { Tap = ["bCrouch"] },
+            // Crouched at walking speed, a turn covers too little ground to measure.
+            new KeyStep("crouch", 1.2) { Tap = ["Walk", "bCrouch"] },
             new KeyStep("crouch walk", 4.0) { Hold = ["BT_Up"], LookPerSecond = new Vector2(150f, 0f) },
             new KeyStep("crouch still", 1.5),
             new KeyStep("stand", 1.6) { Tap = ["bCrouch"] },
@@ -275,7 +276,7 @@ public sealed class PlayInspectSmoke : SmokeTest
                 inspector.Note(InspectChecks.Input, "no crouch", $"tapping {_keys!.KeyOf("bCrouch")} did not crouch the spy");
                 break;
             case "fast speed" when session.LocalController is { bFastSpeed: false }:
-                inspector.Note(InspectChecks.Input, "no fast speed", $"tapping {_keys!.KeyOf("ChangeSpeed")} (ChangeSpeed) did not set fast speed");
+                inspector.Note(InspectChecks.Input, "no fast speed", $"tapping {_keys!.KeyOf("Walk")} (Walk) did not set fast speed");
                 break;
         }
     }

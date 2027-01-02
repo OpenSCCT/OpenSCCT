@@ -143,6 +143,26 @@ public sealed class SessionPresetTests : IDisposable
     }
 
     [Fact]
+    public void A_saved_file_keeps_its_bytes()
+    {
+        var file = new SessionPresetFile(Path.Combine(_folder, "session-presets.json"));
+        byte[] saved = Encoding.UTF8.GetBytes("""
+            {
+              "version": 1,
+              "presets": [
+                "title Standard\nsetup ?MapName=?MaxPlayers=24?TimeLimit=10?ScoreLimit=0?GameMode=5?LivesATT=4?TimesRespawnsATT=10?LivesDEF=3?BalanceTeams=False?Revenge=False?GamesInARow=1?TimesReinitFlag=0?TimeToExplode=0?GameWithRanking=False?LevelGap=0?SvmDisks=0?SvmDisksToWin=0?SvmDisksMax=0?SvmVoice=0?SvmVoiceLobby=1?SvmRandomMap=0?SvmBots=0?SvmBotsPerSide=1?SvmBotSkill=1?SvmBal=0?SvmPr=0?SvmSpyBots=0?SvmMercBots=0?SvmSidearms=0?SvmRifles=0?SvmResponsiveSmoke=0?SvmAlt=01EEFFF4FF43\nplan 101\nbots \nslots 0"
+              ]
+            }
+            """.ReplaceLineEndings());
+        File.WriteAllBytes(file.FilePath, saved);
+        SessionPresetLibrary library = file.Load(out string? problem)!;
+        Assert.Null(problem);
+        file.Save(library);
+        Assert.Equal(saved, File.ReadAllBytes(file.FilePath));
+        Assert.Equal([file.FilePath], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
     public void A_plan_survives_its_text_and_its_lines()
     {
         var plan = new SessionPlan(true, new HostPlaylist(true, true, Enumerable.Range(0, HostPlaylist.MaxEntries).Select(n => new PlaylistEntry("Community Map " + n + " é", EGameMode.GM_Multi))));

@@ -237,7 +237,7 @@ public partial class LobbyScreen
                 column.Title.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 28 : 38);
                 column.Count.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 17);
                 column.Nobody.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-                LightWindow.Sized(column.Join, compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
+                column.Join.Fit(compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
             }
 
             _mapImage!.CustomMinimumSize = new Vector2(compact ? 170f : medium ? 232f : 340f, compact ? 100f : medium ? 132f : 200f);
@@ -246,8 +246,8 @@ public partial class LobbyScreen
             _jobWords!.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 19);
             _statusLine!.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 18 : 21);
             float tall = compact ? 44f : medium ? 54f : 68f;
-            foreach (LightButton button in new[] { (LightButton)BackButton!, _unready! }) LightWindow.Sized(button, tall, compact ? 14f : 26f, compact ? 15 : 19);
-            LightWindow.Sized(_go!, tall, 10f, compact ? 19 : medium ? 23 : 27);
+            foreach (LightButton button in new[] { (LightButton)BackButton!, _unready! }) button.Fit(tall, compact ? 14f : 26f, compact ? 15 : 19);
+            _go!.Fit(tall, 10f, compact ? 19 : medium ? 23 : 27);
             _go!.CustomMinimumSize = new Vector2(compact ? 170f : medium ? 240f : 316f, tall);
             FitPlayers();
         }
@@ -300,8 +300,6 @@ public partial class LobbyScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        AskToLeave();
+        if (UiLight.TakeEscape(this, @event)) AskToLeave();
     }
 }

@@ -56,21 +56,10 @@ public static class HudEditorTransform
             var item = items[i]; string id = Group(item);
             if (!layout.TryGetValue(id, out var e) || !bounds.TryGetValue(id, out var rect)) continue;
             if (!e.Visible) { items.RemoveAt(i); continue; }
-            Vector2 origin = Transform(rect, e, screen).Position;
-            Vector2 Move(Vector2 p) => origin + (p - rect.Position) * e.Scale;
-            item.Rect = new Rect2(Move(item.Rect.Position), item.Rect.Size * e.Scale);
-            item.HeightPx *= e.Scale; item.TrackingPx *= e.Scale; item.ShadowOffsetPx *= e.Scale;
-            item.Color = Fade(item.Color, e.Opacity); item.Shadow = Fade(item.Shadow, e.Opacity);
-            for (int p = 0; p < item.Points.Length; p++) item.Points[p] = Move(item.Points[p]);
-            for (int c = 0; c < item.Colors.Length; c++)
-            {
-                // Additive blends ignore alpha. Scale their light.
-                var color = item.Colors[c];
-                item.Colors[c] = item.Blend == MagmaBlend.Normal || item.Blend == MagmaBlend.Burn2X || item.Blend == MagmaBlend.Burn4X
-                    ? Fade(color, e.Opacity) : new Color(color.R * e.Opacity, color.G * e.Opacity, color.B * e.Opacity, color.A);
-            }
+            Place(item, e, rect.Position, Transform(rect, e, screen).Position);
         }
     }
+
     /// <summary>Moves an element to a fixed origin, whatever its content.</summary>
     public static void Apply(List<MagmaDrawItem> items, string element, HudElementSettings settings,
         Vector2 sourceOrigin, Vector2 targetOrigin)
@@ -80,19 +69,27 @@ public static class HudEditorTransform
             var item = items[i];
             if (Group(item) != element) continue;
             if (!settings.Visible) { items.RemoveAt(i); continue; }
-            Vector2 Move(Vector2 p) => targetOrigin + (p - sourceOrigin) * settings.Scale;
-            item.Rect = new Rect2(Move(item.Rect.Position), item.Rect.Size * settings.Scale);
-            item.HeightPx *= settings.Scale; item.TrackingPx *= settings.Scale; item.ShadowOffsetPx *= settings.Scale;
-            item.Color = Fade(item.Color, settings.Opacity); item.Shadow = Fade(item.Shadow, settings.Opacity);
-            for (int p = 0; p < item.Points.Length; p++) item.Points[p] = Move(item.Points[p]);
-            for (int c = 0; c < item.Colors.Length; c++)
-            {
-                var color = item.Colors[c];
-                item.Colors[c] = item.Blend == MagmaBlend.Normal || item.Blend == MagmaBlend.Burn2X || item.Blend == MagmaBlend.Burn4X
-                    ? Fade(color, settings.Opacity) : new Color(color.R * settings.Opacity, color.G * settings.Opacity, color.B * settings.Opacity, color.A);
-            }
+            Place(item, settings, sourceOrigin, targetOrigin);
         }
     }
+
+    /// <summary>Scales and fades an item, and moves it with its element from one origin to the other.</summary>
+    private static void Place(MagmaDrawItem item, HudElementSettings e, Vector2 from, Vector2 to)
+    {
+        Vector2 Move(Vector2 p) => to + (p - from) * e.Scale;
+        item.Rect = new Rect2(Move(item.Rect.Position), item.Rect.Size * e.Scale);
+        item.HeightPx *= e.Scale; item.TrackingPx *= e.Scale; item.ShadowOffsetPx *= e.Scale;
+        item.Color = Fade(item.Color, e.Opacity); item.Shadow = Fade(item.Shadow, e.Opacity);
+        for (int p = 0; p < item.Points.Length; p++) item.Points[p] = Move(item.Points[p]);
+        for (int c = 0; c < item.Colors.Length; c++)
+        {
+            // Additive blends ignore alpha. Scale their light.
+            var color = item.Colors[c];
+            item.Colors[c] = item.Blend == MagmaBlend.Normal || item.Blend == MagmaBlend.Burn2X || item.Blend == MagmaBlend.Burn4X
+                ? Fade(color, e.Opacity) : new Color(color.R * e.Opacity, color.G * e.Opacity, color.B * e.Opacity, color.A);
+        }
+    }
+
     private static Color Fade(Color c, float opacity) => new(c.R, c.G, c.B, c.A * opacity);
 }
 

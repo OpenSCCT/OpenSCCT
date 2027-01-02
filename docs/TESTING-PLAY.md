@@ -49,7 +49,7 @@ looks are given for a 1280 x 720 window and scaled to the real one: a look turns
 ```csharp
 KeyPilot keys = KeyPilot.Attach(root);        // root: a loaded PlayRoot; turns its PlayInput on
 keys.Press("BT_Up");                          // hold the key bound to BT_Up (W in the stock layout)
-keys.Tap("ChangeSpeed");                      // press, release 3 frames and 70 ms later (middle mouse: speed)
+keys.Tap("Walk");                             // press, release 3 frames and 70 ms later (middle mouse: walk or run)
 keys.Release("BT_Up");
 keys.Look(40f, 0f);                           // mouse motion now, in pixels, right and down positive
 keys.Play([                                   // or a timeline
@@ -61,7 +61,7 @@ keys.Update();                                // once per frame: setup, taps, ti
 ```
 
 - An action is named the way the layout names it: an input byte (`BT_Up`, `bCrouch`, `bFire`), an exec command
-  (`Jump`, `ChangeSpeed`, `SelectGadget 1`, `ShowMenu`), an alias (`Crouch`, `AliasHaut`) or a key itself
+  (`Jump`, `Walk`, `SelectGadget 1`, `ShowMenu`), an alias (`Crouch`, `AliasHaut`) or a key itself
   (`IK_C`, `IK_Escape`). `KeyOf(action)` gives the IK key the player's bindings use for it (the user file
   `user://svm_keys_spy.ini` over the built-in Enhanced defaults), so a rebind is followed. When several keys carry the
   action, the one with the fewest other actions is used. An action no key is bound to is listed in `Missing`.

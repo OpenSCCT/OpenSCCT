@@ -86,9 +86,7 @@ public partial class HostScreen
         corrected.LoadPlan(_saved.Plan, _saved.KeptRules);
         _saved = _saved with { Setup = corrected.Setup, KeptRules = corrected.KeptRules };
 
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas, MouseFilterEnum.Ignore);
         _topBar = new LightTopBar(LightTab.Play, () => FrontEnd.ShowServerBrowser(GetTree()));
         PageCanvas.AddChild(_topBar);
         _main = new HBoxContainer { Name = "Main", AnchorRight = 1f, AnchorBottom = 1f };
@@ -426,11 +424,10 @@ public partial class HostScreen
 
     private void FitLight()
     {
-        float width = LayoutSize.X, height = LayoutSize.Y;
-        PlayRowSize size = width < 1240f || height < 700f ? PlayRowSize.Compact : width < 1500f || height < 840f ? PlayRowSize.Medium : PlayRowSize.Wide;
+        PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool compact = size == PlayRowSize.Compact;
         float edge = UiLight.Edge(compact, LayoutSize);
-        _topBar!.Fit(compact, edge, width);
+        _topBar!.Fit(compact, edge, LayoutSize.X);
         if (_lightSize != size)
         {
             _lightSize = size;
@@ -447,7 +444,7 @@ public partial class HostScreen
             _rules!.Fit(size, _settings!);
             _headingSize = size;
             FitHeading();
-            foreach (LightButton button in new[] { _reset!, _closeRules! }) Size(button, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+            foreach (LightButton button in new[] { _reset!, _closeRules! }) button.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
             foreach (LineEdit field in _fields)
             {
                 field.CustomMinimumSize = new Vector2(0f, compact ? 36f : 44f);
@@ -460,7 +457,7 @@ public partial class HostScreen
             foreach (LightValueRow row in _rulesColumns!.FindChildren("*", nameof(Button), true, false).OfType<LightValueRow>().Append(_moreRules!).Append(_presets!)) row.Fit(compact || (medium && (row == _moreRules || row == _presets)));
             _side!.CustomMinimumSize = new Vector2(compact ? 312f : size == PlayRowSize.Medium ? 400f : 500f, 0f);
             int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 12 : 16;
-            foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _sideMargin!.AddThemeConstantOverride(side, side is "margin_top" or "margin_bottom" ? low : margin);
+            UiLight.Margin(_sideMargin!, margin, low);
             _sideColumn!.AddThemeConstantOverride("separation", compact ? 5 : medium ? 6 : 7);
             _settings!.AddThemeConstantOverride("separation", compact ? 4 : medium ? 3 : 6);
             foreach (Label text in new[] { _summary!, _status! })
@@ -471,28 +468,14 @@ public partial class HostScreen
 
             _rulesColumns.Vertical = compact;
             _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
-            Size((LightButton)HostButton!, compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
-        }
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
+            ((LightButton)HostButton!).Fit(compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
         }
     }
 
     private void ProcessLight()
     {
         FitLight();
-        foreach ((Label cap, string keyboard, string pad, Label? text) in _keys)
-        {
-            string key = _topBar!.KeyName(keyboard, pad);
-            if (cap.Text != key && key.Length > 0) cap.Text = key;
-            if (cap.Visible != key.Length > 0) cap.Visible = key.Length > 0;
-            if (text is not null) text.Visible = cap.Visible;
-        }
+        foreach ((Label cap, string keyboard, string pad, Label? text) in _keys) UiLight.ShowKey(cap, text, _topBar!.KeyName(keyboard, pad));
 
         _picker!.Process();
     }
@@ -532,8 +515,6 @@ public partial class HostScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        GoBack();
+        if (UiLight.TakeEscape(this, @event)) GoBack();
     }
 }

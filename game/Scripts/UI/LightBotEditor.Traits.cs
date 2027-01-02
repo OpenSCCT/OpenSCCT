@@ -153,7 +153,7 @@ public partial class LightBotEditor
         _traitNote.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 17);
         // A fixed height so the list does not move between traits.
         _traitNote.CustomMinimumSize = new Vector2(0f, compact ? 54f : medium ? 66f : 72f);
-        LightWindow.Sized(_resetTraits, compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
+        _resetTraits.Fit(compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
         foreach (Label head in _traitGroups) head.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
         foreach (TraitSlider row in _sliders)
         {

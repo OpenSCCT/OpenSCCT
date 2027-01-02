@@ -78,9 +78,7 @@ public partial class ServerBrowserScreen
     {
         BuildCanvas(responsive: true);
         _service = OnlineService.Get(GetTree());
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas, MouseFilterEnum.Ignore);
         _topBar = new LightTopBar(LightTab.Play, FocusList);
         PageCanvas.AddChild(_topBar);
         _main = new HBoxContainer { Name = "Main", AnchorRight = 1f, AnchorBottom = 1f };
@@ -316,11 +314,10 @@ public partial class ServerBrowserScreen
 
     private void FitLight()
     {
-        float width = LayoutSize.X, height = LayoutSize.Y;
-        PlayRowSize size = width < 1240f || height < 700f ? PlayRowSize.Compact : width < 1500f || height < 840f ? PlayRowSize.Medium : PlayRowSize.Wide;
+        PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool compact = size == PlayRowSize.Compact;
         float edge = UiLight.Edge(compact, LayoutSize);
-        _topBar!.Fit(compact, edge, width);
+        _topBar!.Fit(compact, edge, LayoutSize.X);
         FitPicture();
         if (_lightSize == size) return;
         _lightSize = size;
@@ -334,10 +331,10 @@ public partial class ServerBrowserScreen
         _footer.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge));
         _listColumn!.AddThemeConstantOverride("separation", compact ? 8 : 14);
         UiLight.Style(_pageTitle!, compact ? 26 : 38, UiLight.Text, UiLight.Wide);
-        foreach (LightButton button in _headButtons) Size(button, compact ? 38f : 48f, compact ? 12f : 22f, compact ? 15 : 17);
+        foreach (LightButton button in _headButtons) button.Fit(compact ? 38f : 48f, compact ? 12f : 22f, compact ? 15 : 17);
         foreach ((string name, LightButton button) in _filterButtons)
         {
-            Size(button, compact ? 34f : 44f, compact ? 10f : size == PlayRowSize.Medium ? 11f : 16f, compact ? 14 : size == PlayRowSize.Medium ? 15 : 17);
+            button.Fit(compact ? 34f : 44f, compact ? 10f : size == PlayRowSize.Medium ? 11f : 16f, compact ? 14 : size == PlayRowSize.Medium ? 15 : 17);
             button.Text = name switch
             {
                 "SpyPlace" => size == PlayRowSize.Wide ? "Has a spy place" : "Spy place",
@@ -382,19 +379,11 @@ public partial class ServerBrowserScreen
         UiLight.Style(_detailsReason!, compact ? 15 : 17, UiLight.Text);
         _password!.CustomMinimumSize = new Vector2(0f, compact ? 38f : 46f);
         _password.AddThemeFontSizeOverride("font_size", compact ? 16 : 18);
-        Size(_joinLight!, compact ? 48f : 64f, 8f, compact ? 18 : 22);
-        Size(_watchLight!, compact ? 38f : 48f, 8f, compact ? 15 : 18);
+        _joinLight!.Fit(compact ? 48f : 64f, 8f, compact ? 18 : 22);
+        _watchLight!.Fit(compact ? 38f : 48f, 8f, compact ? 15 : 18);
         _detailsShown = string.Empty;
         ShowLightList();
         FitPicture();
-
-        static void Size(LightButton button, float height, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, height);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     /// <summary>Gives the picture the space the facts and buttons leave. Hides it when that is too little.</summary>
@@ -860,14 +849,9 @@ public partial class ServerBrowserScreen
         if (_joinHint!.Visible != hint) _joinHint.Visible = hint;
         float end = Math.Max(0f, _scroll!.Size.X - _rowsBox!.Size.X) + (_lightSize == PlayRowSize.Compact ? 10f : 14f);
         if (!Mathf.IsEqualApprox(_headerEnd!.CustomMinimumSize.X, end)) _headerEnd.CustomMinimumSize = new Vector2(end, 0f);
+        // Save and Refresh have no controller button. Keep their captions so the stick can reach them.
         foreach ((Label cap, string keyboard, string pad) in _keyCaps)
-        {
-            // Save and Refresh have no controller button. Keep their captions so the stick can reach them.
-            string text = _topBar!.KeyName(keyboard, pad);
-            bool shown = text.Length > 0 && (cap.Name != "SaveAddressKey" || _saveKey!.Visible);
-            if (cap.Visible != shown) cap.Visible = shown;
-            if (shown && cap.Text != text) cap.Text = text;
-        }
+            UiLight.ShowKey(cap, null, _topBar!.KeyName(keyboard, pad), cap.Name != "SaveAddressKey" || _saveKey!.Visible);
 
         _expire -= delta;
         if (_expire > 0) return;

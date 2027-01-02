@@ -333,15 +333,8 @@ public partial class LobbyRoomScreen
     /// <summary>Fits the page exactly over the Lobby Room, at the same scale.</summary>
     private void FitLightRulesCanvas()
     {
-        if (_settingsCanvas!.Scale != PageCanvas.Scale)
-        {
-            _settingsCanvas.Scale = PageCanvas.Scale;
-            _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            RedrawSoon(_settingsCanvas);
-        }
-
-        if (_settingsCanvas.Size != PageCanvas.Size) _settingsCanvas.Size = PageCanvas.Size;
+        ScaleCanvas(_settingsCanvas!, PageCanvas.Scale.X);
+        if (_settingsCanvas!.Size != PageCanvas.Size) _settingsCanvas.Size = PageCanvas.Size;
     }
 
     private void FitLightRules(PlayRowSize size)
@@ -360,7 +353,7 @@ public partial class LobbyRoomScreen
         _picker!.Fit(compact);
         _rules!.Fit(size, _rulesSettings!);
         _rulesHeading!.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 32 : 38);
-        foreach (LightButton button in new[] { _mapDefaults!, _closeMore! }) Size(button, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+        foreach (LightButton button in new[] { _mapDefaults!, _closeMore! }) button.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
         _rulesColumns!.Vertical = compact;
         _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
         foreach (LightValueRow row in new[] { _hostRecord!, _guestRecord!, _readAlternate!, (LightValueRow)BotsButton! }) row.Fit(compact);
@@ -376,8 +369,7 @@ public partial class LobbyRoomScreen
         _rulesMapName!.AddThemeFontSizeOverride("font_size", compact ? 18 : 24);
         _rulesSide!.CustomMinimumSize = new Vector2(compact ? 312f : medium ? 400f : 500f, 0f);
         int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 14 : 24;
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _rulesSideMargin!.AddThemeConstantOverride(side, side is "margin_top" or "margin_bottom" ? low : margin);
+        UiLight.Margin(_rulesSideMargin!, margin, low);
         _rulesSideColumn!.AddThemeConstantOverride("separation", compact ? 6 : 10);
         _rulesSettings!.AddThemeConstantOverride("separation", compact ? 5 : 7);
         foreach (Label text in new[] { _rulesSummary!, _settingsDraftNote! })
@@ -386,15 +378,7 @@ public partial class LobbyRoomScreen
             text.AddThemeConstantOverride("line_spacing", -4);
         }
 
-        Size((LightButton)ApplyButton!, compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
-        Size(_closeRules!, compact ? 36f : 46f, 8f, compact ? 15 : 18);
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
+        ((LightButton)ApplyButton!).Fit(compact ? 46f : medium ? 50f : 64f, 8f, compact ? 18 : 22);
+        _closeRules!.Fit(compact ? 36f : 46f, 8f, compact ? 15 : 18);
     }
 }

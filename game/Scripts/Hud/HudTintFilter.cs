@@ -13,14 +13,13 @@ namespace OpenScctGame.Hud;
 public sealed class HudTintFilter
 {
     private readonly List<MagmaDrawItem> _out = new();
-    private readonly List<MagmaDrawItem> _pool = new();
+    private readonly MagmaItemPool _copies = new();
     private readonly Dictionary<string, bool> _kept = new(StringComparer.Ordinal);
-    private int _used;
 
     public IReadOnlyList<MagmaDrawItem> Apply(IReadOnlyList<MagmaDrawItem> items, string colour)
     {
         ArgumentNullException.ThrowIfNull(items);
-        _used = 0;
+        _copies.Clear();
         if (HudPalette.IsOriginal(colour)) return items;
         // The location has the team's colour. Keep the one a colour blindness profile chose.
         bool keepLocation = AccessibilityView.Current.Palette is not null;
@@ -42,14 +41,14 @@ public sealed class HudTintFilter
         if (item.Kind == MagmaWidgetKind.Text)
         {
             Color mapped = Map(colour, item.Color);
-            if (mapped != item.Color) (copy = Copy(item)).Color = mapped;
+            if (mapped != item.Color) (copy = _copies.Copy(item)).Color = mapped;
             return copy ?? item;
         }
 
         for (int i = 0; i < item.Colors.Length; i++)
         {
             Color mapped = Map(colour, item.Colors[i]);
-            if (mapped != item.Colors[i]) (copy ??= Copy(item)).Colors[i] = mapped;
+            if (mapped != item.Colors[i]) (copy ??= _copies.Copy(item)).Colors[i] = mapped;
         }
 
         return copy ?? item;
@@ -59,13 +58,5 @@ public sealed class HudTintFilter
     {
         (float r, float g, float b) = HudPalette.Map(colour, c.R, c.G, c.B);
         return new Color(r, g, b, c.A);
-    }
-
-    private MagmaDrawItem Copy(MagmaDrawItem source)
-    {
-        if (_used == _pool.Count) _pool.Add(new MagmaDrawItem());
-        MagmaDrawItem copy = _pool[_used++];
-        copy.CopyFrom(source);
-        return copy;
     }
 }

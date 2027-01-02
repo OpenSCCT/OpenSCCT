@@ -149,6 +149,11 @@ public sealed class OfflineProgressTests
             OfflineProgress loaded = file.Load(out problem)!;
             Assert.Equal(JsonSerializer.Serialize(record), JsonSerializer.Serialize(loaded));
 
+            byte[] saved = File.ReadAllBytes(file.FilePath);
+            Assert.StartsWith("{" + Environment.NewLine + "  \"version\": 1,", System.Text.Encoding.UTF8.GetString(saved), StringComparison.Ordinal);
+            file.Save(loaded);
+            Assert.Equal(saved, File.ReadAllBytes(file.FilePath));
+
             OfflineProgress fresh = file.Reset(loaded);
             Assert.Equal((0, 0L, 0), (fresh.Stats.Matches, fresh.TotalXp, fresh.Unlocked().Count));
             Assert.Equal(0, fresh.ImportHistory([round], [], []));

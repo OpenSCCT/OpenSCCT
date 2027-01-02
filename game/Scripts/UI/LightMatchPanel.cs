@@ -157,7 +157,7 @@ public partial class LightMatchPanel : PanelContainer
         _names = names;
         CustomMinimumSize = new Vector2(compact ? 216f : medium ? 344f : 460f, 0f);
         ((Control)_picture.GetParent()).CustomMinimumSize = new Vector2(0f, compact ? 80f : 110f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 24);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 24);
         _text.AddThemeConstantOverride("separation", compact ? 3 : medium ? 5 : 8);
         _teams.AddThemeConstantOverride("separation", medium ? 18 : 30);
         _actions.AddThemeConstantOverride("separation", compact ? 6 : 10);
@@ -171,13 +171,7 @@ public partial class LightMatchPanel : PanelContainer
         }
 
         foreach (Label label in _facts) label.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 18);
-        foreach (LightButton button in new[] { Scoreboard, Watch })
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 4f : 10f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-            button.Relight();
-        }
+        foreach (LightButton button in new[] { Scoreboard, Watch }) button.Fit(compact ? 36f : 46f, compact ? 4f : 10f, compact ? 14 : 17);
 
         ShowTeams();
     }

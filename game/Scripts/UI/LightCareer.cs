@@ -54,13 +54,7 @@ public partial class LightCareerHead : HBoxContainer
         bool compact = size == PlayRowSize.Compact;
         AddThemeConstantOverride("separation", compact ? 4 : 6);
         _heading.AddThemeFontSizeOverride("font_size", compact ? 23 : size == PlayRowSize.Medium ? 32 : 40);
-        foreach (LightButton tab in _tabs)
-        {
-            tab.CustomMinimumSize = new Vector2(0f, compact ? 34f : 48f);
-            tab.Padding = compact ? 12f : 20f;
-            tab.AddThemeFontSizeOverride("font_size", compact ? 15 : 19);
-            tab.Relight();
-        }
+        foreach (LightButton tab in _tabs) tab.Fit(compact ? 34f : 48f, compact ? 12f : 20f, compact ? 15 : 19);
     }
 }
 

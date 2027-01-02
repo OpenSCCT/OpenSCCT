@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -12,8 +11,6 @@ namespace OpenScct.Net.Cosmetics;
 /// </summary>
 public sealed class OfflineProgressFile(string path)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-
     public string FilePath { get; } = Path.GetFullPath(path);
 
     /// <summary>The record, or null when there is none yet or the file is unreadable (kept as a backup, named in <paramref name="problem"/>).</summary>
@@ -27,7 +24,7 @@ public sealed class OfflineProgressFile(string path)
 
         try
         {
-            if (JsonSerializer.Deserialize<OfflineProgress>(File.ReadAllBytes(FilePath), Json) is { Version: OfflineProgress.CurrentVersion } record &&
+            if (JsonSerializer.Deserialize<OfflineProgress>(File.ReadAllBytes(FilePath), PlayerJsonFile.Json) is { Version: OfflineProgress.CurrentVersion } record &&
                 IsComplete(record))
             {
                 return record;
@@ -53,28 +50,13 @@ public sealed class OfflineProgressFile(string path)
     public void Save(OfflineProgress record)
     {
         ArgumentNullException.ThrowIfNull(record);
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        string temporary = FilePath + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            JsonSerializer.Serialize(stream, record, Json);
-            stream.Flush(flushToDisk: true);
-        }
-
-        File.Move(temporary, FilePath, overwrite: true);
+        PlayerJsonFile.Write(FilePath, record);
     }
 
     /// <summary>Copies the file beside itself under a new name; returns the copy's path.</summary>
     public string Backup(string reason)
     {
-        string stem = Path.Combine(Path.GetDirectoryName(FilePath)!, Path.GetFileNameWithoutExtension(FilePath)) + "." + reason + "-" +
-            DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        string copy = stem + ".json";
-        for (int n = 2; File.Exists(copy); n++)
-        {
-            copy = stem + "-" + n.ToString(CultureInfo.InvariantCulture) + ".json";
-        }
-
+        string copy = PlayerJsonFile.CopyPath(FilePath, reason);
         File.Copy(FilePath, copy);
         return copy;
     }

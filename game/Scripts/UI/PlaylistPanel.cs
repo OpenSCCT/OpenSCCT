@@ -126,7 +126,7 @@ public sealed partial class PlaylistPanel : BotDialog
         _name!.AddThemeFontSizeOverride("font_size", compact ? 17 : 22);
         _modeCaption!.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
         _missing!.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-        foreach (LightButton button in new[] { _up!, _down!, _remove! }) LightWindow.Sized(button, compact ? 34f : 44f, 4f, compact ? 14 : 17);
+        foreach (LightButton button in new[] { _up!, _down!, _remove! }) button.Fit(compact ? 34f : 44f, 4f, compact ? 14 : 17);
         _none!.CustomMinimumSize = new Vector2(compact ? 640f : 760f, 0f);
         _none.AddThemeFontSizeOverride("font_size", compact ? 16 : 20);
     }

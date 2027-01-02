@@ -84,6 +84,14 @@ public static class UiLight
     /// <summary>The margin beside a page's content, which stays in the middle on screens wider than 2:1.</summary>
     public static float Edge(bool compact, Vector2 page) => Math.Max(compact ? 20f : 48f, MathF.Floor((page.X - 2f * page.Y) * 0.5f));
 
+    /// <summary>Sets the space around a container's content: at the sides, and at the top and bottom when that differs.</summary>
+    public static void Margin(Control box, int side, int? end = null)
+    {
+        ArgumentNullException.ThrowIfNull(box);
+        foreach (string edge in new[] { "margin_left", "margin_right" }) box.AddThemeConstantOverride(edge, side);
+        foreach (string edge in new[] { "margin_top", "margin_bottom" }) box.AddThemeConstantOverride(edge, end ?? side);
+    }
+
     public static StyleBoxFlat Fill(Color colour, float horizontal = 0f, float vertical = 0f) => new()
     {
         BgColor = colour,
@@ -108,6 +116,25 @@ public static class UiLight
         if ((font ?? Regular) is { } f) label.AddThemeFontOverride("font", f);
     }
 
+    /// <summary>Fills a page that shows no picture with <see cref="Base"/>.</summary>
+    public static ColorRect AddGround(Control page, Control.MouseFilterEnum mouse = Control.MouseFilterEnum.Stop)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var ground = new ColorRect { Name = "Ground", Color = Base, MouseFilter = mouse };
+        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        page.AddChild(ground);
+        return ground;
+    }
+
+    /// <summary>Takes a press of Escape while the page is open. False for anything else.</summary>
+    public static bool TakeEscape(Control page, InputEvent input)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (!page.IsVisibleInTree() || page.IsQueuedForDeletion() || input is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return false;
+        page.GetViewport().SetInputAsHandled();
+        return true;
+    }
+
     /// <summary>A key's name in a thin frame.</summary>
     public static Label KeyCap(string key)
     {
@@ -118,6 +145,15 @@ public static class UiLight
         cap.AddThemeStyleboxOverride("normal", box);
         cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         return cap;
+    }
+
+    /// <summary>Names a key for the device in use. Without a key, or while it is unused, the cap and its text hide.</summary>
+    public static void ShowKey(Label cap, Label? text, string key, bool used = true)
+    {
+        ArgumentNullException.ThrowIfNull(cap);
+        if (key.Length > 0 && cap.Text != key) cap.Text = key;
+        cap.Visible = key.Length > 0 && used;
+        if (text is not null) text.Visible = cap.Visible;
     }
 
     /// <summary>A text field that is lit while focused.</summary>
@@ -261,6 +297,15 @@ public partial class LightButton : Button
         _target = target;
     }
 
+    /// <summary>Sizes the button for the window: its height, the text's side padding and the font size.</summary>
+    public void Fit(float tall, float padding, int font)
+    {
+        CustomMinimumSize = new Vector2(0f, tall);
+        Padding = padding;
+        AddThemeFontSizeOverride("font_size", font);
+        Relight();
+    }
+
     /// <summary>Marks the button as the chosen one of its group, or clears the mark.</summary>
     public void Mark(LightEdge edge)
     {
@@ -295,6 +340,32 @@ public partial class LightButton : Button
     }
 
     protected virtual void Hovered() => GrabFocus();
+}
+
+/// <summary>Keeps the arrow keys off the pages behind one that opened over them.</summary>
+internal sealed class FocusCover
+{
+    private readonly List<(Control Behind, Control.FocusBehaviorRecursiveEnum Before)> _behind = [];
+
+    public bool On => _behind.Count > 0;
+
+    /// <summary>Takes the focus from every page beside <paramref name="page"/>.</summary>
+    public void Cover(Node page)
+    {
+        foreach (Node other in page.GetParent().GetChildren())
+        {
+            if (other == page || other is not Control behind) continue;
+            _behind.Add((behind, behind.FocusBehaviorRecursive));
+            behind.FocusBehaviorRecursive = Control.FocusBehaviorRecursiveEnum.Disabled;
+        }
+    }
+
+    public void Release()
+    {
+        foreach ((Control behind, Control.FocusBehaviorRecursiveEnum before) in _behind)
+            if (GodotObject.IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
+        _behind.Clear();
+    }
 }
 
 /// <summary>A main menu line: a name, a note and a chevron on the large one.</summary>

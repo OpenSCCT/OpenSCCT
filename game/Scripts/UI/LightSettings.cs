@@ -59,14 +59,8 @@ public partial class LightChoices : GridContainer
     public void Fit(bool compact)
     {
         _compact = compact;
-        foreach (LightButton button in _buttons)
-        {
-            // Equal widths, whatever the text needs.
-            button.CustomMinimumSize = new Vector2(0f, compact ? 34f : 46f);
-            button.Padding = 4f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-            button.Relight();
-        }
+        // Equal widths, whatever the text needs.
+        foreach (LightButton button in _buttons) button.Fit(compact ? 34f : 46f, 4f, compact ? 14 : 17);
     }
 }
 

@@ -13,10 +13,9 @@ public sealed class HudElementSettings
     public bool Visible { get; set; } = true;
     public void Clamp()
     {
-        X = Safe(X, -1, 1, 0); Y = Safe(Y, -1, 1, 0);
-        Scale = Safe(Scale, .25f, 3, 1); Opacity = Safe(Opacity, .1f, 1, 1);
+        X = LookSettings.Range(X, -1, 1, 0); Y = LookSettings.Range(Y, -1, 1, 0);
+        Scale = LookSettings.Range(Scale, .25f, 3, 1); Opacity = LookSettings.Range(Opacity, .1f, 1, 1);
     }
-    private static float Safe(float v, float min, float max, float fallback) => float.IsFinite(v) ? Math.Clamp(v, min, max) : fallback;
 }
 
 public sealed class HudEditorSettings

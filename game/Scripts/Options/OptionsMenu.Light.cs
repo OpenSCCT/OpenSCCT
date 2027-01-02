@@ -38,7 +38,7 @@ public partial class OptionsMenu
 
     private readonly Dictionary<Control, LightPage> _lightPages = [];
     private readonly List<(LightButton Button, int Tab, int Section)> _lightRail = [];
-    private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _lightBehind = [];
+    private readonly FocusCover _lightCover = new();
     private bool _lightPad, _lightByKey;
     private Control? _lightCanvas;
     private VBoxContainer? _lightMain, _lightRailRows;
@@ -59,10 +59,8 @@ public partial class OptionsMenu
         _lightShown = (-1, -1);
         Theme = LightSkin.Theme(compact: false);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Stop };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(ground);
-        _lightCanvas = new Control { Name = "LightCanvas", MouseFilter = MouseFilterEnum.Ignore };
+        UiLight.AddGround(this);
+        _lightCanvas = new Control { Name = "LightCanvas", MouseFilter = MouseFilterEnum.Ignore, OversamplingWithScale = OversamplingWithScaleEnum.Enabled };
         AddChild(_lightCanvas);
         _lightMain = new VBoxContainer { Name = "OptionsMain", AnchorRight = 1f, AnchorBottom = 1f };
         _lightCanvas.AddChild(_lightMain);
@@ -200,20 +198,10 @@ public partial class OptionsMenu
     /// <summary>The arrow keys must not reach the page behind an overlay.</summary>
     private void CoverBehind()
     {
-        if (!Overlay || _lightBehind.Count > 0 || GetParent() is not Control parent) return;
-        foreach (Control behind in parent.GetChildren().OfType<Control>().Where(c => c != this))
-        {
-            _lightBehind.Add((behind, behind.FocusBehaviorRecursive));
-            behind.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
-        }
+        if (Overlay && !_lightCover.On && GetParent() is Control) _lightCover.Cover(this);
     }
 
-    private void ReleaseLight()
-    {
-        foreach ((Control behind, FocusBehaviorRecursiveEnum before) in _lightBehind)
-            if (IsInstanceValid(behind)) behind.FocusBehaviorRecursive = before;
-        _lightBehind.Clear();
-    }
+    private void ReleaseLight() => _lightCover.Release();
 
     private void ProcessLight()
     {
@@ -356,23 +344,14 @@ public partial class OptionsMenu
 
     private void FitLight()
     {
-        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
-        Vector2 logical = Size / scale;
-        if (_lightCanvas!.Scale.X != scale || _lightSize is null)
-        {
-            _lightCanvas.Scale = new Vector2(scale, scale);
-            _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            MenuPage.RedrawSoon(_lightCanvas);
-        }
-
-        if (_lightCanvas.Size != logical) _lightCanvas.Size = logical;
+        if (_lightSize is null) MenuPage.RedrawSoon(_lightCanvas!);
+        Vector2 logical = MenuPage.FitCanvas(this, _lightCanvas!, new Vector2(1600f, 900f));
         PlayRowSize size = LightSheet.SizeOf(logical);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         float side = UiLight.Edge(compact, logical);
         if (_lightSize == size && _lightMain!.OffsetLeft == side) return;
         _lightSize = size;
-        _lightCanvas.Theme = LightSkin.Theme(compact);
+        _lightCanvas!.Theme = LightSkin.Theme(compact);
         float foot = _lightKeys!.Fit(size), gap = compact ? 10f : medium ? 18f : 30f;
         _lightMain!.OffsetLeft = side;
         _lightMain.OffsetRight = -side;
@@ -385,20 +364,14 @@ public partial class OptionsMenu
         _lightHeading!.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         foreach (Label words in new[] { _dirtyLabel!, _note! }) words.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         foreach (LightButton button in _lightActions.GetChildren().OfType<LightButton>())
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 12f : 20f;
-            button.Relight();
-        }
+            button.Fit(compact ? 36f : 46f, compact ? 12f : 20f, compact ? 15 : 18);
 
         _lightRailScroll!.CustomMinimumSize = new Vector2(compact ? 172f : medium ? 220f : 270f, 0f);
         _lightRailRows!.AddThemeConstantOverride("separation", compact ? 2 : 3);
         foreach ((LightButton button, _, int section) in _lightRail)
         {
-            button.CustomMinimumSize = new Vector2(0f, compact ? 30f : medium ? 35f : 44f);
-            button.Padding = (compact ? 10f : 14f) + (section < 0 ? 0f : compact ? 10f : 14f);
-            button.AddThemeFontSizeOverride("font_size", (compact ? 15 : medium ? 17 : 19) - (section < 0 ? 0 : 1));
-            button.Relight();
+            button.Fit(compact ? 30f : medium ? 35f : 44f, (compact ? 10f : 14f) + (section < 0 ? 0f : compact ? 10f : 14f),
+                (compact ? 15 : medium ? 17 : 19) - (section < 0 ? 0 : 1));
         }
 
         foreach (LightPage page in _lightPages.Values) FitLightPage(page, size);

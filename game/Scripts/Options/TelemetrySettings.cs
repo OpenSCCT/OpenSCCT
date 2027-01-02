@@ -37,16 +37,13 @@ public abstract class TelemetrySettings
     {
         DisplayMode = DisplayMode == "Issues" ? "Issues" : "Always";
         Graph = Graph is "Line" or "Bars" ? Graph : "Off";
-        PositionX = Range(PositionX, 0f, 100f, 100f);
-        PositionY = Range(PositionY, 0f, 100f, 0f);
-        Scale = Range(Scale, 50f, 200f, 100f);
-        Opacity = Range(Opacity, 0f, 100f, 100f);
-        GraphSeconds = Range(GraphSeconds, 2f, 30f, 5f);
-        IssueHoldSeconds = Range(IssueHoldSeconds, 0f, 10f, 3f);
+        PositionX = LookSettings.Range(PositionX, 0f, 100f, 100f);
+        PositionY = LookSettings.Range(PositionY, 0f, 100f, 0f);
+        Scale = LookSettings.Range(Scale, 50f, 200f, 100f);
+        Opacity = LookSettings.Range(Opacity, 0f, 100f, 100f);
+        GraphSeconds = LookSettings.Range(GraphSeconds, 2f, 30f, 5f);
+        IssueHoldSeconds = LookSettings.Range(IssueHoldSeconds, 0f, 10f, 3f);
     }
-
-    protected static float Range(float value, float min, float max, float fallback) =>
-        float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 }
 
 public sealed class FpsTelemetrySettings : TelemetrySettings
@@ -71,7 +68,7 @@ public sealed class FpsTelemetrySettings : TelemetrySettings
     public override void Clamp()
     {
         base.Clamp();
-        FrameTimeThresholdMs = Range(FrameTimeThresholdMs, 1f, 1000f, 33.3f);
+        FrameTimeThresholdMs = LookSettings.Range(FrameTimeThresholdMs, 1f, 1000f, 33.3f);
     }
 }
 
@@ -106,8 +103,8 @@ public sealed class NetworkTelemetrySettings : TelemetrySettings
     public override void Clamp()
     {
         base.Clamp();
-        PingThresholdMs = Range(PingThresholdMs, 1f, 1000f, 150f);
-        JitterThresholdMs = Range(JitterThresholdMs, 1f, 500f, 30f);
-        LossThresholdPercent = Range(LossThresholdPercent, 0.1f, 100f, 2f);
+        PingThresholdMs = LookSettings.Range(PingThresholdMs, 1f, 1000f, 150f);
+        JitterThresholdMs = LookSettings.Range(JitterThresholdMs, 1f, 500f, 30f);
+        LossThresholdPercent = LookSettings.Range(LossThresholdPercent, 0.1f, 100f, 2f);
     }
 }

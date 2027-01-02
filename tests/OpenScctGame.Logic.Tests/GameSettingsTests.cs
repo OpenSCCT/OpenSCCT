@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using OpenScctGame.Options;
 using Xunit;
 
@@ -372,6 +373,66 @@ public sealed class GameSettingsTests : IDisposable
         Assert.Equal(1.25f, back.MercKbm.Look);
         Assert.Equal(path, back.LoadNote);
         Assert.StartsWith("//", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOldFileIsSavedWithItsValuesAndThenKeepsItsBytes()
+    {
+        Directory.CreateDirectory(_dir);
+        string path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "version": 1, "fps_merc": 120, "fps_spy": 120, "sound_volume": 0.25, "objective_sounds": false,
+              "hud_layout": { "Spy": { "Radar": { "X": 2, "Y": -0.5, "Scale": "NaN", "Opacity": 0, "Visible": false }, "Gone": {} } },
+              "fps_telemetry": { "scale": "NaN", "opacity": 250, "graph": "Dots" },
+              "network_telemetry": { "jitter_threshold_ms": "NaN", "loss_threshold_percent": 0 },
+              "crosshair": { "inner_split_alpha": "NaN", "outer_split_alpha": 0, "scope_dot_scale": 9 }
+            }
+            """);
+        GameSettings.Load(path).Save(path);
+        byte[] saved = File.ReadAllBytes(path);
+        string text = File.ReadAllText(path).ReplaceLineEndings("\n");
+        using (var document = System.Text.Json.JsonDocument.Parse(text, new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip }))
+            Assert.Equal([.. GameSettings.Keys(), "WheelSelectsGadgets"], document.RootElement.EnumerateObject().Select(p => p.Name));
+        foreach (string block in new[]
+        {
+            """
+              "hud_layout": {
+                "Spy": {
+                  "Radar": {
+                    "X": 1,
+                    "Y": -0.5,
+                    "Scale": 1,
+                    "Opacity": 0.1,
+                    "Visible": false
+                  }
+                },
+                "Merc": {}
+              },
+            """,
+            """
+                "position_x": 100,
+                "position_y": 0,
+                "scale": 100,
+                "opacity": 100,
+                "graph": "Off",
+            """,
+            """
+                "ping_threshold_ms": 150,
+                "jitter_threshold_ms": 30,
+                "loss_threshold_percent": 0.1,
+            """,
+            """
+                "inner_split_alpha": 0,
+                "outer_split_alpha": 0.3,
+                "split_size_ratio": 0.3,
+                "screen_height": 1080,
+                "scope_dot_scale": 2,
+            """,
+        }) Assert.Contains(block.ReplaceLineEndings("\n"), text, StringComparison.Ordinal);
+
+        GameSettings.Load(path).Save(path);
+        Assert.Equal(saved, File.ReadAllBytes(path));
     }
 
     [Fact]

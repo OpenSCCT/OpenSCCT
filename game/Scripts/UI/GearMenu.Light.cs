@@ -35,9 +35,7 @@ public partial class GearMenu
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         _lightMain = new VBoxContainer { Name = "LoadoutMain", AnchorRight = 1f, AnchorBottom = 1f };
         PageCanvas.AddChild(_lightMain);
         _lightHead = new HBoxContainer { Name = "LoadoutHead" };
@@ -380,8 +378,7 @@ public partial class GearMenu
 
     private void FitLight()
     {
-        float width = LayoutSize.X, height = LayoutSize.Y;
-        PlayRowSize size = width < 1240f || height < 700f ? PlayRowSize.Compact : width < 1500f || height < 840f ? PlayRowSize.Medium : PlayRowSize.Wide;
+        PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         if (_lightSize == size) return;
         _lightSize = size;
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
@@ -397,7 +394,7 @@ public partial class GearMenu
         _lightHeading!.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         _sideName!.AddThemeFontSizeOverride("font_size", compact ? 17 : medium ? 22 : 26);
         _nobody!.AddThemeFontSizeOverride("font_size", compact ? 17 : 21);
-        Size(_swap!, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
+        _swap!.Fit(compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
         _cards!.AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightGearCard card in _cards.GetChildren().OfType<LightGearCard>().Concat(_tiles.Select(t => t.Tile))) card.Fit(size);
         _lightMiddle!.AddThemeConstantOverride("separation", compact ? 12 : 24);
@@ -407,8 +404,7 @@ public partial class GearMenu
         _grid.AddThemeConstantOverride("h_separation", compact ? 6 : 10);
         _grid.AddThemeConstantOverride("v_separation", compact ? 6 : 10);
         _panel!.CustomMinimumSize = new Vector2(compact ? 262f : medium ? 340f : 420f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _panelMargin!.AddThemeConstantOverride(side, compact ? 12 : medium ? side is "margin_top" or "margin_bottom" ? 12 : 18 : 28);
+        UiLight.Margin(_panelMargin!, compact ? 12 : medium ? 18 : 28, compact || medium ? 12 : 28);
         _panelColumn!.AddThemeConstantOverride("separation", compact ? 8 : 14);
         float picture = compact ? 48f : medium ? 58f : 104f;
         _itemPicture!.CustomMinimumSize = new Vector2(picture, picture);
@@ -420,17 +416,9 @@ public partial class GearMenu
         _itemLock!.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 15 : 17);
         _ruleLine!.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
         foreach (Label words in new[] { _itemWords, _ruleLine }) words.AddThemeConstantOverride("line_spacing", -3);
-        Size(_reset!, compact ? 42f : 58f, compact ? 12f : 22f, compact ? 15 : 18);
-        Size(_save!, compact ? 42f : 58f, 8f, compact ? 17 : 21);
+        _reset!.Fit(compact ? 42f : 58f, compact ? 12f : 22f, compact ? 15 : 18);
+        _save!.Fit(compact ? 42f : 58f, 8f, compact ? 17 : 21);
         FitFacts();
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     private void FitFacts()
@@ -452,13 +440,7 @@ public partial class GearMenu
 
         FitLight();
         bool pad = _padInUse && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label? text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (cap.Text != key && key.Length > 0) cap.Text = key;
-            cap.Visible = key.Length > 0;
-            if (text is not null) text.Visible = cap.Visible;
-        }
+        foreach ((Label cap, string keyboard, string padKey, Label? text) in _keys) UiLight.ShowKey(cap, text, pad ? padKey : keyboard);
 
         // Restore the focus after a question closes.
         if (GetViewport().GuiGetFocusOwner() is { } focus)

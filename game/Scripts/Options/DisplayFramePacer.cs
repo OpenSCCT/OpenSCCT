@@ -21,20 +21,6 @@ public partial class DisplayFramePacer : Node
     /// <summary>The settings with the cap. Null takes the current ones.</summary>
     public GameSettings? Settings { get; set; }
 
-    /// <summary>Adds a pacer under <paramref name="parent"/>, deferred because the tree may still be set up.</summary>
-    public static DisplayFramePacer Attach(Node parent)
-    {
-        ArgumentNullException.ThrowIfNull(parent);
-        if (parent.GetNodeOrNull<DisplayFramePacer>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var pacer = new DisplayFramePacer();
-        parent.CallDeferred(Node.MethodName.AddChild, pacer);
-        return pacer;
-    }
-
     public override void _Ready()
     {
         SettingsApplier.RefreshMonitor(force: true);

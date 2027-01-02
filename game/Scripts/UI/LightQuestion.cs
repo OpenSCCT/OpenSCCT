@@ -95,17 +95,7 @@ public partial class LightQuestion : Control
 
         void Fit()
         {
-            if (!IsInstanceValid(over) || !IsInstanceValid(centre)) return;
-            float scale = Render.WindowPicture.PageScale(over, new Vector2(1280f, 720f));
-            if (centre.Scale.X != scale)
-            {
-                centre.Scale = new Vector2(scale, scale);
-                centre.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-                centre.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-                MenuPage.RedrawSoon(centre);
-            }
-
-            centre.Size = over.Size / scale;
+            if (IsInstanceValid(over) && IsInstanceValid(centre)) MenuPage.FitCanvas(over, centre, new Vector2(1280f, 720f));
         }
     }
 }

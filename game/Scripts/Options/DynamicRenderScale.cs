@@ -32,20 +32,6 @@ public partial class DynamicRenderScale : Node
     /// <summary>The settings with the target. Null takes the current ones.</summary>
     public GameSettings? Settings { get; set; }
 
-    /// <summary>Adds the node under <paramref name="parent"/>, deferred because the tree may still be set up.</summary>
-    public static DynamicRenderScale Attach(Node parent)
-    {
-        ArgumentNullException.ThrowIfNull(parent);
-        if (parent.GetNodeOrNull<DynamicRenderScale>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var node = new DynamicRenderScale();
-        parent.CallDeferred(Node.MethodName.AddChild, node);
-        return node;
-    }
-
     /// <summary>The frame rate that can be reached: the target, limited by the frame cap and V-Sync.</summary>
     public static double Reachable(int target, int frameCap, bool vsync, double refreshHz)
     {

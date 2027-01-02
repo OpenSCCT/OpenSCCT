@@ -117,9 +117,7 @@ public partial class ConnectingScreen
             return;
         }
 
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || _stop is not { Visible: true } || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        PressStop();
+        if (_stop is { Visible: true } && UiLight.TakeEscape(this, @event)) PressStop();
     }
 
     private LightConnecting? Read()

@@ -3,47 +3,24 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using OpenScctGame.Online;
 using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
 /// <summary>The frame of the "In the light" Demos and Maps and content pages: bar, parts, keys and focus.</summary>
-internal sealed class LightLibraryFrame
+internal sealed class LightLibraryFrame : LightMenuFrame
 {
-    private readonly MenuPage _page;
-    private readonly Control _canvas;
-    private readonly Action _enter;
-    private readonly LightTopBar _bar;
-    private readonly VBoxContainer _main;
     private readonly HBoxContainer _head = new() { Name = "PageHead" };
     private readonly Label _heading;
     private readonly List<LightButton> _parts = [];
-    private readonly MenuDashboardService _data;
-    private readonly IDisposable _watch;
-    private Control? _last;
     private int _current;
     private float _edge;
-    private bool _pad;
 
     /// <param name="parts">The page's parts beside the heading, each with what a press does.</param>
     /// <param name="enter">Gives the focus to the page's first choice.</param>
     public LightLibraryFrame(MenuPage page, Control canvas, string heading, (string Name, string Text, Action Open)[] parts, Action enter, params (string Keyboard, string Pad, string Text)[] keys)
+        : base(page, canvas, LightTab.Home, stay: null, "PageMain", enter, keys)
     {
-        _page = page;
-        _canvas = canvas;
-        _enter = enter;
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        canvas.AddChild(ground);
-        _bar = new LightTopBar(LightTab.Home, Leave);
-        canvas.AddChild(_bar);
-        _data = MenuDashboardService.Get(page.GetTree());
-        _data.Changed += OnData;
-        _watch = _data.Watch();
-        OnData();
-        _main = new VBoxContainer { Name = "PageMain", AnchorRight = 1f, AnchorBottom = 1f };
-        canvas.AddChild(_main);
         _heading = UiLight.Trimmed(UiLight.Label("PageHeading", heading, 38, UiLight.Text, UiLight.Wide));
         _head.AddChild(_heading);
         foreach ((string name, string text, Action open) in parts)
@@ -53,20 +30,11 @@ internal sealed class LightLibraryFrame
             _head.AddChild(part);
         }
 
-        _main.AddChild(_head);
-        Keys = new LightKeys(Leave, keys);
-        canvas.AddChild(Keys);
+        Main.AddChild(_head);
         Show(0);
     }
 
-    public LightKeys Keys { get; }
-
-    public PlayRowSize? Size { get; private set; }
-
     public LightButton Current => _parts[_current];
-
-    /// <summary>The page's own Tab groups, between the heading and the keys. Hidden ones are skipped.</summary>
-    public Func<IEnumerable<(Control Entry, Control[] Parts)>> Groups { get; set; } = static () => [];
 
     /// <summary>The long list and its rows, for Page Up and Page Down.</summary>
     public Func<(ScrollContainer Scroll, IReadOnlyList<Control> Rows)?> List { get; set; } = static () => null;
@@ -80,72 +48,37 @@ internal sealed class LightLibraryFrame
         for (int i = 0; i < _parts.Count; i++) _parts[i].Mark(i == part ? LightEdge.Bottom : LightEdge.None);
     }
 
-    public void Add(Control body)
-    {
-        body.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        _main.AddChild(body);
-    }
-
     /// <summary>Fits the frame to the window. True when the page must fit its own parts too.</summary>
     public bool Fit(Vector2 layout)
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
-        bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        float edge = UiLight.Edge(compact, layout);
-        _bar.Fit(compact, edge, layout.X);
+        float edge = FitWidth(size, layout);
         if (Size == size && Mathf.IsEqualApprox(_edge, edge)) return false;
-        Size = size;
         _edge = edge;
-        float foot = Keys.Fit(size), gap = compact ? 12f : medium ? 18f : 28f;
-        _main.OffsetLeft = edge;
-        _main.OffsetRight = -edge;
-        _main.OffsetTop = (compact ? 56f : 72f) + gap;
-        _main.OffsetBottom = -foot - gap;
-        _main.AddThemeConstantOverride("separation", compact ? 8 : medium ? 14 : 20);
+        FitHeight(size);
+        bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         _head.AddThemeConstantOverride("separation", compact ? 4 : 6);
         _heading.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
-        foreach (LightButton part in _parts)
-        {
-            part.CustomMinimumSize = new Vector2(0f, compact ? 34f : 48f);
-            part.Padding = compact ? 12f : 20f;
-            part.AddThemeFontSizeOverride("font_size", compact ? 15 : 19);
-            part.Relight();
-        }
-
+        foreach (LightButton part in _parts) part.Fit(compact ? 34f : 48f, compact ? 12f : 20f, compact ? 15 : 19);
         return true;
-    }
-
-    /// <summary>Shows the keys of the device in use and keeps the focus on the page.</summary>
-    public void Process()
-    {
-        Keys.ShowKeys(_pad && SettingsStore.Current.Pad.Enabled);
-        if (!_page.IsVisibleInTree() || _page.GetChildren().Concat(_canvas.GetChildren()).Any(c => c is ConfirmBox && !c.IsQueuedForDeletion())) return;
-        if (_page.GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())
-        {
-            if (_canvas.IsAncestorOf(focus)) _last = focus;
-        }
-        else if (_last is { } last && GodotObject.IsInstanceValid(last) && last.IsVisibleInTree()) last.GrabFocus();
-        else _enter();
     }
 
     /// <summary>Tab moves between groups, Page Up and Down scroll. Up from the top row goes to the parts.</summary>
     public void Input(InputEvent input)
     {
-        _pad = LightTopBar.FromPad(input, _pad);
-        if (!_page.IsVisibleInTree() || input is not InputEventKey { Pressed: true } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
-        if (_page.GetViewport().GuiGetFocusOwner() is not { } focus || !new Control[] { _main, Keys, _bar }.Any(c => c.IsAncestorOf(focus))) return;
+        if (!Pressed(input, out InputEventKey? key, out Control? focus)) return;
         if (key.Keycode == Key.Tab)
         {
             UiLight.NextGroup(
             [
-                (Current, [_head]), .. Groups().Where(g => g.Entry.IsVisibleInTree()), (Keys.BackButton, [Keys]), ((Control)_bar.FindChild("TabHome", true, false), [_bar]),
+                (Current, [_head]), .. Groups().Where(g => g.Entry.IsVisibleInTree()), (Keys.BackButton, [Keys]), ((Control)Bar.FindChild("TabHome", true, false), [Bar]),
             ], focus, key.ShiftPressed).GrabFocus();
         }
         else if (Beside(focus, key.Keycode) is { } next) next.GrabFocus();
-        else if (key.Keycode == Key.Up && _main.IsAncestorOf(focus) && !_head.IsAncestorOf(focus) &&
-            (focus.FindValidFocusNeighbor(Side.Top) is not { } above || above == focus || !_main.IsAncestorOf(above))) Current.GrabFocus();
+        else if (key.Keycode == Key.Up && Main.IsAncestorOf(focus) && !_head.IsAncestorOf(focus) &&
+            (focus.FindValidFocusNeighbor(Side.Top) is not { } above || above == focus || !Main.IsAncestorOf(above))) Current.GrabFocus();
         else if (key.Keycode is not (Key.Pageup or Key.Pagedown) || !Turn(focus, key.Keycode == Key.Pagedown ? 1 : -1)) return;
-        _page.GetViewport().SetInputAsHandled();
+        Page.GetViewport().SetInputAsHandled();
     }
 
     /// <summary>The next choice in the left column. Godot's focus search does not find far items.</summary>
@@ -178,23 +111,6 @@ internal sealed class LightLibraryFrame
         list.Rows[Math.Clamp(at + (direction * lines), 0, list.Rows.Count - 1)].GrabFocus();
         return true;
     }
-
-    public void Escape(InputEvent input)
-    {
-        if (!_page.IsVisibleInTree() || _page.IsQueuedForDeletion() || input is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        _page.GetViewport().SetInputAsHandled();
-        Leave();
-    }
-
-    public void Release()
-    {
-        _data.Changed -= OnData;
-        _watch.Dispose();
-    }
-
-    private void Leave() => FrontEnd.ShowMainMenu(_page.GetTree());
-
-    private void OnData() => _bar.Show(_data);
 }
 
 /// <summary>A library row. Keys and a click choose it, Enter and a double-click open it.</summary>
@@ -565,7 +481,7 @@ public partial class LightDetailPanel : PanelContainer
         _size = size;
         _names = names;
         CustomMinimumSize = new Vector2(compact ? 216f : medium ? 344f : 460f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 24);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 24);
         _text.AddThemeConstantOverride("separation", compact ? 3 : medium ? 5 : 8);
         _buttons.AddThemeConstantOverride("separation", compact ? 4 : 8);
         _inside.AddThemeConstantOverride("separation", compact ? 8 : 12);
@@ -584,13 +500,7 @@ public partial class LightDetailPanel : PanelContainer
         }
 
         foreach (HBoxContainer row in _rows) row.AddThemeConstantOverride("separation", compact ? 6 : 10);
-        foreach (LightButton button in _actions)
-        {
-            LightCareerFrame.FitButton(button, compact);
-            button.Padding = compact ? 4f : 10f;
-            button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
-            button.Relight();
-        }
+        foreach (LightButton button in _actions) button.Fit(compact ? 36f : 46f, compact ? 4f : 10f, compact ? 14 : 17);
 
         ShowPlayers();
     }

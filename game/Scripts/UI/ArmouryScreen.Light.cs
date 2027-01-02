@@ -39,9 +39,7 @@ public partial class ArmouryScreen
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());
         _service.AppearanceChanged += OnAppearanceChanged;
@@ -433,9 +431,9 @@ public partial class ArmouryScreen
         _nav!.CustomMinimumSize = new Vector2(compact ? 148f : medium ? 184f : 220f, 0f);
         _nav.AddThemeConstantOverride("separation", compact ? 4 : 8);
         _slotList!.AddThemeConstantOverride("separation", 0);
-        foreach (LightButton row in _slotRows) Size(row, compact ? 34f : medium ? 38f : 44f, compact ? 10f : 16f, compact ? 14 : medium ? 16 : 18);
+        foreach (LightButton row in _slotRows) row.Fit(compact ? 34f : medium ? 38f : 44f, compact ? 10f : 16f, compact ? 14 : medium ? 16 : 18);
         _settingsRow!.Fit(compact);
-        if (_achievements is not null) Size(_achievements, compact ? 36f : 46f, compact ? 10f : 14f, compact ? 15 : 18);
+        if (_achievements is not null) _achievements.Fit(compact ? 36f : 46f, compact ? 10f : 14f, compact ? 15 : 18);
         _finishes!.AddThemeConstantOverride("separation", compact ? 6 : 12);
         _tileGrid!.AddThemeConstantOverride("h_separation", compact ? 6 : 10);
         _tileGrid.AddThemeConstantOverride("v_separation", compact ? 6 : 10);
@@ -452,16 +450,8 @@ public partial class ArmouryScreen
         foreach (Label words in _viewWords) words.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         _showOthers!.Fit(compact);
         _showMine!.Fit(compact);
-        foreach (LightButton button in new[] { _unlockEverything!, _reloadLook!, _keepLook! }) Size(button, compact ? 38f : 48f, 10f, compact ? 15 : 18);
+        foreach (LightButton button in new[] { _unlockEverything!, _reloadLook!, _keepLook! }) button.Fit(compact ? 38f : 48f, 10f, compact ? 15 : 18);
         _panel!.Fit(size);
-
-        static void Size(LightButton button, float tall, float padding, int font)
-        {
-            button.CustomMinimumSize = new Vector2(0f, tall);
-            button.Padding = padding;
-            button.AddThemeFontSizeOverride("font_size", font);
-            button.Relight();
-        }
     }
 
     private void ProcessLight()
@@ -499,8 +489,7 @@ public partial class ArmouryScreen
     /// <summary>Escape leaves the settings before it leaves the page.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
+        if (!UiLight.TakeEscape(this, @event)) return;
         if (!_settingsOpen)
         {
             LeaveLight();
