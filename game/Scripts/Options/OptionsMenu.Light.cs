@@ -59,9 +59,7 @@ public partial class OptionsMenu
         _lightShown = (-1, -1);
         Theme = LightSkin.Theme(compact: false);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Stop };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(ground);
+        UiLight.AddGround(this);
         _lightCanvas = new Control { Name = "LightCanvas", MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_lightCanvas);
         _lightMain = new VBoxContainer { Name = "OptionsMain", AnchorRight = 1f, AnchorBottom = 1f };

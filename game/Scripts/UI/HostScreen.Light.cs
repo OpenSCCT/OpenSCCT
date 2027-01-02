@@ -86,9 +86,7 @@ public partial class HostScreen
         corrected.LoadPlan(_saved.Plan, _saved.KeptRules);
         _saved = _saved with { Setup = corrected.Setup, KeptRules = corrected.KeptRules };
 
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas, MouseFilterEnum.Ignore);
         _topBar = new LightTopBar(LightTab.Play, () => FrontEnd.ShowServerBrowser(GetTree()));
         PageCanvas.AddChild(_topBar);
         _main = new HBoxContainer { Name = "Main", AnchorRight = 1f, AnchorBottom = 1f };

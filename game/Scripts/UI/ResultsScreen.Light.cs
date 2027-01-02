@@ -20,7 +20,7 @@ public partial class ResultsScreen
 
     private void BuildLight(MatchResult result)
     {
-        MoveChild(Ground(), 0);
+        MoveChild(UiLight.AddGround(this, MouseFilterEnum.Ignore), 0);
         RoundScoreboard board = result.Scoreboard ?? BoardOf(result);
         int own = result.Scoreboard is null ? result.Rows.FindIndex(r => r.IsLocal) : result.LocalParticipantId;
         int? side = board.Rows.FirstOrDefault(p => p.ParticipantId == own)?.Team is 0 or 1 ? board.Rows.First(p => p.ParticipantId == own).Team : null;
@@ -78,16 +78,6 @@ public partial class ResultsScreen
         }
 
         AddChild(_round);
-
-        static ColorRect GroundRect() => new() { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-
-        ColorRect Ground()
-        {
-            ColorRect ground = GroundRect();
-            ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            AddChild(ground);
-            return ground;
-        }
     }
 
     private Label Words(string name, int compact, int medium, int wide, Color colour, Font? font = null)

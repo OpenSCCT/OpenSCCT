@@ -78,9 +78,7 @@ public partial class ServerBrowserScreen
     {
         BuildCanvas(responsive: true);
         _service = OnlineService.Get(GetTree());
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas, MouseFilterEnum.Ignore);
         _topBar = new LightTopBar(LightTab.Play, FocusList);
         PageCanvas.AddChild(_topBar);
         _main = new HBoxContainer { Name = "Main", AnchorRight = 1f, AnchorBottom = 1f };

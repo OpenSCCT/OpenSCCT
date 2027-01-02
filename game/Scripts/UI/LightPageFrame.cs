@@ -32,9 +32,7 @@ internal sealed partial class LightPageFrame : Node
     {
         Name = "LightFrame";
         (_page, _canvas, _leave, Bar) = (page, canvas, leave, bar);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = Control.MouseFilterEnum.Stop };
-        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        canvas.AddChild(ground);
+        UiLight.AddGround(canvas);
         canvas.AddChild(Behind);
         Behind.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         if (bar is not null) canvas.AddChild(bar);

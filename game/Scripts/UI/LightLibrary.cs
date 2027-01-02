@@ -33,9 +33,7 @@ internal sealed class LightLibraryFrame
         _page = page;
         _canvas = canvas;
         _enter = enter;
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        canvas.AddChild(ground);
+        UiLight.AddGround(canvas);
         _bar = new LightTopBar(LightTab.Home, Leave);
         canvas.AddChild(_bar);
         _data = MenuDashboardService.Get(page.GetTree());

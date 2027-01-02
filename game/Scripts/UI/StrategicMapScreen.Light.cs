@@ -28,9 +28,7 @@ public partial class StrategicMapScreen
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         int floors = _model.Data.Floors.Count;
         _sheet = new LightSheet(PageCanvas, PageTitle, Close, (floors == 2 ? "1 or 2" : floors > 2 ? "1 to " + floors : string.Empty, string.Empty, "Show floor"), ("Enter", "A", "Select"), ("Esc", "B", "Back"));
         _sheet.About.Text = About;

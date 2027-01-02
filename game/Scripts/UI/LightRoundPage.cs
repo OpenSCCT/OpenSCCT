@@ -108,9 +108,7 @@ public partial class LightRoundPage : MenuPage
     public override void _Ready()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Stop };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         PageCanvas.AddChild(_main);
         var words = new VBoxContainer { Name = "Words", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         words.AddThemeConstantOverride("separation", 0);

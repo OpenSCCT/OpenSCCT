@@ -31,9 +31,7 @@ internal sealed class LightCareerFrame
         _page = page;
         _canvas = canvas;
         _enter = enter;
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        canvas.AddChild(ground);
+        UiLight.AddGround(canvas);
         _bar = new LightTopBar(tab, stay);
         canvas.AddChild(_bar);
         _data = MenuDashboardService.Get(page.GetTree());

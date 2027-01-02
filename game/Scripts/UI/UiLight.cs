@@ -108,6 +108,16 @@ public static class UiLight
         if ((font ?? Regular) is { } f) label.AddThemeFontOverride("font", f);
     }
 
+    /// <summary>Fills a page that shows no picture with <see cref="Base"/>.</summary>
+    public static ColorRect AddGround(Control page, Control.MouseFilterEnum mouse = Control.MouseFilterEnum.Stop)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var ground = new ColorRect { Name = "Ground", Color = Base, MouseFilter = mouse };
+        ground.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        page.AddChild(ground);
+        return ground;
+    }
+
     /// <summary>A key's name in a thin frame.</summary>
     public static Label KeyCap(string key)
     {

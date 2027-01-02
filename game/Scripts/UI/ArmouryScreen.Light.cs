@@ -39,9 +39,7 @@ public partial class ArmouryScreen
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());
         _service.AppearanceChanged += OnAppearanceChanged;

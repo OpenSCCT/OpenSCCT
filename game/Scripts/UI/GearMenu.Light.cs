@@ -35,9 +35,7 @@ public partial class GearMenu
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
-        ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        PageCanvas.AddChild(ground);
+        UiLight.AddGround(PageCanvas);
         _lightMain = new VBoxContainer { Name = "LoadoutMain", AnchorRight = 1f, AnchorBottom = 1f };
         PageCanvas.AddChild(_lightMain);
         _lightHead = new HBoxContainer { Name = "LoadoutHead" };
