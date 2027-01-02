@@ -849,14 +849,9 @@ public partial class ServerBrowserScreen
         if (_joinHint!.Visible != hint) _joinHint.Visible = hint;
         float end = Math.Max(0f, _scroll!.Size.X - _rowsBox!.Size.X) + (_lightSize == PlayRowSize.Compact ? 10f : 14f);
         if (!Mathf.IsEqualApprox(_headerEnd!.CustomMinimumSize.X, end)) _headerEnd.CustomMinimumSize = new Vector2(end, 0f);
+        // Save and Refresh have no controller button. Keep their captions so the stick can reach them.
         foreach ((Label cap, string keyboard, string pad) in _keyCaps)
-        {
-            // Save and Refresh have no controller button. Keep their captions so the stick can reach them.
-            string text = _topBar!.KeyName(keyboard, pad);
-            bool shown = text.Length > 0 && (cap.Name != "SaveAddressKey" || _saveKey!.Visible);
-            if (cap.Visible != shown) cap.Visible = shown;
-            if (shown && cap.Text != text) cap.Text = text;
-        }
+            UiLight.ShowKey(cap, null, _topBar!.KeyName(keyboard, pad), cap.Name != "SaveAddressKey" || _saveKey!.Visible);
 
         _expire -= delta;
         if (_expire > 0) return;

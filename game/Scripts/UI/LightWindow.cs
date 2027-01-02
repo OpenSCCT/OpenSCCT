@@ -265,12 +265,7 @@ public partial class LightWindow : Control
     {
         FitWindow();
         bool pad = _pad && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (key.Length > 0 && cap.Text != key) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0;
-        }
+        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys) UiLight.ShowKey(cap, text, pad ? padKey : keyboard);
 
         if (_released || !IsVisibleInTree() || Covered) return;
         if (GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())

@@ -294,10 +294,6 @@ public sealed class LightSheet
     public void ShowKeys(bool pad, Predicate<string>? used = null)
     {
         foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (key.Length > 0 && cap.Text != key) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0 && (used is null || used(keyboard));
-        }
+            UiLight.ShowKey(cap, text, pad ? padKey : keyboard, used is null || used(keyboard));
     }
 }

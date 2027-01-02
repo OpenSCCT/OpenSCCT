@@ -475,13 +475,7 @@ public partial class HostScreen
     private void ProcessLight()
     {
         FitLight();
-        foreach ((Label cap, string keyboard, string pad, Label? text) in _keys)
-        {
-            string key = _topBar!.KeyName(keyboard, pad);
-            if (cap.Text != key && key.Length > 0) cap.Text = key;
-            if (cap.Visible != key.Length > 0) cap.Visible = key.Length > 0;
-            if (text is not null) text.Visible = cap.Visible;
-        }
+        foreach ((Label cap, string keyboard, string pad, Label? text) in _keys) UiLight.ShowKey(cap, text, _topBar!.KeyName(keyboard, pad));
 
         _picker!.Process();
     }

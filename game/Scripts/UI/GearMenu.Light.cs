@@ -441,13 +441,7 @@ public partial class GearMenu
 
         FitLight();
         bool pad = _padInUse && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label? text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (cap.Text != key && key.Length > 0) cap.Text = key;
-            cap.Visible = key.Length > 0;
-            if (text is not null) text.Visible = cap.Visible;
-        }
+        foreach ((Label cap, string keyboard, string padKey, Label? text) in _keys) UiLight.ShowKey(cap, text, pad ? padKey : keyboard);
 
         // Restore the focus after a question closes.
         if (GetViewport().GuiGetFocusOwner() is { } focus)

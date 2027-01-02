@@ -172,11 +172,7 @@ public partial class LightKeys : PanelContainer
     public void ShowKeys(bool pad)
     {
         foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = keyboard == Unused ? string.Empty : pad ? padKey : keyboard;
-            if (key.Length > 0 && cap.Text != key) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0;
-        }
+            UiLight.ShowKey(cap, text, pad ? padKey : keyboard, keyboard != Unused);
     }
 
     public float Fit(PlayRowSize size)

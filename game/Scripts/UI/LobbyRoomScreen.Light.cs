@@ -770,12 +770,7 @@ public partial class LobbyRoomScreen
         _microphone!.Text = microphone;
         _microphone.Visible = _voiceRow!.Visible = microphone.Length > 0;
         bool pad = _padInUse && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (cap.Text != key && key.Length > 0) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0;
-        }
+        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys) UiLight.ShowKey(cap, text, pad ? padKey : keyboard);
 
         // Arrow keys must not reach this page under another one. Match rules blocks the focus itself.
         FocusBehaviorRecursiveEnum reach = (_settingsPanel is not { Visible: true } && Covered()) || LightWindow.IsOver(this) ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;

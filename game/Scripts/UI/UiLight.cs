@@ -139,6 +139,15 @@ public static class UiLight
         return cap;
     }
 
+    /// <summary>Names a key for the device in use. Without a key, or while it is unused, the cap and its text hide.</summary>
+    public static void ShowKey(Label cap, Label? text, string key, bool used = true)
+    {
+        ArgumentNullException.ThrowIfNull(cap);
+        if (key.Length > 0 && cap.Text != key) cap.Text = key;
+        cap.Visible = key.Length > 0 && used;
+        if (text is not null) text.Visible = cap.Visible;
+    }
+
     /// <summary>A text field that is lit while focused.</summary>
     public static void StyleField(LineEdit field)
     {
