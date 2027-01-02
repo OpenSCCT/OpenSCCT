@@ -87,7 +87,7 @@ public sealed class CamNetworkAndGasMaskTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AnElbowOnAMercAtTheCamerasKnocksHimOutLikeADropOnHisHead(bool crouched)
+    public void AnElbowOnAMercAtTheCamerasKnocksHimOutFor25(bool crouched)
     {
         (CombatScene scene, SPlayerController pc, SBasePawn merc, SGadCamNetwork gad, SCamNetwork a, _) = Network();
         (SPlayerController spyPc, SBasePawn spy) = GadgetKit.Local(scene, true, new FVector(-100f, 0f, 100f));
@@ -99,14 +99,7 @@ public sealed class CamNetworkAndGasMaskTests
         Assert.Equal(new Name("s_FallDown"), pc.GetStateName());
         Assert.Equal(new Name("s_ElbowShooting"), spyPc.GetStateName());
         Assert.Same(spy, merc.m_AttackedBy);
-        int lost = health - merc.Health;
-
-        // The same as the drop itself.
-        (_, SPlayerController other, SBasePawn dropped, _, _, _) = Network();
-        int before = dropped.Health;
-        other.PawnTakeDamage(OpenScct.Game.Combat.K.DropAttackDamage, null, FVector.Zero, new FVector(0f, 0f, 1f), SDamageType.SDamage_DropAttacked,
-            OpenScct.Game.Combat.K.DropAttackPill);
-        Assert.Equal(before - dropped.Health, lost);
+        Assert.Equal(25, health - merc.Health);
         scene.Run(1f);
         Assert.Null(a.aUsedByPawn);
     }

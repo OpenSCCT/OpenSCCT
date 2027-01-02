@@ -182,8 +182,10 @@ public partial class SPlayerController
         Target.m_AttackedBy = me;
         if (me is SPawnAttaque && Target is SPAWNDEFENSE && victim.IsInState(GadgetStates.s_UseObject_CamNetwork))
         {
-            // OpenSCCT: a merc who looks through the camera network does not see it coming. It hits him like a drop on his head.
-            DropDamage(Target, me);
+            // OpenSCCT: a merc who looks through the camera network does not see it coming. It knocks him out like a drop on his head,
+            // for less damage. No pill is named, so the damage is taken as it is, without the head's factor.
+            victim.PawnTakeDamage(K.CamNetworkElbowDamage, me, Target.Location + new FVector(0f, 0f, Target.CollisionHeight),
+                new FVector(0f, 0f, 1f), SDamageType.SDamage_DropAttacked);
             if (Target.Health > 0) DropMessage(Target);
         }
         else
