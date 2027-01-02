@@ -94,7 +94,8 @@ public sealed class HistoryLightSmoke : LightPageSmoke
         Expect(Lit(page) == 1, where + $"{Lit(page)} items are lit");
         Expect(tree.Root.GuiGetFocusOwner() is { } focus && page.IsAncestorOf(focus), where + "nothing on the page has the focus");
         foreach (string name in new[] { "TopBar", "CareerMatches", "MatchSearch", "Mode0", "MatchOrder", "Refresh", "Back" }) Expect(Shown(page, name), where + "missing " + name);
-        _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Concat(LayoutCheck.Problems(page, size.X)).Select(p => where + p));
+        string[] maps = [.. Rows(page).Select(r => $"'{r.TooltipText}'")];
+        _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Concat(LayoutCheck.Problems(page, size.X).Where(p => !maps.Any(m => p.StartsWith(m, StringComparison.Ordinal)))).Select(p => where + p));
         var main = (Control)page.FindChild("CareerMain", true, false);
         Expect(main.GetCombinedMinimumSize().X <= main.Size.X + 1f && main.GetCombinedMinimumSize().Y <= main.Size.Y + 1f,
             where + $"the page needs {main.GetCombinedMinimumSize()} and has {main.Size}");

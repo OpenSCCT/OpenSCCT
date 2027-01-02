@@ -662,7 +662,7 @@ checks what reaches the widgets, phase by phase:
 
 | Phase | Checks |
 |---|---|
-| spy | timer, objectives, countdowns, alarm box 0:25, gauges, gadget, messages, immediate activity feed and lifecycle, coop icon, pings, GPO marker, the red terminal marker, console line "Ghost: on my way", the red damage wash above activity, frame rate readout; at 1920 x 1080, 2560 x 1080, 1024 x 768 and 1280 x 720 every text's drawn glyphs end inside the screen, and the timer is centred under the objective counter (before the AUTOSIZED fix: 1251 against 1195, now 1201) |
+| spy | timer, objectives, countdowns, alarm box 0:25, gauges, gadget, messages, immediate activity feed and lifecycle, coop icon, pings, GPO marker, the red terminal marker, console line "Ghost: on my way", the red damage wash above activity, frame rate readout; at 1920 x 1080, 2560 x 1080, 1024 x 768 and 1280 x 720 every text's drawn glyphs end inside the screen, and the timer starts at the left edge of its box on the page |
 | spy extras | interaction list, native Team chat editor and its send, activity stays independent of the mission queue, Enhanced Reality toggle |
 | merc | rifle reticle, the left sound arrow from a real noise (none from a weapon dummy), alert box, posture icon, reticle message "Reloading", ammo, radar alarm, the stretched page with widescreen off |
 | merc effects | sticky shock, droplets, flash white-out, foam, perturbation, shutdown and reboot |

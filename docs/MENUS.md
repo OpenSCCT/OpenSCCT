@@ -771,7 +771,7 @@ for a screen reader. A new control needs a label before it, a tooltip or an `Acc
 
 ## Role configuration and shared controls
 
-Options has **Spy**, **Mercenary**, Display, Performance, Audio, Voice, HUD, HUD editor and **Controller (Shared)** tabs. Each role contains
+Options has **Spy**, **Mercenary**, Display, Performance, Audio, Voice, Accessibility, HUD, HUD editor, **Controller (Shared)** and General tabs. Each role contains
 Bindings, Mouse & Aim, Controller Bindings and Controller Movement & Aim tabs. Mercenary also contains the custom
 Crosshair editor and preview. The spy retains its original contextual reticle. Performance sits beside Display and holds the shared frame cap,
 separate Spy and Mercenary caps, vertical sync, and latency/power settings. The mercenary FOV cap and shared vertical mouse
