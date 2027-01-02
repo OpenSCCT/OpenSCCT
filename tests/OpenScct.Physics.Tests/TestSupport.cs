@@ -383,6 +383,7 @@ public sealed class TestController : Controller, ISPlayerControllerPhysics
     public Pawn? LastDropAttack;
     public bool LastWaistCanStand;
     public int LastChangeLedgeType = -1;
+    public (FVector P1, FVector P2) LastChangeLedge;
     public FVector LastEventLocation;
     public FRotator LastEventRotation;
     public bool LastSide;
@@ -506,6 +507,7 @@ public sealed class TestController : Controller, ISPlayerControllerPhysics
     {
         ChangeLedges++;
         LastChangeLedgeType = iType;
+        LastChangeLedge = (P1, P2);
     }
 
     public void eventFenceTop(FVector locationEnd, FRotator orientationEnd)

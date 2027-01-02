@@ -196,7 +196,9 @@ back. The result is "the move fits" for a test, else the new bIsZipSpeed. CanUnZ
    the best or second GE must be an LG whose segment contains C' (`0 < (C' - P1) . (P2 - P1) < |P2 - P1|^2`),
    else Controller.NoGE() and return.
 8. Corners and chaining: search again with the zone (37, s 35, 90.3), s = +1 or -1 by the side of the input
-   (0 with no input):
+   (0 with no input). The input here is the player's own, before rule 6 limited it: a pawn at rest at the end stop
+   keeps looking while the key is held. The two GEs found are compared with each other, and neither has to be the held
+   line. So a pawn on a merged line still finds the next corner or merge:
    - moving toward an end (Acceleration non-zero, E1 < 37 and E1 < E0) with two LGs found that share an end
      point (within 2): U and V the horizontal unit directions from the shared point to the far ends of the
      current and the other ledge. Order the two directions relative to the wall normal: swap U/V when
@@ -207,7 +209,7 @@ back. The result is "the move fits" for a test, else the new bIsZipSpeed. CanUnZ
      (35, 35, H) 75 along the ledge (reversed for type 3), then 75 back along -n, both clear (0x2df). Then
      Controller.ChangeLedge(type, P1, P2) with the other ledge's points.
    - otherwise, an LG plus a PIPE where the LG is the current ledge: when the pipe zone point projects onto the
-     pipe within 46 forward, 2 vertically and 16 sideways: m_geoNormal = normalize(pipe side - pipe bottom),
+     pipe within 46 sideways, 2 vertically and 16 forward: m_geoNormal = normalize(pipe side - pipe bottom),
      ZipP = the pipe, Controller.TopPipe(0 for s >= 0, else 1) (ledge to pipe).
 9. Roll = 0; Velocity = (Location - start) / dt.
 

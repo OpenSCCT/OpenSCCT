@@ -154,7 +154,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, accel);
 
             // The move went on to the next ledge in line. The server would stop the spy at the end of the old one.
-            if ((pawn.ZipP1, pawn.ZipP2) != held && self.IsInState(MovementStateNames.OnLedge) && MovementNatives.Driver(self) is { GEs.RoundClimber: true })
+            if ((pawn.ZipP1, pawn.ZipP2) != held && self.IsInState(MovementStateNames.OnLedge))
             {
                 pawn.SendZipPToServer();
             }

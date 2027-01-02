@@ -1276,7 +1276,8 @@ public sealed partial class PhysicsDriver
     [UcNative("APawn::physLedge", Exe = 0x10ac9400, Editor = 0x11204870)]
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
-    [Provenance(ProvenanceKind.Estimated, "Ledge-to-pipe windows measured along the pawn axes from the pipe zone point to the pipe line")]
+    [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: LedgeHoldSlack, the hold in a joint (OnHeldLedge), the way out of a low place (LeavesLowPlace), the middle of a short ledge")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1372,7 +1373,8 @@ public sealed partial class PhysicsDriver
 
         p.Rotation.Pitch = 0;
         p.Rotation.Roll = 0;
-        if (holdHit.bHit)
+        // OpenSCCT: a body in its place often touches a wall or a floor, and rounding then nudges it into that.
+        if (holdHit.bHit && dlen * (1f - holdHit.Time) > K.Traversal.LedgeHoldSlack)
         {
             pc?.eventNoGE();
             if (p.bDeleteMe)
@@ -1400,18 +1402,18 @@ public sealed partial class PhysicsDriver
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
         // OpenSCCT: on a ledge too short for both end stops, hang in the middle. Otherwise each tick pushes the pawn
         // from one end to the other.
-        float stop = GEs.RoundClimber
-            ? SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f)
-            : K.Traversal.LedgeEndStop;
+        float stop = SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f);
         if (e1 >= e0)
         {
-            // Past the end, "away from the end" leads off the ledge. IntoLedge draws the pawn in there.
-            if (e1 == e0 && e1 < stop && into.IsZero())
+            // OpenSCCT: a corner can end past the end of a short ledge. The original pushes the pawn further off there.
+            // IntoLedge draws a round climber in.
+            float fromEnd = InsideSegment(c, sb.ZipP1, sb.ZipP2) ? e1 : -e1;
+            if (e1 == e0 && fromEnd < stop && into.IsZero())
             {
                 FVector nearEnd = NearerEnd(c, sb.ZipP1, sb.ZipP2);
-                FVector away = (c - nearEnd).SafeNormal();
-                away.Z = 0f;
-                MoveActor(p, away * (stop - e1), p.Rotation, out _);
+                FVector onto = (nearEnd == sb.ZipP1 ? sb.ZipP2 - sb.ZipP1 : sb.ZipP1 - sb.ZipP2).SafeNormal();
+                onto.Z = 0f;
+                MoveActor(p, onto * SvmMath.Min(stop - fromEnd, K.Traversal.SnapSpeed * dt), p.Rotation, out _);
                 if (p.bDeleteMe)
                 {
                     return;
@@ -1431,7 +1433,7 @@ public sealed partial class PhysicsDriver
         FVector delta = p.Acceleration * dt;
         FVector moved = p.Location + delta;
         if (!Clear(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom), K.LedgeClearanceExtent) &&
-            !(GEs.RoundClimber && RoundHeadRoom(p, moved, delta)))
+            !(GEs.RoundClimber ? RoundHeadRoom(p, moved, delta) : LeavesLowPlace(p, delta)))
         {
             delta = default;
         }
@@ -1483,8 +1485,7 @@ public sealed partial class PhysicsDriver
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
             sb.m_CurrentArmsRadius = sb.m_LedgeGrabArmsRadius;
             FindArmsGE(p, out GERecord? best, out GERecord? second);
-            // OpenSCCT: where a pipe or two more ledges meet a ledge's end, the held one can be third nearest. Keep it.
-            if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !(GEs.RoundClimber && InsideSegment(c1, sb.ZipP1, sb.ZipP2)))
+            if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !OnHeldLedge(sb, c, c1))
             {
                 pc.eventNoGE();
                 return;
@@ -1514,6 +1515,34 @@ public sealed partial class PhysicsDriver
     }
 
     private static bool ContainsHands(GERecord? ge, FVector c) => ge is { Kind: GEKind.LG } && InsideSegment(c, ge.P0, ge.P1);
+
+    /// <summary>
+    /// Whether the hands are on the held line with a ledge under them, by the search just made. OpenSCCT: they can be in
+    /// the gap of up to 2 at a joint. Where a pipe or more ledges meet, the held one can also be third nearest.
+    /// </summary>
+    private bool OnHeldLedge(ISBasePawnPhysics sb, FVector hands, FVector next)
+    {
+        if (!InsideSegment(next, sb.ZipP1, sb.ZipP2)) return false;
+        if (GEs.RoundClimber) return true;
+        foreach (GEHit found in _geHits)
+        {
+            GERecord ge = found.GE;
+            if (ge.Kind == GEKind.LG && FVector.Dist(GEIndex.ClosestPointOnSegment(ge.P0, ge.P1, hands, out _), hands) <= K.Traversal.LedgeSharedEnd) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a shimmy leads out of a place without head room, to room just ahead. OpenSCCT: the original stops every
+    /// move there, so the pawn could only drop.
+    /// </summary>
+    private bool LeavesLowPlace(Pawn p, FVector delta)
+    {
+        var up = new FVector(0f, 0f, K.Traversal.LedgeHeadRoom);
+        FVector ahead = p.Location + delta.SafeNormal() * K.Traversal.LedgeLowPlace;
+        return !delta.IsZero() && !Clear(p, p.Location, p.Location + up, K.LedgeClearanceExtent) && Clear(p, ahead, ahead + up, K.LedgeClearanceExtent);
+    }
 
     // A low waist ledge can put the authored hold below the floor (MoonD GE531). Keep the cylinder above the floor, or
     // the downward snap aborts the climb before AnimEnd. The entry test uses the same raised hold.
@@ -1625,13 +1654,14 @@ public sealed partial class PhysicsDriver
         (on - v * (held with { Z = 0f }).Size(), k == 0 ? ge.P1 : ge.P0);
 
     /// <summary>
-    /// Server: accepts a lengthened ledge (<see cref="RoundLedgeOn"/>), which is no ledge of the map, when this pawn
-    /// holds that line or can make it from its own ledge. Gives back the exact points, since they arrive rounded.
+    /// Server: accepts a lengthened ledge (<see cref="RoundLedgeOn"/>, <see cref="LedgeCorners"/>), which is no ledge of
+    /// the map, when this pawn holds that line or can make it from its own ledge. Gives back the exact points, since
+    /// they arrive rounded.
     /// </summary>
     public bool HeldOrLengthenedLedge(Pawn Pawn, ref FVector p1, ref FVector p2, float reach)
     {
         NotNull(Pawn);
-        if (!GEs.RoundClimber || Pawn is not ISBasePawnPhysics sb || Pawn.Physics != EPhysics.PHYS_Ledge) return false;
+        if (Pawn is not ISBasePawnPhysics sb || Pawn.Physics != EPhysics.PHYS_Ledge) return false;
         if (Same(sb.ZipP1, sb.ZipP2, ref p1, ref p2)) return true;
         for (int side = 0; side < 2; side++)
         {
@@ -1639,6 +1669,12 @@ public sealed partial class PhysicsDriver
             FVector u = ((far - end) with { Z = 0f }).SafeNormal();
             foreach (GEHit found in SearchGEs(Pawn, end, K.Traversal.RoundLedgeJoin * 2f))
             {
+                if (!GEs.RoundClimber)
+                {
+                    if (RunsOn(end, far, found.GE, out FVector on1) && Same(far, on1, ref p1, ref p2)) return true;
+                    continue;
+                }
+
                 if (!Meets(found.GE, sb, end, out FVector line, out float length, out float at, out FVector on, out _)) continue;
                 for (int k = 0; k < 2; k++)
                 {
@@ -1661,15 +1697,19 @@ public sealed partial class PhysicsDriver
         }
     }
 
+    /// <summary>
+    /// The end of the held ledge: lengthens it by one that runs straight on, or raises ChangeLedge at a corner or TopPipe
+    /// at a pipe. <paramref name="push"/> is the player's own input, which stays when the end stop takes the speed away.
+    /// </summary>
     private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1, FVector push, bool blocked)
     {
         p.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
-        float input = p.Acceleration | right;
+        float input = push | right;
         float s = input > 0f ? 1f : input < 0f ? -1f : 0f;
         if (GEs.RoundClimber && !push.IsZero() && e1 < e0 && (e1 < K.Traversal.LedgeCornerEnd || blocked && e1 < K.Traversal.RoundLedgeBlockedEnd))
         {
             // The push stopped at the end of the ledge, or at a wall that the next ledge runs along.
-            RoundLedgeOn(p, sb, pc, n, right, (push | right) > 0f ? 1f : -1f);
+            RoundLedgeOn(p, sb, pc, n, right, s);
             return;
         }
 
@@ -1680,17 +1720,18 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        bool currentIsBest = best.Kind == GEKind.LG && IsCurrentLedge(best, sb);
-        GERecord? other = currentIsBest ? second : IsCurrentLedge(second, sb) ? best : null;
-        bool toEnd = !p.Acceleration.IsZero() && e1 < K.Traversal.LedgeCornerEnd && e1 < e0;
-        if (toEnd && other is { Kind: GEKind.LG } && SharedEnd(sb.ZipP1, sb.ZipP2, other, out FVector shared, out FVector curFar, out FVector otherFar))
+        bool toEnd = !push.IsZero() && e1 < K.Traversal.LedgeCornerEnd && e1 < e0;
+        if (toEnd && NextLedge(sb, best, second) is { } other && SharedEnd(sb.ZipP1, sb.ZipP2, other, out FVector shared, out FVector curFar, out FVector otherFar))
         {
-            FVector u = curFar - shared;
-            u.Z = 0f;
-            u = u.SafeNormal();
-            FVector v = otherFar - shared;
-            v.Z = 0f;
-            v = v.SafeNormal();
+            if (RunsOn(shared, curFar, other, out FVector on))
+            {
+                sb.ZipP1 = curFar;
+                sb.ZipP2 = on;
+                return;
+            }
+
+            FVector u = ((curFar - shared) with { Z = 0f }).SafeNormal();
+            FVector v = ((otherFar - shared) with { Z = 0f }).SafeNormal();
             // The native orders the far ends relative to the wall normal first (game 0x10ac9040, called at 0x10aca38b).
             // Keeping the current ledge first would swap inside and outside for left turns.
             if ((u ^ n).Z > 0f)
@@ -1698,20 +1739,12 @@ public sealed partial class PhysicsDriver
                 (u, v) = (v, u);
             }
 
-            float cross = (u ^ v).Z;
-            if (SvmMath.Abs(cross) < K.Traversal.LedgeCollinear)
-            {
-                sb.ZipP1 = curFar;
-                sb.ZipP2 = otherFar;
-                return;
-            }
-
             if (SvmMath.Abs(u | v) >= K.Traversal.LedgePerpendicular)
             {
                 return;
             }
 
-            int type = (cross < 0f ? 0 : 2) + (s < 0f ? 1 : 0);
+            int type = ((u ^ v).Z < 0f ? 0 : 2) + (s < 0f ? 1 : 0);
             if (type >= 2)
             {
                 // Room to swing round: 75 on along the ledge, then 75 toward the wall. Type 3 goes left.
@@ -1743,8 +1776,9 @@ public sealed partial class PhysicsDriver
         FVector off = onPipe - q2;
         float lowZ = SvmMath.Min(pipe.P0.Z, pipe.P1.Z) - K.Traversal.LedgePipeDz;
         float highZ = SvmMath.Max(pipe.P0.Z, pipe.P1.Z) + K.Traversal.LedgePipeDz;
-        if (SvmMath.Abs(off | fwd) <= K.Traversal.LedgePipeForward && onPipe.Z >= lowZ && onPipe.Z <= highZ &&
-            SvmMath.Abs(off | right) <= K.Traversal.LedgePipeSide)
+        (float forward, float side) = GEs.RoundClimber ? (K.Traversal.RoundLedgePipeForward, K.Traversal.RoundLedgePipeSide)
+            : (K.Traversal.LedgePipeForward, K.Traversal.LedgePipeSide);
+        if (SvmMath.Abs(off | fwd) <= forward && onPipe.Z >= lowZ && onPipe.Z <= highZ && SvmMath.Abs(off | right) <= side)
         {
             // OpenSCCT: after coming round a pipe, a round climber hangs close beside it. It is behind them then.
             if (GEs.RoundClimber && ((off | right) * s <= 0f || BehindTheLedge(onPipe))) return;
@@ -1756,7 +1790,7 @@ public sealed partial class PhysicsDriver
             pc.eventTopPipe(s < 0f);
 
             // Nobody takes the event while the pawn still arrives. Without its ledge it would fall.
-            if (GEs.RoundClimber && p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
+            if (p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
         }
 
         // A pipe on the far side of a free beam (BLKG1 GE210). The beam would pin the climber to it, so go past it.
@@ -1772,6 +1806,38 @@ public sealed partial class PhysicsDriver
         ge is { Kind: GEKind.LG } &&
         ((Near(ge.P0, sb.ZipP1, K.GE.ConnectTolerance) && Near(ge.P1, sb.ZipP2, K.GE.ConnectTolerance)) ||
          (Near(ge.P0, sb.ZipP2, K.GE.ConnectTolerance) && Near(ge.P1, sb.ZipP1, K.GE.ConnectTolerance)));
+
+    /// <summary>
+    /// The ledge to go on to from the search's two GEs: the one that is no part of the held line. That line can be
+    /// several ledges of the map (<see cref="RunsOn"/>).
+    /// </summary>
+    private static GERecord? NextLedge(ISBasePawnPhysics sb, GERecord best, GERecord? second)
+    {
+        GERecord? other = OnHeldLine(best, sb) ? second : OnHeldLine(second, sb) ? best : null;
+        return other is { Kind: GEKind.LG } && !OnHeldLine(other, sb) ? other : null;
+    }
+
+    /// <summary>Whether a ledge is the held one or a part of the held line.</summary>
+    private static bool OnHeldLine(GERecord? ge, ISBasePawnPhysics sb) => ge is { Kind: GEKind.LG } && OnLine(sb, ge.P0) && OnLine(sb, ge.P1);
+
+    private static bool OnLine(ISBasePawnPhysics sb, FVector p) =>
+        FVector.Dist(GEIndex.ClosestPointOnSegment(sb.ZipP1, sb.ZipP2, p, out _), p) <= K.Traversal.LedgeSharedEnd;
+
+    /// <summary>
+    /// Whether <paramref name="next"/> runs straight on from the end of a ledge: a shared end within 2 uu, in line, and
+    /// away from <paramref name="far"/>. Gives its far end. The original also joins two ledges that overlap, and the
+    /// joined line then misses the hands.
+    /// </summary>
+    private static bool RunsOn(FVector end, FVector far, GERecord next, out FVector nextFar)
+    {
+        nextFar = default;
+        if (next.Kind != GEKind.LG) return false;
+        if (Near(end, next.P0, K.Traversal.LedgeSharedEnd)) nextFar = next.P1;
+        else if (Near(end, next.P1, K.Traversal.LedgeSharedEnd)) nextFar = next.P0;
+        else return false;
+        FVector u = ((far - end) with { Z = 0f }).SafeNormal(), v = ((nextFar - end) with { Z = 0f }).SafeNormal();
+        return SvmMath.Abs((u ^ v).Z) < K.Traversal.LedgeCollinear && (u | v) < 0f;
+    }
 
     /// <summary>The end that both ledges share within 2 uu, and the far end of each.</summary>
     private static bool SharedEnd(FVector a, FVector b, GERecord other, out FVector shared, out FVector curFar, out FVector otherFar)

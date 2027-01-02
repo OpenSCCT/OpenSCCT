@@ -51,7 +51,7 @@ public static class GEPointCheck
             if (Holds(ges[i], p1) && Holds(ges[i], p2)) return (Exact(pawn, p1), Exact(pawn, p2));
         }
 
-        // Two ledges that run on are held as one on the converted Double Agent maps.
+        // Ledges that run straight on are held as one.
         if (driver.HeldOrLengthenedLedge(pawn, ref p1, ref p2, LengthenedReach)) return (p1, p2);
 
         // A mover far ahead of the client's copy (a fast one, or a client behind a stall) still carries the same line.

@@ -79,10 +79,16 @@ public sealed class GENativeTests
         Assert.Same(near, best);
         Assert.Same(pipe, second);
 
-        // On a pipe the nearest PIPE comes first; a PIPE best takes the last LG as its second.
+        // On a pipe the nearest PIPE comes first. Its second is the nearest other GE, not the last in the list.
         p.Physics = EPhysics.PHYS_OnPipe;
         Assert.True(s.Driver.FindArmsGE(p, out best, out second));
         Assert.Same(pipe, best);
+        Assert.Same(near, second);
+        Scene turned = GeScene(null, near, far, pipe);
+        TestSBasePawn q = turned.SpawnSpy(V(0f, 0f, 100f), EPhysics.PHYS_OnPipe);
+        q.m_CurrentArmsZone = V(0f, 0f, 60f);
+        q.m_CurrentArmsRadius = 40f;
+        Assert.True(turned.Driver.FindArmsGE(q, out _, out second));
         Assert.Same(near, second);
 
         // No radius, no search; inactive GEs never take part.
@@ -136,6 +142,79 @@ public sealed class GENativeTests
         p.Location = V(380f, -45f, 117f);
         s.Driver.CheckArmsZone(p);
         Assert.Equal(1, c.Ledges);
+    }
+
+    /// <summary>Both hands need room on the ledge. They have it at a joint, where he can hold the ledge on either side.</summary>
+    [Theory]
+    [InlineData(-400f, 400f, 5f, true)]
+    [InlineData(-100f, 400f, -5f, true)]
+    [InlineData(-30f, 400f, -5f, false)]
+    [InlineData(-30f, 30f, 5f, false)]
+    [InlineData(-400f, 400f, 390f, false)]
+    [InlineData(-400f, 15f, 5f, false)]
+    public void ALedgeCanBeTakenAtAJoint(float left, float right, float x, bool held)
+    {
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)),
+            GE(0, GEKind.LG, V(left, 0f, 224f), V(0f, 0f, 224f)), GE(1, GEKind.LG, V(0f, 0f, 224f), V(right, 0f, 224f)));
+        var c = new TestController();
+        s.Driver.CheckArmsZone(Hanging(s, c, x));
+        Assert.Equal(held ? 1 : 0, c.Ledges);
+    }
+
+    /// <summary>
+    /// A nearer GE he cannot take does not hide the ledge in front, when the same ledge can be taken on both sides of it.
+    /// A ledge hidden to its end stays out of reach there, and so does one hidden all along.
+    /// </summary>
+    [Theory]
+    [InlineData(-40f, 40f, true)]
+    [InlineData(-40f, 400f, false)]
+    [InlineData(-400f, 400f, false)]
+    public void ANearerLedgeDoesNotHideTheOneInFront(float left, float right, bool held)
+    {
+        GERecord inFront = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord behind = GE(1, GEKind.LG, V(left, -20f, 250f), V(right, -20f, 250f));
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)), inFront, behind);
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.m_CurrentArmsZone = V(20f, 0f, 125f);
+        p.m_CurrentArmsRadius = 60f;
+        Assert.True(s.Driver.FindArmsGE(p, out GERecord? best, out _));
+        Assert.Same(behind, best);
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(held ? 1 : 0, c.Ledges);
+        if (held) Assert.Equal((inFront.P0, inFront.P1), (p.ZipP1, p.ZipP2));
+    }
+
+    /// <summary>A ledge that is hidden all along stays out of reach, also where the ledges on both sides of it can be taken.</summary>
+    [Fact]
+    public void AHiddenLedgeBetweenTwoOthersStaysOutOfReach()
+    {
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)),
+            GE(0, GEKind.LG, V(-60f, 0f, 224f), V(60f, 0f, 224f)), GE(1, GEKind.LG, V(-60f, -20f, 250f), V(60f, -20f, 250f)),
+            GE(2, GEKind.LG, V(-400f, 0f, 224f), V(-60f, 0f, 224f)), GE(3, GEKind.LG, V(60f, 0f, 224f), V(400f, 0f, 224f)));
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.m_CurrentArmsZone = V(20f, 0f, 125f);
+        p.m_CurrentArmsRadius = 60f;
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(0, c.Ledges);
+    }
+
+    /// <summary>A joint stays out of reach when the body would hang inside a floor all along both ledges (ShadP GE161).</summary>
+    [Fact]
+    public void AJointWithNoRoomToHangStaysOutOfReach()
+    {
+        Scene s = GeScene(b =>
+            {
+                b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f));
+                b.AddBox(V(-500f, -200f, 0f), V(500f, 0f, 25f));
+            },
+            GE(0, GEKind.LG, V(-400f, 0f, 224f), V(0f, 0f, 224f)), GE(1, GEKind.LG, V(0f, 0f, 224f), V(400f, 0f, 224f)));
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.Location = V(1f, -39f, 107f);
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(0, c.Ledges);
     }
 
     [Fact]

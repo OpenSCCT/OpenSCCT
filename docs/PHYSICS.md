@@ -401,6 +401,21 @@ clip's step frames (spec/native/ANSWERS-fidelity.md).
 `SetZipSpeed` / `UnZipSpeed` / `CanUnZipSpeed`: the (CrouchRadius, ZipHeight 45) cylinder keeping the top
 (Location up by H - 45, PrePivot down by it, ZoneConfig 2), and back (a FarMoveActor test for CanUnZipSpeed).
 
+OpenSCCT differs from the original on a ledge where the original drops or refuses the spy at a place he can hold. None
+of these opens a new place:
+
+- A contact while he is held counts only when it keeps him more than 0.5 from his place (`LedgeHoldSlack`). The original
+  lets go at any contact, also when rounding presses him 0.003 into the floor.
+- Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
+- From a place without head room he can shimmy to room within 20 (`LedgeLowPlace`), not further in.
+- On a ledge shorter than 72 he hangs in the middle. The push from an end takes several ticks.
+- A place on a ledge that the original refuses, right at a joint or behind a nearer GE that he cannot take, can be taken
+  when it lies between two that the original allows (`BetweenTwoHolds`). One must be on the same ledge, the other may be
+  on the next one in line. Both must be within 120, with room to shimmy there. Not on a round climber's maps.
+
+`LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the
+hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two versions.
+
 ## GE natives (decoded)
 
 - **Elements**: Distance to the segment P1-P2; ClosestPoint directions (LG, FENCE, HOH horizontal P1 - P2;
@@ -409,9 +424,9 @@ clip's step frames (spec/native/ANSWERS-fidelity.md).
 - **Zone points**: arms `Location + Rotation (offset + PrePivot - Default.PrePivot)`, feet the same with the yaw,
   back feet mirrored in X; the standing-equivalent height is `Location.Z - ZCDecal[ZoneConfig * 4]`.
 - **FindArmsGE**: the nearest GE closer than m_CurrentArmsRadius (on a pipe or a bar the nearest of that kind
-  first); the second: PIPE best with HOH, ZL or LG (last wins), HOH best with ZL or PIPE (first), LG best with PIPE
-  (first), or the same kind connected (last wins). Candidates come in GE list order (ties only can differ from
-  the stored k-d tree order). Inactive GEs (ID not 0 and not in GEActivationMask) never take part.
+  first); the second: PIPE best with HOH, ZL or LG (nearest wins), HOH best with ZL or PIPE (first), LG best with PIPE
+  (first), or the same kind connected (nearest wins). Candidates come in GE list order, not in the
+  stored k-d tree order. That decides exact ties and which pipe or cable a "first" means. Inactive GEs (ID not 0 and not in GEActivationMask) never take part.
 - **CheckArmsZone**: ZipP from the best GE, then the kind's test: LG (AutoFeetLedge while walking; else
   WaistLedge with standing then crouched room, then Ledge: 24.5 end margin, Velocity.Z above -1270, the -5 / +35
   window, distance^2 830, the two (35, 35, 87.5) 0x2df clearance traces to the hang spot and 50 above it), HOH,
@@ -451,7 +466,7 @@ constants unless one carries its own.
 | tie order of GE candidates | list order instead of the k-d tree order |
 | the root-motion lock bit 2 as the value 2; root motion switches collision by the flags | wording of the spec |
 | StickyBlast(Base) while falling; a DropAttack ends the falling scan | as the spec reads; not stated |
-| pipe swap orientation, pipe junction dz reference, ledge-to-pipe windows, OrthoPipeH side | traversal open questions |
+| pipe swap orientation, pipe junction dz reference, OrthoPipeH side | traversal open questions |
 | CheckPipeFeet segments, TestTopLedge result 4 boxes, CheckBarrier height reference and start, CheckWallJump helpers, CheckGEForWallJump room boxes | ge-queries open questions 2 to 4 |
 | CheckLadderFeet flags of the 87.5 segments | not given |
 | rung dead band (speed below 2), CheckForLedges sidestep order | wording of the spec |
