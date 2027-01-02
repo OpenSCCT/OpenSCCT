@@ -333,15 +333,8 @@ public partial class LobbyRoomScreen
     /// <summary>Fits the page exactly over the Lobby Room, at the same scale.</summary>
     private void FitLightRulesCanvas()
     {
-        if (_settingsCanvas!.Scale != PageCanvas.Scale)
-        {
-            _settingsCanvas.Scale = PageCanvas.Scale;
-            _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            RedrawSoon(_settingsCanvas);
-        }
-
-        if (_settingsCanvas.Size != PageCanvas.Size) _settingsCanvas.Size = PageCanvas.Size;
+        ScaleCanvas(_settingsCanvas!, PageCanvas.Scale.X);
+        if (_settingsCanvas!.Size != PageCanvas.Size) _settingsCanvas.Size = PageCanvas.Size;
     }
 
     private void FitLightRules(PlayRowSize size)

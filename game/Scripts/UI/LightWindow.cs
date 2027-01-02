@@ -213,17 +213,7 @@ public partial class LightWindow : Control
     private void FitWindow(bool force = false)
     {
         // Scale with the pages under it on a big screen.
-        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
-        Vector2 room = Size / scale;
-        if (_canvas.Scale.X != scale)
-        {
-            _canvas.Scale = new Vector2(scale, scale);
-            _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            MenuPage.RedrawSoon(_canvas);
-        }
-
-        if (_canvas.Size != room) _canvas.Size = room;
+        Vector2 room = MenuPage.FitCanvas(this, _canvas, new Vector2(1600f, 900f));
         PlayRowSize size = LightSheet.SizeOf(room);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         float around = compact ? 24f : 48f;

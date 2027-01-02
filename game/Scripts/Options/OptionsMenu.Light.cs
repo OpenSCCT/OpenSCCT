@@ -60,7 +60,7 @@ public partial class OptionsMenu
         Theme = LightSkin.Theme(compact: false);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         UiLight.AddGround(this);
-        _lightCanvas = new Control { Name = "LightCanvas", MouseFilter = MouseFilterEnum.Ignore };
+        _lightCanvas = new Control { Name = "LightCanvas", MouseFilter = MouseFilterEnum.Ignore, OversamplingWithScale = OversamplingWithScaleEnum.Enabled };
         AddChild(_lightCanvas);
         _lightMain = new VBoxContainer { Name = "OptionsMain", AnchorRight = 1f, AnchorBottom = 1f };
         _lightCanvas.AddChild(_lightMain);
@@ -354,23 +354,14 @@ public partial class OptionsMenu
 
     private void FitLight()
     {
-        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
-        Vector2 logical = Size / scale;
-        if (_lightCanvas!.Scale.X != scale || _lightSize is null)
-        {
-            _lightCanvas.Scale = new Vector2(scale, scale);
-            _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
-            _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
-            MenuPage.RedrawSoon(_lightCanvas);
-        }
-
-        if (_lightCanvas.Size != logical) _lightCanvas.Size = logical;
+        if (_lightSize is null) MenuPage.RedrawSoon(_lightCanvas!);
+        Vector2 logical = MenuPage.FitCanvas(this, _lightCanvas!, new Vector2(1600f, 900f));
         PlayRowSize size = LightSheet.SizeOf(logical);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         float side = UiLight.Edge(compact, logical);
         if (_lightSize == size && _lightMain!.OffsetLeft == side) return;
         _lightSize = size;
-        _lightCanvas.Theme = LightSkin.Theme(compact);
+        _lightCanvas!.Theme = LightSkin.Theme(compact);
         float foot = _lightKeys!.Fit(size), gap = compact ? 10f : medium ? 18f : 30f;
         _lightMain!.OffsetLeft = side;
         _lightMain.OffsetRight = -side;
