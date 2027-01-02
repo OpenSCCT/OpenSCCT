@@ -30,6 +30,7 @@ public sealed class HudAreasSmoke : SmokeTest
     private bool _mall;
     private int _phase;
     private ulong _since;
+    private int _framesSincePing;
     private int _teardown = -1;
     private SmokeResult? _result;
 
@@ -61,6 +62,7 @@ public sealed class HudAreasSmoke : SmokeTest
         }
 
         if (_root.LoadError is { } error) return Finish(error);
+        if (_framesSincePing >= 0) _framesSincePing++;
         if (_root.Session is not { } session || session.LocalController is not { } pc || _root.Hud is not { } hud || _root.Controls is not { } input)
             return SmokeResult.Running;
         if (session.ServerFailure is { } failure) return Finish(failure.Message);
@@ -89,6 +91,7 @@ public sealed class HudAreasSmoke : SmokeTest
                 // A headless window is 64 pixels wide. The event feed draws nothing where its names cannot be read.
                 if (DisplayServer.GetName() == "headless") hud.ScreenSize = new Vector2(1280, 720);
                 if (session.Bots is { } bots) bots.Stopped = true;
+                session.Client.TeamPingReceived += _ => _framesSincePing = 0;
                 if (_mall)
                 {
                     // In the upper lobby, a teammate close enough for the radar.
@@ -103,7 +106,7 @@ public sealed class HudAreasSmoke : SmokeTest
                 Announce(session, pc);
                 Next();
                 break;
-            case 2 when Waited(0.7):
+            case 2 when Announced():
                 Require(Feed(hud) > 0 && !Classic(hud, pc), $"Modern shows {Feed(hud)} feed rows and \"{Line(hud)}\"");
                 Areas(hud, true);
                 if (_mall)
@@ -169,14 +172,16 @@ public sealed class HudAreasSmoke : SmokeTest
                 Announce(session, pc);
                 Next();
                 break;
-            case 12 when Waited(0.7):
+            case 12 when Announced():
+                Require(_framesSincePing >= 0, "the ping did not come back");
                 Require(Feed(hud) == 0 && !Classic(hud, pc), $"Off shows {Feed(hud)} feed rows and \"{Line(hud)}\"");
                 Areas(hud, false);
                 Shot("off");
                 OpenPage(runtime);
                 Next();
                 break;
-            case 13 when Waited(0.4):
+            case 13 when Waited(1):
+                // The server takes one ping a second from a player.
                 Pick("event_log", HudAreas.Modern);
                 foreach (string key in RoleAreas) Pick(key, HudAreas.Both);
                 foreach (string key in new[] { "show_team_pings", "show_objective_markers" }) ((CheckBox)_options!.Controls[key]).ButtonPressed = true;
@@ -184,7 +189,7 @@ public sealed class HudAreasSmoke : SmokeTest
                 Announce(session, pc);
                 Next();
                 break;
-            case 14 when Waited(0.7):
+            case 14 when Announced():
                 Require(Feed(hud) >= 1, "the feed did not come back");
                 Areas(hud, true);
                 Shot("back on");
@@ -219,8 +224,9 @@ public sealed class HudAreasSmoke : SmokeTest
     }
 
     /// <summary>Announces a kill, sends a chat line, and the player pings the spot ahead.</summary>
-    private static void Announce(PlaySession session, SPlayerController pc)
+    private void Announce(PlaySession session, SPlayerController pc)
     {
+        _framesSincePing = -1;
         Action<ServerHost>? once = null;
         once = host =>
         {
@@ -237,6 +243,12 @@ public sealed class HudAreasSmoke : SmokeTest
         session.Client.SendChat(EChatScope.Say, "At the lifts");
         if (pc.Pawn is { } pawn) session.Client.SendTeamPing(TeamPingKind.Generic, pawn, pawn.Location + new FVector(200, 0, 0));
     }
+
+    /// <summary>
+    /// The announcement is on the HUD. The ping makes a round trip to the server, which wall time does not measure:
+    /// the frame after the options page opens can take longer than the whole wait.
+    /// </summary>
+    private bool Announced() => (Waited(0.7) && _framesSincePing >= 3) || Waited(10);
 
     private void Areas(HudLayer hud, bool shown)
     {
