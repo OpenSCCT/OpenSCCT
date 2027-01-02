@@ -178,7 +178,8 @@ public sealed partial class EnglishTextTests
 
                 foreach ((string key, string value) in keys)
                 {
-                    if (French(value) is { } why)
+                    bool replaced = file == "Magma" && EnglishText.MagmaWidget(section, key) is not null;
+                    if (!replaced && French(value) is { } why)
                     {
                         failures.Add($"{file} [{section}] {key}: '{value}' ({why})");
                     }

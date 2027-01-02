@@ -97,7 +97,7 @@ public sealed class GadgetHudTests
         Assert.Null(GadgetHudRules.CamNetworkName(pc));
         (_, SBasePawn other) = scene.Player(false, new FVector(0f, 300f, 100f));
         a.aUsedByPawn = other;
-        Assert.Equal("Camera already under control", GadgetHudRules.CamNetworkName(pc));
+        Assert.Equal("Cam already used by mate.", GadgetHudRules.CamNetworkName(pc));
         Assert.Same(a, merc.UsedObject);
     }
 
@@ -126,7 +126,7 @@ public sealed class GadgetHudTests
         gad.iCanUse[1] = 0;
         gad.iCurrentSelectedMenu = 0;
         GadgetMenu menu = Assert.IsType<GadgetMenu>(GadgetHudRules.StickyCamMenu(pc));
-        Assert.Equal(["New Cam", "Previous Cam", "Exit"], [menu.Lines[0].Text, menu.Lines[1].Text, menu.Lines[2].Text]);
+        Assert.Equal(["New cam", "Previous cam", "Exit"], [menu.Lines[0].Text, menu.Lines[1].Text, menu.Lines[2].Text]);
         Assert.Equal(GadgetMenuLineLook.Selected, menu.Lines[0].Look);
         Assert.Equal(GadgetMenuLineLook.Untouched, menu.Lines[1].Look);
         Assert.Equal(GadgetMenuLineLook.Normal, menu.Lines[2].Look);

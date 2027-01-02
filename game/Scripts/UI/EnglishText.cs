@@ -75,7 +75,7 @@ public static class EnglishText
         ["ShowMenu"] = "Menu",
     };
 
-    /// <summary>Magma text widgets with French text that Magma.int does not replace, by area and widget.</summary>
+    /// <summary>Magma text widgets whose text is French in the page or in the English Magma.int, by area and widget.</summary>
     public static readonly IReadOnlyDictionary<(string Area, string Widget), string> MagmaWidgets =
         new Dictionary<(string Area, string Widget), string>(new AreaWidgetComparer())
         {
@@ -87,9 +87,9 @@ public static class EnglishText
             [("A_InventaireComplet", "TDroite")] = "_Gadget name",
         };
 
-    /// <summary>A Magma widget's first text: Magma.int's entry, else this table's, else the page's own.</summary>
+    /// <summary>A Magma widget's first text: this table's, else Magma.int's entry, else the page's own.</summary>
     public static string ResolveMagma(string area, string widget, string pageText, Func<string, string, string?>? magmaInt) =>
-        magmaInt?.Invoke(area, widget) ?? MagmaWidget(area, widget) ?? pageText;
+        MagmaWidget(area, widget) ?? magmaInt?.Invoke(area, widget) ?? pageText;
 
     /// <summary>The English text of a Magma widget that has one here, or null.</summary>
     public static string? MagmaWidget(string area, string widget) =>

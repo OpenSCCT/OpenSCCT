@@ -6,6 +6,9 @@ public static class NeutralPlayerText
     public static string Apply(string classPath, string property, int index, string fallback) => (classPath, property, index) switch
     {
         ("SBase.SDeathMessage", "SuicideString", _) => "eliminated themselves",
+        // The original's English file has no text for these two, which left a gap in the line.
+        ("SBase.SDeathMessage", "SnipedString", _) when fallback.Length == 0 => "sniped",
+        ("SBase.SDeathMessage", "ResignedString", _) when fallback.Length == 0 => "has resigned from the game.",
         ("SBase.SGameMessages", "TeammateNoLivesLeft", _) => "used their last life",
         ("SBase.SGameMessages", "DropAttack2", _) => "with a drop attack",
         ("SBase.SGadMultiPresDetectorLauncher", "ItemDescription", _) =>
