@@ -28,13 +28,7 @@ public partial class MenuDashboardService : Node
     public AccountInfo? Account => _preview is { } preview ? preview.Account : _accounts?.Account;
     public bool SignedIn => _preview is { } preview ? preview.Account is not null : AccountSettings.Current.SignedIn;
 
-    public static MenuDashboardService Get(SceneTree tree)
-    {
-        if (tree.Root.GetNodeOrNull<MenuDashboardService>(NodeName) is { } existing) return existing;
-        var service = new MenuDashboardService { Name = NodeName };
-        tree.Root.AddChild(service);
-        return service;
-    }
+    public static MenuDashboardService Get(SceneTree tree) => RootService.Get<MenuDashboardService>(tree, NodeName);
 
     public override void _Ready()
     {
