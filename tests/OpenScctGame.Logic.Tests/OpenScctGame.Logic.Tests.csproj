@@ -9,6 +9,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\..\game\Scripts\Options\PadMenuNavigation.cs" Link="Linked\PadMenuNavigation.cs" />
+    <Compile Include="..\..\game\Scripts\Options\PadVoiceButtons.cs" Link="Linked\PadVoiceButtons.cs" />
     <Compile Include="..\..\game\Scripts\Chat\QuickChatState.cs" Link="Linked\QuickChatState.cs" />
     <Compile Include="..\..\game\Scripts\App\LaunchOptions.cs" Link="Linked\LaunchOptions.cs" />
     <Compile Include="..\..\game\Scripts\Render\GlassFracture.cs" Link="Render\GlassFracture.cs" />

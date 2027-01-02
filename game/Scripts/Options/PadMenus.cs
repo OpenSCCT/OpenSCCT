@@ -373,8 +373,9 @@ public partial class PadMenus : Node
     {
         AdoptCandidate();
         WatchFocusedWindow();
-        if (!SettingsStore.Current.Pad.Enabled || GamepadInput.GameplayActive || ListeningForBinding ||
-            !GetWindow().HasFocus() && !Pointer.Detached)
+        bool focused = GetWindow().HasFocus() || Pointer.Detached;
+        if (!GamepadInput.GameplayActive) GamepadInput.UpdateMenuVoice(focused && !ListeningForBinding, delta);
+        if (!SettingsStore.Current.Pad.Enabled || GamepadInput.GameplayActive || ListeningForBinding || !focused)
             _navigation.Reset();
         else Navigate(_navigation.Advance(Time.GetTicksMsec() / 1000d));
         if (_notice is not null && _noticeLeft > 0 && (_noticeLeft -= delta) <= 0)

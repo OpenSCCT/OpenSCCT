@@ -31,6 +31,20 @@ public sealed class PadActionStateTests
         Assert.Equal([E(control, action, true)], state.Update([E(control, action, true)], 0, new()));
     }
 
+    /// <summary>The D-pad zooms there, so the buttons that do nothing in the view take over its actions.</summary>
+    [Theory]
+    [InlineData("Y", "Action:jump", "Action:torch")]
+    [InlineData("RB", "Action:scope", "Action:laser")]
+    public void AMercSwitchesTorchAndLaserInTheCameraNetwork(string control, string action, string light)
+    {
+        var state = new PadActionState();
+        var view = new PadActionContext(InCamera: true, IsSpy: false, Zooming: true, CameraNetwork: true);
+        Assert.Equal([E(control, light, true)], state.Update([E(control, action, true)], 0, view));
+        // Leaving the view while the button is held must not jump or scope.
+        Assert.Equal([E(control, light, false)], state.Update([E(control, action, false)], 0.1, new(IsSpy: false)));
+        Assert.Equal([E(control, action, true)], state.Update([E(control, action, true)], 0, new(IsSpy: false)));
+    }
+
     [Fact]
     public void ADpadDirectionThePlayerRebindsKeepsItsActionWhileZooming() =>
         Assert.Equal([E("DpadUp", "Action:ping", true)],

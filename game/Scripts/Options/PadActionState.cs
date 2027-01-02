@@ -10,7 +10,8 @@ public readonly record struct PadActionContext(
     bool WeaponDrawn = false,
     bool Scoped = false,
     bool CameraTransition = false,
-    bool Zooming = false);
+    bool Zooming = false,
+    bool CameraNetwork = false);
 
 /// <summary>Turns contextual pad bindings into actions. Call Update every frame. It reuses its lists.</summary>
 public sealed class PadActionState
@@ -40,7 +41,7 @@ public sealed class PadActionState
         {
             if (!IsContextual(ev.Action))
             {
-                Hold(ev.Control, context.Zooming ? ZoomAction(ev.Control, ev.Action) ?? ev.Action : ev.Action, ev.Pressed);
+                Hold(ev.Control, InView(ev, context), ev.Pressed);
                 continue;
             }
 
@@ -104,6 +105,21 @@ public sealed class PadActionState
         if (context.WeaponDrawn || _clock - _cameraGadgetAt <= PadBindingState.HoldSeconds) return;
         Pulse(control + ":tap", "Action:quick2");
     }
+
+    private static string InView(PadBindingEvent ev, PadActionContext context) =>
+        (context.Zooming ? ZoomAction(ev.Control, ev.Action) : null) ??
+        (context.CameraNetwork ? CameraNetworkAction(ev.Action) : null) ?? ev.Action;
+
+    /// <summary>
+    /// The D-pad zooms in the camera network instead of switching the flashlight and laser. Two actions that do nothing
+    /// in that view switch them, or null.
+    /// </summary>
+    private static string? CameraNetworkAction(string action) => action switch
+    {
+        "Action:jump" => "Action:torch",
+        "Action:scope" => "Action:laser",
+        _ => null,
+    };
 
     /// <summary>
     /// The zoom a D-pad direction does in a zoom view instead of its stock action, or null. A direction the player

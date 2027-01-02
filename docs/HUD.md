@@ -479,7 +479,8 @@ bindings does not change controller behavior. Existing unversioned settings reta
 | Hold B (200 ms) | Long roll | Unassigned |
 
 **Zoom:** in a zoom view (sniper scope, binoculars, sticky camera, camera network) D-pad up zooms in and D-pad down
-zooms out, in place of their usual actions. A direction the player gave another action keeps that action.
+zooms out, in place of their usual actions. A direction the player gave another action keeps that action. In the
+camera network the jump button (Y) switches the flashlight and the scope button (RB) the laser.
 
 **Prompts** name the button while a controller is in use and the key otherwise (`HudOptions.InputName`, `PadNames`).
 An action without a button, such as moving, keeps its key name.
@@ -488,7 +489,8 @@ An action without a button, such as moving, keeps its key name.
 "Hold <key> - Hack mine" where the progress bar appears. `MineHackGadget.MineInReach` looks ten times a second.
 
 Voice, change gear, strategic map, Enhanced Reality, teammate names and the screenshot can be given a button too. They
-have none by default.
+have none by default. Voice buttons also work in menus and the lobby, except for A, B, Start, Back and the D-pad,
+which operate the menu there.
 
 Combinations consume their standalone actions; releasing a modifier cannot trigger the face button still held.
 Every spy has cloak as a built-in ability, independent of gadget selection and using no gadget slot. Its dedicated

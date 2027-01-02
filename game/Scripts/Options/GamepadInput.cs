@@ -68,6 +68,9 @@ public partial class GamepadInput : Node
     private static ulong s_drivenFrame = ulong.MaxValue;
     private static readonly HashSet<GamepadInput> s_instances = new();
     private bool _suppressButtonsUntilRelease;
+    private static bool s_mercLayout;
+
+    internal static readonly PadVoiceButtons Voice = new((id, source, pressed) => BindingInput.Current?.PadVoice(id, source, pressed));
 
     // Events can come before the first frame. Ask the owner and not last frame's marker.
     public static bool GameplayActive => s_instances.Any(pad => pad.Settings.Pad.Enabled &&
@@ -120,11 +123,10 @@ public partial class GamepadInput : Node
         Device = PadMenus.CurrentDevice();
         bool merc = Session?.LocalPawn is SPAWNDEFENSE || Session?.LocalPawn is null && PlayInput?.Bindings?.Side == PlaySide.Merc;
         LookSettings swaps = Settings.LookOf(merc, pad: true);
-        var down = new HashSet<string>(StringComparer.Ordinal);
-        if (Device >= 0)
-            foreach (string control in PadSettings.PhysicalControls)
-                if (IsDown(Device, swaps.PhysicalControl(control), Settings.Pad.TriggerThreshold)) down.Add(control);
+        HashSet<string> down = ControlsDown(Device, swaps, Settings.Pad.TriggerThreshold);
 
+        s_mercLayout = merc;
+        UpdateVoice(down, swaps, merc, delta);
         if (!Settings.Pad.Enabled || PlayInput is not { Bindings: { } bindings } input || Typing() || !input.HasInputFocus ||
             !input.Enabled)
         {
@@ -236,6 +238,45 @@ public partial class GamepadInput : Node
         }
     }
 
+    private static HashSet<string> ControlsDown(int device, LookSettings swaps, float triggerThreshold)
+    {
+        var down = new HashSet<string>(StringComparer.Ordinal);
+        if (device < 0) return down;
+        foreach (string control in PadSettings.PhysicalControls)
+            if (IsDown(device, swaps.PhysicalControl(control), triggerThreshold)) down.Add(control);
+        return down;
+    }
+
+    /// <summary>The voice buttons in play, also while the chat line has the keys. <see cref="PadMenus"/> reads them otherwise.</summary>
+    private void UpdateVoice(HashSet<string> down, LookSettings swaps, bool merc, double delta)
+    {
+        if (!Settings.Pad.Enabled || PlayInput is not { Enabled: true } input) return;
+        if (!Settings.Pad.Binds || Device < 0 || !input.HasInputFocus)
+        {
+            Voice.Stop(down);
+            return;
+        }
+
+        var talk = new HashSet<string>(down, StringComparer.Ordinal);
+        if (Session?.LocalController is { FreeCameraFlying: not 0 }) talk.RemoveWhere(c => IsFreeCamControl(swaps.PhysicalControl(c)));
+        Voice.Update(Settings.Pad.ButtonsOf(merc), talk, delta, inMenu: false);
+    }
+
+    /// <summary>
+    /// The voice buttons in menus and the lobby: those of the role last played, or of the other role when it has none.
+    /// </summary>
+    internal static void UpdateMenuVoice(bool listening, double delta)
+    {
+        GameSettings settings = SettingsStore.Current;
+        bool merc = s_mercLayout;
+        if (!PadVoiceButtons.AnyIn(settings.Pad.ButtonsOf(merc))) merc = !merc;
+        int device = PadMenus.CurrentDevice();
+        HashSet<string> down = ControlsDown(device, settings.LookOf(merc, pad: true), settings.Pad.TriggerThreshold);
+        if (listening && settings.Pad is { Enabled: true, Binds: true } && device >= 0)
+            Voice.Update(settings.Pad.ButtonsOf(merc), down, delta, inMenu: true);
+        else Voice.Stop(down);
+    }
+
     /// <summary>Presses the buttons after the stick and bumper swaps. Also used by the controller smoke.</summary>
     internal void UpdateButtons(PlayInput input, bool merc, IReadOnlySet<string> down, double delta)
     {
@@ -244,6 +285,7 @@ public partial class GamepadInput : Node
         var context = new PadActionContext(InCamera: pc is not null && PlayerCommands.InCamera(pc), IsSpy: !merc,
             WeaponDrawn: pawn?.WeaponLoaded == 2, Scoped: pc?.bBinocularVision == true,
             CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true,
+            CameraNetwork: merc && pc?.IsInState(GadgetStates.s_UseObject_CamNetwork) == true,
             Zooming: pc is not null && (PlayerCommands.InCamera(pc) || pc.bBinocularVision || pc.IsInState(GadgetStates.s_Binoculars_Att)));
         foreach (PadBindingEvent ev in _actionState.Update(_buttonsState.Update(Settings.Pad.ButtonsOf(merc), down, delta), delta, context))
         {
@@ -330,6 +372,7 @@ public partial class GamepadInput : Node
     {
         s_instances.Remove(this);
         ReleaseAll();
+        Voice.Stop(ControlsDown(Device, Settings.LookOf(s_mercLayout, pad: true), Settings.Pad.TriggerThreshold));
     }
 
     private bool _lbWas;
@@ -505,14 +548,7 @@ public partial class GamepadInput : Node
                 UI.ScreenshotTaker.Current?.Take();
                 return;
             }
-            if (action is "Action:voice" or "Action:teamvoice" or "Action:mute")
-            {
-                if (_held.ContainsKey(control)) return;
-                string voice = VoicePrefix + control + ":" + action[UI.ControlActions.PadPrefix.Length..];
-                _held[control] = voice;
-                SendControl(input, voice, true);
-                return;
-            }
+            if (PadVoiceButtons.IsVoice(action)) return;
             if (action is "Action:quickchat" or "Action:chat" or "Action:teamchat")
             {
                 if (_held.ContainsKey(control)) return;
@@ -548,8 +584,6 @@ public partial class GamepadInput : Node
         }
     }
 
-    private const string VoicePrefix = "voice-local:";
-
     /// <summary>The menus and HUD switches a button runs once per press, without a key.</summary>
     private static string? LocalCommandOf(string action) => action switch
     {
@@ -564,11 +598,6 @@ public partial class GamepadInput : Node
 
     private void SendControl(PlayInput? input, string key, bool pressed)
     {
-        if (key.StartsWith(VoicePrefix, StringComparison.Ordinal))
-        {
-            BindingInput.Current?.PadVoice(key[(key.LastIndexOf(':') + 1)..], key, pressed);
-            return;
-        }
         if (key.StartsWith("chat-local:", StringComparison.Ordinal)) return;
         if (key.StartsWith("scoreboard-local:", StringComparison.Ordinal)) input?.SendLocalAction(key[(key.LastIndexOf(':') + 1)..], key, pressed);
         else if (key.StartsWith(UI.ControlActions.VirtualPrefix, StringComparison.Ordinal)) input?.Key(key, pressed);

@@ -388,7 +388,9 @@ public sealed class ControllerDefaultsSmoke : SmokeTest
         {
             Local.EndTick();
             InterfaceCommands.Clear();
-            Pad.UpdateButtons(Input, Merc, new HashSet<string>(down, StringComparer.Ordinal), seconds);
+            var held = new HashSet<string>(down, StringComparer.Ordinal);
+            GamepadInput.Voice.Update(Pad.Settings.Pad.ButtonsOf(Merc), held, seconds, inMenu: false);
+            Pad.UpdateButtons(Input, Merc, held, seconds);
             Input.FillTick(Local);
         }
 
