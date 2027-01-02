@@ -12,7 +12,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class LightWindow : Control
 {
-
     private readonly Vector2 _preferred;
     private readonly Control _canvas = new() { Name = "Canvas", MouseFilter = MouseFilterEnum.Ignore, OversamplingWithScale = OversamplingWithScaleEnum.Enabled };
     private readonly CenterContainer _centre = new() { Name = "Centre", MouseFilter = MouseFilterEnum.Ignore };
