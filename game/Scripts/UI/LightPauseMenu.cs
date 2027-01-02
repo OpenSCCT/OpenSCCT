@@ -144,8 +144,7 @@ public partial class LightPauseMenu : MenuPage
         _panel!.OffsetLeft = inset;
         _panel.OffsetRight = inset + width;
         int edge = compact ? 6 : 22, side = compact ? 18 : 26;
-        foreach (string margin in new[] { "margin_left", "margin_right" }) _margin!.AddThemeConstantOverride(margin, edge);
-        foreach (string margin in new[] { "margin_top", "margin_bottom" }) _margin!.AddThemeConstantOverride(margin, compact ? 10 : 24);
+        UiLight.Margin(_margin!, edge, compact ? 10 : 24);
         UiLight.Style(_title!, compact ? 27 : size == PlayRowSize.Medium ? 36 : 46, UiLight.Text, UiLight.Wide);
         int title = _title!.GetThemeFontSize("font_size");
         _title.AddThemeConstantOverride("line_spacing", Mathf.RoundToInt((title * 1.1f) - _title.GetThemeFont("font").GetHeight(title)));

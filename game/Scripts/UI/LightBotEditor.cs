@@ -18,7 +18,6 @@ internal sealed record LightOptions(string Title, IReadOnlyList<LightOption> Ite
 /// <summary>The "In the light" editor for one bot. <see cref="BotEditModel"/> has the rules.</summary>
 public partial class LightBotEditor : HBoxContainer
 {
-    private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
 
     private readonly BotEditModel _model;
     private readonly LineEdit _name;
@@ -446,7 +445,7 @@ public partial class LightBotEditor : HBoxContainer
         _middle.AddThemeConstantOverride("separation", compact ? 8 : 12);
         foreach (VBoxContainer rows in new[] { _rows, Top, _kit, _look, _choices }) rows.AddThemeConstantOverride("separation", compact ? 3 : 5);
         _side.CustomMinimumSize = new Vector2(compact ? 236f : medium ? 330f : 420f, 0f);
-        foreach (string edge in Edges) _sideMargin.AddThemeConstantOverride(edge, compact ? 8 : medium ? 14 : 20);
+        UiLight.Margin(_sideMargin, compact ? 8 : medium ? 14 : 20);
         _words.AddThemeConstantOverride("separation", compact ? 3 : 6);
         _sideMargin.GetChild<VBoxContainer>(0).AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _varied }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);

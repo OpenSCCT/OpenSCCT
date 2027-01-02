@@ -84,6 +84,14 @@ public static class UiLight
     /// <summary>The margin beside a page's content, which stays in the middle on screens wider than 2:1.</summary>
     public static float Edge(bool compact, Vector2 page) => Math.Max(compact ? 20f : 48f, MathF.Floor((page.X - 2f * page.Y) * 0.5f));
 
+    /// <summary>Sets the space around a container's content: at the sides, and at the top and bottom when that differs.</summary>
+    public static void Margin(Control box, int side, int? end = null)
+    {
+        ArgumentNullException.ThrowIfNull(box);
+        foreach (string edge in new[] { "margin_left", "margin_right" }) box.AddThemeConstantOverride(edge, side);
+        foreach (string edge in new[] { "margin_top", "margin_bottom" }) box.AddThemeConstantOverride(edge, end ?? side);
+    }
+
     public static StyleBoxFlat Fill(Color colour, float horizontal = 0f, float vertical = 0f) => new()
     {
         BgColor = colour,

@@ -157,7 +157,7 @@ public partial class LightMatchPanel : PanelContainer
         _names = names;
         CustomMinimumSize = new Vector2(compact ? 216f : medium ? 344f : 460f, 0f);
         ((Control)_picture.GetParent()).CustomMinimumSize = new Vector2(0f, compact ? 80f : 110f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 24);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 24);
         _text.AddThemeConstantOverride("separation", compact ? 3 : medium ? 5 : 8);
         _teams.AddThemeConstantOverride("separation", medium ? 18 : 30);
         _actions.AddThemeConstantOverride("separation", compact ? 6 : 10);

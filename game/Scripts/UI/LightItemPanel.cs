@@ -101,7 +101,7 @@ public partial class LightItemPanel : PanelContainer
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         CustomMinimumSize = new Vector2(compact ? 252f : medium ? 380f : 500f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 26);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 26);
         _text.AddThemeConstantOverride("separation", compact ? 5 : 10);
         Colour.CustomMinimumSize = new Vector2(0f, compact ? 30f : 44f);
         int name = compact ? 19 : medium ? 24 : 30;

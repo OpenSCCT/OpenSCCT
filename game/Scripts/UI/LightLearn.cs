@@ -269,12 +269,11 @@ public partial class LightLearnPanel : PanelContainer
         _box.Vertical = under;
         _top.SizeFlagsStretchRatio = 1f - words;
         _margin.SizeFlagsStretchRatio = words;
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 18 : 28);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 18 : 28);
         if (_beside)
         {
             _factsPlace.SizeFlagsStretchRatio = medium ? 1.6f : 2f;
-            foreach (string side in new[] { "margin_left", "margin_right" }) _factsPlace.AddThemeConstantOverride(side, compact ? 10 : medium ? 16 : 24);
-            foreach (string side in new[] { "margin_top", "margin_bottom" }) _factsPlace.AddThemeConstantOverride(side, compact ? 6 : 12);
+            UiLight.Margin(_factsPlace, compact ? 10 : medium ? 16 : 24, compact ? 6 : 12);
         }
 
         Words.AddThemeConstantOverride("separation", compact ? 4 : medium ? 8 : 12);
@@ -341,7 +340,7 @@ public partial class LightLearnTile : LightButton
     public void Fit(PlayRowSize size, float picture, int lines)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 5 : 8);
+        UiLight.Margin(_margin, compact ? 5 : 8);
         int letters = compact ? 13 : medium ? 15 : 17;
         _title.AddThemeFontSizeOverride("font_size", letters);
         _title.MaxLinesVisible = lines;

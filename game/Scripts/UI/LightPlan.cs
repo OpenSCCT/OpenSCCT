@@ -282,7 +282,7 @@ public sealed class LightSheet
         _heading.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
         About.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 18 : 21);
         int margin = compact ? 12 : medium ? 18 : 28;
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, margin);
+        UiLight.Margin(_margin, margin);
         _side.CustomMinimumSize = new Vector2(SideWidth(size) + 2 * margin, 0f);
         Side.AddThemeConstantOverride("separation", compact ? 8 : 14);
         Close.CustomMinimumSize = new Vector2(0f, compact ? 38f : 48f);

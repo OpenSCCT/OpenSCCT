@@ -12,7 +12,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class LightWindow : Control
 {
-    private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
 
     private readonly Vector2 _preferred;
     private readonly Control _canvas = new() { Name = "Canvas", MouseFilter = MouseFilterEnum.Ignore, OversamplingWithScale = OversamplingWithScaleEnum.Enabled };
@@ -241,7 +240,7 @@ public partial class LightWindow : Control
         if (Room == size && !force) return;
         Room = size;
         int side = compact ? 14 : medium ? 22 : 30, high = compact ? 10 : medium ? 16 : 24;
-        foreach (string edge in Edges) _margin.AddThemeConstantOverride(edge, edge is "margin_top" or "margin_bottom" ? high : side);
+        UiLight.Margin(_margin, side, high);
         _column.AddThemeConstantOverride("separation", compact ? 8 : medium ? 12 : 16);
         Body.AddThemeConstantOverride("separation", compact ? 8 : 12);
         _heading.AddThemeFontSizeOverride("font_size", compact ? 21 : medium ? 28 : 34);

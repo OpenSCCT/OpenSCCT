@@ -376,8 +376,7 @@ public partial class LobbyRoomScreen
         _rulesMapName!.AddThemeFontSizeOverride("font_size", compact ? 18 : 24);
         _rulesSide!.CustomMinimumSize = new Vector2(compact ? 312f : medium ? 400f : 500f, 0f);
         int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 14 : 24;
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _rulesSideMargin!.AddThemeConstantOverride(side, side is "margin_top" or "margin_bottom" ? low : margin);
+        UiLight.Margin(_rulesSideMargin!, margin, low);
         _rulesSideColumn!.AddThemeConstantOverride("separation", compact ? 6 : 10);
         _rulesSettings!.AddThemeConstantOverride("separation", compact ? 5 : 7);
         foreach (Label text in new[] { _rulesSummary!, _settingsDraftNote! })

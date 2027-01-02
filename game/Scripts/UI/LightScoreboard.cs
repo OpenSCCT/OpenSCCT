@@ -361,7 +361,7 @@ public partial class LightScoreboard : HBoxContainer
         AddThemeConstantOverride("separation", compact ? 10 : 28);
         _teams.AddThemeConstantOverride("separation", 2);
         _panel.CustomMinimumSize = new Vector2(compact ? 250f : medium ? 330f : 420f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 22);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 22);
         _side.AddThemeConstantOverride("separation", compact ? 4 : 8);
         _details.AddThemeConstantOverride("separation", compact ? 0 : 2);
         _parts?.Fit(compact);

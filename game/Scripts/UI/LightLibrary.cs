@@ -555,7 +555,7 @@ public partial class LightDetailPanel : PanelContainer
         _size = size;
         _names = names;
         CustomMinimumSize = new Vector2(compact ? 216f : medium ? 344f : 460f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 24);
+        UiLight.Margin(_margin, compact ? 12 : medium ? 16 : 24);
         _text.AddThemeConstantOverride("separation", compact ? 3 : medium ? 5 : 8);
         _buttons.AddThemeConstantOverride("separation", compact ? 4 : 8);
         _inside.AddThemeConstantOverride("separation", compact ? 8 : 12);

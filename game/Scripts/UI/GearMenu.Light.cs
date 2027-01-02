@@ -404,8 +404,7 @@ public partial class GearMenu
         _grid.AddThemeConstantOverride("h_separation", compact ? 6 : 10);
         _grid.AddThemeConstantOverride("v_separation", compact ? 6 : 10);
         _panel!.CustomMinimumSize = new Vector2(compact ? 262f : medium ? 340f : 420f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _panelMargin!.AddThemeConstantOverride(side, compact ? 12 : medium ? side is "margin_top" or "margin_bottom" ? 12 : 18 : 28);
+        UiLight.Margin(_panelMargin!, compact ? 12 : medium ? 18 : 28, compact || medium ? 12 : 28);
         _panelColumn!.AddThemeConstantOverride("separation", compact ? 8 : 14);
         float picture = compact ? 48f : medium ? 58f : 104f;
         _itemPicture!.CustomMinimumSize = new Vector2(picture, picture);

@@ -702,13 +702,12 @@ public partial class LobbyRoomScreen
             _pickMap!.Visible = !compact;
             _pickMap.CustomMinimumSize = new Vector2(medium ? 232f : 340f, medium ? 132f : 200f);
             _mapCaption!.AddThemeFontSizeOverride("font_size", medium ? 15 : 17);
-            foreach (string side in new[] { "margin_left", "margin_right" }) _jobMargin!.AddThemeConstantOverride(side, compact ? 12 : medium ? 18 : 28);
-            foreach (string side in new[] { "margin_top", "margin_bottom" }) _jobMargin!.AddThemeConstantOverride(side, compact ? 7 : 8);
+            UiLight.Margin(_jobMargin!, compact ? 12 : medium ? 18 : 28, compact ? 7 : 8);
             _jobTitle!.AddThemeFontSizeOverride("font_size", compact ? 16 : medium ? 20 : 25);
             _jobWords!.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 19);
             _jobWords.MaxLinesVisible = compact ? 2 : 3;
             _sidePanel!.CustomMinimumSize = new Vector2(compact ? 228f : medium ? 320f : 380f, 0f);
-            foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _sideRoom!.AddThemeConstantOverride(side, compact ? 10 : medium ? 14 : 20);
+            UiLight.Margin(_sideRoom!, compact ? 10 : medium ? 14 : 20);
             _channel!.Fit(compact || medium);
             _messages!.AddThemeFontSizeOverride("normal_font_size", compact ? 14 : medium ? 16 : 18);
             _messages.AddThemeConstantOverride("paragraph_separation", compact ? 3 : 7);

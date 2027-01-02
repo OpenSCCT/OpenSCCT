@@ -457,7 +457,7 @@ public partial class HostScreen
             foreach (LightValueRow row in _rulesColumns!.FindChildren("*", nameof(Button), true, false).OfType<LightValueRow>().Append(_moreRules!).Append(_presets!)) row.Fit(compact || (medium && (row == _moreRules || row == _presets)));
             _side!.CustomMinimumSize = new Vector2(compact ? 312f : size == PlayRowSize.Medium ? 400f : 500f, 0f);
             int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 12 : 16;
-            foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _sideMargin!.AddThemeConstantOverride(side, side is "margin_top" or "margin_bottom" ? low : margin);
+            UiLight.Margin(_sideMargin!, margin, low);
             _sideColumn!.AddThemeConstantOverride("separation", compact ? 5 : medium ? 6 : 7);
             _settings!.AddThemeConstantOverride("separation", compact ? 4 : medium ? 3 : 6);
             foreach (Label text in new[] { _summary!, _status! })

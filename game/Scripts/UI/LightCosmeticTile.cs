@@ -106,7 +106,7 @@ public partial class LightCosmeticTile : LightButton
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         CustomMinimumSize = new Vector2(0f, compact ? 104f : medium ? 132f : 176f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 5 : 8);
+        UiLight.Margin(_margin, compact ? 5 : 8);
         _title.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 16 : 18);
         _note.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 14 : 16);
         foreach (Label label in new[] { _title, _note }) label.AddThemeConstantOverride("line_spacing", -4);

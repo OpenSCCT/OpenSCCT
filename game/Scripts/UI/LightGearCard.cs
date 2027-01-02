@@ -92,8 +92,7 @@ public partial class LightGearCard : LightButton
         float icon = _tile ? compact ? 36f : medium ? 54f : 76f : compact ? 26f : medium ? 38f : 52f;
         _icon.CustomMinimumSize = new Vector2(icon, icon);
         int side = compact ? 9 : medium ? 13 : 18, end = compact ? 6 : medium ? 9 : 13;
-        foreach (string edge in new[] { "margin_left", "margin_right" }) _margin.AddThemeConstantOverride(edge, side);
-        foreach (string edge in new[] { "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(edge, end);
+        UiLight.Margin(_margin, side, end);
         _place.AddThemeFontSizeOverride("font_size", compact ? 13 : 16);
         _title.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 17 : 20);
         _note.AddThemeFontSizeOverride("font_size", compact ? 12 : 15);
