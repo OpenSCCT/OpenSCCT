@@ -300,8 +300,6 @@ public partial class LobbyScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        AskToLeave();
+        if (UiLight.TakeEscape(this, @event)) AskToLeave();
     }
 }

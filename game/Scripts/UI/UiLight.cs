@@ -118,6 +118,15 @@ public static class UiLight
         return ground;
     }
 
+    /// <summary>Takes a press of Escape while the page is open. False for anything else.</summary>
+    public static bool TakeEscape(Control page, InputEvent input)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (!page.IsVisibleInTree() || page.IsQueuedForDeletion() || input is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return false;
+        page.GetViewport().SetInputAsHandled();
+        return true;
+    }
+
     /// <summary>A key's name in a thin frame.</summary>
     public static Label KeyCap(string key)
     {

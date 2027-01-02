@@ -218,8 +218,6 @@ internal sealed partial class LightPageFrame : Node
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_page.IsVisibleInTree() || _page.IsQueuedForDeletion() || Asking || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        _page.GetViewport().SetInputAsHandled();
-        _leave();
+        if (!Asking && UiLight.TakeEscape(_page, @event)) _leave();
     }
 }

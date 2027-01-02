@@ -489,8 +489,7 @@ public partial class ArmouryScreen
     /// <summary>Escape leaves the settings before it leaves the page.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
+        if (!UiLight.TakeEscape(this, @event)) return;
         if (!_settingsOpen)
         {
             LeaveLight();

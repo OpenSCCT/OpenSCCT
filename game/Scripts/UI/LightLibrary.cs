@@ -173,9 +173,7 @@ internal sealed class LightLibraryFrame
 
     public void Escape(InputEvent input)
     {
-        if (!_page.IsVisibleInTree() || _page.IsQueuedForDeletion() || input is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        _page.GetViewport().SetInputAsHandled();
-        Leave();
+        if (UiLight.TakeEscape(_page, input)) Leave();
     }
 
     public void Release()

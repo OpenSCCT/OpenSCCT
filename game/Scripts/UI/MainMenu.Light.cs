@@ -557,9 +557,6 @@ public partial class MainMenu
     /// <summary>Escape asks to quit, as the Quit button does.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || IsQueuedForDeletion() ||
-            @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
-        GetViewport().SetInputAsHandled();
-        AskQuit();
+        if (UiLight.TakeEscape(this, @event)) AskQuit();
     }
 }
