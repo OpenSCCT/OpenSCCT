@@ -1,25 +1,11 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Godot;
-using OpenScctGame.Online;
-using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
 /// <summary>The frame of the "In the light" Career and Learn pages: bar, heading, keys and focus.</summary>
-internal sealed class LightCareerFrame
+internal sealed class LightCareerFrame : LightMenuFrame
 {
-    private readonly MenuPage _page;
-    private readonly Control _canvas;
-    private readonly Action _enter;
-    private readonly LightTopBar _bar;
-    private readonly VBoxContainer _main;
-    private readonly MenuDashboardService _data;
-    private readonly IDisposable _watch;
-    private Control? _last;
-    private bool _pad;
-
     /// <param name="enter">Gives the focus to the page's first choice.</param>
     public LightCareerFrame(MenuPage page, Control canvas, CareerPart part, Action<CareerPart> open, Action enter, params (string Keyboard, string Pad, string Text)[] keys)
         : this(page, canvas, LightTab.Career, "Career", new LightCareerHead(part, open), () => open(CareerPart.Overview), enter, keys) { }
@@ -27,99 +13,35 @@ internal sealed class LightCareerFrame
     /// <param name="place">Comes before the name of the page's main part.</param>
     /// <param name="stay">What a press on the bar's current tab does.</param>
     public LightCareerFrame(MenuPage page, Control canvas, LightTab tab, string place, LightCareerHead head, Action stay, Action enter, (string Keyboard, string Pad, string Text)[] keys)
+        : base(page, canvas, tab, stay, place + "Main", enter, keys)
     {
-        _page = page;
-        _canvas = canvas;
-        _enter = enter;
-        UiLight.AddGround(canvas);
-        _bar = new LightTopBar(tab, stay);
-        canvas.AddChild(_bar);
-        _data = MenuDashboardService.Get(page.GetTree());
-        _data.Changed += OnData;
-        _watch = _data.Watch();
-        OnData();
-        _main = new VBoxContainer { Name = place + "Main", AnchorRight = 1f, AnchorBottom = 1f };
-        canvas.AddChild(_main);
         Head = head;
-        _main.AddChild(Head);
-        Keys = new LightKeys(Leave, keys);
-        canvas.AddChild(Keys);
+        Main.AddChild(Head);
     }
 
     public LightCareerHead Head { get; }
-
-    public LightKeys Keys { get; }
-
-    public PlayRowSize? Size { get; private set; }
-
-    public void Add(Control body)
-    {
-        body.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        _main.AddChild(body);
-    }
-
-    /// <summary>The page's own Tab groups, between the heading and the keys.</summary>
-    public Func<IEnumerable<(Control Entry, Control[] Parts)>> Groups { get; set; } = static () => [];
 
     /// <summary>Fits the frame to the window. True when the page must fit its own parts too.</summary>
     public bool Fit(Vector2 layout)
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
-        bool compact = size == PlayRowSize.Compact;
-        float edge = UiLight.Edge(compact, layout);
-        _bar.Fit(compact, edge, layout.X);
-        _main.OffsetLeft = edge;
-        _main.OffsetRight = -edge;
+        FitWidth(size, layout);
         if (Size == size) return false;
-        Size = size;
-        float foot = Keys.Fit(size), gap = compact ? 12f : size == PlayRowSize.Medium ? 18f : 28f;
-        _main.OffsetTop = (compact ? 56f : 72f) + gap;
-        _main.OffsetBottom = -foot - gap;
-        _main.AddThemeConstantOverride("separation", compact ? 8 : size == PlayRowSize.Medium ? 14 : 20);
+        FitHeight(size);
         Head.Fit(size);
         return true;
-    }
-
-    /// <summary>Shows the keys of the device in use and keeps the focus on the page.</summary>
-    public void Process()
-    {
-        Keys.ShowKeys(_pad && SettingsStore.Current.Pad.Enabled);
-        if (!_page.IsVisibleInTree() || _page.GetChildren().Concat(_canvas.GetChildren()).Any(c => c is ConfirmBox && !c.IsQueuedForDeletion())) return;
-        if (_page.GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())
-        {
-            if (_canvas.IsAncestorOf(focus)) _last = focus;
-        }
-        else if (_last is { } last && GodotObject.IsInstanceValid(last) && last.IsVisibleInTree()) last.GrabFocus();
-        else _enter();
     }
 
     /// <summary>Tab moves between groups.</summary>
     public void Input(InputEvent input)
     {
-        _pad = LightTopBar.FromPad(input, _pad);
-        if (!_page.IsVisibleInTree() || input is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
-        if (_page.GetViewport().GuiGetFocusOwner() is not { } focus || !new Control[] { _main, Keys, _bar }.Any(c => c.IsAncestorOf(focus))) return;
+        if (!Pressed(input, out InputEventKey? key, out Control? focus) || key.Keycode != Key.Tab) return;
         UiLight.NextGroup(
         [
-            (Head.Current, [Head]), .. Groups(), (Keys.BackButton, [Keys]), (_bar.Current, [_bar]),
+            (Head.Current, [Head]), .. Groups(), (Keys.BackButton, [Keys]), (Bar.Current, [Bar]),
         ], focus, key.ShiftPressed).GrabFocus();
-        _page.GetViewport().SetInputAsHandled();
+        Page.GetViewport().SetInputAsHandled();
     }
-
-    public void Escape(InputEvent input)
-    {
-        if (UiLight.TakeEscape(_page, input)) Leave();
-    }
-
-    public void Release()
-    {
-        _data.Changed -= OnData;
-        _watch.Dispose();
-    }
-
-    private void Leave() => FrontEnd.ShowMainMenu(_page.GetTree());
-
-    private void OnData() => _bar.Show(_data);
 
     /// <summary>A row that shows whose progress this is and switches it when pressed.</summary>
     public static LightValueRow ProgressRow(Action changed)
