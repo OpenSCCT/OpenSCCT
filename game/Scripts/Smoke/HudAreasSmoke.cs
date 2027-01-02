@@ -86,6 +86,8 @@ public sealed class HudAreasSmoke : SmokeTest
             case 0 when TestRange.Walking(pc) && pc.GameReplicationInfo?.bMatchHasBegun == true:
                 input.RequireCapture = false;
                 input.CapturePointer = false;
+                // A headless window is 64 pixels wide. The event feed draws nothing where its names cannot be read.
+                if (DisplayServer.GetName() == "headless") hud.ScreenSize = new Vector2(1280, 720);
                 if (session.Bots is { } bots) bots.Stopped = true;
                 if (_mall)
                 {
