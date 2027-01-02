@@ -209,7 +209,8 @@ public sealed class PlayInspectSmoke : SmokeTest
             new KeyStep("strafe right", 1.5) { Hold = ["BT_Right"] },
             new KeyStep("slow speed", 0.4) { Tap = ["Walk"] },
             new KeyStep("walk turning", 2.5) { Hold = ["BT_Up"], LookPerSecond = new Vector2(250f, 0f) },
-            new KeyStep("crouch", 1.2) { Tap = ["bCrouch"] },
+            // Crouched at walking speed, a turn covers too little ground to measure.
+            new KeyStep("crouch", 1.2) { Tap = ["Walk", "bCrouch"] },
             new KeyStep("crouch walk", 4.0) { Hold = ["BT_Up"], LookPerSecond = new Vector2(150f, 0f) },
             new KeyStep("crouch still", 1.5),
             new KeyStep("stand", 1.6) { Tap = ["bCrouch"] },
