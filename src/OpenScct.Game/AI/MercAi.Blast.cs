@@ -29,6 +29,9 @@ public sealed partial class MercAi
     private bool _blastExitClear;
     private bool _fleeing;
 
+    /// <summary>How close to a spot behind cover the merc steps after the walk has ended (uu).</summary>
+    private const float ExitReach = 4f;
+
     /// <summary>Records live frags: the merc's own at once, a teammate's after the reaction time.</summary>
     private void NoteFrags(float now)
     {
@@ -101,6 +104,15 @@ public sealed partial class MercAi
         _fleeing = true;
         MoveTo(_blastExit, now, ref plan, sneak: false, penalty: KeepToNear);
         _fleeing = false;
+        // The walk ends up to 20 uu short, where narrow cover does not hide the whole body yet.
+        if (_blastExitClear && Follower.Arrived && NavFollower.Horizontal(_blastExit - Pawn.Location) > ExitReach)
+        {
+            plan.Yaw = NavFollower.YawTo(Pawn.Location, _blastExit);
+            plan.Tolerance = 3000;
+            plan.Keys.BT_Up = 1;
+            plan.Keys.FastSpeed = false;
+        }
+
         return true;
 
         float Nearest(FVector floor)
