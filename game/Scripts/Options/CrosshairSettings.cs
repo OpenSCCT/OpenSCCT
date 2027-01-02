@@ -133,14 +133,12 @@ public sealed class CrosshairSettings
         Thickness = Math.Clamp(Thickness, 0, 32);
         DynamicSpreadLimit = Math.Clamp(DynamicSpreadLimit, 0, 255);
         SplitDistance = Math.Clamp(SplitDistance, 0, 127);
-        InnerSplitAlpha = Fraction(InnerSplitAlpha, 0f, 1f);
-        OuterSplitAlpha = Fraction(OuterSplitAlpha, 0.3f, 1f);
-        SplitSizeRatio = Fraction(SplitSizeRatio, 0f, 1f);
+        InnerSplitAlpha = LookSettings.Range(InnerSplitAlpha, 0f, 1f);
+        OuterSplitAlpha = LookSettings.Range(OuterSplitAlpha, 0.3f, 1f);
+        SplitSizeRatio = LookSettings.Range(SplitSizeRatio, 0f, 1f);
         ScreenHeight = Math.Clamp(ScreenHeight, 240, 65535);
-        ScopeDotScale = Fraction(ScopeDotScale, 0.1f, 2f);
+        ScopeDotScale = LookSettings.Range(ScopeDotScale, 0.1f, 2f);
     }
-
-    private static float Fraction(float v, float min, float max) => float.IsFinite(v) ? Math.Clamp(v, min, max) : min;
 
     // ---- CS2 share codes (cs2-v1) ----------------------------------------------------------------------------
     // The layout follows the csgo-sharecode library's cs2-v1 decoder (github.com/akiver/csgo-sharecode, src/crosshair.ts):

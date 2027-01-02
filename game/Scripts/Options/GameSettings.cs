@@ -183,7 +183,7 @@ public sealed class LookSettings
         if (Array.IndexOf(GameSettings.Responses, GunLookResponse) < 0) GunLookResponse = LookResponse;
     }
 
-    internal static float Range(float v, float min, float max) => float.IsFinite(v) ? Math.Clamp(v, min, max) : min;
+    internal static float Range(float v, float min, float max, float? fallback = null) => float.IsFinite(v) ? Math.Clamp(v, min, max) : fallback ?? min;
 }
 
 /// <summary>Controller settings (Reloaded's controller_* keys).</summary>
